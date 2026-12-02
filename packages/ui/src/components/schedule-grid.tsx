@@ -399,6 +399,139 @@ type ScheduleGridHandle = ReturnType<
 	>
 >
 
+function formatScheduleSpanMetaLine(
+	occurrence: ProjectedScheduleOccurrence
+): string {
+	return [occurrence.teacherOrHost, occurrence.locationOrLink]
+		.filter((part): part is string => part !== undefined && part.trim().length > 0)
+		.join(" · ")
+}
+
+function isShortScheduleSpan(
+	durationMinutes: number,
+	viewMode: "week" | "day",
+	laneCount: number
+): boolean {
+	return (
+		durationMinutes <= SCHEDULE_SHORT_SPAN_THRESHOLD_MINUTES ||
+		(viewMode === "week" && laneCount > 1)
+	)
+}
+
+function ScheduleDraftSpanBlock({
+	spanProps,
+	draftBlockLabel,
+	timeRangeLabel
+}: {
+	readonly spanProps: Record<string, unknown>
+	readonly draftBlockLabel: string
+	readonly timeRangeLabel: string
+}) {
+	return (
+		<div
+			{...mergeUiSdkPartProps(spanProps, {
+				"data-slot": "schedule-draft-block",
+				className:
+					"pointer-events-none absolute inset-x-0.5 z-20 flex flex-col justify-between overflow-hidden rounded-sm border-2 border-dashed border-primary-border bg-primary/15 px-2 py-1 text-xs font-medium text-foreground"
+			})}
+		>
+			<span className="truncate font-semibold">{draftBlockLabel}</span>
+			<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+				{timeRangeLabel}
+			</span>
+		</div>
+	)
+}
+
+function ScheduleSpanResizeEdge({
+	edge,
+	label
+}: {
+	readonly edge: "start" | "end"
+	readonly label: string
+}) {
+	return (
+		<div
+			data-span-edge={edge}
+			title={label}
+			className={cn(
+				"absolute inset-x-0 flex h-2.5 cursor-ns-resize justify-center opacity-50 transition-opacity group-hover/span:bg-primary-border/25 group-hover/span:opacity-100 group-focus-visible/span:opacity-100 sm:opacity-0",
+				edge === "start" ? "top-0 items-start" : "bottom-0 items-end"
+			)}
+		>
+			<span
+				aria-hidden="true"
+				className={cn(
+					"h-0.5 w-6 rounded-full bg-primary-border/60",
+					edge === "start" ? "mt-0.5" : "mb-0.5"
+				)}
+			/>
+		</div>
+	)
+}
+
+function ScheduleSpanBodyContent({
+	occurrence,
+	startMinute,
+	timeRangeLabel,
+	isShort,
+	viewMode,
+	overrideBadge
+}: {
+	readonly occurrence: ProjectedScheduleOccurrence
+	readonly startMinute: number
+	readonly timeRangeLabel: string
+	readonly isShort: boolean
+	readonly viewMode: "week" | "day"
+	readonly overrideBadge: string
+}) {
+	if (isShort) {
+		return (
+			<div className="flex min-w-0 items-baseline justify-between gap-1.5 leading-tight">
+				<span className="truncate text-xs font-semibold">{occurrence.title}</span>
+				<span className="shrink-0 font-mono text-[10px] tabular-nums text-foreground/75">
+					{formatScheduleMinute(startMinute)}
+				</span>
+			</div>
+		)
+	}
+
+	const metaLine = formatScheduleSpanMetaLine(occurrence)
+	const showNotes =
+		viewMode === "day" &&
+		occurrence.notes !== undefined &&
+		occurrence.notes.trim().length > 0
+
+	return (
+		<>
+			<div className="flex min-w-0 items-start justify-between gap-1 leading-snug">
+				<span className="truncate text-xs font-semibold">{occurrence.title}</span>
+				{occurrence.isOverride ? (
+					<span
+						data-slot="schedule-override-indicator"
+						className="shrink-0 rounded-sm border border-border bg-background/85 px-1 text-[10px] font-medium text-foreground/80 dark:bg-background/90"
+					>
+						{overrideBadge}
+					</span>
+				) : null}
+			</div>
+			<span className="font-mono text-[11px] tabular-nums text-foreground/75">
+				{timeRangeLabel}
+			</span>
+			{metaLine.length > 0 ? (
+				<span className="mt-0.5 truncate text-[11px] text-foreground/75">
+					{metaLine}
+				</span>
+			) : null}
+			{showNotes ? (
+				<p className="mt-1 line-clamp-2 text-[11px] leading-snug text-foreground/75">
+					{occurrence.notes}
+				</p>
+			) : null}
+		</>
+	)
+}
+
 function ScheduleGridSpanItem({
 	handle,
 	span,
@@ -419,36 +552,22 @@ function ScheduleGridSpanItem({
 	readonly copy: ScheduleGridCopy
 }) {
 	const spanPart = useUiSdkPart(handle, "span", { value: span.id })
-	const durationMinutes = span.end - span.start
 	const timeRangeLabel = `${formatScheduleMinute(span.start)}–${formatScheduleMinute(span.end)}`
-	const isDraft = span.isDraftCreate === true || occurrence === undefined
 
-	if (isDraft) {
+	if (span.isDraftCreate === true || occurrence === undefined) {
 		return (
-			<div
-				{...mergeUiSdkPartProps(spanPart.props, {
-					"data-slot": "schedule-draft-block",
-					className:
-						"pointer-events-none absolute inset-x-0.5 z-20 flex flex-col justify-between overflow-hidden rounded-sm border-2 border-dashed border-primary-border bg-primary/15 px-2 py-1 text-xs font-medium text-foreground"
-				})}
-			>
-				<span className="truncate font-semibold">{copy.draftBlockLabel}</span>
-				<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-					{timeRangeLabel}
-				</span>
-			</div>
+			<ScheduleDraftSpanBlock
+				spanProps={spanPart.props}
+				draftBlockLabel={copy.draftBlockLabel}
+				timeRangeLabel={timeRangeLabel}
+			/>
 		)
 	}
 
 	const styleSpec = SCHEDULE_CATEGORY_STYLE_TABLE[occurrence.category]
 	const laneCount = lane?.lanes ?? 1
-	const isShort =
-		durationMinutes <= SCHEDULE_SHORT_SPAN_THRESHOLD_MINUTES ||
-		(viewMode === "week" && laneCount > 1)
-	const accessibleLabel = `${occurrence.title}, ${day.accessibleLabel} ${formatScheduleMinute(span.start)}–${formatScheduleMinute(span.end)}`
-	const metaLine = [occurrence.teacherOrHost, occurrence.locationOrLink]
-		.filter((part): part is string => part !== undefined && part.trim().length > 0)
-		.join(" · ")
+	const isShort = isShortScheduleSpan(span.end - span.start, viewMode, laneCount)
+	const accessibleLabel = `${occurrence.title}, ${day.accessibleLabel} ${timeRangeLabel}`
 
 	return (
 		<div
@@ -475,67 +594,16 @@ function ScheduleGridSpanItem({
 				)
 			})}
 		>
-			<div
-				data-span-edge="start"
-				title={copy.resizeStartLabel}
-				className="absolute inset-x-0 top-0 flex h-2.5 cursor-ns-resize items-start justify-center opacity-50 transition-opacity group-hover/span:bg-primary-border/25 group-hover/span:opacity-100 group-focus-visible/span:opacity-100 sm:opacity-0"
-			>
-				<span
-					aria-hidden="true"
-					className="mt-0.5 h-0.5 w-6 rounded-full bg-primary-border/60"
-				/>
-			</div>
-
-			{isShort ? (
-				<div className="flex min-w-0 items-baseline justify-between gap-1.5 leading-tight">
-					<span className="truncate text-xs font-semibold">{occurrence.title}</span>
-					<span className="shrink-0 font-mono text-[10px] tabular-nums text-foreground/75">
-						{formatScheduleMinute(span.start)}
-					</span>
-				</div>
-			) : (
-				<>
-					<div className="flex min-w-0 items-start justify-between gap-1 leading-snug">
-						<span className="truncate text-xs font-semibold">
-							{occurrence.title}
-						</span>
-						{occurrence.isOverride ? (
-							<span
-								data-slot="schedule-override-indicator"
-								className="shrink-0 rounded-sm border border-border bg-background/85 px-1 text-[10px] font-medium text-foreground/80 dark:bg-background/90"
-							>
-								{copy.overrideBadge}
-							</span>
-						) : null}
-					</div>
-					<span className="font-mono text-[11px] tabular-nums text-foreground/75">
-						{timeRangeLabel}
-					</span>
-					{metaLine.length > 0 ? (
-						<span className="mt-0.5 truncate text-[11px] text-foreground/75">
-							{metaLine}
-						</span>
-					) : null}
-					{viewMode === "day" &&
-					occurrence.notes !== undefined &&
-					occurrence.notes.trim().length > 0 ? (
-						<p className="mt-1 line-clamp-2 text-[11px] leading-snug text-foreground/75">
-							{occurrence.notes}
-						</p>
-					) : null}
-				</>
-			)}
-
-			<div
-				data-span-edge="end"
-				title={copy.resizeEndLabel}
-				className="absolute inset-x-0 bottom-0 flex h-2.5 cursor-ns-resize items-end justify-center opacity-50 transition-opacity group-hover/span:bg-primary-border/25 group-hover/span:opacity-100 group-focus-visible/span:opacity-100 sm:opacity-0"
-			>
-				<span
-					aria-hidden="true"
-					className="mb-0.5 h-0.5 w-6 rounded-full bg-primary-border/60"
-				/>
-			</div>
+			<ScheduleSpanResizeEdge edge="start" label={copy.resizeStartLabel} />
+			<ScheduleSpanBodyContent
+				occurrence={occurrence}
+				startMinute={span.start}
+				timeRangeLabel={timeRangeLabel}
+				isShort={isShort}
+				viewMode={viewMode}
+				overrideBadge={copy.overrideBadge}
+			/>
+			<ScheduleSpanResizeEdge edge="end" label={copy.resizeEndLabel} />
 		</div>
 	)
 }
@@ -637,6 +705,191 @@ function ScheduleGridDayTrack({
 	)
 }
 
+function buildOccurrencesByKeyMap(
+	occurrences: ReadonlyArray<ProjectedScheduleOccurrence>
+): ReadonlyMap<string, ProjectedScheduleOccurrence> {
+	const map = new Map<string, ProjectedScheduleOccurrence>()
+	for (const occurrence of occurrences) {
+		map.set(occurrence.occurrenceKey, occurrence)
+	}
+	return map
+}
+
+function buildDaysByDateMap(
+	days: ReadonlyArray<ScheduleGridDayColumn>
+): ReadonlyMap<string, ScheduleGridDayColumn> {
+	const map = new Map<string, ScheduleGridDayColumn>()
+	for (const day of days) {
+		map.set(day.date, day)
+	}
+	return map
+}
+
+function buildPrimitiveSpans(
+	occurrences: ReadonlyArray<ProjectedScheduleOccurrence>
+): InternalScheduleSpan[] {
+	return occurrences.map((occurrence) => ({
+		id: occurrence.occurrenceKey,
+		track: occurrence.date,
+		start: occurrence.startMinute,
+		end: occurrence.endMinute,
+		isRecurring: occurrence.isRecurring
+	}))
+}
+
+function hasAnyVisibleSpecialDays(
+	days: ReadonlyArray<ScheduleGridDayColumn>,
+	specialDaysByDate:
+		| ReadonlyMap<IsoDateString, ReadonlyArray<ScheduleSpecialDay>>
+		| undefined
+): boolean {
+	if (specialDaysByDate === undefined || specialDaysByDate.size === 0) {
+		return false
+	}
+	for (const day of days) {
+		const daySpecials = specialDaysByDate.get(day.date)
+		if (daySpecials !== undefined && daySpecials.length > 0) {
+			return true
+		}
+	}
+	return false
+}
+
+function clampScheduleSpanRange(
+	start: number,
+	end: number
+): { readonly startMinute: ScheduleMinute; readonly endMinute: ScheduleMinute } | null {
+	const startMinute = clampScheduleMinute(start)
+	const endMinute = clampScheduleMinute(
+		Math.max(end, startMinute + SCHEDULE_MINUTE_STEP)
+	)
+	if (endMinute <= startMinute) {
+		return null
+	}
+	return { startMinute, endMinute }
+}
+
+function ScheduleGridHeaderRow({
+	days
+}: {
+	readonly days: ReadonlyArray<ScheduleGridDayColumn>
+}) {
+	return (
+		<div
+			data-slot="schedule-grid-header"
+			className="flex shrink-0 border-b-2 border-border bg-muted/30"
+		>
+			<div className="w-[52px] shrink-0" aria-hidden="true" />
+			<div className="flex min-w-0 flex-1">
+				{days.map((day) => (
+					<div
+						key={day.date}
+						data-slot="schedule-day-header"
+						data-date={day.date}
+						data-today={day.isToday ? "true" : undefined}
+						className={cn(
+							"flex min-w-0 flex-1 items-center justify-center gap-1.5 border-l border-border px-2 py-2.5 text-xs font-medium",
+							day.isToday
+								? "bg-primary/10 text-foreground"
+								: "text-muted-foreground"
+						)}
+					>
+						<span className="uppercase tracking-wider">{day.weekdayShort}</span>
+						<span
+							className={cn(
+								"inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 py-0.5 font-mono text-xs tabular-nums",
+								day.isToday
+									? "bg-primary font-bold text-primary-foreground"
+									: "font-semibold text-foreground"
+							)}
+						>
+							{day.dayNumber}
+						</span>
+					</div>
+				))}
+			</div>
+		</div>
+	)
+}
+
+function ScheduleGridAllDayRow({
+	days,
+	specialDaysByDate,
+	locale
+}: {
+	readonly days: ReadonlyArray<ScheduleGridDayColumn>
+	readonly specialDaysByDate:
+		| ReadonlyMap<IsoDateString, ReadonlyArray<ScheduleSpecialDay>>
+		| undefined
+	readonly locale: "vi" | "en"
+}) {
+	return (
+		<div
+			data-slot="schedule-all-day-row"
+			className="flex shrink-0 border-b border-border bg-background"
+		>
+			<div className="w-[52px] shrink-0 bg-muted/15" aria-hidden="true" />
+			<div className="flex min-w-0 flex-1">
+				{days.map((day) => {
+					const daySpecials = specialDaysByDate?.get(day.date) ?? []
+					return (
+						<div
+							key={day.date}
+							data-date={day.date}
+							className={cn(
+								"flex min-w-0 flex-1 flex-col gap-1 border-l border-border px-1.5 py-1",
+								day.isToday && "bg-primary/[0.04] dark:bg-primary/[0.08]"
+							)}
+						>
+							{daySpecials.length > 0 ? (
+								<ScheduleSpecialDayPills
+									specialDays={daySpecials}
+									locale={locale}
+								/>
+							) : null}
+						</div>
+					)
+				})}
+			</div>
+		</div>
+	)
+}
+
+function ScheduleGridHourGutter({
+	hours,
+	minMinute,
+	maxMinute,
+	trackHeightCss
+}: {
+	readonly hours: ReadonlyArray<number>
+	readonly minMinute: number
+	readonly maxMinute: number
+	readonly trackHeightCss: string
+}) {
+	const span = Math.max(1, maxMinute - minMinute)
+	return (
+		<div
+			data-slot="schedule-hour-gutter"
+			style={{ height: trackHeightCss }}
+			className="relative w-[52px] shrink-0 bg-muted/15"
+			aria-hidden="true"
+		>
+			{hours.slice(0, -1).map((hourMinute) => {
+				const topPercent = ((hourMinute - minMinute) / span) * 100
+				return (
+					<span
+						key={hourMinute}
+						style={{ top: `${topPercent}%` }}
+						className="absolute right-2 -translate-y-1/2 font-mono text-[11px] tabular-nums text-muted-foreground first:translate-y-0.5"
+					>
+						{formatScheduleMinute(hourMinute)}
+					</span>
+				)
+			})}
+		</div>
+	)
+}
+
 export function ScheduleGrid({
 	days,
 	occurrences,
@@ -658,34 +911,15 @@ export function ScheduleGrid({
 		() => computeScheduleGridWindow(occurrences),
 		[occurrences]
 	)
-	const occurrencesByKey = React.useMemo(() => {
-		const map = new Map<string, ProjectedScheduleOccurrence>()
-		for (const occurrence of occurrences) {
-			map.set(occurrence.occurrenceKey, occurrence)
-		}
-		return map
-	}, [occurrences])
-
-	const dayByDate = React.useMemo(() => {
-		const map = new Map<string, ScheduleGridDayColumn>()
-		for (const day of days) {
-			map.set(day.date, day)
-		}
-		return map
-	}, [days])
-
-	const primitiveSpans = React.useMemo<InternalScheduleSpan[]>(
-		() =>
-			occurrences.map((occurrence) => ({
-				id: occurrence.occurrenceKey,
-				track: occurrence.date,
-				start: occurrence.startMinute,
-				end: occurrence.endMinute,
-				isRecurring: occurrence.isRecurring
-			})),
+	const occurrencesByKey = React.useMemo(
+		() => buildOccurrencesByKeyMap(occurrences),
 		[occurrences]
 	)
-
+	const dayByDate = React.useMemo(() => buildDaysByDateMap(days), [days])
+	const primitiveSpans = React.useMemo<InternalScheduleSpan[]>(
+		() => buildPrimitiveSpans(occurrences),
+		[occurrences]
+	)
 	const trackIds = React.useMemo(() => days.map((day) => day.date), [days])
 
 	const callbacksRef = React.useRef({
@@ -724,17 +958,14 @@ export function ScheduleGrid({
 		if (targetDay === undefined) {
 			return
 		}
-		const startMinute = clampScheduleMinute(span.start)
-		const endMinute = clampScheduleMinute(
-			Math.max(span.end, startMinute + SCHEDULE_MINUTE_STEP)
-		)
-		if (endMinute <= startMinute) {
+		const range = clampScheduleSpanRange(span.start, span.end)
+		if (range === null) {
 			return
 		}
 		callbacksRef.current.onCreateRange({
 			date: targetDay.date,
-			startMinute,
-			endMinute
+			startMinute: range.startMinute,
+			endMinute: range.endMinute
 		})
 	}, [])
 
@@ -744,18 +975,15 @@ export function ScheduleGrid({
 		if (occ === undefined || targetDay === undefined) {
 			return
 		}
-		const targetStartMinute = clampScheduleMinute(span.start)
-		const targetEndMinute = clampScheduleMinute(
-			Math.max(span.end, targetStartMinute + SCHEDULE_MINUTE_STEP)
-		)
-		if (targetEndMinute <= targetStartMinute) {
+		const range = clampScheduleSpanRange(span.start, span.end)
+		if (range === null) {
 			return
 		}
 		callbacksRef.current.onMoveOccurrence({
 			occurrence: occ,
 			targetDate: targetDay.date,
-			targetStartMinute,
-			targetEndMinute
+			targetStartMinute: range.startMinute,
+			targetEndMinute: range.endMinute
 		})
 	}, [])
 
@@ -764,34 +992,29 @@ export function ScheduleGrid({
 		if (occ === undefined) {
 			return
 		}
-		const targetStartMinute = clampScheduleMinute(span.start)
-		const targetEndMinute = clampScheduleMinute(
-			Math.max(span.end, targetStartMinute + SCHEDULE_MINUTE_STEP)
-		)
-		if (targetEndMinute <= targetStartMinute) {
+		const range = clampScheduleSpanRange(span.start, span.end)
+		if (range === null) {
 			return
 		}
 		callbacksRef.current.onResizeOccurrence({
 			occurrence: occ,
-			targetStartMinute,
-			targetEndMinute
+			targetStartMinute: range.startMinute,
+			targetEndMinute: range.endMinute
 		})
 	}, [])
 
 	const handleDeleteCommit = React.useCallback((spanId: string) => {
 		const occ = callbacksRef.current.occurrencesByKey.get(spanId)
-		if (occ === undefined) {
-			return
+		if (occ !== undefined) {
+			callbacksRef.current.onDeleteOccurrence?.(occ)
 		}
-		callbacksRef.current.onDeleteOccurrence?.(occ)
 	}, [])
 
 	const handleSelectSpan = React.useCallback((spanId: string) => {
 		const occ = callbacksRef.current.occurrencesByKey.get(spanId)
-		if (occ === undefined) {
-			return
+		if (occ !== undefined) {
+			callbacksRef.current.onSelectOccurrence(occ)
 		}
-		callbacksRef.current.onSelectOccurrence(occ)
 	}, [])
 
 	const handle = useUiSdkPrimitive(internalScheduleGridPrimitive, {
@@ -815,18 +1038,10 @@ export function ScheduleGrid({
 	)
 	const totalHeightPx = hourCount * SCHEDULE_HOUR_HEIGHT_PX
 	const trackHeightCss = `max(100%, ${totalHeightPx}px)`
-	const hasVisibleSpecialDays = React.useMemo(() => {
-		if (specialDaysByDate === undefined || specialDaysByDate.size === 0) {
-			return false
-		}
-		for (const day of days) {
-			const daySpecials = specialDaysByDate.get(day.date)
-			if (daySpecials !== undefined && daySpecials.length > 0) {
-				return true
-			}
-		}
-		return false
-	}, [days, specialDaysByDate])
+	const hasVisibleSpecialDays = React.useMemo(
+		() => hasAnyVisibleSpecialDays(days, specialDaysByDate),
+		[days, specialDaysByDate]
+	)
 
 	return (
 		<div
@@ -846,98 +1061,26 @@ export function ScheduleGrid({
 					viewMode === "week" ? "min-w-[600px]" : "min-w-0"
 				)}
 			>
-				<div
-					data-slot="schedule-grid-header"
-					className="flex shrink-0 border-b-2 border-border bg-muted/30"
-				>
-					<div className="w-[52px] shrink-0" aria-hidden="true" />
-					<div className="flex min-w-0 flex-1">
-						{days.map((day) => (
-							<div
-								key={day.date}
-								data-slot="schedule-day-header"
-								data-date={day.date}
-								data-today={day.isToday ? "true" : undefined}
-								className={cn(
-									"flex min-w-0 flex-1 items-center justify-center gap-1.5 border-l border-border px-2 py-2.5 text-xs font-medium",
-									day.isToday
-										? "bg-primary/10 text-foreground"
-										: "text-muted-foreground"
-								)}
-							>
-								<span className="uppercase tracking-wider">{day.weekdayShort}</span>
-								<span
-									className={cn(
-										"inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 py-0.5 font-mono text-xs tabular-nums",
-										day.isToday
-											? "bg-primary font-bold text-primary-foreground"
-											: "font-semibold text-foreground"
-									)}
-								>
-									{day.dayNumber}
-								</span>
-							</div>
-						))}
-					</div>
-				</div>
+				<ScheduleGridHeaderRow days={days} />
 
 				{hasVisibleSpecialDays ? (
-					<div
-						data-slot="schedule-all-day-row"
-						className="flex shrink-0 border-b border-border bg-background"
-					>
-						<div className="w-[52px] shrink-0 bg-muted/15" aria-hidden="true" />
-						<div className="flex min-w-0 flex-1">
-							{days.map((day) => {
-								const daySpecials = specialDaysByDate?.get(day.date) ?? []
-								return (
-									<div
-										key={day.date}
-										data-date={day.date}
-										className={cn(
-											"flex min-w-0 flex-1 flex-col gap-1 border-l border-border px-1.5 py-1",
-											day.isToday && "bg-primary/[0.04] dark:bg-primary/[0.08]"
-										)}
-									>
-										{daySpecials.length > 0 ? (
-											<ScheduleSpecialDayPills
-												specialDays={daySpecials}
-												locale={locale}
-											/>
-										) : null}
-									</div>
-								)
-							})}
-						</div>
-					</div>
+					<ScheduleGridAllDayRow
+						days={days}
+						specialDaysByDate={specialDaysByDate}
+						locale={locale}
+					/>
 				) : null}
 
 				<div
 					data-slot="schedule-grid-scroll"
 					className="flex min-h-0 flex-1 overflow-y-auto"
 				>
-					<div
-						data-slot="schedule-hour-gutter"
-						style={{ height: trackHeightCss }}
-						className="relative w-[52px] shrink-0 bg-muted/15"
-						aria-hidden="true"
-					>
-						{windowBounds.hours.slice(0, -1).map((hourMinute) => {
-							const topPercent =
-								((hourMinute - windowBounds.minMinute) /
-									Math.max(1, windowBounds.maxMinute - windowBounds.minMinute)) *
-								100
-							return (
-								<span
-									key={hourMinute}
-									style={{ top: `${topPercent}%` }}
-									className="absolute right-2 -translate-y-1/2 font-mono text-[11px] tabular-nums text-muted-foreground first:translate-y-0.5"
-								>
-									{formatScheduleMinute(hourMinute)}
-								</span>
-							)
-						})}
-					</div>
+					<ScheduleGridHourGutter
+						hours={windowBounds.hours}
+						minMinute={windowBounds.minMinute}
+						maxMinute={windowBounds.maxMinute}
+						trackHeightCss={trackHeightCss}
+					/>
 
 					<div
 						className="flex min-h-full min-w-0 flex-1"

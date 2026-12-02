@@ -638,6 +638,270 @@ function NodeFlowPort({
 	)
 }
 
+function NodeFlowInlineEditInput({
+	nodeId,
+	width,
+	draftLabel,
+	placeholder,
+	onUpdateLabel,
+	onCommit,
+	onCancel,
+	onCommitAndAddChild
+}: {
+	readonly nodeId: string
+	readonly width: number
+	readonly draftLabel: string
+	readonly placeholder: string
+	readonly onUpdateLabel: (label: string) => void
+	readonly onCommit: () => void
+	readonly onCancel: () => void
+	readonly onCommitAndAddChild: (parentId: string) => void
+}) {
+	return (
+		<div
+			data-flow-interactive="true"
+			style={{
+				width: Math.max(width, 190),
+				height: MIND_MAP_NODE_HEIGHT
+			}}
+			className="flex items-center"
+			onPointerDown={(event) => event.stopPropagation()}
+		>
+			<Input
+				autoFocus
+				data-slot="mind-map-inline-edit-input"
+				value={draftLabel}
+				placeholder={placeholder}
+				className="h-10 border-2 border-primary-border bg-background text-xs font-medium elevate elevate-primary"
+				onFocus={(event) => event.currentTarget.select()}
+				onBlur={onCommit}
+				onChange={(event) => onUpdateLabel(event.target.value)}
+				onKeyDown={(event) => {
+					event.stopPropagation()
+					if (event.key === "Enter") {
+						event.preventDefault()
+						onCommit()
+					} else if (event.key === "Escape") {
+						event.preventDefault()
+						onCancel()
+					} else if (event.key === "Tab") {
+						event.preventDefault()
+						onCommitAndAddChild(nodeId)
+					}
+				}}
+			/>
+		</div>
+	)
+}
+
+function NodeFlowCardFace({
+	handle,
+	nodeProps,
+	nodeId,
+	inPortKey,
+	width,
+	depth,
+	readableLabel,
+	connectionCount,
+	isSelected,
+	isDragging,
+	inRole,
+	outRole,
+	copy,
+	onSelectNode,
+	onStartEditNode
+}: {
+	readonly handle: NodeFlowHandle
+	readonly nodeProps: Record<string, unknown>
+	readonly nodeId: string
+	readonly inPortKey: string
+	readonly width: number
+	readonly depth: number
+	readonly readableLabel: string
+	readonly connectionCount: number
+	readonly isSelected: boolean
+	readonly isDragging: boolean
+	readonly inRole: string | undefined
+	readonly outRole: string | undefined
+	readonly copy: NodeFlowCanvasCopy
+	readonly onSelectNode: (nodeId: string) => void
+	readonly onStartEditNode: (nodeId: string) => void
+}) {
+	const depthStyle =
+		DEPTH_BADGE_CLASSES[depth % DEPTH_BADGE_CLASSES.length] ??
+		DEPTH_BADGE_CLASSES[0]
+
+	return (
+		<div
+			{...mergeUiSdkPartProps(nodeProps, {
+				"aria-roledescription": copy.nodeRoleDescription,
+				"aria-label": copy.nodeAriaLabel(readableLabel, connectionCount),
+				"aria-keyshortcuts": "Alt+ArrowRight C F2",
+				"aria-pressed": isSelected,
+				"data-flow-interactive": "true",
+				"data-mind-map-node-card": "true",
+				"data-slot": `mind-map-node-${nodeId}`,
+				"data-node-id": nodeId,
+				"data-dragging": isDragging ? "" : undefined,
+				"data-connect-source": outRole === "source" ? "" : undefined,
+				"data-connect-target": inRole === "target" ? "" : undefined,
+				"data-connect-candidate": inRole === "candidate" ? "" : undefined,
+				onClick: (event: React.MouseEvent<HTMLDivElement>) => {
+					event.stopPropagation()
+					if (handle.api.connect.active()) {
+						if (handle.api.connect.target(inPortKey)) {
+							handle.api.connect.commit({
+								reason: "connect-key",
+								event: event.nativeEvent
+							})
+						}
+						return
+					}
+					onSelectNode(nodeId)
+				},
+				onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => {
+					event.stopPropagation()
+					onStartEditNode(nodeId)
+				},
+				style: {
+					width,
+					height: MIND_MAP_NODE_HEIGHT
+				},
+				className: cn(
+					"flex cursor-grab items-center truncate rounded-sm border-2 px-3.5 text-left text-xs select-none transition-[background-color,border-color,color,box-shadow] duration-150 ease-out outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring",
+					depthStyle,
+					isSelected && "border-primary-border elevate elevate-primary",
+					isDragging && "z-30 opacity-95 elevate elevate-primary",
+					outRole === "source" && "ring-2 ring-primary-border",
+					inRole === "candidate" && "border-dashed border-primary-border",
+					inRole === "target" &&
+						"border-primary-border ring-2 ring-primary-border"
+				),
+				title: readableLabel
+			})}
+		>
+			<span className="truncate">{readableLabel}</span>
+		</div>
+	)
+}
+
+function NodeFlowBranchToggle({
+	nodeId,
+	expanded,
+	readableLabel,
+	expandLabel,
+	collapseLabel,
+	onToggleBranch
+}: {
+	readonly nodeId: string
+	readonly expanded: boolean
+	readonly readableLabel: string
+	readonly expandLabel: string
+	readonly collapseLabel: string
+	readonly onToggleBranch: (nodeId: string) => void
+}) {
+	return (
+		<button
+			type="button"
+			data-flow-interactive="true"
+			aria-expanded={expanded}
+			aria-label={`${expanded ? collapseLabel : expandLabel}: ${readableLabel}`}
+			data-slot={`mind-map-toggle-${nodeId}`}
+			onPointerDown={(event) => event.stopPropagation()}
+			onClick={(event) => {
+				event.stopPropagation()
+				onToggleBranch(nodeId)
+			}}
+			style={{
+				width: MIND_MAP_TOGGLE_SIZE,
+				height: MIND_MAP_TOGGLE_SIZE
+			}}
+			className="flex shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-background text-foreground hover:border-primary-border hover:bg-accent"
+		>
+			{expanded ? (
+				<ChevronLeft className="size-3.5" aria-hidden="true" />
+			) : (
+				<ChevronRight className="size-3.5" aria-hidden="true" />
+			)}
+		</button>
+	)
+}
+
+function NodeFlowCardActions({
+	nodeId,
+	isRootNode,
+	copy,
+	onAddChildBlock,
+	onStartEditNode,
+	onDeleteNode
+}: {
+	readonly nodeId: string
+	readonly isRootNode: boolean
+	readonly copy: NodeFlowCanvasCopy
+	readonly onAddChildBlock: (parentId: string) => void
+	readonly onStartEditNode: (nodeId: string) => void
+	readonly onDeleteNode: (nodeId: string) => void
+}) {
+	return (
+		<div
+			data-flow-interactive="true"
+			data-slot="mind-map-node-actions"
+			className="absolute -top-8 left-0 z-20 flex shrink-0 items-center"
+			onPointerDown={(event) => event.stopPropagation()}
+		>
+			<ButtonGroup>
+				<Button
+					type="button"
+					variant="default"
+					size="xs"
+					className="h-6 px-1.5"
+					data-slot="mind-map-node-add-child"
+					aria-label={copy.addChild}
+					title={copy.addChildShortcut}
+					onClick={(event) => {
+						event.stopPropagation()
+						onAddChildBlock(nodeId)
+					}}
+				>
+					<Plus className="size-3" aria-hidden="true" />
+				</Button>
+				<Button
+					type="button"
+					variant="secondary"
+					size="xs"
+					className="h-6 px-1.5"
+					data-slot="mind-map-node-edit"
+					aria-label={copy.editNode}
+					title={copy.editNode}
+					onClick={(event) => {
+						event.stopPropagation()
+						onStartEditNode(nodeId)
+					}}
+				>
+					<Pencil className="size-3" aria-hidden="true" />
+				</Button>
+				{!isRootNode ? (
+					<Button
+						type="button"
+						variant="secondary"
+						size="xs"
+						className="h-6 px-1.5"
+						data-slot="mind-map-node-delete"
+						aria-label={copy.deleteNode}
+						title={copy.deleteNode}
+						onClick={(event) => {
+							event.stopPropagation()
+							onDeleteNode(nodeId)
+						}}
+					>
+						<Trash2 className="size-3" aria-hidden="true" />
+					</Button>
+				) : null}
+			</ButtonGroup>
+		</div>
+	)
+}
+
 function NodeFlowCardItem({
 	handle,
 	placed,
@@ -680,17 +944,11 @@ function NodeFlowCardItem({
 	const nodeId = placed.node.id
 	const nodePart = useUiSdkPart(handle, "node", { value: nodeId })
 	const hasChildren = placed.node.children.length > 0
-	const isRootNode = placed.depth === 0
 	const isEditingThis =
 		editingDraft !== null && editingDraft.nodeId === nodeId
 	const isDragging = handle.api.move.dragging(handle.state, nodeId)
 	const inPortKey = `${PORT_IN_PREFIX}${nodeId}`
 	const outPortKey = `${PORT_OUT_PREFIX}${nodeId}`
-	const inRole = handle.api.connect.role(handle.state, inPortKey)
-	const outRole = handle.api.connect.role(handle.state, outPortKey)
-	const depthStyle =
-		DEPTH_BADGE_CLASSES[placed.depth % DEPTH_BADGE_CLASSES.length] ??
-		DEPTH_BADGE_CLASSES[0]
 	const rightPortLeftPx =
 		placed.width + (hasChildren ? MIND_MAP_TOGGLE_SIZE + 8 : 0) - 6
 
@@ -716,116 +974,45 @@ function NodeFlowCardItem({
 			/>
 
 			{isEditingThis ? (
-				<div
-					data-flow-interactive="true"
-					style={{
-						width: Math.max(placed.width, 190),
-						height: MIND_MAP_NODE_HEIGHT
-					}}
-					className="flex items-center"
-					onPointerDown={(event) => event.stopPropagation()}
-				>
-					<Input
-						autoFocus
-						data-slot="mind-map-inline-edit-input"
-						value={editingDraft.label}
-						placeholder={copy.labelPlaceholder}
-						className="h-10 border-2 border-primary-border bg-background text-xs font-medium elevate elevate-primary"
-						onFocus={(event) => event.currentTarget.select()}
-						onBlur={() => onCommitEditingDraft()}
-						onChange={(event) => onUpdateEditingDraftLabel(event.target.value)}
-						onKeyDown={(event) => {
-							event.stopPropagation()
-							if (event.key === "Enter") {
-								event.preventDefault()
-								onCommitEditingDraft()
-							} else if (event.key === "Escape") {
-								event.preventDefault()
-								onCancelEditingDraft()
-							} else if (event.key === "Tab") {
-								event.preventDefault()
-								onCommitAndAddChild(nodeId)
-							}
-						}}
-					/>
-				</div>
+				<NodeFlowInlineEditInput
+					nodeId={nodeId}
+					width={placed.width}
+					draftLabel={editingDraft.label}
+					placeholder={copy.labelPlaceholder}
+					onUpdateLabel={onUpdateEditingDraftLabel}
+					onCommit={onCommitEditingDraft}
+					onCancel={onCancelEditingDraft}
+					onCommitAndAddChild={onCommitAndAddChild}
+				/>
 			) : (
-				<div
-					{...mergeUiSdkPartProps(nodePart.props, {
-						"aria-roledescription": copy.nodeRoleDescription,
-						"aria-label": copy.nodeAriaLabel(readableLabel, connectionCount),
-						"aria-keyshortcuts": "Alt+ArrowRight C F2",
-						"aria-pressed": isSelected,
-						"data-flow-interactive": "true",
-						"data-mind-map-node-card": "true",
-						"data-slot": `mind-map-node-${nodeId}`,
-						"data-node-id": nodeId,
-						"data-dragging": isDragging ? "" : undefined,
-						"data-connect-source": outRole === "source" ? "" : undefined,
-						"data-connect-target": inRole === "target" ? "" : undefined,
-						"data-connect-candidate": inRole === "candidate" ? "" : undefined,
-						onClick: (event: React.MouseEvent<HTMLDivElement>) => {
-							event.stopPropagation()
-							if (handle.api.connect.active()) {
-								if (handle.api.connect.target(inPortKey)) {
-									handle.api.connect.commit({
-										reason: "connect-key",
-										event: event.nativeEvent
-									})
-								}
-								return
-							}
-							onSelectNode(nodeId)
-						},
-						onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => {
-							event.stopPropagation()
-							onStartEditNode(nodeId)
-						},
-						style: {
-							width: placed.width,
-							height: MIND_MAP_NODE_HEIGHT
-						},
-						className: cn(
-							"flex cursor-grab items-center truncate rounded-sm border-2 px-3.5 text-left text-xs select-none transition-[background-color,border-color,color,box-shadow] duration-150 ease-out outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring",
-							depthStyle,
-							isSelected && "border-primary-border elevate elevate-primary",
-							isDragging && "z-30 opacity-95 elevate elevate-primary",
-							outRole === "source" && "ring-2 ring-primary-border",
-							inRole === "candidate" && "border-dashed border-primary-border",
-							inRole === "target" &&
-								"border-primary-border ring-2 ring-primary-border"
-						),
-						title: readableLabel
-					})}
-				>
-					<span className="truncate">{readableLabel}</span>
-				</div>
+				<NodeFlowCardFace
+					handle={handle}
+					nodeProps={nodePart.props}
+					nodeId={nodeId}
+					inPortKey={inPortKey}
+					width={placed.width}
+					depth={placed.depth}
+					readableLabel={readableLabel}
+					connectionCount={connectionCount}
+					isSelected={isSelected}
+					isDragging={isDragging}
+					inRole={handle.api.connect.role(handle.state, inPortKey)}
+					outRole={handle.api.connect.role(handle.state, outPortKey)}
+					copy={copy}
+					onSelectNode={onSelectNode}
+					onStartEditNode={onStartEditNode}
+				/>
 			)}
 
 			{hasChildren ? (
-				<button
-					type="button"
-					data-flow-interactive="true"
-					aria-expanded={placed.expanded}
-					aria-label={`${placed.expanded ? copy.collapseBranch : copy.expandBranch}: ${readableLabel}`}
-					data-slot={`mind-map-toggle-${nodeId}`}
-					onPointerDown={(event) => event.stopPropagation()}
-					onClick={(event) => {
-						event.stopPropagation()
-						onToggleBranch(nodeId)
-					}}
-					style={{
-						width: MIND_MAP_TOGGLE_SIZE,
-						height: MIND_MAP_TOGGLE_SIZE
-					}}
-					className="flex shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-background text-foreground hover:border-primary-border hover:bg-accent"
-				>
-					{placed.expanded ? (
-						<ChevronLeft className="size-3.5" aria-hidden="true" />
-					) : (
-						<ChevronRight className="size-3.5" aria-hidden="true" />
-					)}
-				</button>
+				<NodeFlowBranchToggle
+					nodeId={nodeId}
+					expanded={placed.expanded}
+					readableLabel={readableLabel}
+					expandLabel={copy.expandBranch}
+					collapseLabel={copy.collapseBranch}
+					onToggleBranch={onToggleBranch}
+				/>
 			) : null}
 
 			<NodeFlowPort
@@ -838,109 +1025,426 @@ function NodeFlowCardItem({
 			/>
 
 			{isSelected && !isEditingThis ? (
-				<div
-					data-flow-interactive="true"
-					data-slot="mind-map-node-actions"
-					className="absolute -top-8 left-0 z-20 flex shrink-0 items-center"
-					onPointerDown={(event) => event.stopPropagation()}
-				>
-					<ButtonGroup>
-						<Button
-							type="button"
-							variant="default"
-							size="xs"
-							className="h-6 px-1.5"
-							data-slot="mind-map-node-add-child"
-							aria-label={copy.addChild}
-							title={copy.addChildShortcut}
-							onClick={(event) => {
-								event.stopPropagation()
-								onAddChildBlock(nodeId)
-							}}
-						>
-							<Plus className="size-3" aria-hidden="true" />
-						</Button>
-						<Button
-							type="button"
-							variant="secondary"
-							size="xs"
-							className="h-6 px-1.5"
-							data-slot="mind-map-node-edit"
-							aria-label={copy.editNode}
-							title={copy.editNode}
-							onClick={(event) => {
-								event.stopPropagation()
-								onStartEditNode(nodeId)
-							}}
-						>
-							<Pencil className="size-3" aria-hidden="true" />
-						</Button>
-						{!isRootNode ? (
-							<Button
-								type="button"
-								variant="secondary"
-								size="xs"
-								className="h-6 px-1.5"
-								data-slot="mind-map-node-delete"
-								aria-label={copy.deleteNode}
-								title={copy.deleteNode}
-								onClick={(event) => {
-									event.stopPropagation()
-									onDeleteNode(nodeId)
-								}}
-							>
-								<Trash2 className="size-3" aria-hidden="true" />
-							</Button>
-						) : null}
-					</ButtonGroup>
-				</div>
+				<NodeFlowCardActions
+					nodeId={nodeId}
+					isRootNode={placed.depth === 0}
+					copy={copy}
+					onAddChildBlock={onAddChildBlock}
+					onStartEditNode={onStartEditNode}
+					onDeleteNode={onDeleteNode}
+				/>
 			) : null}
 		</div>
 	)
 }
 
-export function NodeFlowCanvas({
+interface LivePlacedEntry {
+	readonly placed: PlacedMindMapNode
+	readonly x: number
+	readonly y: number
+}
+
+function computeLivePlacedNodesMap(
+	moveDraft: MoveDraft | null,
+	nodes: ReadonlyArray<PlacedMindMapNode>
+): Map<string, LivePlacedEntry> {
+	const map = new Map<string, LivePlacedEntry>()
+	const draggedSet =
+		moveDraft !== null ? new Set(moveDraft.keys) : new Set<string>()
+	for (const placed of nodes) {
+		const isDragged = draggedSet.has(placed.node.id)
+		const x =
+			isDragged && moveDraft !== null ? placed.x + moveDraft.dx : placed.x
+		const y =
+			isDragged && moveDraft !== null ? placed.y + moveDraft.dy : placed.y
+		map.set(placed.node.id, { placed, x, y })
+	}
+	return map
+}
+
+function computeLiveMindMapEdges(
+	moveDraft: MoveDraft | null,
+	edges: ReadonlyArray<MindMapEdge>,
+	livePlacedById: ReadonlyMap<string, LivePlacedEntry>
+): ReadonlyArray<MindMapEdge> {
+	if (moveDraft === null) {
+		return edges
+	}
+	return edges.map((edge) => {
+		const fromEntry = livePlacedById.get(edge.fromId)
+		const toEntry = livePlacedById.get(edge.toId)
+		if (fromEntry === undefined || toEntry === undefined) {
+			return edge
+		}
+		const startX = getPlacedRightPortX({
+			...fromEntry.placed,
+			x: fromEntry.x,
+			y: fromEntry.y
+		})
+		const startY = fromEntry.y + MIND_MAP_NODE_HEIGHT / 2
+		const endX = toEntry.x
+		const endY = toEntry.y + MIND_MAP_NODE_HEIGHT / 2
+		const bezier = buildMindMapBezierPath(startX, startY, endX, endY)
+		return {
+			...edge,
+			d: bezier.d,
+			midX: bezier.midX,
+			midY: bezier.midY
+		}
+	})
+}
+
+function computeDraftWirePath(
+	connectDraft: ConnectDraft | null,
+	livePlacedById: ReadonlyMap<string, LivePlacedEntry>
+): string | null {
+	if (connectDraft === null) {
+		return null
+	}
+	const fromNodeId = extractPortNodeId(connectDraft.from, PORT_OUT_PREFIX)
+	if (fromNodeId === null) {
+		return null
+	}
+	const fromEntry = livePlacedById.get(fromNodeId)
+	if (fromEntry === undefined) {
+		return null
+	}
+	const startX = getPlacedRightPortX({
+		...fromEntry.placed,
+		x: fromEntry.x,
+		y: fromEntry.y
+	})
+	const startY = fromEntry.y + MIND_MAP_NODE_HEIGHT / 2
+
+	let endX = connectDraft.x
+	let endY = connectDraft.y
+	if (connectDraft.to !== null) {
+		const toNodeId = extractPortNodeId(connectDraft.to, PORT_IN_PREFIX)
+		const toEntry =
+			toNodeId !== null ? livePlacedById.get(toNodeId) : undefined
+		if (toEntry !== undefined) {
+			endX = toEntry.x
+			endY = toEntry.y + MIND_MAP_NODE_HEIGHT / 2
+		}
+	}
+	return buildMindMapBezierPath(startX, startY, endX, endY).d
+}
+
+function NodeFlowEdgesSvg({
+	width,
+	height,
+	arrowMarkerId,
+	arrowSelectedMarkerId,
+	liveEdges,
+	selectedCrossLinkId,
+	draftWirePath,
+	formattedLabels,
+	copy,
+	onSelectCrossLink
+}: {
+	readonly width: number
+	readonly height: number
+	readonly arrowMarkerId: string
+	readonly arrowSelectedMarkerId: string
+	readonly liveEdges: ReadonlyArray<MindMapEdge>
+	readonly selectedCrossLinkId: string | null
+	readonly draftWirePath: string | null
+	readonly formattedLabels: ReadonlyMap<string, string>
+	readonly copy: NodeFlowCanvasCopy
+	readonly onSelectCrossLink: (linkId: string | null) => void
+}) {
+	return (
+		<svg
+			data-slot="mind-map-edges-svg"
+			width={width}
+			height={height}
+			className="pointer-events-none absolute top-0 left-0 overflow-visible"
+		>
+			<defs>
+				<marker
+					id={arrowMarkerId}
+					viewBox="0 0 10 10"
+					refX="8"
+					refY="5"
+					markerWidth="6"
+					markerHeight="6"
+					orient="auto-start-reverse"
+				>
+					<path
+						d="M 1 1.5 L 8.5 5 L 1 8.5 z"
+						className="fill-primary-border"
+					/>
+				</marker>
+				<marker
+					id={arrowSelectedMarkerId}
+					viewBox="0 0 10 10"
+					refX="8"
+					refY="5"
+					markerWidth="7"
+					markerHeight="7"
+					orient="auto-start-reverse"
+				>
+					<path d="M 1 1.5 L 8.5 5 L 1 8.5 z" className="fill-primary" />
+				</marker>
+			</defs>
+
+			{liveEdges.map((edge) => {
+				if (edge.kind === "tree") {
+					return (
+						<path
+							key={edge.id}
+							aria-hidden="true"
+							data-edge-kind="tree"
+							data-from-id={edge.fromId}
+							data-to-id={edge.toId}
+							d={edge.d}
+							fill="none"
+							stroke="currentColor"
+							strokeOpacity={0.35}
+							strokeWidth={1.75}
+						/>
+					)
+				}
+
+				const linkId = edge.linkId ?? edge.id
+				const isSelectedLink = selectedCrossLinkId === linkId
+				const fromTitle = formattedLabels.get(edge.fromId) ?? edge.fromId
+				const toTitle = formattedLabels.get(edge.toId) ?? edge.toId
+				return (
+					<g
+						key={edge.id}
+						data-edge-kind="cross_link"
+						data-link-id={linkId}
+						data-selected={isSelectedLink ? "true" : undefined}
+					>
+						<path
+							aria-hidden="true"
+							d={edge.d}
+							fill="none"
+							stroke="var(--color-primary-border)"
+							strokeOpacity={isSelectedLink ? 1 : 0.8}
+							strokeWidth={isSelectedLink ? 2.5 : 2}
+							strokeDasharray="6 4"
+							markerEnd={`url(#${isSelectedLink ? arrowSelectedMarkerId : arrowMarkerId})`}
+						/>
+						<path
+							data-flow-interactive="true"
+							data-slot="mind-map-cross-link-hit"
+							data-link-id={linkId}
+							role="button"
+							tabIndex={0}
+							aria-label={copy.crossLinkAria(fromTitle, toTitle, edge.label)}
+							d={edge.d}
+							fill="none"
+							stroke="transparent"
+							strokeWidth={14}
+							className="pointer-events-auto cursor-pointer outline-none"
+							onPointerDown={(event) => event.stopPropagation()}
+							onClick={(event) => {
+								event.stopPropagation()
+								onSelectCrossLink(linkId)
+							}}
+							onKeyDown={(event) => {
+								if (event.key === "Enter" || event.key === " ") {
+									event.preventDefault()
+									event.stopPropagation()
+									onSelectCrossLink(linkId)
+								}
+							}}
+						/>
+					</g>
+				)
+			})}
+
+			{draftWirePath !== null ? (
+				<path
+					aria-hidden="true"
+					data-slot="mind-map-draft-wire"
+					d={draftWirePath}
+					fill="none"
+					stroke="var(--color-primary-border)"
+					strokeWidth={2}
+					strokeDasharray="5 4"
+					markerEnd={`url(#${arrowSelectedMarkerId})`}
+				/>
+			) : null}
+		</svg>
+	)
+}
+
+function NodeFlowCrossLinkLabels({
+	liveEdges,
+	selectedCrossLinkId,
+	onSelectCrossLink
+}: {
+	readonly liveEdges: ReadonlyArray<MindMapEdge>
+	readonly selectedCrossLinkId: string | null
+	readonly onSelectCrossLink: (linkId: string | null) => void
+}) {
+	return (
+		<>
+			{liveEdges.map((edge) => {
+				if (
+					edge.kind !== "cross_link" ||
+					edge.label === undefined ||
+					edge.label.trim().length === 0 ||
+					edge.midX === undefined ||
+					edge.midY === undefined
+				) {
+					return null
+				}
+				const linkId = edge.linkId ?? edge.id
+				const isSelectedLink = selectedCrossLinkId === linkId
+				return (
+					<button
+						key={`label:${linkId}`}
+						type="button"
+						data-flow-interactive="true"
+						data-slot="mind-map-cross-link-label"
+						data-link-id={linkId}
+						style={{
+							left: `${edge.midX}px`,
+							top: `${edge.midY}px`
+						}}
+						onPointerDown={(event) => event.stopPropagation()}
+						onClick={(event) => {
+							event.stopPropagation()
+							onSelectCrossLink(linkId)
+						}}
+						className={cn(
+							"absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer truncate rounded-sm border px-2 py-0.5 text-[11px] font-medium transition-colors",
+							isSelectedLink
+								? "border-primary-border bg-primary text-primary-foreground elevate elevate-primary"
+								: "border-primary-border/60 bg-background text-foreground hover:border-primary-border"
+						)}
+					>
+						{edge.label}
+					</button>
+				)
+			})}
+		</>
+	)
+}
+
+function NodeFlowViewportControls({
+	zoomPercent,
+	hasManualPositions,
+	copy,
+	onZoomOut,
+	onResetZoom,
+	onZoomIn,
+	onFitToScreen,
+	onTidyLayout
+}: {
+	readonly zoomPercent: number
+	readonly hasManualPositions: boolean
+	readonly copy: NodeFlowCanvasCopy
+	readonly onZoomOut: () => void
+	readonly onResetZoom: () => void
+	readonly onZoomIn: () => void
+	readonly onFitToScreen: () => void
+	readonly onTidyLayout: () => void
+}) {
+	return (
+		<div
+			data-flow-interactive="true"
+			data-slot="mind-map-viewport-controls"
+			onPointerDown={(event) => event.stopPropagation()}
+			className="absolute right-3 bottom-3 z-20 flex items-center"
+		>
+			<ButtonGroup>
+				<Button
+					type="button"
+					variant="secondary"
+					size="xs"
+					className="h-8"
+					data-slot="mind-map-zoom-out-btn"
+					aria-label={copy.zoomOut}
+					title={copy.zoomOut}
+					onClick={onZoomOut}
+				>
+					<ZoomOut className="size-3.5" aria-hidden="true" />
+				</Button>
+				<Button
+					type="button"
+					variant="secondary"
+					size="xs"
+					data-slot="mind-map-zoom-percent"
+					aria-label={copy.resetView}
+					title={copy.resetView}
+					onClick={onResetZoom}
+					className="h-8 min-w-[3.25rem] font-mono tabular-nums"
+				>
+					{zoomPercent}%
+				</Button>
+				<Button
+					type="button"
+					variant="secondary"
+					size="xs"
+					className="h-8"
+					data-slot="mind-map-zoom-in-btn"
+					aria-label={copy.zoomIn}
+					title={copy.zoomIn}
+					onClick={onZoomIn}
+				>
+					<ZoomIn className="size-3.5" aria-hidden="true" />
+				</Button>
+				<Button
+					type="button"
+					variant="secondary"
+					size="xs"
+					className="h-8"
+					data-slot="mind-map-fit-view-btn"
+					aria-label={copy.fitToScreen}
+					title={copy.fitToScreen}
+					onClick={onFitToScreen}
+				>
+					<Scan className="size-3.5" aria-hidden="true" />
+				</Button>
+				<Button
+					type="button"
+					variant="secondary"
+					size="xs"
+					className="h-8 gap-1"
+					data-slot="mind-map-tidy-layout-btn"
+					aria-label={copy.tidyLayout}
+					title={copy.tidyLayout}
+					disabled={!hasManualPositions}
+					onClick={onTidyLayout}
+				>
+					<LayoutGrid className="size-3.5" aria-hidden="true" />
+					<span className="hidden md:inline">{copy.tidyLayout}</span>
+				</Button>
+			</ButtonGroup>
+		</div>
+	)
+}
+
+function useNodeFlowCanvasHandle({
 	root,
 	layout,
 	expandedIds,
-	selectedNodeId,
-	selectedCrossLinkId,
 	editingDraft,
-	surface,
-	hasManualPositions,
 	formattedLabels,
 	copy,
-	topOverlay,
-	onSelectNode,
-	onSelectCrossLink,
-	onToggleBranch,
 	onMoveNodes,
-	onTidyLayout,
 	onAddCrossLink,
-	onStartEditNode,
-	onUpdateEditingDraftLabel,
-	onCommitEditingDraft,
-	onCancelEditingDraft,
-	onCommitAndAddChild,
-	onAddChildBlock,
-	onDeleteNode,
-	className
-}: NodeFlowCanvasProps) {
-	const rawMarkerId = React.useId()
-	const arrowMarkerId = toSvgSafeId("mindmap-crosslink-arrow", rawMarkerId)
-	const arrowSelectedMarkerId = toSvgSafeId(
-		"mindmap-crosslink-arrow-selected",
-		rawMarkerId
-	)
-
+	onSelectNode
+}: Pick<
+	NodeFlowCanvasProps,
+	| "root"
+	| "layout"
+	| "expandedIds"
+	| "editingDraft"
+	| "formattedLabels"
+	| "copy"
+	| "onMoveNodes"
+	| "onAddCrossLink"
+	| "onSelectNode"
+>): NodeFlowHandle {
 	const positions = React.useMemo(
 		() => buildAllNodePositions(root, layout),
 		[root, layout]
-	)
-
-	const connectionCounts = React.useMemo(
-		() => countNodeConnections(root),
-		[root]
 	)
 
 	const callbacksRef = React.useRef({
@@ -1037,7 +1541,7 @@ export function NodeFlowCanvas({
 		return callbacksRef.current.editingDraft?.nodeId === nodeId
 	}, [])
 
-	const handle = useUiSdkPrimitive(internalNodeFlowCanvasPrimitive, {
+	return useUiSdkPrimitive(internalNodeFlowCanvasPrimitive, {
 		positions,
 		canConnectPort,
 		getSubtreeIds,
@@ -1049,87 +1553,201 @@ export function NodeFlowCanvas({
 		onSelectNode: handleSelectNodeCallback,
 		isEditingNode
 	})
+}
+
+function NodeFlowWorldStage({
+	handle,
+	worldProps,
+	worldWidth,
+	worldHeight,
+	arrowMarkerId,
+	arrowSelectedMarkerId,
+	layoutNodes,
+	livePlacedById,
+	liveEdges,
+	draftWirePath,
+	connectionCounts,
+	selectedNodeId,
+	selectedCrossLinkId,
+	editingDraft,
+	formattedLabels,
+	copy,
+	onSelectNode,
+	onSelectCrossLink,
+	onToggleBranch,
+	onStartEditNode,
+	onUpdateEditingDraftLabel,
+	onCommitEditingDraft,
+	onCancelEditingDraft,
+	onCommitAndAddChild,
+	onAddChildBlock,
+	onDeleteNode
+}: {
+	readonly handle: NodeFlowHandle
+	readonly worldProps: Record<string, unknown>
+	readonly worldWidth: number
+	readonly worldHeight: number
+	readonly arrowMarkerId: string
+	readonly arrowSelectedMarkerId: string
+	readonly layoutNodes: ReadonlyArray<PlacedMindMapNode>
+	readonly livePlacedById: ReadonlyMap<string, LivePlacedEntry>
+	readonly liveEdges: ReadonlyArray<MindMapEdge>
+	readonly draftWirePath: string | null
+	readonly connectionCounts: ReadonlyMap<string, number>
+	readonly selectedNodeId: string
+	readonly selectedCrossLinkId: string | null
+	readonly editingDraft: MindMapNodeEditDraft | null
+	readonly formattedLabels: ReadonlyMap<string, string>
+	readonly copy: NodeFlowCanvasCopy
+	readonly onSelectNode: (nodeId: string) => void
+	readonly onSelectCrossLink: (linkId: string | null) => void
+	readonly onToggleBranch: (nodeId: string) => void
+	readonly onStartEditNode: (nodeId: string) => void
+	readonly onUpdateEditingDraftLabel: (label: string) => void
+	readonly onCommitEditingDraft: () => void
+	readonly onCancelEditingDraft: () => void
+	readonly onCommitAndAddChild: (parentId: string) => void
+	readonly onAddChildBlock: (parentId: string) => void
+	readonly onDeleteNode: (nodeId: string) => void
+}) {
+	return (
+		<div
+			{...mergeUiSdkPartProps(worldProps, {
+				"data-slot": "mind-map-world",
+				className: "relative top-0 left-0 origin-top-left",
+				style: {
+					width: worldWidth,
+					height: worldHeight
+				}
+			})}
+		>
+			<NodeFlowEdgesSvg
+				width={worldWidth}
+				height={worldHeight}
+				arrowMarkerId={arrowMarkerId}
+				arrowSelectedMarkerId={arrowSelectedMarkerId}
+				liveEdges={liveEdges}
+				selectedCrossLinkId={selectedCrossLinkId}
+				draftWirePath={draftWirePath}
+				formattedLabels={formattedLabels}
+				copy={copy}
+				onSelectCrossLink={onSelectCrossLink}
+			/>
+
+			<NodeFlowCrossLinkLabels
+				liveEdges={liveEdges}
+				selectedCrossLinkId={selectedCrossLinkId}
+				onSelectCrossLink={onSelectCrossLink}
+			/>
+
+			{layoutNodes.map((placed) => {
+				const liveEntry = livePlacedById.get(placed.node.id)
+				return (
+					<NodeFlowCardItem
+						key={placed.node.id}
+						handle={handle}
+						placed={placed}
+						liveX={liveEntry?.x ?? placed.x}
+						liveY={liveEntry?.y ?? placed.y}
+						readableLabel={
+							formattedLabels.get(placed.node.id) ?? placed.node.label
+						}
+						connectionCount={connectionCounts.get(placed.node.id) ?? 0}
+						isSelected={
+							selectedCrossLinkId === null &&
+							placed.node.id === selectedNodeId
+						}
+						editingDraft={editingDraft}
+						copy={copy}
+						onSelectNode={onSelectNode}
+						onToggleBranch={onToggleBranch}
+						onStartEditNode={onStartEditNode}
+						onUpdateEditingDraftLabel={onUpdateEditingDraftLabel}
+						onCommitEditingDraft={onCommitEditingDraft}
+						onCancelEditingDraft={onCancelEditingDraft}
+						onCommitAndAddChild={onCommitAndAddChild}
+						onAddChildBlock={onAddChildBlock}
+						onDeleteNode={onDeleteNode}
+					/>
+				)
+			})}
+		</div>
+	)
+}
+
+export function NodeFlowCanvas({
+	root,
+	layout,
+	expandedIds,
+	selectedNodeId,
+	selectedCrossLinkId,
+	editingDraft,
+	surface,
+	hasManualPositions,
+	formattedLabels,
+	copy,
+	topOverlay,
+	onSelectNode,
+	onSelectCrossLink,
+	onToggleBranch,
+	onMoveNodes,
+	onTidyLayout,
+	onAddCrossLink,
+	onStartEditNode,
+	onUpdateEditingDraftLabel,
+	onCommitEditingDraft,
+	onCancelEditingDraft,
+	onCommitAndAddChild,
+	onAddChildBlock,
+	onDeleteNode,
+	className
+}: NodeFlowCanvasProps) {
+	const rawMarkerId = React.useId()
+	const arrowMarkerId = toSvgSafeId("mindmap-crosslink-arrow", rawMarkerId)
+	const arrowSelectedMarkerId = toSvgSafeId(
+		"mindmap-crosslink-arrow-selected",
+		rawMarkerId
+	)
+
+	const connectionCounts = React.useMemo(
+		() => countNodeConnections(root),
+		[root]
+	)
+
+	const handle = useNodeFlowCanvasHandle({
+		root,
+		layout,
+		expandedIds,
+		editingDraft,
+		formattedLabels,
+		copy,
+		onMoveNodes,
+		onAddCrossLink,
+		onSelectNode
+	})
 
 	const surfacePart = useUiSdkPart(handle, "surface")
 	const worldPart = useUiSdkPart(handle, "world")
 
-	const livePlacedById = React.useMemo(() => {
-		const map = new Map<
-			string,
-			{ readonly placed: PlacedMindMapNode; readonly x: number; readonly y: number }
-		>()
-		const draft = handle.state.moveDraft
-		const draggedSet =
-			draft !== null ? new Set(draft.keys) : new Set<string>()
-		for (const placed of layout.nodes) {
-			const isDragged = draggedSet.has(placed.node.id)
-			const x = isDragged && draft !== null ? placed.x + draft.dx : placed.x
-			const y = isDragged && draft !== null ? placed.y + draft.dy : placed.y
-			map.set(placed.node.id, { placed, x, y })
-		}
-		return map
-	}, [handle.state.moveDraft, layout.nodes])
+	const livePlacedById = React.useMemo(
+		() => computeLivePlacedNodesMap(handle.state.moveDraft, layout.nodes),
+		[handle.state.moveDraft, layout.nodes]
+	)
 
-	const liveEdges = React.useMemo<ReadonlyArray<MindMapEdge>>(() => {
-		if (handle.state.moveDraft === null) {
-			return layout.edges
-		}
-		return layout.edges.map((edge) => {
-			const fromEntry = livePlacedById.get(edge.fromId)
-			const toEntry = livePlacedById.get(edge.toId)
-			if (fromEntry === undefined || toEntry === undefined) {
-				return edge
-			}
-			const startX = getPlacedRightPortX({
-				...fromEntry.placed,
-				x: fromEntry.x,
-				y: fromEntry.y
-			})
-			const startY = fromEntry.y + MIND_MAP_NODE_HEIGHT / 2
-			const endX = toEntry.x
-			const endY = toEntry.y + MIND_MAP_NODE_HEIGHT / 2
-			const bezier = buildMindMapBezierPath(startX, startY, endX, endY)
-			return {
-				...edge,
-				d: bezier.d,
-				midX: bezier.midX,
-				midY: bezier.midY
-			}
-		})
-	}, [handle.state.moveDraft, layout.edges, livePlacedById])
+	const liveEdges = React.useMemo(
+		() =>
+			computeLiveMindMapEdges(
+				handle.state.moveDraft,
+				layout.edges,
+				livePlacedById
+			),
+		[handle.state.moveDraft, layout.edges, livePlacedById]
+	)
 
-	const draftWirePath = React.useMemo(() => {
-		const draft = handle.state.connectDraft
-		if (draft === null) {
-			return null
-		}
-		const fromNodeId = extractPortNodeId(draft.from, PORT_OUT_PREFIX)
-		if (fromNodeId === null) {
-			return null
-		}
-		const fromEntry = livePlacedById.get(fromNodeId)
-		if (fromEntry === undefined) {
-			return null
-		}
-		const startX = getPlacedRightPortX({
-			...fromEntry.placed,
-			x: fromEntry.x,
-			y: fromEntry.y
-		})
-		const startY = fromEntry.y + MIND_MAP_NODE_HEIGHT / 2
-
-		let endX = draft.x
-		let endY = draft.y
-		if (draft.to !== null) {
-			const toNodeId = extractPortNodeId(draft.to, PORT_IN_PREFIX)
-			const toEntry = toNodeId !== null ? livePlacedById.get(toNodeId) : undefined
-			if (toEntry !== undefined) {
-				endX = toEntry.x
-				endY = toEntry.y + MIND_MAP_NODE_HEIGHT / 2
-			}
-		}
-		return buildMindMapBezierPath(startX, startY, endX, endY).d
-	}, [handle.state.connectDraft, livePlacedById])
+	const draftWirePath = React.useMemo(
+		() => computeDraftWirePath(handle.state.connectDraft, livePlacedById),
+		[handle.state.connectDraft, livePlacedById]
+	)
 
 	const viewport = handle.state.viewport
 	const dotStep = Math.max(12, Math.round(20 * viewport.zoom))
@@ -1177,6 +1795,19 @@ export function NodeFlowCanvas({
 		)
 	}
 
+	const handleSurfaceClick = (event: React.MouseEvent<HTMLDivElement>) => {
+		if (isInteractiveCanvasTarget(event.target)) {
+			return
+		}
+		if (handle.api.connect.active()) {
+			handle.api.connect.cancel()
+			return
+		}
+		if (selectedCrossLinkId !== null) {
+			onSelectCrossLink(null)
+		}
+	}
+
 	const { ref: surfacePartRef, ...surfaceRestProps } = surfacePart.props
 	const mergedSurfaceRef = useMergedUiSdkRef(surfacePartRef, stageContainerRef)
 
@@ -1187,18 +1818,7 @@ export function NodeFlowCanvas({
 				"aria-label": formattedLabels.get(root.id) ?? root.label,
 				"data-connect-active":
 					handle.state.connectDraft !== null ? "true" : undefined,
-				onClick: (event: React.MouseEvent<HTMLDivElement>) => {
-					if (isInteractiveCanvasTarget(event.target)) {
-						return
-					}
-					if (handle.api.connect.active()) {
-						handle.api.connect.cancel()
-						return
-					}
-					if (selectedCrossLinkId !== null) {
-						onSelectCrossLink(null)
-					}
-				},
+				onClick: handleSurfaceClick,
 				style: {
 					backgroundImage:
 						"radial-gradient(circle, color-mix(in oklab, var(--color-foreground) 14%, transparent) 1px, transparent 1px)",
@@ -1217,206 +1837,34 @@ export function NodeFlowCanvas({
 		>
 			{topOverlay}
 
-			<div
-				{...mergeUiSdkPartProps(worldPart.props, {
-					"data-slot": "mind-map-world",
-					className: "relative top-0 left-0 origin-top-left",
-					style: {
-						width: Math.max(layout.width, 360),
-						height: Math.max(layout.height, 200)
-					}
-				})}
-			>
-				<svg
-					data-slot="mind-map-edges-svg"
-					width={Math.max(layout.width, 360)}
-					height={Math.max(layout.height, 200)}
-					className="pointer-events-none absolute top-0 left-0 overflow-visible"
-				>
-					<defs>
-						<marker
-							id={arrowMarkerId}
-							viewBox="0 0 10 10"
-							refX="8"
-							refY="5"
-							markerWidth="6"
-							markerHeight="6"
-							orient="auto-start-reverse"
-						>
-							<path
-								d="M 1 1.5 L 8.5 5 L 1 8.5 z"
-								className="fill-primary-border"
-							/>
-						</marker>
-						<marker
-							id={arrowSelectedMarkerId}
-							viewBox="0 0 10 10"
-							refX="8"
-							refY="5"
-							markerWidth="7"
-							markerHeight="7"
-							orient="auto-start-reverse"
-						>
-							<path d="M 1 1.5 L 8.5 5 L 1 8.5 z" className="fill-primary" />
-						</marker>
-					</defs>
-
-					{liveEdges.map((edge) => {
-						if (edge.kind === "tree") {
-							return (
-								<path
-									key={edge.id}
-									aria-hidden="true"
-									data-edge-kind="tree"
-									data-from-id={edge.fromId}
-									data-to-id={edge.toId}
-									d={edge.d}
-									fill="none"
-									stroke="currentColor"
-									strokeOpacity={0.35}
-									strokeWidth={1.75}
-								/>
-							)
-						}
-
-						const linkId = edge.linkId ?? edge.id
-						const isSelectedLink = selectedCrossLinkId === linkId
-						const fromTitle = formattedLabels.get(edge.fromId) ?? edge.fromId
-						const toTitle = formattedLabels.get(edge.toId) ?? edge.toId
-						return (
-							<g
-								key={edge.id}
-								data-edge-kind="cross_link"
-								data-link-id={linkId}
-								data-selected={isSelectedLink ? "true" : undefined}
-							>
-								<path
-									aria-hidden="true"
-									d={edge.d}
-									fill="none"
-									stroke="var(--color-primary-border)"
-									strokeOpacity={isSelectedLink ? 1 : 0.8}
-									strokeWidth={isSelectedLink ? 2.5 : 2}
-									strokeDasharray="6 4"
-									markerEnd={`url(#${isSelectedLink ? arrowSelectedMarkerId : arrowMarkerId})`}
-								/>
-								<path
-									data-flow-interactive="true"
-									data-slot="mind-map-cross-link-hit"
-									data-link-id={linkId}
-									role="button"
-									tabIndex={0}
-									aria-label={copy.crossLinkAria(fromTitle, toTitle, edge.label)}
-									d={edge.d}
-									fill="none"
-									stroke="transparent"
-									strokeWidth={14}
-									className="pointer-events-auto cursor-pointer outline-none"
-									onPointerDown={(event) => event.stopPropagation()}
-									onClick={(event) => {
-										event.stopPropagation()
-										onSelectCrossLink(linkId)
-									}}
-									onKeyDown={(event) => {
-										if (event.key === "Enter" || event.key === " ") {
-											event.preventDefault()
-											event.stopPropagation()
-											onSelectCrossLink(linkId)
-										}
-									}}
-								/>
-							</g>
-						)
-					})}
-
-					{draftWirePath !== null ? (
-						<path
-							aria-hidden="true"
-							data-slot="mind-map-draft-wire"
-							d={draftWirePath}
-							fill="none"
-							stroke="var(--color-primary-border)"
-							strokeWidth={2}
-							strokeDasharray="5 4"
-							markerEnd={`url(#${arrowSelectedMarkerId})`}
-						/>
-					) : null}
-				</svg>
-
-				{liveEdges.map((edge) => {
-					if (
-						edge.kind !== "cross_link" ||
-						edge.label === undefined ||
-						edge.label.trim().length === 0 ||
-						edge.midX === undefined ||
-						edge.midY === undefined
-					) {
-						return null
-					}
-					const linkId = edge.linkId ?? edge.id
-					const isSelectedLink = selectedCrossLinkId === linkId
-					return (
-						<button
-							key={`label:${linkId}`}
-							type="button"
-							data-flow-interactive="true"
-							data-slot="mind-map-cross-link-label"
-							data-link-id={linkId}
-							style={{
-								left: `${edge.midX}px`,
-								top: `${edge.midY}px`
-							}}
-							onPointerDown={(event) => event.stopPropagation()}
-							onClick={(event) => {
-								event.stopPropagation()
-								onSelectCrossLink(linkId)
-							}}
-							className={cn(
-								"absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer truncate rounded-sm border px-2 py-0.5 text-[11px] font-medium transition-colors",
-								isSelectedLink
-									? "border-primary-border bg-primary text-primary-foreground elevate elevate-primary"
-									: "border-primary-border/60 bg-background text-foreground hover:border-primary-border"
-							)}
-						>
-							{edge.label}
-						</button>
-					)
-				})}
-
-				{layout.nodes.map((placed) => {
-					const liveEntry = livePlacedById.get(placed.node.id)
-					const liveX = liveEntry?.x ?? placed.x
-					const liveY = liveEntry?.y ?? placed.y
-					const readableLabel =
-						formattedLabels.get(placed.node.id) ?? placed.node.label
-					return (
-						<NodeFlowCardItem
-							key={placed.node.id}
-							handle={handle}
-							placed={placed}
-							liveX={liveX}
-							liveY={liveY}
-							readableLabel={readableLabel}
-							connectionCount={connectionCounts.get(placed.node.id) ?? 0}
-							isSelected={
-								selectedCrossLinkId === null &&
-								placed.node.id === selectedNodeId
-							}
-							editingDraft={editingDraft}
-							copy={copy}
-							onSelectNode={onSelectNode}
-							onToggleBranch={onToggleBranch}
-							onStartEditNode={onStartEditNode}
-							onUpdateEditingDraftLabel={onUpdateEditingDraftLabel}
-							onCommitEditingDraft={onCommitEditingDraft}
-							onCancelEditingDraft={onCancelEditingDraft}
-							onCommitAndAddChild={onCommitAndAddChild}
-							onAddChildBlock={onAddChildBlock}
-							onDeleteNode={onDeleteNode}
-						/>
-					)
-				})}
-			</div>
+			<NodeFlowWorldStage
+				handle={handle}
+				worldProps={worldPart.props}
+				worldWidth={Math.max(layout.width, 360)}
+				worldHeight={Math.max(layout.height, 200)}
+				arrowMarkerId={arrowMarkerId}
+				arrowSelectedMarkerId={arrowSelectedMarkerId}
+				layoutNodes={layout.nodes}
+				livePlacedById={livePlacedById}
+				liveEdges={liveEdges}
+				draftWirePath={draftWirePath}
+				connectionCounts={connectionCounts}
+				selectedNodeId={selectedNodeId}
+				selectedCrossLinkId={selectedCrossLinkId}
+				editingDraft={editingDraft}
+				formattedLabels={formattedLabels}
+				copy={copy}
+				onSelectNode={onSelectNode}
+				onSelectCrossLink={onSelectCrossLink}
+				onToggleBranch={onToggleBranch}
+				onStartEditNode={onStartEditNode}
+				onUpdateEditingDraftLabel={onUpdateEditingDraftLabel}
+				onCommitEditingDraft={onCommitEditingDraft}
+				onCancelEditingDraft={onCancelEditingDraft}
+				onCommitAndAddChild={onCommitAndAddChild}
+				onAddChildBlock={onAddChildBlock}
+				onDeleteNode={onDeleteNode}
+			/>
 
 			<div
 				data-slot="mind-map-shortcut-hint"
@@ -1426,77 +1874,16 @@ export function NodeFlowCanvas({
 				{copy.shortcutHint}
 			</div>
 
-			<div
-				data-flow-interactive="true"
-				data-slot="mind-map-viewport-controls"
-				onPointerDown={(event) => event.stopPropagation()}
-				className="absolute right-3 bottom-3 z-20 flex items-center"
-			>
-				<ButtonGroup>
-					<Button
-						type="button"
-						variant="secondary"
-						size="xs"
-						className="h-8"
-						data-slot="mind-map-zoom-out-btn"
-						aria-label={copy.zoomOut}
-						title={copy.zoomOut}
-						onClick={() => handle.api.viewport.zoomBy(1 / 1.2)}
-					>
-						<ZoomOut className="size-3.5" aria-hidden="true" />
-					</Button>
-					<Button
-						type="button"
-						variant="secondary"
-						size="xs"
-						data-slot="mind-map-zoom-percent"
-						aria-label={copy.resetView}
-						title={copy.resetView}
-						onClick={handleResetZoom}
-						className="h-8 min-w-[3.25rem] font-mono tabular-nums"
-					>
-						{Math.round(viewport.zoom * 100)}%
-					</Button>
-					<Button
-						type="button"
-						variant="secondary"
-						size="xs"
-						className="h-8"
-						data-slot="mind-map-zoom-in-btn"
-						aria-label={copy.zoomIn}
-						title={copy.zoomIn}
-						onClick={() => handle.api.viewport.zoomBy(1.2)}
-					>
-						<ZoomIn className="size-3.5" aria-hidden="true" />
-					</Button>
-					<Button
-						type="button"
-						variant="secondary"
-						size="xs"
-						className="h-8"
-						data-slot="mind-map-fit-view-btn"
-						aria-label={copy.fitToScreen}
-						title={copy.fitToScreen}
-						onClick={handleFitToScreen}
-					>
-						<Scan className="size-3.5" aria-hidden="true" />
-					</Button>
-					<Button
-						type="button"
-						variant="secondary"
-						size="xs"
-						className="h-8 gap-1"
-						data-slot="mind-map-tidy-layout-btn"
-						aria-label={copy.tidyLayout}
-						title={copy.tidyLayout}
-						disabled={!hasManualPositions}
-						onClick={onTidyLayout}
-					>
-						<LayoutGrid className="size-3.5" aria-hidden="true" />
-						<span className="hidden md:inline">{copy.tidyLayout}</span>
-					</Button>
-				</ButtonGroup>
-			</div>
+			<NodeFlowViewportControls
+				zoomPercent={Math.round(viewport.zoom * 100)}
+				hasManualPositions={hasManualPositions}
+				copy={copy}
+				onZoomOut={() => handle.api.viewport.zoomBy(1 / 1.2)}
+				onResetZoom={handleResetZoom}
+				onZoomIn={() => handle.api.viewport.zoomBy(1.2)}
+				onFitToScreen={handleFitToScreen}
+				onTidyLayout={onTidyLayout}
+			/>
 
 			<div
 				role="status"

@@ -575,6 +575,163 @@ export interface UiEditorTriggerListboxProps<T> {
 	readonly dataTestId?: string | undefined
 }
 
+function buildListboxOverlayStyle(
+	inline: boolean,
+	position: EditorOverlayPosition | undefined,
+	widthPx: number
+): React.CSSProperties | undefined {
+	if (inline || position === undefined) {
+		return undefined
+	}
+	const clamped = clampOverlayPosition(position, widthPx, 240)
+	return {
+		position: "fixed",
+		top: clamped.top,
+		left: clamped.left,
+		width: widthPx,
+		zIndex: 130
+	}
+}
+
+function buildItemsByKeyMap<T>(
+	items: ReadonlyArray<T>,
+	getItemKey: (item: T) => string
+): Map<string, T> {
+	const nextMap = new Map<string, T>()
+	for (const item of items) {
+		nextMap.set(getItemKey(item), item)
+	}
+	return nextMap
+}
+
+function resolveListboxRootId(rootProps: Record<string, unknown>): string | undefined {
+	return typeof rootProps.id === "string" ? rootProps.id : undefined
+}
+
+function UiEditorTriggerListboxBody<T>({
+	handle,
+	rootProps,
+	items,
+	activeIndex,
+	ariaLabel,
+	id,
+	optionIdPrefix,
+	dataSlot,
+	itemDataSlot,
+	getItemKey,
+	getItemAttributes,
+	activeOptionRef,
+	selectedOnMouseDownRef,
+	selectedInClickRef,
+	onActiveIndexChange,
+	onSelect,
+	renderItem,
+	header,
+	footer,
+	overlayStyle,
+	className,
+	dataTestId
+}: {
+	readonly handle: SingleListboxHandle
+	readonly rootProps: Record<string, unknown>
+	readonly items: ReadonlyArray<T>
+	readonly activeIndex: number
+	readonly ariaLabel: string
+	readonly id?: string | undefined
+	readonly optionIdPrefix?: string | undefined
+	readonly dataSlot: string
+	readonly itemDataSlot: string
+	readonly getItemKey: (item: T) => string
+	readonly getItemAttributes?:
+		| ((item: T) => Record<string, string | undefined>)
+		| undefined
+	readonly activeOptionRef: React.RefObject<HTMLDivElement | null>
+	readonly selectedOnMouseDownRef: React.RefObject<boolean>
+	readonly selectedInClickRef: React.RefObject<boolean>
+	readonly onActiveIndexChange: (index: number) => void
+	readonly onSelect: (item: T) => void
+	readonly renderItem: (item: T, isActive: boolean) => React.ReactNode
+	readonly header?: React.ReactNode | undefined
+	readonly footer?: React.ReactNode | undefined
+	readonly overlayStyle: React.CSSProperties | undefined
+	readonly className?: string | undefined
+	readonly dataTestId?: string | undefined
+}) {
+	const isDirectListbox = header === undefined && footer === undefined
+	const rootPartId = resolveListboxRootId(rootProps)
+	const outerSurfaceProps = {
+		"data-slot": dataSlot,
+		"data-open": "true",
+		"data-testid": dataTestId,
+		style: overlayStyle,
+		className: cn(
+			"overflow-hidden rounded border-2 border-border bg-popover text-popover-foreground elevate",
+			isDirectListbox && "max-h-72 overflow-y-auto p-1",
+			className
+		),
+		onMouseDown: (event: React.MouseEvent<HTMLDivElement>) => {
+			event.preventDefault()
+		}
+	}
+
+	const listRows = items.map((item, index) => {
+		const itemKey = getItemKey(item)
+		return (
+			<UiTriggerListboxOptionRow
+				key={itemKey}
+				handle={handle}
+				item={item}
+				itemKey={itemKey}
+				index={index}
+				isActive={index === activeIndex}
+				optionIdPrefix={optionIdPrefix}
+				itemDataSlot={itemDataSlot}
+				extraAttrs={getItemAttributes?.(item)}
+				activeOptionRef={activeOptionRef}
+				selectedOnMouseDownRef={selectedOnMouseDownRef}
+				selectedInClickRef={selectedInClickRef}
+				onActiveIndexChange={onActiveIndexChange}
+				onSelect={onSelect}
+				renderItem={renderItem}
+			/>
+		)
+	})
+
+	return (
+		<div
+			{...(isDirectListbox
+				? mergeUiSdkPartProps(rootProps, {
+						...outerSurfaceProps,
+						id: id ?? rootPartId,
+						"aria-label": ariaLabel
+					})
+				: outerSurfaceProps)}
+		>
+			{header ? (
+				<div className="border-b border-border bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+					{header}
+				</div>
+			) : null}
+			<div
+				{...(isDirectListbox
+					? { className: "space-y-0.5" }
+					: mergeUiSdkPartProps(rootProps, {
+							id: id ?? rootPartId,
+							"aria-label": ariaLabel,
+							className: "max-h-56 overflow-y-auto p-1"
+						}))}
+			>
+				{listRows}
+			</div>
+			{footer ? (
+				<div className="border-t border-border bg-muted/30 px-2.5 py-1 text-[10px] text-muted-foreground">
+					{footer}
+				</div>
+			) : null}
+		</div>
+	)
+}
+
 function UiEditorTriggerListboxSurface<T>({
 	position,
 	inline = false,
@@ -604,11 +761,7 @@ function UiEditorTriggerListboxSurface<T>({
 	const onSelectRef = React.useRef(onSelect)
 	useIsomorphicLayoutEffect(() => {
 		onSelectRef.current = onSelect
-		const nextMap = new Map<string, T>()
-		for (const item of items) {
-			nextMap.set(getItemKey(item), item)
-		}
-		itemsByKeyRef.current = nextMap
+		itemsByKeyRef.current = buildItemsByKeyMap(items, getItemKey)
 	})
 
 	const activeItem = items[activeIndex]
@@ -642,92 +795,31 @@ function UiEditorTriggerListboxSurface<T>({
 		activeOptionRef.current?.scrollIntoView?.({ block: "nearest" })
 	}, [activeIndex, items.length])
 
-	const clamped = position
-		? clampOverlayPosition(position, widthPx, 240)
-		: undefined
-	const isDirectListbox = header === undefined && footer === undefined
-
-	const rootPartId =
-		typeof rootPart.props.id === "string" ? rootPart.props.id : undefined
-
-	const outerSurfaceProps = {
-		"data-slot": dataSlot,
-		"data-open": "true",
-		"data-testid": dataTestId,
-		style:
-			!inline && clamped
-				? {
-						position: "fixed" as const,
-						top: clamped.top,
-						left: clamped.left,
-						width: widthPx,
-						zIndex: 130
-					}
-				: undefined,
-		className: cn(
-			"overflow-hidden rounded border-2 border-border bg-popover text-popover-foreground elevate",
-			isDirectListbox && "max-h-72 overflow-y-auto p-1",
-			className
-		),
-		onMouseDown: (event: React.MouseEvent<HTMLDivElement>) => {
-			event.preventDefault()
-		}
-	}
-
 	const surface = (
-		<div
-			{...(isDirectListbox
-				? mergeUiSdkPartProps(rootPart.props, {
-						...outerSurfaceProps,
-						id: id ?? rootPartId,
-						"aria-label": ariaLabel
-					})
-				: outerSurfaceProps)}
-		>
-			{header ? (
-				<div className="border-b border-border bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-					{header}
-				</div>
-			) : null}
-			<div
-				{...(isDirectListbox
-					? { className: "space-y-0.5" }
-					: mergeUiSdkPartProps(rootPart.props, {
-							id: id ?? rootPartId,
-							"aria-label": ariaLabel,
-							className: "max-h-56 overflow-y-auto p-1"
-						}))}
-			>
-				{items.map((item, index) => {
-					const itemKey = getItemKey(item)
-					const isActive = index === activeIndex
-					return (
-						<UiTriggerListboxOptionRow
-							key={itemKey}
-							handle={handle}
-							item={item}
-							itemKey={itemKey}
-							index={index}
-							isActive={isActive}
-							optionIdPrefix={optionIdPrefix}
-							itemDataSlot={itemDataSlot}
-							extraAttrs={getItemAttributes?.(item)}
-							activeOptionRef={activeOptionRef}
-							selectedOnMouseDownRef={selectedOnMouseDownRef}
-							selectedInClickRef={selectedInClickRef}
-							onActiveIndexChange={onActiveIndexChange}
-							onSelect={onSelect}
-							renderItem={renderItem}
-						/>
-					)
-				})}
-			</div>
-			{footer ? (
-				<div className="border-t border-border bg-muted/30 px-2.5 py-1 text-[10px] text-muted-foreground">
-					{footer}
-				</div>
-			) : null}
-		</div>
+		<UiEditorTriggerListboxBody
+			handle={handle}
+			rootProps={rootPart.props}
+			items={items}
+			activeIndex={activeIndex}
+			ariaLabel={ariaLabel}
+			id={id}
+			optionIdPrefix={optionIdPrefix}
+			dataSlot={dataSlot}
+			itemDataSlot={itemDataSlot}
+			getItemKey={getItemKey}
+			getItemAttributes={getItemAttributes}
+			activeOptionRef={activeOptionRef}
+			selectedOnMouseDownRef={selectedOnMouseDownRef}
+			selectedInClickRef={selectedInClickRef}
+			onActiveIndexChange={onActiveIndexChange}
+			onSelect={onSelect}
+			renderItem={renderItem}
+			header={header}
+			footer={footer}
+			overlayStyle={buildListboxOverlayStyle(inline, position, widthPx)}
+			className={className}
+			dataTestId={dataTestId}
+		/>
 	)
 
 	if (inline || typeof document === "undefined") {
@@ -877,6 +969,299 @@ function UiMathPaletteTile({
 
 const EMPTY_RECENT_IDS: ReadonlyArray<string> = []
 
+function resolveRecentMathPaletteItems(
+	items: ReadonlyArray<UiMathPaletteItem>,
+	recentIds: ReadonlyArray<string>,
+	query: string
+): ReadonlyArray<UiMathPaletteItem> {
+	if (recentIds.length === 0 || query.trim().length > 0) {
+		return []
+	}
+	const byId = new Map(items.map((item) => [item.id, item]))
+	const resolved: UiMathPaletteItem[] = []
+	for (const id of recentIds) {
+		const found = byId.get(id)
+		if (found) {
+			resolved.push(found)
+		}
+	}
+	return resolved
+}
+
+function filterMathPaletteItems(
+	items: ReadonlyArray<UiMathPaletteItem>,
+	activeCategory: string,
+	query: string
+): ReadonlyArray<UiMathPaletteItem> {
+	const trimmed = query.trim()
+	if (trimmed.length === 0) {
+		return items.filter((item) => item.category === activeCategory)
+	}
+	const scored: Array<{ item: UiMathPaletteItem; score: number }> = []
+	for (const item of items) {
+		const score = scoreEditorSearchCandidate(
+			{
+				label: item.label,
+				keywords: [
+					item.badge,
+					...(item.description ? [item.description] : []),
+					...(item.keywords ?? [])
+				]
+			},
+			trimmed
+		)
+		if (score > 0) {
+			scored.push({ item, score })
+		}
+	}
+	scored.sort((a, b) => b.score - a.score)
+	return scored.map((entry) => entry.item)
+}
+
+type MathPaletteNavAction =
+	| { readonly type: "focus-search" }
+	| { readonly type: "move"; readonly index: number }
+	| { readonly type: "select-active" }
+
+function resolveMathPaletteNavigation(
+	key: string,
+	fromSearchInput: boolean,
+	activeIndex: number,
+	columns: number,
+	count: number
+): MathPaletteNavAction | null {
+	if (count === 0) {
+		return null
+	}
+	if (key === "ArrowDown") {
+		return { type: "move", index: fromSearchInput ? 0 : activeIndex + columns }
+	}
+	if (key === "ArrowUp" && !fromSearchInput) {
+		return activeIndex < columns
+			? { type: "focus-search" }
+			: { type: "move", index: activeIndex - columns }
+	}
+	if (key === "Enter" && fromSearchInput) {
+		return { type: "select-active" }
+	}
+	if (fromSearchInput) {
+		return null
+	}
+	if (key === "ArrowRight") {
+		return { type: "move", index: activeIndex + 1 }
+	}
+	if (key === "ArrowLeft") {
+		return { type: "move", index: activeIndex - 1 }
+	}
+	if (key === "Home") {
+		return { type: "move", index: 0 }
+	}
+	if (key === "End") {
+		return { type: "move", index: count - 1 }
+	}
+	return null
+}
+
+function UiMathPaletteSearchBar({
+	searchInputRef,
+	searchDataSlot,
+	query,
+	searchPlaceholder,
+	searchAriaLabel,
+	onQueryChange,
+	onKeyDown
+}: {
+	readonly searchInputRef: React.RefObject<HTMLInputElement | null>
+	readonly searchDataSlot?: string | undefined
+	readonly query: string
+	readonly searchPlaceholder: string
+	readonly searchAriaLabel: string
+	readonly onQueryChange: (nextQuery: string) => void
+	readonly onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
+}) {
+	return (
+		<div className="flex items-center gap-2 rounded-sm border-2 border-border bg-background px-2 py-1">
+			<Search
+				aria-hidden="true"
+				className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+			/>
+			<input
+				ref={searchInputRef}
+				type="search"
+				role="searchbox"
+				data-slot={searchDataSlot}
+				value={query}
+				onChange={(event) => onQueryChange(event.target.value)}
+				onKeyDown={onKeyDown}
+				placeholder={searchPlaceholder}
+				aria-label={searchAriaLabel}
+				className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+			/>
+		</div>
+	)
+}
+
+function UiMathPaletteRecentRow({
+	recentLabel,
+	recentItems,
+	onSelect
+}: {
+	readonly recentLabel: string
+	readonly recentItems: ReadonlyArray<UiMathPaletteItem>
+	readonly onSelect: (item: UiMathPaletteItem) => void
+}) {
+	if (recentItems.length === 0) {
+		return null
+	}
+	return (
+		<div className="space-y-1">
+			<div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+				{recentLabel}
+			</div>
+			<div className="flex flex-wrap gap-1">
+				{recentItems.map((item) => (
+					<button
+						key={`recent-${item.id}`}
+						type="button"
+						onMouseDown={(event) => event.preventDefault()}
+						onClick={() => onSelect(item)}
+						title={item.label}
+						className="inline-flex min-h-7 items-center gap-1 rounded-sm border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+					>
+						<span className="font-serif font-semibold">{item.badge}</span>
+						<span className="max-w-[96px] truncate">{item.label}</span>
+					</button>
+				))}
+			</div>
+		</div>
+	)
+}
+
+function UiMathPaletteCategoryTabs({
+	categories,
+	activeCategory,
+	categoryAriaLabel,
+	categoryControlId,
+	getCategoryDataItemId,
+	onCategoryChange
+}: {
+	readonly categories: ReadonlyArray<UiMathPaletteCategory>
+	readonly activeCategory: string
+	readonly categoryAriaLabel: string
+	readonly categoryControlId?: string | undefined
+	readonly getCategoryDataItemId?: ((categoryId: string) => string) | undefined
+	readonly onCategoryChange: (categoryId: string) => void
+}) {
+	return (
+		<div className="overflow-x-auto pb-0.5">
+			<UiSegmentedControl.Root
+				aria-label={categoryAriaLabel}
+				dataControlId={categoryControlId}
+				value={activeCategory}
+				onValueChange={(next) => {
+					if (next) {
+						onCategoryChange(next)
+					}
+				}}
+				className="flex w-full flex-wrap gap-1"
+			>
+				{categories.map((category) => (
+					<UiSegmentedControl.Item
+						key={category.id}
+						value={category.id}
+						dataItemId={getCategoryDataItemId?.(category.id)}
+					>
+						{category.accentClassName ? (
+							<span
+								aria-hidden="true"
+								className={cn(
+									"mr-1 inline-block size-1.5 rounded-full",
+									category.accentClassName
+								)}
+							/>
+						) : null}
+						{category.label}
+					</UiSegmentedControl.Item>
+				))}
+			</UiSegmentedControl.Root>
+		</div>
+	)
+}
+
+function UiMathPaletteGrid({
+	listboxHandle,
+	listboxRootProps,
+	visibleItems,
+	activeIndex,
+	columns,
+	searchAriaLabel,
+	emptyLabel,
+	itemDataSlot,
+	getItemDataSlot,
+	renderItemContent,
+	onTileRef,
+	onFocusIndex,
+	onGridKeyDown,
+	onSelect
+}: {
+	readonly listboxHandle: SingleListboxHandle
+	readonly listboxRootProps: Record<string, unknown>
+	readonly visibleItems: ReadonlyArray<UiMathPaletteItem>
+	readonly activeIndex: number
+	readonly columns: number
+	readonly searchAriaLabel: string
+	readonly emptyLabel: string
+	readonly itemDataSlot: string
+	readonly getItemDataSlot?: ((item: UiMathPaletteItem) => string) | undefined
+	readonly renderItemContent?:
+		| ((item: UiMathPaletteItem, isHighlighted: boolean) => React.ReactNode)
+		| undefined
+	readonly onTileRef: (index: number, element: HTMLButtonElement | null) => void
+	readonly onFocusIndex: (index: number) => void
+	readonly onGridKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
+	readonly onSelect: (item: UiMathPaletteItem) => void
+}) {
+	if (visibleItems.length === 0) {
+		return (
+			<div className="rounded-sm border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+				{emptyLabel}
+			</div>
+		)
+	}
+	return (
+		<div
+			{...mergeUiSdkPartProps(listboxRootProps, {
+				"aria-label": searchAriaLabel,
+				onKeyDown: onGridKeyDown,
+				style: {
+					gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
+				},
+				className: "grid max-h-56 gap-1.5 overflow-y-auto pr-0.5"
+			})}
+		>
+			{visibleItems.map((item, index) => (
+				<UiMathPaletteTile
+					key={item.id}
+					handle={listboxHandle}
+					item={item}
+					index={index}
+					isHighlighted={index === activeIndex}
+					itemDataSlot={itemDataSlot}
+					getItemDataSlot={getItemDataSlot}
+					renderItemContent={renderItemContent}
+					onTileRef={onTileRef}
+					onFocusIndex={onFocusIndex}
+					onGridKeyDown={(event) => {
+						event.stopPropagation()
+						onGridKeyDown(event)
+					}}
+					onSelect={onSelect}
+				/>
+			))}
+		</div>
+	)
+}
+
 export function UiMathPalette({
 	categories,
 	items,
@@ -932,46 +1317,15 @@ export function UiMathPalette({
 		return () => cancelAnimationFrame(frameId)
 	}, [autoFocusSearch])
 
-	const recentItems = React.useMemo(() => {
-		if (recentIds.length === 0 || query.trim().length > 0) {
-			return []
-		}
-		const byId = new Map(items.map((item) => [item.id, item]))
-		const resolved: UiMathPaletteItem[] = []
-		for (const id of recentIds) {
-			const found = byId.get(id)
-			if (found) {
-				resolved.push(found)
-			}
-		}
-		return resolved
-	}, [items, recentIds, query])
+	const recentItems = React.useMemo(
+		() => resolveRecentMathPaletteItems(items, recentIds, query),
+		[items, recentIds, query]
+	)
 
-	const visibleItems = React.useMemo(() => {
-		const trimmed = query.trim()
-		if (trimmed.length === 0) {
-			return items.filter((item) => item.category === activeCategory)
-		}
-		const scored: Array<{ item: UiMathPaletteItem; score: number }> = []
-		for (const item of items) {
-			const score = scoreEditorSearchCandidate(
-				{
-					label: item.label,
-					keywords: [
-						item.badge,
-						...(item.description ? [item.description] : []),
-						...(item.keywords ?? [])
-					]
-				},
-				trimmed
-			)
-			if (score > 0) {
-				scored.push({ item, score })
-			}
-		}
-		scored.sort((a, b) => b.score - a.score)
-		return scored.map((entry) => entry.item)
-	}, [items, activeCategory, query])
+	const visibleItems = React.useMemo(
+		() => filterMathPaletteItems(items, activeCategory, query),
+		[items, activeCategory, query]
+	)
 
 	useIsomorphicLayoutEffect(() => {
 		onSelectRef.current = onSelect
@@ -1036,51 +1390,22 @@ export function UiMathPalette({
 			}
 			return
 		}
-		if (visibleItems.length === 0) {
+		const action = resolveMathPaletteNavigation(
+			event.key,
+			fromSearchInput,
+			activeIndex,
+			columns,
+			visibleItems.length
+		)
+		if (action === null) {
 			return
 		}
-		if (event.key === "ArrowDown") {
-			event.preventDefault()
-			if (fromSearchInput) {
-				moveHighlight(0, true)
-			} else {
-				moveHighlight(activeIndex + columns, true)
-			}
-			return
-		}
-		if (event.key === "ArrowUp") {
-			event.preventDefault()
-			if (!fromSearchInput) {
-				if (activeIndex < columns) {
-					searchInputRef.current?.focus()
-				} else {
-					moveHighlight(activeIndex - columns, true)
-				}
-			}
-			return
-		}
-		if (!fromSearchInput && event.key === "ArrowRight") {
-			event.preventDefault()
-			moveHighlight(activeIndex + 1, true)
-			return
-		}
-		if (!fromSearchInput && event.key === "ArrowLeft") {
-			event.preventDefault()
-			moveHighlight(activeIndex - 1, true)
-			return
-		}
-		if (!fromSearchInput && event.key === "Home") {
-			event.preventDefault()
-			moveHighlight(0, true)
-			return
-		}
-		if (!fromSearchInput && event.key === "End") {
-			event.preventDefault()
-			moveHighlight(visibleItems.length - 1, true)
-			return
-		}
-		if (event.key === "Enter" && fromSearchInput) {
-			event.preventDefault()
+		event.preventDefault()
+		if (action.type === "focus-search") {
+			searchInputRef.current?.focus()
+		} else if (action.type === "move") {
+			moveHighlight(action.index, true)
+		} else {
 			const target = visibleItems[activeIndex] ?? visibleItems[0]
 			if (target) {
 				onSelect(target)
@@ -1088,130 +1413,58 @@ export function UiMathPalette({
 		}
 	}
 
+	const isQueryEmpty = query.trim().length === 0
+
 	return (
 		<div
 			data-slot="math-palette"
 			className={cn("flex w-full flex-col gap-2.5", className)}
 		>
-			<div className="flex items-center gap-2 rounded-sm border-2 border-border bg-background px-2 py-1">
-				<Search
-					aria-hidden="true"
-					className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+			<UiMathPaletteSearchBar
+				searchInputRef={searchInputRef}
+				searchDataSlot={searchDataSlot}
+				query={query}
+				searchPlaceholder={searchPlaceholder}
+				searchAriaLabel={searchAriaLabel}
+				onQueryChange={setQuery}
+				onKeyDown={(event) => handleGridKeyDown(event, true)}
+			/>
+
+			<UiMathPaletteRecentRow
+				recentLabel={recentLabel}
+				recentItems={recentItems}
+				onSelect={onSelect}
+			/>
+
+			{isQueryEmpty ? (
+				<UiMathPaletteCategoryTabs
+					categories={categories}
+					activeCategory={activeCategory}
+					categoryAriaLabel={categoryAriaLabel}
+					categoryControlId={categoryControlId}
+					getCategoryDataItemId={getCategoryDataItemId}
+					onCategoryChange={onCategoryChange}
 				/>
-				<input
-					ref={searchInputRef}
-					type="search"
-					role="searchbox"
-					data-slot={searchDataSlot}
-					value={query}
-					onChange={(event) => setQuery(event.target.value)}
-					onKeyDown={(event) => handleGridKeyDown(event, true)}
-					placeholder={searchPlaceholder}
-					aria-label={searchAriaLabel}
-					className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-				/>
-			</div>
-
-			{recentItems.length > 0 ? (
-				<div className="space-y-1">
-					<div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-						{recentLabel}
-					</div>
-					<div className="flex flex-wrap gap-1">
-						{recentItems.map((item) => (
-							<button
-								key={`recent-${item.id}`}
-								type="button"
-								onMouseDown={(event) => event.preventDefault()}
-								onClick={() => onSelect(item)}
-								title={item.label}
-								className="inline-flex min-h-7 items-center gap-1 rounded-sm border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-							>
-								<span className="font-serif font-semibold">{item.badge}</span>
-								<span className="max-w-[96px] truncate">{item.label}</span>
-							</button>
-						))}
-					</div>
-				</div>
 			) : null}
 
-			{query.trim().length === 0 ? (
-				<div className="overflow-x-auto pb-0.5">
-					<UiSegmentedControl.Root
-						aria-label={categoryAriaLabel}
-						dataControlId={categoryControlId}
-						value={activeCategory}
-						onValueChange={(next) => {
-							if (next) {
-								onCategoryChange(next)
-							}
-						}}
-						className="flex w-full flex-wrap gap-1"
-					>
-						{categories.map((category) => (
-							<UiSegmentedControl.Item
-								key={category.id}
-								value={category.id}
-								dataItemId={getCategoryDataItemId?.(category.id)}
-							>
-								{category.accentClassName ? (
-									<span
-										aria-hidden="true"
-										className={cn(
-											"mr-1 inline-block size-1.5 rounded-full",
-											category.accentClassName
-										)}
-									/>
-								) : null}
-								{category.label}
-							</UiSegmentedControl.Item>
-						))}
-					</UiSegmentedControl.Root>
-				</div>
-			) : null}
+			{isQueryEmpty && pinnedHeader ? <div>{pinnedHeader}</div> : null}
 
-			{query.trim().length === 0 && pinnedHeader ? (
-				<div>{pinnedHeader}</div>
-			) : null}
-
-			{visibleItems.length === 0 ? (
-				<div className="rounded-sm border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-					{emptyLabel}
-				</div>
-			) : (
-				<div
-					{...mergeUiSdkPartProps(listboxRootPart.props, {
-						"aria-label": searchAriaLabel,
-						onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-							handleGridKeyDown(event, false)
-						},
-						style: {
-							gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
-						},
-						className: "grid max-h-56 gap-1.5 overflow-y-auto pr-0.5"
-					})}
-				>
-					{visibleItems.map((item, index) => (
-						<UiMathPaletteTile
-							key={item.id}
-							handle={listboxHandle}
-							item={item}
-							index={index}
-							isHighlighted={index === activeIndex}
-							itemDataSlot={itemDataSlot}
-							getItemDataSlot={getItemDataSlot}
-							renderItemContent={renderItemContent}
-							onTileRef={handleTileRef}
-							onFocusIndex={setActiveIndex}
-							onGridKeyDown={(event) => {
-								event.stopPropagation()
-								handleGridKeyDown(event, false)
-							}}
-							onSelect={onSelect}
-						/>
-					))}
-				</div>
-			)}
+			<UiMathPaletteGrid
+				listboxHandle={listboxHandle}
+				listboxRootProps={listboxRootPart.props}
+				visibleItems={visibleItems}
+				activeIndex={activeIndex}
+				columns={columns}
+				searchAriaLabel={searchAriaLabel}
+				emptyLabel={emptyLabel}
+				itemDataSlot={itemDataSlot}
+				getItemDataSlot={getItemDataSlot}
+				renderItemContent={renderItemContent}
+				onTileRef={handleTileRef}
+				onFocusIndex={setActiveIndex}
+				onGridKeyDown={(event) => handleGridKeyDown(event, false)}
+				onSelect={onSelect}
+			/>
 		</div>
 	)
 }

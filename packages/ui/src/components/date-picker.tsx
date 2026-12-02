@@ -4,7 +4,7 @@ import * as React from "react";
 import type { DateRange } from "react-day-picker";
 import { Popover } from "./popover";
 import { Calendar } from "./calendar";
-import { usePortalContainer } from "../lib/portal-provider";
+import { type PortalContainer, usePortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
 type CalendarComponentProps = React.ComponentProps<typeof Calendar>;
@@ -57,6 +57,145 @@ interface TriggerDataSlotProps {
 
 interface TriggerButtonExtraProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 	"data-slot"?: string;
+}
+
+function buildDatePickerPortalProps(
+	portalContainer: PortalContainer,
+): React.ComponentProps<typeof Popover.Portal> {
+	if (portalContainer === undefined) {
+		return {};
+	}
+	return { container: portalContainer };
+}
+
+function formatSingleDateDisplay(
+	selectedDate: Date | undefined,
+	formatDisplayDate: ((date: Date) => string) | undefined,
+	locale: string | undefined,
+): string | null {
+	if (!selectedDate) {
+		return null;
+	}
+	if (formatDisplayDate !== undefined) {
+		return formatDisplayDate(selectedDate);
+	}
+	return selectedDate.toLocaleDateString(locale ?? "en-US", {
+		month: "short",
+		day: "numeric",
+		year: "numeric",
+	});
+}
+
+function buildDatePickerCalendarProps(
+	props: DatePickerProps,
+	resolvedDefaultMonth: Date | undefined,
+): CalendarSingleOptionalProps {
+	const result: CalendarSingleOptionalProps = {
+		...buildCalendarCaptionBounds(props.captionLayout ?? "dropdown", props.startMonth, props.endMonth),
+	};
+	if (props.reverseYears !== undefined) {
+		result.reverseYears = props.reverseYears;
+	}
+	if (props.fixedWeeks !== undefined) {
+		result.fixedWeeks = props.fixedWeeks;
+	}
+	if (props.weekStartsOn !== undefined) {
+		result.weekStartsOn = props.weekStartsOn;
+	}
+	if (props.formatters !== undefined) {
+		result.formatters = props.formatters;
+	}
+	if (props.labels !== undefined) {
+		result.labels = props.labels;
+	}
+	if (resolvedDefaultMonth !== undefined) {
+		result.defaultMonth = resolvedDefaultMonth;
+	}
+	if (props.calendarClassName !== undefined) {
+		result.className = props.calendarClassName;
+	}
+	if (props.calendarClassNames !== undefined) {
+		result.classNames = props.calendarClassNames;
+	}
+	return result;
+}
+
+function buildDatePickerTriggerAttrs(
+	dataSlot: string | undefined,
+	ariaLabel: string | undefined,
+): {
+	readonly triggerProps: TriggerButtonExtraProps;
+	readonly triggerSlotProps: TriggerDataSlotProps;
+} {
+	const triggerProps: TriggerButtonExtraProps = {};
+	const triggerSlotProps: TriggerDataSlotProps = {};
+	if (dataSlot !== undefined) {
+		triggerProps["data-slot"] = dataSlot;
+		triggerSlotProps["data-slot"] = dataSlot;
+	}
+	if (ariaLabel !== undefined) {
+		triggerProps["aria-label"] = ariaLabel;
+	}
+	return { triggerProps, triggerSlotProps };
+}
+
+function DatePickerClearButton({
+	onClick,
+	ariaLabel,
+}: {
+	readonly onClick: (e: React.SyntheticEvent) => void;
+	readonly ariaLabel: string;
+}) {
+	return (
+		<button
+			type="button"
+			onClick={onClick}
+			className="absolute right-2 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			aria-label={ariaLabel}
+		>
+			<svg
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="2"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				className="size-3.5"
+				aria-hidden="true"
+			>
+				<line x1="18" y1="6" x2="6" y2="18" />
+				<line x1="6" y1="6" x2="18" y2="18" />
+			</svg>
+		</button>
+	);
+}
+
+function DatePickerPopoverCalendar({
+	portalProps,
+	selectedDate,
+	onSelect,
+	calendarOptionalProps,
+}: {
+	readonly portalProps: React.ComponentProps<typeof Popover.Portal>;
+	readonly selectedDate: Date | undefined;
+	readonly onSelect: (date: Date | undefined) => void;
+	readonly calendarOptionalProps: CalendarSingleOptionalProps;
+}) {
+	return (
+		<Popover.Portal {...portalProps}>
+			<Popover.Positioner sideOffset={6} collisionPadding={12} className="z-[60]">
+				<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 text-popover-foreground elevate">
+					<Calendar
+						mode="single"
+						selected={selectedDate}
+						onSelect={onSelect}
+						autoFocus
+						{...calendarOptionalProps}
+					/>
+				</Popover.Popup>
+			</Popover.Positioner>
+		</Popover.Portal>
+	);
 }
 
 function DatePickerTriggerLabel({ text }: { readonly text: string }) {
@@ -119,19 +258,9 @@ export function DatePicker(props: DatePickerProps) {
 		clearable = true,
 		locale,
 		formatDisplayDate,
-		weekStartsOn,
-		fixedWeeks,
-		formatters,
-		labels,
-		captionLayout = "dropdown",
-		startMonth,
-		endMonth,
-		reverseYears,
 		ariaLabel,
 		clearLabel = "Clear date",
 		dataSlot,
-		calendarClassName,
-		calendarClassNames,
 		defaultMonth,
 	} = props;
 
@@ -160,63 +289,11 @@ export function DatePicker(props: DatePickerProps) {
 		onChange?.(undefined);
 	};
 
-	const formattedDate = selectedDate
-		? (formatDisplayDate?.(selectedDate) ??
-			selectedDate.toLocaleDateString(locale ?? "en-US", {
-				month: "short",
-				day: "numeric",
-				year: "numeric",
-			}))
-		: null;
-
+	const formattedDate = formatSingleDateDisplay(selectedDate, formatDisplayDate, locale);
 	const showClearButton = Boolean(clearable && selectedDate && !disabled);
-	const resolvedDefaultMonth = selectedDate ?? defaultMonth;
-
-	const calendarOptionalProps: CalendarSingleOptionalProps = {
-		...buildCalendarCaptionBounds(captionLayout, startMonth, endMonth),
-	};
-	if (reverseYears !== undefined) {
-		calendarOptionalProps.reverseYears = reverseYears;
-	}
-	if (fixedWeeks !== undefined) {
-		calendarOptionalProps.fixedWeeks = fixedWeeks;
-	}
-	if (weekStartsOn !== undefined) {
-		calendarOptionalProps.weekStartsOn = weekStartsOn;
-	}
-	if (formatters !== undefined) {
-		calendarOptionalProps.formatters = formatters;
-	}
-	if (labels !== undefined) {
-		calendarOptionalProps.labels = labels;
-	}
-	if (resolvedDefaultMonth !== undefined) {
-		calendarOptionalProps.defaultMonth = resolvedDefaultMonth;
-	}
-	if (calendarClassName !== undefined) {
-		calendarOptionalProps.className = calendarClassName;
-	}
-	if (calendarClassNames !== undefined) {
-		calendarOptionalProps.classNames = calendarClassNames;
-	}
-
-	const triggerProps: TriggerButtonExtraProps = {};
-	if (dataSlot !== undefined) {
-		triggerProps["data-slot"] = dataSlot;
-	}
-	if (ariaLabel !== undefined) {
-		triggerProps["aria-label"] = ariaLabel;
-	}
-
-	const triggerSlotProps: TriggerDataSlotProps = {};
-	if (dataSlot !== undefined) {
-		triggerSlotProps["data-slot"] = dataSlot;
-	}
-
-	const portalProps: React.ComponentProps<typeof Popover.Portal> = {};
-	if (portalContainer !== undefined) {
-		portalProps.container = portalContainer;
-	}
+	const calendarOptionalProps = buildDatePickerCalendarProps(props, selectedDate ?? defaultMonth);
+	const { triggerProps, triggerSlotProps } = buildDatePickerTriggerAttrs(dataSlot, ariaLabel);
+	const portalProps = buildDatePickerPortalProps(portalContainer);
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
@@ -245,45 +322,15 @@ export function DatePicker(props: DatePickerProps) {
 					<DatePickerTriggerLabel text={formattedDate ?? placeholder} />
 				</Popover.Trigger>
 				{showClearButton && (
-					<button
-						type="button"
-						onClick={handleClear}
-						className="absolute right-2 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-						aria-label={clearLabel}
-					>
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="2"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-							className="size-3.5"
-							aria-hidden="true"
-						>
-							<line x1="18" y1="6" x2="6" y2="18" />
-							<line x1="6" y1="6" x2="18" y2="18" />
-						</svg>
-					</button>
+					<DatePickerClearButton onClick={handleClear} ariaLabel={clearLabel} />
 				)}
 			</div>
-			<Popover.Portal {...portalProps}>
-				<Popover.Positioner
-					sideOffset={6}
-					collisionPadding={12}
-					className="z-[60]"
-				>
-					<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 text-popover-foreground elevate">
-						<Calendar
-							mode="single"
-							selected={selectedDate}
-							onSelect={handleSelect}
-							autoFocus
-							{...calendarOptionalProps}
-						/>
-					</Popover.Popup>
-				</Popover.Positioner>
-			</Popover.Portal>
+			<DatePickerPopoverCalendar
+				portalProps={portalProps}
+				selectedDate={selectedDate}
+				onSelect={handleSelect}
+				calendarOptionalProps={calendarOptionalProps}
+			/>
 		</Popover>
 	);
 }
@@ -324,10 +371,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
 
 	const isControlled = "value" in props;
 	const selectedRange = isControlled ? controlledValue : uncontrolledValue;
-	const portalProps: React.ComponentProps<typeof Popover.Portal> = {};
-	if (portalContainer !== undefined) {
-		portalProps.container = portalContainer;
-	}
+	const portalProps = buildDatePickerPortalProps(portalContainer);
 
 	const handleSelect = (range: DateRange | undefined) => {
 		if (!isControlled) {
@@ -385,26 +429,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
 					<DatePickerTriggerLabel text={formattedRange ?? placeholder} />
 				</Popover.Trigger>
 				{showRangeClearButton && (
-					<button
-						type="button"
-						onClick={handleClear}
-						className="absolute right-2 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-						aria-label="Clear date range"
-					>
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="2"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-							className="size-3.5"
-							aria-hidden="true"
-						>
-							<line x1="18" y1="6" x2="6" y2="18" />
-							<line x1="6" y1="6" x2="18" y2="18" />
-						</svg>
-					</button>
+					<DatePickerClearButton onClick={handleClear} ariaLabel="Clear date range" />
 				)}
 			</div>
 			<Popover.Portal {...portalProps}>

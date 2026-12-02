@@ -9,7 +9,7 @@ import {
 } from "@ui-sdk/core/time-input"
 import { Check, Clock } from "lucide-react"
 import * as React from "react"
-import { usePortalContainer } from "../lib/portal-provider"
+import { type PortalContainer, usePortalContainer } from "../lib/portal-provider"
 import { cn } from "../lib/utils"
 import { Popover } from "./popover"
 import {
@@ -353,33 +353,311 @@ export interface TimePickerProps {
 	readonly className?: string | undefined
 }
 
+function buildTimeInputOptions(
+	props: TimePickerProps,
+	onValueChange: (nextValue: string | null) => void
+): TimeInputOptions & { id?: string | undefined } {
+	const options: TimeInputOptions & { id?: string | undefined } = {
+		granularity: "minute",
+		hourCycle: props.hourCycle ?? 24,
+		disabled: props.disabled ?? false,
+		readOnly: props.readOnly ?? false,
+		required: props.required ?? false,
+		onValueChange
+	}
+	if (props.value !== undefined) {
+		options.value = props.value
+	}
+	if (props.defaultValue !== undefined) {
+		options.defaultValue = props.defaultValue
+	}
+	if (props.min !== undefined) {
+		options.min = props.min
+	}
+	if (props.max !== undefined) {
+		options.max = props.max
+	}
+	if (props.locale !== undefined) {
+		options.locale = props.locale
+	}
+	if (props.name !== undefined) {
+		options.name = props.name
+	}
+	if (props.form !== undefined) {
+		options.form = props.form
+	}
+	if (props.controller !== undefined) {
+		options.controller = props.controller
+	}
+	if (props.id !== undefined) {
+		options.id = props.id
+	}
+	return options
+}
+
+function findScrollTargetTimeOption(
+	quickPickOptions: ReadonlyArray<string>,
+	currentValue: string | null
+): string | undefined {
+	if (quickPickOptions.length === 0) {
+		return undefined
+	}
+	if (currentValue !== null && quickPickOptions.includes(currentValue)) {
+		return currentValue
+	}
+	const currentMinutes = parseTimeStringToMinutes(currentValue)
+	if (currentMinutes === null) {
+		return quickPickOptions[0]
+	}
+	let closest = quickPickOptions[0]
+	let bestDistance = Number.POSITIVE_INFINITY
+	for (const option of quickPickOptions) {
+		const optionMinutes = parseTimeStringToMinutes(option)
+		if (optionMinutes === null) {
+			continue
+		}
+		const distance = Math.abs(optionMinutes - currentMinutes)
+		if (distance < bestDistance) {
+			bestDistance = distance
+			closest = option
+		}
+	}
+	return closest
+}
+
+function resolveQuickPickNavigationIndex(
+	key: string,
+	index: number,
+	total: number
+): number | null {
+	if (total === 0) {
+		return null
+	}
+	if (key === "ArrowDown") {
+		return (index + 1) % total
+	}
+	if (key === "ArrowUp") {
+		return (index - 1 + total) % total
+	}
+	if (key === "Home") {
+		return 0
+	}
+	if (key === "End") {
+		return total - 1
+	}
+	return null
+}
+
+function buildTimePickerRootAriaProps(
+	ariaLabel: string | undefined,
+	ariaLabelledBy: string | undefined,
+	isInvalid: boolean
+): TimePickerRootAriaProps {
+	const rootAriaProps: TimePickerRootAriaProps = {}
+	if (ariaLabel !== undefined) {
+		rootAriaProps["aria-label"] = ariaLabel
+	}
+	if (ariaLabelledBy !== undefined) {
+		rootAriaProps["aria-labelledby"] = ariaLabelledBy
+	}
+	if (isInvalid) {
+		rootAriaProps["aria-invalid"] = "true"
+	}
+	return rootAriaProps
+}
+
+function buildTimePickerPortalProps(
+	portalContainer: PortalContainer
+): React.ComponentProps<typeof Popover.Portal> {
+	return portalContainer !== undefined ? { container: portalContainer } : {}
+}
+
+function TimePickerTriggerButton({
+	isInteractive,
+	rootSlot,
+	label
+}: {
+	readonly isInteractive: boolean
+	readonly rootSlot: string
+	readonly label: string
+}) {
+	return (
+		<Popover.Trigger
+			render={
+				<button
+					type="button"
+					disabled={!isInteractive}
+					data-slot={`${rootSlot}-trigger`}
+					aria-label={label}
+					className={cn(
+						"inline-flex h-full shrink-0 cursor-pointer items-center justify-center rounded-r px-2.5 text-muted-foreground transition-colors",
+						"hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+						"disabled:pointer-events-none disabled:opacity-50",
+						"data-open:text-foreground"
+					)}
+				/>
+			}
+		>
+			<Clock className="size-4" aria-hidden="true" />
+		</Popover.Trigger>
+	)
+}
+
+function TimePickerQuickPickOption({
+	option,
+	index,
+	isSelected,
+	meta,
+	rootSlot,
+	onRegisterRef,
+	onSelect,
+	onKeyDown
+}: {
+	readonly option: string
+	readonly index: number
+	readonly isSelected: boolean
+	readonly meta: string | undefined
+	readonly rootSlot: string
+	readonly onRegisterRef: (option: string, node: HTMLButtonElement | null) => void
+	readonly onSelect: (option: string, event: React.MouseEvent<HTMLButtonElement>) => void
+	readonly onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => void
+}) {
+	const buttonRef = React.useCallback(
+		(node: HTMLButtonElement | null) => {
+			onRegisterRef(option, node)
+		},
+		[option, onRegisterRef]
+	)
+
+	return (
+		<button
+			ref={buttonRef}
+			type="button"
+			role="option"
+			aria-selected={isSelected}
+			data-slot={`${rootSlot}-option`}
+			data-value={option}
+			onClick={(event) => onSelect(option, event)}
+			onKeyDown={(event) => onKeyDown(event, index)}
+			className={cn(
+				"flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm transition-colors",
+				"hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none",
+				isSelected
+					? "bg-primary/15 font-semibold text-foreground"
+					: "font-medium text-foreground"
+			)}
+		>
+			<span className="flex items-center gap-2 font-mono tabular-nums">
+				<Check
+					className={cn(
+						"size-3.5 shrink-0 text-primary",
+						isSelected ? "opacity-100" : "opacity-0"
+					)}
+					aria-hidden="true"
+				/>
+				<span>{option}</span>
+			</span>
+			{meta !== undefined ? (
+				<span className="text-xs font-normal tabular-nums text-muted-foreground">
+					{meta}
+				</span>
+			) : null}
+		</button>
+	)
+}
+
+function TimePickerQuickPickPopover({
+	portalProps,
+	anchorRef,
+	rootSlot,
+	quickPickOptions,
+	quickPickEmptyLabel,
+	resolvedQuickPickLabel,
+	currentValue,
+	formatOptionMeta,
+	onRegisterOptionRef,
+	onSelectOption,
+	onOptionKeyDown
+}: {
+	readonly portalProps: React.ComponentProps<typeof Popover.Portal>
+	readonly anchorRef: React.RefObject<HTMLDivElement | null>
+	readonly rootSlot: string
+	readonly quickPickOptions: ReadonlyArray<string>
+	readonly quickPickEmptyLabel: string
+	readonly resolvedQuickPickLabel: string
+	readonly currentValue: string | null
+	readonly formatOptionMeta?: ((time: string) => string | undefined) | undefined
+	readonly onRegisterOptionRef: (option: string, node: HTMLButtonElement | null) => void
+	readonly onSelectOption: (
+		option: string,
+		event: React.MouseEvent<HTMLButtonElement>
+	) => void
+	readonly onOptionKeyDown: (
+		event: React.KeyboardEvent<HTMLButtonElement>,
+		index: number
+	) => void
+}) {
+	return (
+		<Popover.Portal {...portalProps}>
+			<Popover.Positioner
+				anchor={anchorRef}
+				align="start"
+				sideOffset={6}
+				collisionPadding={12}
+				className="z-[60]"
+			>
+				<Popover.Popup
+					data-slot={`${rootSlot}-popover`}
+					className="w-[var(--anchor-width)] min-w-44 max-h-60 overflow-y-auto rounded border-2 border-border bg-popover p-1 text-popover-foreground elevate"
+				>
+					{quickPickOptions.length === 0 ? (
+						<p className="px-2.5 py-2 text-xs text-muted-foreground">
+							{quickPickEmptyLabel}
+						</p>
+					) : (
+						<div
+							role="listbox"
+							aria-label={resolvedQuickPickLabel}
+							className="flex flex-col gap-0.5"
+						>
+							{quickPickOptions.map((option, index) => (
+								<TimePickerQuickPickOption
+									key={option}
+									option={option}
+									index={index}
+									isSelected={currentValue === option}
+									meta={formatOptionMeta?.(option)}
+									rootSlot={rootSlot}
+									onRegisterRef={onRegisterOptionRef}
+									onSelect={onSelectOption}
+									onKeyDown={onOptionKeyDown}
+								/>
+							))}
+						</div>
+					)}
+				</Popover.Popup>
+			</Popover.Positioner>
+		</Popover.Portal>
+	)
+}
+
 export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 	function TimePicker(props, externalRef) {
 		const {
-			value,
-			defaultValue,
 			onValueChange,
 			min,
 			max,
 			includeMax = false,
 			step = 15,
 			snapToStep = false,
-			hourCycle = 24,
-			locale,
-			disabled = false,
-			readOnly = false,
-			required = false,
 			hasError = false,
 			name,
-			form,
-			id,
 			ariaLabel,
 			ariaLabelledBy,
 			quickPickLabel,
 			quickPickEmptyLabel = "No times available",
 			showQuickPick = true,
 			formatOptionMeta,
-			controller,
 			dataSlot,
 			className
 		} = props
@@ -415,42 +693,7 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 			[snapToStep, safeStep, min, max, includeMax]
 		)
 
-		const options: TimeInputOptions & { id?: string | undefined } = {
-			granularity: "minute",
-			hourCycle,
-			disabled,
-			readOnly,
-			required,
-			onValueChange: handleCoreValueChange
-		}
-		if (value !== undefined) {
-			options.value = value
-		}
-		if (defaultValue !== undefined) {
-			options.defaultValue = defaultValue
-		}
-		if (min !== undefined) {
-			options.min = min
-		}
-		if (max !== undefined) {
-			options.max = max
-		}
-		if (locale !== undefined) {
-			options.locale = locale
-		}
-		if (name !== undefined) {
-			options.name = name
-		}
-		if (form !== undefined) {
-			options.form = form
-		}
-		if (controller !== undefined) {
-			options.controller = controller
-		}
-		if (id !== undefined) {
-			options.id = id
-		}
-
+		const options = buildTimeInputOptions(props, handleCoreValueChange)
 		const handle = useUiSdkPrimitive(timeInput, options)
 		useIsomorphicLayoutEffect(() => {
 			handleRef.current = handle
@@ -476,32 +719,10 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 			[safeStep, min, max, includeMax, currentValue]
 		)
 
-		const scrollTargetOption = React.useMemo(() => {
-			if (quickPickOptions.length === 0) {
-				return undefined
-			}
-			if (currentValue !== null && quickPickOptions.includes(currentValue)) {
-				return currentValue
-			}
-			const currentMinutes = parseTimeStringToMinutes(currentValue)
-			if (currentMinutes === null) {
-				return quickPickOptions[0]
-			}
-			let closest = quickPickOptions[0]
-			let bestDistance = Number.POSITIVE_INFINITY
-			for (const option of quickPickOptions) {
-				const optionMinutes = parseTimeStringToMinutes(option)
-				if (optionMinutes === null) {
-					continue
-				}
-				const distance = Math.abs(optionMinutes - currentMinutes)
-				if (distance < bestDistance) {
-					bestDistance = distance
-					closest = option
-				}
-			}
-			return closest
-		}, [quickPickOptions, currentValue])
+		const scrollTargetOption = React.useMemo(
+			() => findScrollTargetTimeOption(quickPickOptions, currentValue),
+			[quickPickOptions, currentValue]
+		)
 
 		React.useEffect(() => {
 			if (!open || scrollTargetOption === undefined) {
@@ -510,14 +731,23 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 			// Scroll the active or nearest time slot into view after the popover mounts.
 			const frame = window.requestAnimationFrame(() => {
 				const button = optionButtonRefs.current.get(scrollTargetOption)
-				if (button !== undefined) {
-					button.scrollIntoView({ block: "center" })
-				}
+				button?.scrollIntoView({ block: "center" })
 			})
 			return () => {
 				window.cancelAnimationFrame(frame)
 			}
 		}, [open, scrollTargetOption])
+
+		const registerOptionRef = React.useCallback(
+			(option: string, node: HTMLButtonElement | null) => {
+				if (node !== null) {
+					optionButtonRefs.current.set(option, node)
+				} else {
+					optionButtonRefs.current.delete(option)
+				}
+			},
+			[]
+		)
 
 		const handleSelectQuickPick = (
 			option: string,
@@ -534,63 +764,46 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 			event: React.KeyboardEvent<HTMLButtonElement>,
 			index: number
 		) => {
-			if (quickPickOptions.length === 0) {
-				return
-			}
-			let nextIndex: number | null = null
-			if (event.key === "ArrowDown") {
-				nextIndex = (index + 1) % quickPickOptions.length
-			} else if (event.key === "ArrowUp") {
-				nextIndex =
-					(index - 1 + quickPickOptions.length) % quickPickOptions.length
-			} else if (event.key === "Home") {
-				nextIndex = 0
-			} else if (event.key === "End") {
-				nextIndex = quickPickOptions.length - 1
-			}
+			const nextIndex = resolveQuickPickNavigationIndex(
+				event.key,
+				index,
+				quickPickOptions.length
+			)
 			if (nextIndex === null) {
 				return
 			}
 			event.preventDefault()
 			const targetOption = quickPickOptions[nextIndex]
-			if (targetOption === undefined) {
-				return
+			if (targetOption !== undefined) {
+				optionButtonRefs.current.get(targetOption)?.focus()
 			}
-			const targetButton = optionButtonRefs.current.get(targetOption)
-			targetButton?.focus()
+		}
+
+		const handleOpenChange = (nextOpen: boolean) => {
+			if (isInteractive || !nextOpen) {
+				setOpen(nextOpen)
+			}
+		}
+
+		const handleOpenQuickPick = () => {
+			if (showQuickPick && isInteractive) {
+				setOpen(true)
+			}
 		}
 
 		const resolvedQuickPickLabel =
 			quickPickLabel ??
 			(ariaLabel !== undefined ? `${ariaLabel} presets` : "Choose time")
-
-		const rootAriaProps: TimePickerRootAriaProps = {}
-		if (ariaLabel !== undefined) {
-			rootAriaProps["aria-label"] = ariaLabel
-		}
-		if (ariaLabelledBy !== undefined) {
-			rootAriaProps["aria-labelledby"] = ariaLabelledBy
-		}
-		if (isInvalid) {
-			rootAriaProps["aria-invalid"] = "true"
-		}
-
-		const portalProps: React.ComponentProps<typeof Popover.Portal> = {}
-		if (portalContainer !== undefined) {
-			portalProps.container = portalContainer
-		}
-
+		const rootAriaProps = buildTimePickerRootAriaProps(
+			ariaLabel,
+			ariaLabelledBy,
+			isInvalid
+		)
+		const portalProps = buildTimePickerPortalProps(portalContainer)
 		const rootSlot = dataSlot ?? "time-picker"
 
 		return (
-			<Popover
-				open={open}
-				onOpenChange={(nextOpen) => {
-					if (isInteractive || !nextOpen) {
-						setOpen(nextOpen)
-					}
-				}}
-			>
+			<Popover open={open} onOpenChange={handleOpenChange}>
 				<div
 					ref={containerRef}
 					data-slot={`${rootSlot}-container`}
@@ -624,11 +837,7 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 								min={min}
 								max={max}
 								includeMax={includeMax}
-								onOpenQuickPick={() => {
-									if (showQuickPick && isInteractive) {
-										setOpen(true)
-									}
-								}}
+								onOpenQuickPick={handleOpenQuickPick}
 							/>
 						))}
 					</div>
@@ -636,101 +845,28 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 					{name !== undefined ? <TimeInputHiddenSlot handle={handle} /> : null}
 
 					{showQuickPick ? (
-						<Popover.Trigger
-							render={
-								<button
-									type="button"
-									disabled={!isInteractive}
-									data-slot={`${rootSlot}-trigger`}
-									aria-label={resolvedQuickPickLabel}
-									className={cn(
-										"inline-flex h-full shrink-0 cursor-pointer items-center justify-center rounded-r px-2.5 text-muted-foreground transition-colors",
-										"hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-										"disabled:pointer-events-none disabled:opacity-50",
-										"data-open:text-foreground"
-									)}
-								/>
-							}
-						>
-							<Clock className="size-4" aria-hidden="true" />
-						</Popover.Trigger>
+						<TimePickerTriggerButton
+							isInteractive={isInteractive}
+							rootSlot={rootSlot}
+							label={resolvedQuickPickLabel}
+						/>
 					) : null}
 				</div>
 
 				{showQuickPick ? (
-					<Popover.Portal {...portalProps}>
-						<Popover.Positioner
-							anchor={containerRef}
-							align="start"
-							sideOffset={6}
-							collisionPadding={12}
-							className="z-[60]"
-						>
-							<Popover.Popup
-								data-slot={`${rootSlot}-popover`}
-								className="w-[var(--anchor-width)] min-w-44 max-h-60 overflow-y-auto rounded border-2 border-border bg-popover p-1 text-popover-foreground elevate"
-							>
-								{quickPickOptions.length === 0 ? (
-									<p className="px-2.5 py-2 text-xs text-muted-foreground">
-										{quickPickEmptyLabel}
-									</p>
-								) : (
-									<div
-										role="listbox"
-										aria-label={resolvedQuickPickLabel}
-										className="flex flex-col gap-0.5"
-									>
-										{quickPickOptions.map((option, index) => {
-											const isSelected = currentValue === option
-											const meta = formatOptionMeta?.(option)
-											return (
-												<button
-													key={option}
-													ref={(node) => {
-														if (node !== null) {
-															optionButtonRefs.current.set(option, node)
-														} else {
-															optionButtonRefs.current.delete(option)
-														}
-													}}
-													type="button"
-													role="option"
-													aria-selected={isSelected}
-													data-slot={`${rootSlot}-option`}
-													data-value={option}
-													onClick={(event) => handleSelectQuickPick(option, event)}
-													onKeyDown={(event) => handleOptionKeyDown(event, index)}
-													className={cn(
-														"flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm transition-colors",
-														"hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none",
-														isSelected
-															? "bg-primary/15 font-semibold text-foreground"
-															: "font-medium text-foreground"
-													)}
-												>
-													<span className="flex items-center gap-2 font-mono tabular-nums">
-														<Check
-															className={cn(
-																"size-3.5 shrink-0 text-primary",
-																isSelected ? "opacity-100" : "opacity-0"
-															)}
-															aria-hidden="true"
-														/>
-														<span>{option}</span>
-													</span>
-													{meta !== undefined ? (
-														<span className="text-xs font-normal tabular-nums text-muted-foreground">
-															{meta}
-														</span>
-													) : null}
-												</button>
-											)
-										})}
-									</div>
-								)}
-							</Popover.Popup>
-						</Popover.Positioner>
-					</Popover.Portal>
+					<TimePickerQuickPickPopover
+						portalProps={portalProps}
+						anchorRef={containerRef}
+						rootSlot={rootSlot}
+						quickPickOptions={quickPickOptions}
+						quickPickEmptyLabel={quickPickEmptyLabel}
+						resolvedQuickPickLabel={resolvedQuickPickLabel}
+						currentValue={currentValue}
+						formatOptionMeta={formatOptionMeta}
+						onRegisterOptionRef={registerOptionRef}
+						onSelectOption={handleSelectQuickPick}
+						onOptionKeyDown={handleOptionKeyDown}
+					/>
 				) : null}
 			</Popover>
 		)

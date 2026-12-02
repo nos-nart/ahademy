@@ -29,6 +29,83 @@ export interface SensitiveInputProps extends Omit<
 	showCopyButton?: boolean | undefined;
 }
 
+async function copyTextToClipboard(value: string): Promise<boolean> {
+	try {
+		if (navigator?.clipboard?.writeText) {
+			await navigator.clipboard.writeText(value);
+			return true;
+		}
+	} catch {
+		// clipboard fallback
+	}
+	return false;
+}
+
+function hasFieldWrapperContent(
+	label: React.ReactNode,
+	description: React.ReactNode,
+	error: React.ReactNode,
+): boolean {
+	return Boolean(label || description || error);
+}
+
+interface SensitiveInputActionsProps {
+	readonly showCopyButton: boolean;
+	readonly hasValue: boolean;
+	readonly disabled: boolean;
+	readonly copied: boolean;
+	readonly revealed: boolean;
+	readonly onCopyClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+	readonly onToggleRevealed: (e: React.MouseEvent) => void;
+}
+
+function SensitiveInputActions({
+	showCopyButton,
+	hasValue,
+	disabled,
+	copied,
+	revealed,
+	onCopyClick,
+	onToggleRevealed,
+}: SensitiveInputActionsProps) {
+	if (disabled) {
+		return null;
+	}
+	return (
+		<div className="absolute right-2 flex items-center gap-1">
+			{showCopyButton && hasValue && (
+				<button
+					type="button"
+					data-slot="sensitive-input-copy"
+					onClick={onCopyClick}
+					aria-label={copied ? "Copied" : "Copy to clipboard"}
+					className={cn(
+						"inline-flex size-6 items-center justify-center rounded text-muted-foreground",
+						"transition-colors hover:bg-muted hover:text-foreground",
+						"focus:outline-none focus-visible:ring-1 focus-visible:ring-primary-border",
+					)}
+				>
+					{copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+				</button>
+			)}
+
+			<button
+				type="button"
+				data-slot="sensitive-input-toggle"
+				onClick={onToggleRevealed}
+				aria-label={revealed ? "Hide value" : "Reveal value"}
+				className={cn(
+					"inline-flex size-6 items-center justify-center rounded text-muted-foreground",
+					"transition-colors hover:bg-muted hover:text-foreground",
+					"focus:outline-none focus-visible:ring-1 focus-visible:ring-primary-border",
+				)}
+			>
+				{revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+			</button>
+		</div>
+	);
+}
+
 export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputProps>(
 	(
 		{
@@ -71,14 +148,10 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 			async (e: React.MouseEvent<HTMLButtonElement>) => {
 				e.stopPropagation();
 				if (!value) return;
-				try {
-					if (navigator?.clipboard?.writeText) {
-						await navigator.clipboard.writeText(value);
-						setCopied(true);
-						onCopy?.();
-					}
-				} catch {
-					// clipboard fallback
+				const didCopy = await copyTextToClipboard(value);
+				if (didCopy) {
+					setCopied(true);
+					onCopy?.();
 				}
 			},
 			[value, onCopy],
@@ -101,6 +174,7 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 			setRevealed((prev) => !prev);
 		}, []);
 
+		const hasError = Boolean(error);
 		const inputContent = (
 			<div
 				data-slot="sensitive-input-container"
@@ -109,7 +183,7 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 					"elevate",
 					"transition-[color,background-color,border-color,box-shadow] duration-150 ease-out",
 					"focus-within:border-primary-border focus-within:elevate-primary",
-					Boolean(error) &&
+					hasError &&
 						"border-destructive-border focus-within:border-destructive-border focus-within:elevate-destructive",
 					disabled && "cursor-not-allowed opacity-50",
 					className,
@@ -125,7 +199,7 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 					readOnly={readOnly}
 					autoComplete={autoComplete}
 					required={required}
-					aria-invalid={Boolean(error) || inputProps["aria-invalid"]}
+					aria-invalid={hasError || inputProps["aria-invalid"]}
 					data-slot="sensitive-input"
 					className={cn(
 						"h-full w-full bg-transparent px-3 py-2 text-sm text-foreground",
@@ -137,43 +211,19 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 					{...inputProps}
 				/>
 
-				<div className="absolute right-2 flex items-center gap-1">
-					{showCopyButton && value && !disabled && (
-						<button
-							type="button"
-							data-slot="sensitive-input-copy"
-							onClick={handleCopy}
-							aria-label={copied ? "Copied" : "Copy to clipboard"}
-							className={cn(
-								"inline-flex size-6 items-center justify-center rounded text-muted-foreground",
-								"transition-colors hover:bg-muted hover:text-foreground",
-								"focus:outline-none focus-visible:ring-1 focus-visible:ring-primary-border",
-							)}
-						>
-							{copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-						</button>
-					)}
-
-					{!disabled && (
-						<button
-							type="button"
-							data-slot="sensitive-input-toggle"
-							onClick={toggleRevealed}
-							aria-label={revealed ? "Hide value" : "Reveal value"}
-							className={cn(
-								"inline-flex size-6 items-center justify-center rounded text-muted-foreground",
-								"transition-colors hover:bg-muted hover:text-foreground",
-								"focus:outline-none focus-visible:ring-1 focus-visible:ring-primary-border",
-							)}
-						>
-							{revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-						</button>
-					)}
-				</div>
+				<SensitiveInputActions
+					showCopyButton={showCopyButton}
+					hasValue={Boolean(value)}
+					disabled={disabled}
+					copied={copied}
+					revealed={revealed}
+					onCopyClick={handleCopy}
+					onToggleRevealed={toggleRevealed}
+				/>
 			</div>
 		);
 
-		if (label || description || error) {
+		if (hasFieldWrapperContent(label, description, error)) {
 			return (
 				<Field label={label} description={description} error={error} required={required}>
 					{inputContent}
