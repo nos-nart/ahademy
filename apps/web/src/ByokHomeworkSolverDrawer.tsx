@@ -2833,6 +2833,8 @@ export function ByokFollowUpChatCard({
 }
 
 interface ByokUiSessionState {
+	readonly hasHydratedStore: boolean
+	readonly lastHandoffKey: string
 	readonly showCopyablePrompt: boolean
 	readonly probingProvider: ByokProviderKind | null
 	readonly connectionProbeByProvider: Partial<
@@ -3119,8 +3121,12 @@ export function ByokHomeworkSolverDrawer({
 		return Array.from(expanded)
 	}
 
+	const currentHandoffKey = `${examQuestion?.questionId ?? ""}:${initialQuestion}:${initialStudentAttempt}`
+
 	const [uiSessionState, setUiSessionState] = useState<ByokUiSessionState>(
 		() => ({
+			hasHydratedStore: isConfigReady,
+			lastHandoffKey: currentHandoffKey,
 			showCopyablePrompt: false,
 			probingProvider: null,
 			connectionProbeByProvider: {},
@@ -3169,8 +3175,156 @@ export function ByokHomeworkSolverDrawer({
 		getDesktopViewportSnapshot,
 		() => true
 	)
-	const currentHandoffKey = `${examQuestion?.questionId ?? ""}:${initialQuestion}:${initialStudentAttempt}`
-	const prevHandoffKeyRef = useRef(currentHandoffKey)
+
+	if (isConfigReady && !uiSessionState.hasHydratedStore) {
+		if (decodedPersistedStore === null) {
+			setUiSessionState((prev) => ({
+				...prev,
+				hasHydratedStore: true
+			}))
+		} else {
+			const hydratedProvider =
+				decodedPersistedStore.stickyActiveProvider ?? initialProvider
+			const hydratedStickyMap: Partial<
+				Readonly<Record<ByokProviderKind, ByokModelSelection>>
+			> = decodedPersistedStore.stickyModelSelectionByProvider ?? {
+				[hydratedProvider]: createByokModelSelection(hydratedProvider)
+			}
+			const hydratedCustomModels = readCustomModelsFor(hydratedProvider)
+			const hydratedModel = resolveSelectableByokModel(
+				hydratedProvider,
+				hydratedStickyMap[hydratedProvider]?.model,
+				hydratedCustomModels
+			)
+			const hydratedBaseItem = createDefaultTutorQueueItem({
+				queueItemId: initialQueueItemId,
+				subject: initialThreadSubject,
+				...(initialThreadConceptId !== undefined
+					? { conceptId: initialThreadConceptId }
+					: {}),
+				label: examQuestion
+					? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
+					: hasPersistedInitialContent
+						? t.byok.defaultQuestionLabelFormat(1)
+						: workspaceCopy.newChatAction,
+				sectionLabel: examQuestion
+					? t.byok.examSectionLabel
+					: t.byok.customSectionLabel,
+				studentQuestion: initialQuestion,
+				studentAttemptMarkdown: initialStudentAttempt,
+				followUpDraft: initialCoachingDraft,
+				...(examQuestion !== undefined ? { examQuestion } : {}),
+				...(referenceSolutionMarkdown !== undefined
+					? { referenceSolutionMarkdown }
+					: {}),
+				...(initialBreakdown !== undefined
+					? { breakdown: initialBreakdown }
+					: {}),
+				...(initialFollowUpMessages !== undefined
+					? { followUpMessages: initialFollowUpMessages }
+					: {}),
+				stickyModelSelectionByProvider: hydratedStickyMap,
+				stickyActiveProvider: hydratedProvider
+			})
+			const hydratedQueue = hydrateQueueFromPersistedStore({
+				persistedStore: decodedPersistedStore,
+				initialQueueItem: hydratedBaseItem,
+				hasPersistedInitialContent,
+				hasExternalHandoff,
+				initialQuestion,
+				initialStudentAttempt,
+				initialCoachingDraft,
+				examQuestion,
+				referenceSolutionMarkdown,
+				initialBreakdown,
+				initialFollowUpMessages
+			})
+			const nextActiveId = resolveInitialActiveQueueItemId(
+				hydratedQueue,
+				decodedPersistedStore.activeQueueItemId,
+				hasExternalHandoff ? hydratedBaseItem.queueItemId : null,
+				mode
+			)
+			setProvider(hydratedProvider)
+			setStickyModelSelectionByProvider(hydratedStickyMap)
+			setSelectedModel(hydratedModel)
+			setQuestionQueue(hydratedQueue)
+			setActiveQueueItemId(nextActiveId)
+			setUiSessionState((prev) => ({
+				...prev,
+				hasHydratedStore: true,
+				providerSettingsSelected: hydratedProvider,
+				draftThread: hydratedBaseItem,
+				expandedSubjectIds: computeInitialExpandedSubjects(hydratedQueue)
+			}))
+		}
+	} else if (currentHandoffKey !== uiSessionState.lastHandoffKey) {
+		if (initialQuestion.trim().length === 0 && examQuestion === undefined) {
+			setUiSessionState((prev) => ({
+				...prev,
+				lastHandoffKey: currentHandoffKey
+			}))
+		} else {
+			const handoffId = examQuestion
+				? `q-item-${examQuestion.questionId}`
+				: nextUniqueDraftQueueItemId()
+			const existing = questionQueue.find(
+				(item) => item.queueItemId === handoffId
+			)
+			if (existing !== undefined) {
+				setQuestionQueue((prev) =>
+					prev.map((item) =>
+						item.queueItemId === handoffId
+							? {
+									...item,
+									studentQuestion:
+										initialQuestion.trim().length > 0
+											? initialQuestion
+											: item.studentQuestion,
+									...(initialStudentAttempt.trim().length > 0
+										? { studentAttemptMarkdown: initialStudentAttempt }
+										: {}),
+									...(examQuestion !== undefined ? { examQuestion } : {}),
+									...(referenceSolutionMarkdown !== undefined
+										? { referenceSolutionMarkdown }
+										: {})
+								}
+							: item
+					)
+				)
+				setActiveQueueItemId(handoffId)
+				setUiSessionState((prev) => ({
+					...prev,
+					lastHandoffKey: currentHandoffKey
+				}))
+			} else {
+				const nextDraft = createDefaultTutorQueueItem({
+					queueItemId: handoffId,
+					label: examQuestion
+						? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
+						: workspaceCopy.newChatAction,
+					sectionLabel: examQuestion
+						? t.byok.examSectionLabel
+						: t.byok.customSectionLabel,
+					studentQuestion: initialQuestion,
+					studentAttemptMarkdown: initialStudentAttempt,
+					followUpDraft: examQuestion !== undefined ? initialQuestion : "",
+					...(examQuestion !== undefined ? { examQuestion } : {}),
+					...(referenceSolutionMarkdown !== undefined
+						? { referenceSolutionMarkdown }
+						: {}),
+					stickyModelSelectionByProvider,
+					stickyActiveProvider: provider
+				})
+				setUiSessionState((prev) => ({
+					...prev,
+					lastHandoffKey: currentHandoffKey,
+					draftThread: nextDraft
+				}))
+				setActiveQueueItemId(null)
+			}
+		}
+	}
 
 	const setBannerError = (
 		nextError: string | null,
@@ -3220,9 +3374,7 @@ export function ByokHomeworkSolverDrawer({
 	const hasPendingFlushRef = useRef(false)
 	const suppressNextPersistRef = useRef(false)
 	const pendingFlushTimerRef = useRef<number | null>(null)
-	const hasHydratedStoreRef = useRef(isConfigReady)
 	const prevIsConfigReadyRef = useRef(isConfigReady)
-	const hydrationPendingRenderRef = useRef(false)
 
 	useLayoutEffect(() => {
 		flushPersistStoreRef.current = () => {
@@ -3308,122 +3460,6 @@ export function ByokHomeworkSolverDrawer({
 	])
 
 	useEffect(() => {
-		if (!isConfigReady || hasHydratedStoreRef.current) {
-			return
-		}
-		hasHydratedStoreRef.current = true
-		if (decodedPersistedStore === null) {
-			return
-		}
-		suppressNextPersistRef.current = true
-		hydrationPendingRenderRef.current = true
-		const hydratedProvider =
-			decodedPersistedStore.stickyActiveProvider ?? initialProvider
-		const hydratedStickyMap: Partial<
-			Readonly<Record<ByokProviderKind, ByokModelSelection>>
-		> = decodedPersistedStore.stickyModelSelectionByProvider ?? {
-			[hydratedProvider]: createByokModelSelection(hydratedProvider)
-		}
-		const hydratedStoredCustom = configState.customModels[hydratedProvider]
-		const seededCustom = initialCustomModels?.[hydratedProvider]
-		const hydratedCustomModels =
-			customModelsMutatedRef.current[hydratedProvider] === true ||
-			seededCustom === undefined ||
-			seededCustom.length === 0
-				? hydratedStoredCustom
-				: readCustomByokModelEntries(
-						[...hydratedStoredCustom, ...seededCustom],
-						hydratedProvider
-					).map((entry) => entry.slug)
-		const hydratedModel = resolveSelectableByokModel(
-			hydratedProvider,
-			hydratedStickyMap[hydratedProvider]?.model,
-			hydratedCustomModels
-		)
-		const hydratedBaseItem = createDefaultTutorQueueItem({
-			queueItemId: initialQueueItemId,
-			subject: initialThreadSubject,
-			...(initialThreadConceptId !== undefined
-				? { conceptId: initialThreadConceptId }
-				: {}),
-			label: examQuestion
-				? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
-				: hasPersistedInitialContent
-					? t.byok.defaultQuestionLabelFormat(1)
-					: workspaceCopy.newChatAction,
-			sectionLabel: examQuestion
-				? t.byok.examSectionLabel
-				: t.byok.customSectionLabel,
-			studentQuestion: initialQuestion,
-			studentAttemptMarkdown: initialStudentAttempt,
-			followUpDraft: initialCoachingDraft,
-			...(examQuestion !== undefined ? { examQuestion } : {}),
-			...(referenceSolutionMarkdown !== undefined
-				? { referenceSolutionMarkdown }
-				: {}),
-			...(initialBreakdown !== undefined
-				? { breakdown: initialBreakdown }
-				: {}),
-			...(initialFollowUpMessages !== undefined
-				? { followUpMessages: initialFollowUpMessages }
-				: {}),
-			stickyModelSelectionByProvider: hydratedStickyMap,
-			stickyActiveProvider: hydratedProvider
-		})
-		const hydratedQueue = hydrateQueueFromPersistedStore({
-			persistedStore: decodedPersistedStore,
-			initialQueueItem: hydratedBaseItem,
-			hasPersistedInitialContent,
-			hasExternalHandoff,
-			initialQuestion,
-			initialStudentAttempt,
-			initialCoachingDraft,
-			examQuestion,
-			referenceSolutionMarkdown,
-			initialBreakdown,
-			initialFollowUpMessages
-		})
-		const nextActiveId = resolveInitialActiveQueueItemId(
-			hydratedQueue,
-			decodedPersistedStore.activeQueueItemId,
-			hasExternalHandoff ? hydratedBaseItem.queueItemId : null,
-			mode
-		)
-		setProvider(hydratedProvider)
-		setStickyModelSelectionByProvider(hydratedStickyMap)
-		setSelectedModel(hydratedModel)
-		setQuestionQueue(hydratedQueue)
-		setActiveQueueItemId(nextActiveId)
-		setUiSessionState((prev) => ({
-			...prev,
-			providerSettingsSelected: hydratedProvider,
-			draftThread: hydratedBaseItem,
-			expandedSubjectIds: computeInitialExpandedSubjects(hydratedQueue)
-		}))
-	}, [
-		configState.customModels,
-		decodedPersistedStore,
-		examQuestion,
-		hasExternalHandoff,
-		hasPersistedInitialContent,
-		initialBreakdown,
-		initialCoachingDraft,
-		initialCustomModels,
-		initialFollowUpMessages,
-		initialProvider,
-		initialQueueItemId,
-		initialQuestion,
-		initialStudentAttempt,
-		initialThreadConceptId,
-		initialThreadSubject,
-		isConfigReady,
-		mode,
-		referenceSolutionMarkdown,
-		t.byok,
-		workspaceCopy.newChatAction
-	])
-
-	useEffect(() => {
 		if (!isConfigReady) {
 			prevIsConfigReadyRef.current = false
 			return
@@ -3431,12 +3467,9 @@ export function ByokHomeworkSolverDrawer({
 		if (!prevIsConfigReadyRef.current) {
 			prevIsConfigReadyRef.current = true
 			hasPendingFlushRef.current = false
-			if (!hydrationPendingRenderRef.current) {
-				suppressNextPersistRef.current = false
-			}
+			suppressNextPersistRef.current = false
 			return
 		}
-		hydrationPendingRenderRef.current = false
 		if (suppressNextPersistRef.current) {
 			suppressNextPersistRef.current = false
 			hasPendingFlushRef.current = false
@@ -3478,7 +3511,6 @@ export function ByokHomeworkSolverDrawer({
 				pendingFlushTimerRef.current = null
 			}
 			suppressNextPersistRef.current = true
-			hasHydratedStoreRef.current = false
 			hasPendingFlushRef.current = false
 			probeGenerationSeqRef.current += 1
 			probeAbortRef.current?.abort()
@@ -3519,6 +3551,7 @@ export function ByokHomeworkSolverDrawer({
 			})
 			setUiSessionState((prev) => ({
 				...prev,
+				hasHydratedStore: false,
 				probingProvider: null,
 				connectionProbeByProvider: {},
 				bannerErrorMessage: null,
@@ -3642,79 +3675,6 @@ export function ByokHomeworkSolverDrawer({
 		setActiveQueueItemId(promoted.queueItemId)
 		return promoted
 	}
-
-	useEffect(() => {
-		if (currentHandoffKey === prevHandoffKeyRef.current) {
-			return
-		}
-		prevHandoffKeyRef.current = currentHandoffKey
-		if (initialQuestion.trim().length === 0 && examQuestion === undefined) {
-			return
-		}
-		const handoffId = examQuestion
-			? `q-item-${examQuestion.questionId}`
-			: nextUniqueDraftQueueItemId()
-		const existing = questionQueueRef.current.find(
-			(item) => item.queueItemId === handoffId
-		)
-		if (existing !== undefined) {
-			setQuestionQueue((prev) =>
-				prev.map((item) =>
-					item.queueItemId === handoffId
-						? {
-								...item,
-								studentQuestion:
-									initialQuestion.trim().length > 0
-										? initialQuestion
-										: item.studentQuestion,
-								...(initialStudentAttempt.trim().length > 0
-									? { studentAttemptMarkdown: initialStudentAttempt }
-									: {}),
-								...(examQuestion !== undefined ? { examQuestion } : {}),
-								...(referenceSolutionMarkdown !== undefined
-									? { referenceSolutionMarkdown }
-									: {})
-							}
-						: item
-				)
-			)
-			setActiveQueueItemId(handoffId)
-			return
-		}
-		const nextDraft = createDefaultTutorQueueItem({
-			queueItemId: handoffId,
-			label: examQuestion
-				? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
-				: workspaceCopy.newChatAction,
-			sectionLabel: examQuestion
-				? t.byok.examSectionLabel
-				: t.byok.customSectionLabel,
-			studentQuestion: initialQuestion,
-			studentAttemptMarkdown: initialStudentAttempt,
-			followUpDraft: examQuestion !== undefined ? initialQuestion : "",
-			...(examQuestion !== undefined ? { examQuestion } : {}),
-			...(referenceSolutionMarkdown !== undefined
-				? { referenceSolutionMarkdown }
-				: {}),
-			stickyModelSelectionByProvider,
-			stickyActiveProvider: provider
-		})
-		setUiSessionState((prev) => ({
-			...prev,
-			draftThread: nextDraft
-		}))
-		setActiveQueueItemId(null)
-	}, [
-		currentHandoffKey,
-		examQuestion,
-		initialQuestion,
-		initialStudentAttempt,
-		provider,
-		referenceSolutionMarkdown,
-		stickyModelSelectionByProvider,
-		t.byok,
-		workspaceCopy.newChatAction
-	])
 
 	const applyNewStickySelection = (
 		nextProvider: ByokProviderKind,

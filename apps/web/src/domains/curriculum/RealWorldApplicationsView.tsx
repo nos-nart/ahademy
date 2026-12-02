@@ -45,6 +45,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { type AhademyLocale, useI18n } from "../../i18n"
 import { LazyStemMarkdownEditor } from "../../shared/LazyStemMarkdownEditor"
+import { SelectOptionsPortal } from "../../shared/SelectOptionsPortal"
 import {
 	createBrowserIdbStore,
 	isBrowserIndexedDbAvailable,
@@ -1165,22 +1166,12 @@ export function RealWorldApplicationsView({
 										</Select.Value>
 										<Select.Icon />
 									</Select.Trigger>
-									<Select.Portal>
-										<Select.Positioner>
-											<Select.Popup>
-												<Select.List>
-													{APPLICATION_FILTER_SUBJECTS.map((subj) => (
-														<Select.Item key={subj} value={subj}>
-															<Select.ItemText>
-																{formatSubjectLabel(subj, locale)}
-															</Select.ItemText>
-															<Select.ItemIndicator>✓</Select.ItemIndicator>
-														</Select.Item>
-													))}
-												</Select.List>
-											</Select.Popup>
-										</Select.Positioner>
-									</Select.Portal>
+									<SelectOptionsPortal
+										options={APPLICATION_FILTER_SUBJECTS.map((subj) => ({
+											value: subj,
+											label: formatSubjectLabel(subj, locale)
+										}))}
+									/>
 								</Select.Root>
 							</div>
 

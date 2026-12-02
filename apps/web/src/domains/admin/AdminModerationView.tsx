@@ -22,12 +22,12 @@ import {
 	Table,
 	TableBody,
 	TableCell,
-	TableHead,
-	TableHeader,
 	TableRow
 } from "@ahademy/ui"
 import { useState } from "react"
 import type { ModerationUserAccountEntry } from "../community/atoms"
+import { AdminSectionHeader } from "./AdminSectionHeader"
+import { AdminTableHeader } from "./AdminTableHeader"
 
 export function AdminModerationView({
 	threads,
@@ -107,22 +107,23 @@ export function AdminModerationView({
 			data-slot="admin-moderation-view"
 			className="space-y-6"
 		>
-			<header className="space-y-1">
-				<div className="flex flex-wrap items-center gap-2">
-					<Badge variant="secondary">RPC: UpdateCommunityPost</Badge>
-					<Badge variant="outline">
-						RPC: BanUserAccount / UnbanUserAccount
-					</Badge>
-				</div>
-				<h1 className="text-2xl font-bold tracking-tight">
-					Kiểm duyệt nội dung & Quản lý khóa tài khoản
-				</h1>
-				<p className="text-sm text-muted-foreground">
-					Ẩn bài viết vi phạm hoặc khóa tài khoản spam. Mọi thao tác được đồng
-					bộ trực tiếp qua tuyến <code className="font-mono">/rpc</code> và cập
-					nhật tức thì trên trang Cộng đồng (/community).
-				</p>
-			</header>
+			<AdminSectionHeader
+				badges={[
+					{ label: "RPC: UpdateCommunityPost", variant: "secondary" },
+					{
+						label: "RPC: BanUserAccount / UnbanUserAccount",
+						variant: "outline"
+					}
+				]}
+				title="Kiểm duyệt nội dung & Quản lý khóa tài khoản"
+				description={
+					<>
+						Ẩn bài viết vi phạm hoặc khóa tài khoản spam. Mọi thao tác được đồng
+						bộ trực tiếp qua tuyến <code className="font-mono">/rpc</code> và
+						cập nhật tức thì trên trang Cộng đồng (/community).
+					</>
+				}
+			/>
 
 			{rpcStatusBanner !== null ? (
 				<div
@@ -153,15 +154,15 @@ export function AdminModerationView({
 						/>
 					) : (
 						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Mã bài viết</TableHead>
-									<TableHead>Tác giả</TableHead>
-									<TableHead>Tiêu đề & Nội dung</TableHead>
-									<TableHead>Trạng thái hiển thị</TableHead>
-									<TableHead>Hành động kiểm duyệt</TableHead>
-								</TableRow>
-							</TableHeader>
+							<AdminTableHeader
+								columns={[
+									"Mã bài viết",
+									"Tác giả",
+									"Tiêu đề & Nội dung",
+									"Trạng thái hiển thị",
+									"Hành động kiểm duyệt"
+								]}
+							/>
 							<TableBody>
 								{threads.map(({ thread }) => (
 									<TableRow
@@ -301,15 +302,15 @@ export function AdminModerationView({
 						/>
 					) : (
 						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Tài khoản</TableHead>
-									<TableHead>Email</TableHead>
-									<TableHead>Trạng thái</TableHead>
-									<TableHead>Lý do / Ghi chú</TableHead>
-									<TableHead>Thao tác</TableHead>
-								</TableRow>
-							</TableHeader>
+							<AdminTableHeader
+								columns={[
+									"Tài khoản",
+									"Email",
+									"Trạng thái",
+									"Lý do / Ghi chú",
+									"Thao tác"
+								]}
+							/>
 							<TableBody>
 								{users.map((user) => (
 									<TableRow key={user.userId} data-slot="moderation-user-row">
@@ -406,15 +407,15 @@ export function AdminModerationView({
 						/>
 					) : (
 						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Giáo viên & Email</TableHead>
-									<TableHead>Trường THPT & Bộ môn</TableHead>
-									<TableHead>Minh chứng công tác</TableHead>
-									<TableHead>Trạng thái xác thực</TableHead>
-									<TableHead>Thao tác của Admin</TableHead>
-								</TableRow>
-							</TableHeader>
+							<AdminTableHeader
+								columns={[
+									"Giáo viên & Email",
+									"Trường THPT & Bộ môn",
+									"Minh chứng công tác",
+									"Trạng thái xác thực",
+									"Thao tác của Admin"
+								]}
+							/>
 							<TableBody>
 								{teacherVerificationRequests.map((req) => (
 									<TableRow

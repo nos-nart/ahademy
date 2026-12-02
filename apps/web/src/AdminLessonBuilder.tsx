@@ -32,13 +32,12 @@ import {
 	Table,
 	TableBody,
 	TableCell,
-	TableHead,
-	TableHeader,
 	TableRow,
 	Textarea
 } from "@ahademy/ui"
 import { Effect, Exit, Schema } from "effect"
 import { useState } from "react"
+import { AdminTableHeader } from "./domains/admin/AdminTableHeader"
 import { useI18n } from "./i18n"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 
@@ -812,15 +811,15 @@ export function AdminLessonBuilder({
 				</CardHeader>
 				<CardContent>
 					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Mã chuyên đề</TableHead>
-								<TableHead>Môn học & Khối</TableHead>
-								<TableHead>Tên chuyên đề (Topic)</TableHead>
-								<TableHead>Số dạng bài & Bài tập</TableHead>
-								<TableHead>Thao tác</TableHead>
-							</TableRow>
-						</TableHeader>
+						<AdminTableHeader
+							columns={[
+								"Mã chuyên đề",
+								"Môn học & Khối",
+								"Tên chuyên đề (Topic)",
+								"Số dạng bài & Bài tập",
+								"Thao tác"
+							]}
+						/>
 						<TableBody>
 							{filteredPacks.map((pack) => {
 								const typeCount = pack.problemTypes?.length ?? 0

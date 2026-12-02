@@ -508,7 +508,7 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/AdminExamBuilder.tsx": 11,
         "apps/web/src/AdminLessonBuilder.tsx": 6,
         "apps/web/src/AhademyAppShellCore.tsx": 13,
-        "apps/web/src/ByokHomeworkSolverDrawer.tsx": 20,
+        "apps/web/src/ByokHomeworkSolverDrawer.tsx": 18,
         "apps/web/src/CommunityForum.tsx": 5,
         "apps/web/src/ConceptReader.tsx": 21,
         "apps/web/src/ExamSimulator.tsx": 7,

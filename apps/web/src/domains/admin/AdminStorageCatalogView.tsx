@@ -12,11 +12,11 @@ import {
 	Table,
 	TableBody,
 	TableCell,
-	TableHead,
-	TableHeader,
 	TableRow
 } from "@ahademy/ui"
 import type { StoredExamCatalogEntry } from "../exam/atoms"
+import { AdminSectionHeader } from "./AdminSectionHeader"
+import { AdminTableHeader } from "./AdminTableHeader"
 
 export function AdminStorageCatalogView({
 	catalogEntries,
@@ -41,21 +41,21 @@ export function AdminStorageCatalogView({
 			data-slot="admin-storage-view"
 			className="space-y-6"
 		>
-			<header className="space-y-1">
-				<div className="flex flex-wrap items-center gap-2">
-					<Badge variant="secondary">Cloudflare R2 / RustFS</Badge>
-					<Badge variant="outline">PostgreSQL exams_index</Badge>
-				</div>
-				<h1 className="text-2xl font-bold tracking-tight">
-					Kho lưu trữ đề thi & Gói hình ảnh WebP (R2 / RustFS)
-				</h1>
-				<p className="text-sm text-muted-foreground">
-					Mỗi đề thi sau khi nhập từ tệp .docx và nén ảnh sang WebP được lưu
-					dưới dạng gói JSON bất biến trên R2 / RustFS, đồng thời đối chiếu mã
-					định danh duy nhất (<code className="font-mono">ExamId</code>) trong
-					cơ sở dữ liệu để chống trùng lặp.
-				</p>
-			</header>
+			<AdminSectionHeader
+				badges={[
+					{ label: "Cloudflare R2 / RustFS", variant: "secondary" },
+					{ label: "PostgreSQL exams_index", variant: "outline" }
+				]}
+				title="Kho lưu trữ đề thi & Gói hình ảnh WebP (R2 / RustFS)"
+				description={
+					<>
+						Mỗi đề thi sau khi nhập từ tệp .docx và nén ảnh sang WebP được lưu
+						dưới dạng gói JSON bất biến trên R2 / RustFS, đồng thời đối chiếu
+						mã định danh duy nhất (<code className="font-mono">ExamId</code>)
+						trong cơ sở dữ liệu để chống trùng lặp.
+					</>
+				}
+			/>
 
 			{isLoading ? (
 				<div
@@ -90,17 +90,17 @@ export function AdminStorageCatalogView({
 					</CardHeader>
 					<CardContent>
 						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Mã định danh (ExamId)</TableHead>
-									<TableHead>Tiêu đề đề thi</TableHead>
-									<TableHead>Môn</TableHead>
-									<TableHead>Số câu</TableHead>
-									<TableHead>Đường dẫn R2 / RustFS</TableHead>
-									<TableHead>Trạng thái</TableHead>
-									<TableHead>Thao tác</TableHead>
-								</TableRow>
-							</TableHeader>
+							<AdminTableHeader
+								columns={[
+									"Mã định danh (ExamId)",
+									"Tiêu đề đề thi",
+									"Môn",
+									"Số câu",
+									"Đường dẫn R2 / RustFS",
+									"Trạng thái",
+									"Thao tác"
+								]}
+							/>
 							<TableBody>
 								{catalogEntries.map((entry) => {
 									const isCurrentPublic = entry.exam.examId === activeExamId

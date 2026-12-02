@@ -33,6 +33,7 @@ import {
 import { useForm } from "@tanstack/react-form"
 import { useState } from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
+import { SelectOptionsPortal } from "../../shared/SelectOptionsPortal"
 import { HomeExamCountdown } from "./HomeExamCountdown"
 
 const LEARN_FILTER_STAGES: ReadonlyArray<EducationStage> = [
@@ -436,32 +437,18 @@ export function LearnHeroAndSearch({
 															</Select.Value>
 															<Select.Icon />
 														</Select.Trigger>
-														<Select.Portal>
-															<Select.Positioner>
-																<Select.Popup>
-																	<Select.List>
-																		<Select.Item value="all">
-																			<Select.ItemText>
-																				{t.learnHero.allStagesOption}
-																			</Select.ItemText>
-																			<Select.ItemIndicator>
-																				✓
-																			</Select.ItemIndicator>
-																		</Select.Item>
-																		{LEARN_FILTER_STAGES.map((stage) => (
-																			<Select.Item key={stage} value={stage}>
-																				<Select.ItemText>
-																					{formatStageLabel(stage, locale)}
-																				</Select.ItemText>
-																				<Select.ItemIndicator>
-																					✓
-																				</Select.ItemIndicator>
-																			</Select.Item>
-																		))}
-																	</Select.List>
-																</Select.Popup>
-															</Select.Positioner>
-														</Select.Portal>
+														<SelectOptionsPortal
+															options={[
+																{
+																	value: "all",
+																	label: t.learnHero.allStagesOption
+																},
+																...LEARN_FILTER_STAGES.map((stage) => ({
+																	value: stage,
+																	label: formatStageLabel(stage, locale)
+																}))
+															]}
+														/>
 													</Select.Root>
 												</div>
 											)}
@@ -517,35 +504,18 @@ export function LearnHeroAndSearch({
 															</Select.Value>
 															<Select.Icon />
 														</Select.Trigger>
-														<Select.Portal>
-															<Select.Positioner>
-																<Select.Popup>
-																	<Select.List>
-																		<Select.Item value="all">
-																			<Select.ItemText>
-																				{t.learnHero.allGradesOption}
-																			</Select.ItemText>
-																			<Select.ItemIndicator>
-																				✓
-																			</Select.ItemIndicator>
-																		</Select.Item>
-																		{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
-																			<Select.Item key={grade} value={grade}>
-																				<Select.ItemText>
-																					{formatGradeOrTrackLabel(
-																						grade,
-																						locale
-																					)}
-																				</Select.ItemText>
-																				<Select.ItemIndicator>
-																					✓
-																				</Select.ItemIndicator>
-																			</Select.Item>
-																		))}
-																	</Select.List>
-																</Select.Popup>
-															</Select.Positioner>
-														</Select.Portal>
+														<SelectOptionsPortal
+															options={[
+																{
+																	value: "all",
+																	label: t.learnHero.allGradesOption
+																},
+																...ALL_STUDENT_GRADE_TRACKS.map((grade) => ({
+																	value: grade,
+																	label: formatGradeOrTrackLabel(grade, locale)
+																}))
+															]}
+														/>
 													</Select.Root>
 												</div>
 											)}
@@ -664,46 +634,17 @@ export function LearnHeroAndSearch({
 															</Select.Value>
 															<Select.Icon />
 														</Select.Trigger>
-														<Select.Portal>
-															<Select.Positioner>
-																<Select.Popup>
-																	<Select.List>
-																		<Select.Item value="all">
-																			<Select.ItemText>
-																				{t.learnHero.difficultyAll}
-																			</Select.ItemText>
-																			<Select.ItemIndicator>
-																				✓
-																			</Select.ItemIndicator>
-																		</Select.Item>
-																		<Select.Item value="basic">
-																			<Select.ItemText>
-																				{t.learnHero.difficultyBasic}
-																			</Select.ItemText>
-																			<Select.ItemIndicator>
-																				✓
-																			</Select.ItemIndicator>
-																		</Select.Item>
-																		<Select.Item value="intermediate">
-																			<Select.ItemText>
-																				{t.learnHero.difficultyIntermediate}
-																			</Select.ItemText>
-																			<Select.ItemIndicator>
-																				✓
-																			</Select.ItemIndicator>
-																		</Select.Item>
-																		<Select.Item value="advanced">
-																			<Select.ItemText>
-																				{t.learnHero.difficultyAdvanced}
-																			</Select.ItemText>
-																			<Select.ItemIndicator>
-																				✓
-																			</Select.ItemIndicator>
-																		</Select.Item>
-																	</Select.List>
-																</Select.Popup>
-															</Select.Positioner>
-														</Select.Portal>
+														<SelectOptionsPortal
+															options={LEARN_DIFFICULTY_FILTERS.map(
+																(difficulty) => ({
+																	value: difficulty,
+																	label: formatDifficultyOptionLabel(
+																		difficulty,
+																		t.learnHero
+																	)
+																})
+															)}
+														/>
 													</Select.Root>
 												</div>
 											)}
