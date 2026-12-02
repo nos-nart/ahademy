@@ -165,4 +165,61 @@ describe("R2ContentPackReader", () => {
 				expect(delExit._tag).toBe("Failure")
 			})
 	)
+
+	it.effect(
+		"rejects path traversal IDs and invalid versions without touching R2 bucket methods",
+		() =>
+			Effect.gen(function*() {
+				const touchedKeys: Array<string> = []
+				const spyBucket = {
+					get: async (key: string) => {
+						touchedKeys.push(`get:${key}`)
+						return null
+					},
+					put: async (key: string) => {
+						touchedKeys.push(`put:${key}`)
+					},
+					delete: async (key: string) => {
+						touchedKeys.push(`delete:${key}`)
+					}
+				}
+				const reader = makeR2ContentPackReader(spyBucket)
+				const traversalConceptId = "../secrets/admin" as ConceptId
+				const traversalExamId = "exam\\..\\secret" as ExamId
+
+				const readConceptExit = yield* Effect.exit(
+					reader.readConceptPack(traversalConceptId, 1)
+				)
+				expect(readConceptExit._tag).toBe("Failure")
+
+				const readInvalidVersionErr = yield* Effect.flip(
+					reader.readConceptPack(
+						ConceptId.makeUnsafe("chem-10-mol-mass"),
+						0
+					)
+				)
+				expect(readInvalidVersionErr).toBeInstanceOf(ConceptNotFoundError)
+
+				const readExamExit = yield* Effect.exit(
+					reader.readExamPack(traversalExamId, 1)
+				)
+				expect(readExamExit._tag).toBe("Failure")
+
+				const pack = HIGH_SCHOOL_SEED_PACKS[0]!
+				const writeBadVersionExit = yield* Effect.exit(
+					reader.writeConceptPack({
+						...pack,
+						version: 1.5
+					})
+				)
+				expect(writeBadVersionExit._tag).toBe("Failure")
+
+				const deleteBadIdExit = yield* Effect.exit(
+					reader.deleteExamPack(traversalExamId, 1)
+				)
+				expect(deleteBadIdExit._tag).toBe("Failure")
+
+				expect(touchedKeys).toEqual([])
+			})
+	)
 })

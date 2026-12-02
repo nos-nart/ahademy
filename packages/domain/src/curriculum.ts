@@ -284,7 +284,7 @@ export const BackwardNode = Schema.Union([
 	GoalNode,
 	FormulaOrRuleNode,
 	GivenFactNode
-])
+]).pipe(Schema.toTaggedUnion("_tag"))
 export type BackwardNode = typeof BackwardNode.Type
 
 export const BackwardTree = Schema.Struct({
@@ -798,11 +798,28 @@ const validateInteractiveLab = (
 					})
 				)
 			}
+			const seenSegmentIds = new Set<string>()
 			for (const seg of bar.segments) {
-				if (seg.targetPartsCount < 1 || seg.initialPartsCount < 0) {
+				if (
+					seg.segmentId.trim().length === 0 ||
+					seenSegmentIds.has(seg.segmentId)
+				) {
 					return Effect.fail(
 						new InvalidBackwardGraphError({
-							reason: `BarModelSegment ${seg.segmentId} must have targetPartsCount >= 1 and initialPartsCount >= 0`
+							reason: `BarModelManipulative has invalid or duplicate segmentId ${seg.segmentId}`
+						})
+					)
+				}
+				seenSegmentIds.add(seg.segmentId)
+				if (
+					!Number.isSafeInteger(seg.targetPartsCount) ||
+					seg.targetPartsCount < 1 ||
+					!Number.isSafeInteger(seg.initialPartsCount) ||
+					seg.initialPartsCount < 0
+				) {
+					return Effect.fail(
+						new InvalidBackwardGraphError({
+							reason: `BarModelSegment ${seg.segmentId} must have integer targetPartsCount >= 1 and initialPartsCount >= 0`
 						})
 					)
 				}
@@ -814,6 +831,17 @@ const validateInteractiveLab = (
 				return Effect.fail(
 					new InvalidBackwardGraphError({
 						reason: "BalanceScaleManipulative stepWeight must be positive"
+					})
+				)
+			}
+			if (
+				!Number.isFinite(scale.initialRightWeight) ||
+				scale.initialRightWeight < 0
+			) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason:
+							"BalanceScaleManipulative initialRightWeight must be non-negative"
 					})
 				)
 			}
@@ -831,6 +859,20 @@ const validateInteractiveLab = (
 				return Effect.fail(
 					new InvalidBackwardGraphError({
 						reason: "ParameterSandboxManipulative stepValue must be positive"
+					})
+				)
+			}
+			if (
+				!Number.isFinite(sandbox.minValue) ||
+				!Number.isFinite(sandbox.maxValue) ||
+				!Number.isFinite(sandbox.initialValue) ||
+				!Number.isFinite(sandbox.targetValue) ||
+				!Number.isFinite(sandbox.multiplier)
+			) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason:
+							"ParameterSandboxManipulative numeric bounds and multiplier must be finite"
 					})
 				)
 			}
@@ -863,8 +905,30 @@ const validateInteractiveLab = (
 					})
 				)
 			}
-			const bucketIds = new Set(sorter.buckets.map((bucket) => bucket.bucketId))
+			const bucketIds = new Set<string>()
+			for (const bucket of sorter.buckets) {
+				if (
+					bucket.bucketId.trim().length === 0 ||
+					bucketIds.has(bucket.bucketId)
+				) {
+					return Effect.fail(
+						new InvalidBackwardGraphError({
+							reason: `LogicTileBucket has invalid or duplicate bucketId ${bucket.bucketId}`
+						})
+					)
+				}
+				bucketIds.add(bucket.bucketId)
+			}
+			const tileIds = new Set<string>()
 			for (const tile of sorter.tiles) {
+				if (tile.tileId.trim().length === 0 || tileIds.has(tile.tileId)) {
+					return Effect.fail(
+						new InvalidBackwardGraphError({
+							reason: `LogicTileItem has invalid or duplicate tileId ${tile.tileId}`
+						})
+					)
+				}
+				tileIds.add(tile.tileId)
 				if (!bucketIds.has(tile.correctBucketId)) {
 					return Effect.fail(
 						new InvalidBackwardGraphError({
@@ -881,6 +945,11 @@ export const validateConceptPackDeep = (
 	pack: ConceptPack
 ): Effect.Effect<ConceptPack, InvalidBackwardGraphError | InvalidStemBlockError> =>
 	Effect.gen(function*() {
+		if (!Number.isSafeInteger(pack.version) || pack.version < 1) {
+			return yield* new InvalidBackwardGraphError({
+				reason: `ConceptPack ${pack.conceptId} version must be a positive integer`
+			})
+		}
 		yield* validateBackwardTree(pack.backwardTree)
 		if (pack.interactiveLab !== undefined) {
 			yield* validateInteractiveLab(pack.interactiveLab)

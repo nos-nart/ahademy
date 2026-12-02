@@ -13,6 +13,7 @@ import {
 	EMPTY_COMMUNITY_VIEW_DATA,
 	getLessonHelpfulCountFromCommunity,
 	hydrateConceptCatalogFromRpc,
+	RealWorldApplicationsView,
 	submitLessonFeedbackInAtoms,
 	upsertConceptPackInAtoms
 } from "../src/index"
@@ -310,5 +311,48 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 		expect(html).toContain('data-slot="lesson-open-exam-question-btn"')
 		expect(html).toContain('data-slot="lesson-open-qa-btn"')
 		expect(html).not.toContain('data-slot="button" data-variant="outline"')
+	})
+
+	it("gates unpublished draft and archived packs in RealWorldApplicationsView for non-admin users", () => {
+		const publishedPack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const draftPack = {
+			...publishedPack,
+			conceptId: ConceptId.makeUnsafe("draft-secret-app-pack"),
+			topicSlug: "draft-secret-app-pack",
+			title: "SECRET_DRAFT_APPLICATION_TITLE",
+			status: "draft" as const
+		}
+		const archivedPack = {
+			...publishedPack,
+			conceptId: ConceptId.makeUnsafe("archived-secret-app-pack"),
+			topicSlug: "archived-secret-app-pack",
+			title: "SECRET_ARCHIVED_APPLICATION_TITLE",
+			status: "archived" as const
+		}
+
+		const studentHtml = renderToString(
+			<RealWorldApplicationsView
+				packs={[publishedPack, draftPack, archivedPack]}
+				locale="vi"
+				initialSelectedConceptId={draftPack.conceptId}
+				isAdmin={false}
+				onOpenConceptLesson={() => undefined}
+			/>
+		)
+		expect(studentHtml).not.toContain("SECRET_DRAFT_APPLICATION_TITLE")
+		expect(studentHtml).not.toContain("SECRET_ARCHIVED_APPLICATION_TITLE")
+		expect(studentHtml).not.toContain('data-slot="application-full-page-article"')
+
+		const adminHtml = renderToString(
+			<RealWorldApplicationsView
+				packs={[publishedPack, draftPack, archivedPack]}
+				locale="vi"
+				initialSelectedConceptId={draftPack.conceptId}
+				isAdmin={true}
+				onOpenConceptLesson={() => undefined}
+			/>
+		)
+		expect(adminHtml).toContain("SECRET_DRAFT_APPLICATION_TITLE")
+		expect(adminHtml).toContain('data-slot="application-full-page-article"')
 	})
 })

@@ -1,5 +1,5 @@
 import {
-	type BackwardNode,
+	BackwardNode,
 	type BackwardNodeId,
 	BackwardStepperEvents,
 	BackwardStepperMachine,
@@ -67,35 +67,34 @@ function BackwardTreeNodeBranch({
 	const nextVisited = new Set(visited)
 	nextVisited.add(nodeId)
 
-	if (node._tag === "GivenFactNode") {
-		const isResolved = resolvedIds.has(node.nodeId)
-		const factValue = node.valueOrExpression ?? node.valueText
-		return (
-			<div
-				data-slot="backward-tree-given-node"
-				className={`rounded border-2 px-3 py-2 text-xs ${
-					isResolved
-						? "border-success-border bg-success/10 text-foreground"
-						: "border-border bg-card text-foreground"
-				}`}
-			>
-				<div className="flex flex-wrap items-center gap-1.5">
-					<Badge variant={isResolved ? "default" : "secondary"}>
-						{stepperCopy.badgeGiven}
-					</Badge>
-					<span className="font-semibold">{node.factLabel}</span>
-				</div>
-				{factValue !== undefined && factValue.trim().length > 0 ? (
-					<div className="mt-1 text-muted-foreground">
-						<StemMarkdownRenderer markdown={factValue} />
+	return BackwardNode.match(node, {
+		GivenFactNode: (givenNode) => {
+			const isResolved = resolvedIds.has(givenNode.nodeId)
+			const factValue = givenNode.valueOrExpression ?? givenNode.valueText
+			return (
+				<div
+					data-slot="backward-tree-given-node"
+					className={`rounded border-2 px-3 py-2 text-xs ${
+						isResolved
+							? "border-success-border bg-success/10 text-foreground"
+							: "border-border bg-card text-foreground"
+					}`}
+				>
+					<div className="flex flex-wrap items-center gap-1.5">
+						<Badge variant={isResolved ? "default" : "secondary"}>
+							{stepperCopy.badgeGiven}
+						</Badge>
+						<span className="font-semibold">{givenNode.factLabel}</span>
 					</div>
-				) : null}
-			</div>
-		)
-	}
-
-	if (node._tag === "FormulaOrRuleNode") {
-		return (
+					{factValue !== undefined && factValue.trim().length > 0 ? (
+						<div className="mt-1 text-muted-foreground">
+							<StemMarkdownRenderer markdown={factValue} />
+						</div>
+					) : null}
+				</div>
+			)
+		},
+		FormulaOrRuleNode: (ruleNode) => (
 			<div className="space-y-2">
 				<div
 					data-slot="backward-tree-formula-node"
@@ -105,10 +104,10 @@ function BackwardTreeNodeBranch({
 						<Badge variant="default">{stepperCopy.badgeFormula}</Badge>
 					</div>
 					<StemMarkdownRenderer
-						markdown={`$${node.formulaLatex}$ — ${node.explanation}`}
+						markdown={`$${ruleNode.formulaLatex}$ — ${ruleNode.explanation}`}
 					/>
 				</div>
-				{node.requiredNodeIds.length > 0 ? (
+				{ruleNode.requiredNodeIds.length > 0 ? (
 					<div className="space-y-2 pl-3">
 						<div
 							aria-hidden="true"
@@ -117,7 +116,7 @@ function BackwardTreeNodeBranch({
 							<ArrowDown className="size-3.5" />
 						</div>
 						<div className="grid gap-2 sm:grid-cols-2">
-							{node.requiredNodeIds.map((reqId) => (
+							{ruleNode.requiredNodeIds.map((reqId) => (
 								<BackwardTreeNodeBranch
 									key={reqId}
 									nodeId={reqId}
@@ -132,63 +131,66 @@ function BackwardTreeNodeBranch({
 					</div>
 				) : null}
 			</div>
-		)
-	}
+		),
+		GoalNode: (goalNode) => {
+			const isResolved = resolvedIds.has(goalNode.nodeId)
+			const isActive = activeTargetId === goalNode.nodeId
+			const connectedRule = isResolved
+				? nodesById.get(goalNode.correctRuleNodeId)
+				: undefined
 
-	const isResolved = resolvedIds.has(node.nodeId)
-	const isActive = activeTargetId === node.nodeId
-	const connectedRule = isResolved
-		? nodesById.get(node.correctRuleNodeId)
-		: undefined
-
-	return (
-		<div className="space-y-2">
-			<div
-				data-slot="backward-tree-goal-node"
-				data-status={
-					isActive ? "active" : isResolved ? "resolved" : "pending"
-				}
-				className={`rounded border-2 px-3 py-2 text-xs ${
-					isActive
-						? "border-primary-border bg-primary/15 text-foreground elevate"
-						: isResolved
-							? "border-success-border bg-success/10 text-foreground"
-							: "border-dashed border-border bg-card text-foreground"
-				}`}
-			>
-				<div className="flex flex-wrap items-center gap-1.5">
-					<Badge variant={isActive ? "default" : "secondary"}>
-						{isActive
-							? stepperCopy.badgeActive
-							: isResolved
-								? stepperCopy.badgeResolved
-								: stepperCopy.badgeGoal}
-					</Badge>
-					<span className="font-bold">{node.targetSymbol}</span>
-				</div>
-				<p className="mt-1 text-muted-foreground">{node.promptQuestion}</p>
-			</div>
-
-			{connectedRule !== undefined ? (
-				<div className="space-y-2 pl-3 transition-[transform,opacity] duration-200 ease-[var(--ease-out)] starting:-translate-y-1.5 starting:scale-[0.98] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100">
+			return (
+				<div className="space-y-2">
 					<div
-						aria-hidden="true"
-						className="flex items-center gap-1 text-accent-ink"
+						data-slot="backward-tree-goal-node"
+						data-status={
+							isActive ? "active" : isResolved ? "resolved" : "pending"
+						}
+						className={`rounded border-2 px-3 py-2 text-xs ${
+							isActive
+								? "border-primary-border bg-primary/15 text-foreground elevate"
+								: isResolved
+									? "border-success-border bg-success/10 text-foreground"
+									: "border-dashed border-border bg-card text-foreground"
+						}`}
 					>
-						<ArrowDown className="size-3.5" />
+						<div className="flex flex-wrap items-center gap-1.5">
+							<Badge variant={isActive ? "default" : "secondary"}>
+								{isActive
+									? stepperCopy.badgeActive
+									: isResolved
+										? stepperCopy.badgeResolved
+										: stepperCopy.badgeGoal}
+							</Badge>
+							<span className="font-bold">{goalNode.targetSymbol}</span>
+						</div>
+						<p className="mt-1 text-muted-foreground">
+							{goalNode.promptQuestion}
+						</p>
 					</div>
-					<BackwardTreeNodeBranch
-						nodeId={connectedRule.nodeId}
-						nodesById={nodesById}
-						resolvedIds={resolvedIds}
-						activeTargetId={activeTargetId}
-						visited={nextVisited}
-						stepperCopy={stepperCopy}
-					/>
+
+					{connectedRule !== undefined ? (
+						<div className="space-y-2 pl-3 transition-[transform,opacity] duration-200 ease-[var(--ease-out)] starting:-translate-y-1.5 starting:scale-[0.98] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100">
+							<div
+								aria-hidden="true"
+								className="flex items-center gap-1 text-accent-ink"
+							>
+								<ArrowDown className="size-3.5" />
+							</div>
+							<BackwardTreeNodeBranch
+								nodeId={connectedRule.nodeId}
+								nodesById={nodesById}
+								resolvedIds={resolvedIds}
+								activeTargetId={activeTargetId}
+								visited={nextVisited}
+								stepperCopy={stepperCopy}
+							/>
+						</div>
+					) : null}
 				</div>
-			) : null}
-		</div>
-	)
+			)
+		}
+	})
 }
 
 function BackwardStepperDrillBody({

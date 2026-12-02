@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Exit } from "effect"
 import {
+	BackwardNode,
 	BackwardNodeId,
 	collectConceptPackMarkdownFields,
 	ConceptId,
@@ -374,6 +375,115 @@ describe("Curriculum domain schemas and BackwardTree validation", () => {
 				})
 			)
 			expect(Exit.isSuccess(validExit)).toBe(true)
+
+			const nanSandboxExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					interactiveLab: {
+						_tag: "ParameterSandboxManipulative",
+						title: "NaN Sandbox",
+						instructionMarkdown: "Adjust",
+						prediction: {
+							questionMarkdown: "What happens?",
+							options: ["A", "B", "C"],
+							correctOptionIndex: 0,
+							explanationMarkdown: "A"
+						},
+						parameterSymbol: "x",
+						parameterLabel: "x",
+						parameterUnit: "m",
+						minValue: Number.NaN,
+						maxValue: 10,
+						stepValue: 1,
+						initialValue: 0,
+						targetValue: 5,
+						outputLabel: "y",
+						outputUnit: "m",
+						multiplier: 2,
+						deductionTakeawayMarkdown: "Done"
+					}
+				})
+			)
+			expect(Exit.isFailure(nanSandboxExit)).toBe(true)
+
+			const negativeInitialScaleExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					interactiveLab: {
+						_tag: "BalanceScaleManipulative",
+						title: "Negative Initial Balance",
+						instructionMarkdown: "Add",
+						prediction: {
+							questionMarkdown: "How much?",
+							options: ["1", "2", "3"],
+							correctOptionIndex: 0,
+							explanationMarkdown: "1"
+						},
+						leftPanLabel: "Left",
+						rightPanLabel: "Right",
+						initialRightWeight: -1,
+						targetRightWeight: 1,
+						stepWeight: 0.5,
+						unitLabel: "kg",
+						deductionTakeawayMarkdown: "Done"
+					}
+				})
+			)
+			expect(Exit.isFailure(negativeInitialScaleExit)).toBe(true)
+
+			const dupBarSegmentExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					interactiveLab: {
+						_tag: "BarModelManipulative",
+						title: "Dup Bar",
+						instructionMarkdown: "Adjust",
+						prediction: {
+							questionMarkdown: "What?",
+							options: ["A", "B", "C"],
+							correctOptionIndex: 0,
+							explanationMarkdown: "A"
+						},
+						totalLabel: "Total",
+						totalValue: 10,
+						unitNoun: "items",
+						segments: [
+							{
+								segmentId: "seg-1",
+								label: "One",
+								initialPartsCount: 1,
+								targetPartsCount: 2
+							},
+							{
+								segmentId: "seg-1",
+								label: "Two",
+								initialPartsCount: 1,
+								targetPartsCount: 3
+							}
+						],
+						deductionTakeawayMarkdown: "Done"
+					}
+				})
+			)
+			expect(Exit.isFailure(dupBarSegmentExit)).toBe(true)
+
+			const badVersionExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					version: 0,
+					interactiveLab: undefined
+				})
+			)
+			expect(Exit.isFailure(badVersionExit)).toBe(true)
+
+			const nodeTags = basePack.backwardTree.nodes.map((node) =>
+				BackwardNode.match(node, {
+					GoalNode: (g) => g.targetSymbol,
+					FormulaOrRuleNode: (r) => r.formulaLatex,
+					GivenFactNode: (f) => f.factLabel
+				})
+			)
+			expect(nodeTags).toEqual(["F", "F = m a", "m = 2 kg"])
 		})
 	)
 })

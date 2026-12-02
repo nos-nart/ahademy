@@ -116,7 +116,9 @@ export const setUserRoleByEmail = Effect.fn(
 				executor !== undefined
 					? executor
 					: yield* Effect.acquireRelease(
-							Effect.sync(() => new Pool({ connectionString: databaseUrl })),
+							Effect.sync(
+								() => new Pool({ connectionString: databaseUrl, max: 1 })
+							),
 							(activePool) =>
 								Effect.tryPromise({
 									try: () => activePool.end(),

@@ -7,7 +7,7 @@ import {
 	ExamNotFoundError,
 	MockExam as ExamUpsertInput
 } from "@ahademy/domain"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Option, Schema } from "effect"
 
 export type { ExamUpsertInput }
 
@@ -119,6 +119,48 @@ const readAndDecodePack = <A, E, NotFoundError>(
 		)
 	})
 
+const SAFE_PACK_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/
+const SAFE_CONCEPT_KEY_PATTERN =
+	/^concepts\/[A-Za-z0-9][A-Za-z0-9_-]{0,127}\/v[1-9]\d*\.json$/
+const SAFE_EXAM_KEY_PATTERN =
+	/^exams\/[A-Za-z0-9][A-Za-z0-9_-]{0,127}\/v[1-9]\d*\.json$/
+
+const isValidPackIdAndVersion = (id: string, version: number): boolean =>
+	SAFE_PACK_ID_PATTERN.test(id) &&
+	Number.isSafeInteger(version) &&
+	version >= 1
+
+const isSafePackKey = (kind: "concepts" | "exams", key: string): boolean => {
+	if (key.includes("..") || key.includes("\\") || key.includes("\0")) {
+		return false
+	}
+	return kind === "concepts"
+		? SAFE_CONCEPT_KEY_PATTERN.test(key)
+		: SAFE_EXAM_KEY_PATTERN.test(key)
+}
+
+const resolveSafeConceptPackKey = (
+	conceptId: ConceptId,
+	version: number
+): Option.Option<string> => {
+	if (!isValidPackIdAndVersion(conceptId, version)) {
+		return Option.none()
+	}
+	const key = r2KeyForConceptPack(conceptId, version)
+	return isSafePackKey("concepts", key) ? Option.some(key) : Option.none()
+}
+
+const resolveSafeExamPackKey = (
+	examId: ExamId,
+	version: number
+): Option.Option<string> => {
+	if (!isValidPackIdAndVersion(examId, version)) {
+		return Option.none()
+	}
+	const key = r2KeyForExamPack(examId, version)
+	return isSafePackKey("exams", key) ? Option.some(key) : Option.none()
+}
+
 export const makeR2ContentPackReader = (
 	bucket: R2BucketLike
 ): R2ContentPackReader =>
@@ -127,9 +169,21 @@ export const makeR2ContentPackReader = (
 			conceptId,
 			version
 		) {
+			if (!SAFE_PACK_ID_PATTERN.test(conceptId)) {
+				return yield* Effect.die(
+					new Error(`Rejected unsafe R2 conceptId=${conceptId}`)
+				)
+			}
+			const keyOpt = resolveSafeConceptPackKey(conceptId, version)
+			if (Option.isNone(keyOpt)) {
+				yield* Effect.logWarning(
+					`Rejected unsafe R2 concept key request for id=${conceptId} version=${String(version)}`
+				)
+				return yield* new ConceptNotFoundError({ conceptId })
+			}
 			return yield* readAndDecodePack(
 				bucket,
-				r2KeyForConceptPack(conceptId, version),
+				keyOpt.value,
 				decodeConceptPackJson,
 				() => new ConceptNotFoundError({ conceptId })
 			)
@@ -137,7 +191,15 @@ export const makeR2ContentPackReader = (
 		writeConceptPack: Effect.fn("R2PackStorage.writeConceptPack")(function*(
 			pack
 		) {
-			const key = r2KeyForConceptPack(pack.conceptId, pack.version)
+			const keyOpt = resolveSafeConceptPackKey(pack.conceptId, pack.version)
+			if (Option.isNone(keyOpt)) {
+				return yield* Effect.die(
+					new Error(
+						`Invalid R2 concept pack key for id=${pack.conceptId} version=${String(pack.version)}`
+					)
+				)
+			}
+			const key = keyOpt.value
 			const json = encodeConceptPackJson(pack)
 			const put = bucket.put
 			if (put === undefined) {
@@ -152,7 +214,15 @@ export const makeR2ContentPackReader = (
 			conceptId,
 			version
 		) {
-			const key = r2KeyForConceptPack(conceptId, version)
+			const keyOpt = resolveSafeConceptPackKey(conceptId, version)
+			if (Option.isNone(keyOpt)) {
+				return yield* Effect.die(
+					new Error(
+						`Invalid R2 concept pack key for id=${conceptId} version=${String(version)}`
+					)
+				)
+			}
+			const key = keyOpt.value
 			const del = bucket.delete
 			if (del === undefined) {
 				return yield* Effect.die(
@@ -165,15 +235,35 @@ export const makeR2ContentPackReader = (
 			examId,
 			version
 		) {
+			if (!SAFE_PACK_ID_PATTERN.test(examId)) {
+				return yield* Effect.die(
+					new Error(`Rejected unsafe R2 examId=${examId}`)
+				)
+			}
+			const keyOpt = resolveSafeExamPackKey(examId, version)
+			if (Option.isNone(keyOpt)) {
+				yield* Effect.logWarning(
+					`Rejected unsafe R2 exam key request for id=${examId} version=${String(version)}`
+				)
+				return yield* new ExamNotFoundError({ examId })
+			}
 			return yield* readAndDecodePack(
 				bucket,
-				r2KeyForExamPack(examId, version),
+				keyOpt.value,
 				decodeExamPackJson,
 				() => new ExamNotFoundError({ examId })
 			)
 		}),
 		writeExamPack: Effect.fn("R2PackStorage.writeExamPack")(function*(exam) {
-			const key = r2KeyForExamPack(exam.examId, exam.version)
+			const keyOpt = resolveSafeExamPackKey(exam.examId, exam.version)
+			if (Option.isNone(keyOpt)) {
+				return yield* Effect.die(
+					new Error(
+						`Invalid R2 exam pack key for id=${exam.examId} version=${String(exam.version)}`
+					)
+				)
+			}
+			const key = keyOpt.value
 			const json = encodeExamPackJson(exam)
 			const put = bucket.put
 			if (put === undefined) {
@@ -188,7 +278,15 @@ export const makeR2ContentPackReader = (
 			examId,
 			version
 		) {
-			const key = r2KeyForExamPack(examId, version)
+			const keyOpt = resolveSafeExamPackKey(examId, version)
+			if (Option.isNone(keyOpt)) {
+				return yield* Effect.die(
+					new Error(
+						`Invalid R2 exam pack key for id=${examId} version=${String(version)}`
+					)
+				)
+			}
+			const key = keyOpt.value
 			const del = bucket.delete
 			if (del === undefined) {
 				return yield* Effect.die(

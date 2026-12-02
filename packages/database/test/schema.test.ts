@@ -14,11 +14,13 @@ import {
 	conceptRevisions,
 	conceptsIndex,
 	ConceptIndexSelectSchema,
+	DatabaseClient,
 	examAttempts,
 	examQuestionsIndex,
 	examsIndex,
 	helpfulVotes,
 	lessonFeedback,
+	makeDatabaseClientLayer,
 	makeInMemoryCurriculumIndexRepository,
 	r2KeyForAsset,
 	r2KeyForConceptPack,
@@ -288,6 +290,89 @@ describe("@ahademy/database schema and R2 key builders", () => {
 				ExamId.makeUnsafe("exam-1"),
 				ExamId.makeUnsafe("exam-2")
 			])
+		})
+	)
+
+	it.effect("defaults DatabaseClient PgClient to Hyperdrive-safe prepare: false and honors maxConnections", () =>
+		Effect.gen(function*() {
+			const defaultDb = yield* Effect.gen(function*() {
+				return yield* DatabaseClient
+			}).pipe(
+				Effect.provide(
+					makeDatabaseClientLayer(
+						"postgresql://postgres:postgres@localhost:5432/ahademy"
+					)
+				)
+			)
+			expect(defaultDb.$client.config.prepare).toBe(false)
+
+			const boundedDb = yield* Effect.gen(function*() {
+				return yield* DatabaseClient
+			}).pipe(
+				Effect.provide(
+					makeDatabaseClientLayer(
+						"postgresql://postgres:postgres@localhost:5432/ahademy",
+						{ maxConnections: 1 }
+					)
+				)
+			)
+			expect(boundedDb.$client.config.prepare).toBe(false)
+			const poolStats = yield* boundedDb.$client.poolStats
+			expect(poolStats.max).toBe(1)
+		})
+	)
+
+	it.effect("filters unpublished concepts out of listConceptIndexRows by default and matches analogy metadata on query", () =>
+		Effect.gen(function*() {
+			const draftId = ConceptId.makeUnsafe("draft-hidden-1")
+			const publishedId = ConceptId.makeUnsafe("pub-analogy-1")
+			const repo = makeInMemoryCurriculumIndexRepository({
+				concepts: [
+					{
+						conceptId: draftId,
+						stage: "high_school",
+						gradeOrTrack: "grade_10",
+						subject: "chemistry",
+						topicSlug: "draft-topic",
+						title: "Draft Analogy Topic",
+						analogyTitle: "UniqueHiddenToken",
+						status: "draft",
+						r2Key: r2KeyForConceptPack(draftId, 1),
+						version: 1,
+						updatedAt: new Date("2026-11-01T00:00:00.000Z")
+					},
+					{
+						conceptId: publishedId,
+						stage: "high_school",
+						gradeOrTrack: "grade_10",
+						subject: "chemistry",
+						topicSlug: "pub-topic",
+						title: "Published Topic",
+						analogyTitle: "Thùng nước ngọt 24 lon",
+						analogyMarkdown: "Mô hình so sánh hạt Avogadro",
+						status: "published",
+						r2Key: r2KeyForConceptPack(publishedId, 1),
+						version: 1,
+						updatedAt: new Date("2026-11-01T00:00:00.000Z")
+					}
+				]
+			})
+
+			const studentMatches = yield* repo.listConceptIndexRows({
+				query: "UniqueHiddenToken"
+			})
+			expect(studentMatches).toHaveLength(0)
+
+			const adminMatches = yield* repo.listConceptIndexRows({
+				query: "UniqueHiddenToken",
+				includeUnpublished: true
+			})
+			expect(adminMatches.map((r) => r.conceptId)).toEqual([draftId])
+
+			const analogyMatches = yield* repo.listConceptIndexRows({
+				query: "avogadro"
+			})
+			expect(analogyMatches.map((r) => r.conceptId)).toEqual([publishedId])
 		})
 	)
 })

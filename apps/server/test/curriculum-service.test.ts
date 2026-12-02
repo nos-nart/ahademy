@@ -147,4 +147,78 @@ describe("CurriculumStore service and RPC backing store", () => {
 			expect(r2ReadCalls).toBe(0)
 		})
 	)
+
+	it.effect("gates draft and archived concepts in BackedCurriculumStore unless includeUnpublished is true", () =>
+		Effect.gen(function*() {
+			const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+			const draftId = ConceptId.makeUnsafe("backed-draft-hidden")
+			const indexRepo = makeInMemoryCurriculumIndexRepository()
+			yield* indexRepo.upsertConceptIndexRow({
+				conceptId: basePack.conceptId,
+				stage: basePack.stage,
+				gradeOrTrack: basePack.gradeOrTrack,
+				subject: basePack.subject,
+				topicSlug: basePack.topicSlug,
+				title: basePack.title,
+				status: "published",
+				r2Key: r2KeyForConceptPack(basePack.conceptId, basePack.version),
+				version: basePack.version
+			})
+			yield* indexRepo.upsertConceptIndexRow({
+				conceptId: draftId,
+				stage: basePack.stage,
+				gradeOrTrack: basePack.gradeOrTrack,
+				subject: basePack.subject,
+				topicSlug: "backed-draft-hidden",
+				title: "Backed Draft Secret",
+				status: "draft",
+				r2Key: r2KeyForConceptPack(draftId, 1),
+				version: 1
+			})
+
+			let draftR2Reads = 0
+			const r2Reader: R2ContentPackReader = {
+				readConceptPack: (conceptId) => {
+					if (conceptId === draftId) {
+						draftR2Reads += 1
+						return Effect.succeed({
+							...basePack,
+							conceptId: draftId,
+							title: "Backed Draft Secret",
+							status: "draft"
+						})
+					}
+					return Effect.succeed(basePack)
+				},
+				writeConceptPack: () => Effect.succeed(""),
+				deleteConceptPack: () => Effect.void,
+				readExamPack: (examId) => Effect.fail(new ExamNotFoundError({ examId })),
+				writeExamPack: () => Effect.succeed(""),
+				deleteExamPack: () => Effect.void
+			}
+
+			const backedLayer = makeBackedCurriculumStoreLiveLayer().pipe(
+				Layer.provide(
+					Layer.merge(
+						Layer.succeed(CurriculumIndexRepository, indexRepo),
+						Layer.succeed(R2PackStorage, r2Reader)
+					)
+				)
+			)
+			const backed = yield* CurriculumStore.pipe(Effect.provide(backedLayer))
+
+			const studentGetExit = yield* Effect.exit(backed.getConceptPack(draftId))
+			expect(Exit.isFailure(studentGetExit)).toBe(true)
+			expect(draftR2Reads).toBe(0)
+
+			const studentSearch = yield* backed.searchConcepts("Backed Draft Secret")
+			expect(studentSearch).toHaveLength(0)
+
+			const adminGet = yield* backed.getConceptPack(draftId, {
+				includeUnpublished: true
+			})
+			expect(adminGet.conceptId).toBe(draftId)
+			expect(draftR2Reads).toBe(1)
+		})
+	)
 })

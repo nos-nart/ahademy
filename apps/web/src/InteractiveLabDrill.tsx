@@ -37,6 +37,9 @@ const FLOAT_MATCH_EPSILON = 1e-6
 const isNearlyEqual = (left: number, right: number): boolean =>
 	Math.abs(left - right) < FLOAT_MATCH_EPSILON
 
+const roundStepPrecision = (value: number): number =>
+	Math.round(value * 1_000_000) / 1_000_000
+
 function initialBarCounts(lab: InteractiveLabBlock): Record<string, number> {
 	return InteractiveLabBlock.match(lab, {
 		BarModelManipulative: (barLab) => {
@@ -379,7 +382,9 @@ function BalanceScaleEditor({
 							variant="secondary"
 							data-slot="balance-weight-dec"
 							onClick={() =>
-								onChangeWeight(Math.max(0, rightWeight - lab.stepWeight))
+								onChangeWeight(
+									roundStepPrecision(Math.max(0, rightWeight - lab.stepWeight))
+								)
 							}
 						>
 							-{lab.stepWeight} {lab.unitLabel}
@@ -389,7 +394,9 @@ function BalanceScaleEditor({
 							size="xs"
 							variant="secondary"
 							data-slot="balance-weight-inc"
-							onClick={() => onChangeWeight(rightWeight + lab.stepWeight)}
+							onClick={() =>
+								onChangeWeight(roundStepPrecision(rightWeight + lab.stepWeight))
+							}
 						>
 							+{lab.stepWeight} {lab.unitLabel}
 						</Button>
@@ -507,7 +514,9 @@ function ParameterSandboxEditor({
 					data-slot="sandbox-dec"
 					onClick={() =>
 						onChangeParamValue(
-							Math.max(lab.minValue, paramValue - lab.stepValue)
+							roundStepPrecision(
+								Math.max(lab.minValue, paramValue - lab.stepValue)
+							)
 						)
 					}
 				>
@@ -531,7 +540,9 @@ function ParameterSandboxEditor({
 					data-slot="sandbox-inc"
 					onClick={() =>
 						onChangeParamValue(
-							Math.min(lab.maxValue, paramValue + lab.stepValue)
+							roundStepPrecision(
+								Math.min(lab.maxValue, paramValue + lab.stepValue)
+							)
 						)
 					}
 				>
@@ -786,7 +797,7 @@ function InteractiveLabDrillBody({
 										const optionIdx = idx as 0 | 1 | 2
 										return (
 											<Button
-												key={optText}
+												key={`${idx}-${optText}`}
 												type="button"
 												size="xs"
 												variant="secondary"

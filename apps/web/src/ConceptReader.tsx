@@ -281,7 +281,7 @@ const resetMethodRecognitionState = () =>
 	const activeTree = activeMethod?.backwardTree ?? pack.backwardTree
 	const activeForwardExecution =
 		activeMethod?.forwardExecution ?? pack.forwardExecution
-	const activeResetKey = `${locale}:${pack.conceptId}:${pack.version}:${activeProblemType?.typeId ?? "default"}:${activeMethod?.methodId ?? "default"}`
+	const activeResetKey = `${resetKey}:${locale}:${pack.conceptId}:${pack.version}:${activeProblemType?.typeId ?? "default"}:${activeMethod?.methodId ?? "default"}`
 	const intuitionCheck = deriveMethodRecognitionAndTrapCheck(
 		pack,
 		activeProblemType,
@@ -1566,7 +1566,7 @@ const resetMethodRecognitionState = () =>
 																			const typedIdx = optIdx as 0 | 1 | 2 | 3
 																			return (
 																				<Button
-																					key={opt}
+																					key={`${chk.stepId}-${typedIdx}`}
 																					type="button"
 																					size="xs"
 																					variant={

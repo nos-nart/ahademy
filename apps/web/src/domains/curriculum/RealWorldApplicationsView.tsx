@@ -299,6 +299,11 @@ interface ApplicationPostDraft {
 	readonly analogyMarkdown: string
 }
 
+const isConceptPackVisible = (
+	pack: ConceptPack,
+	isAdmin: boolean
+): boolean => isAdmin || pack.status === undefined || pack.status === "published"
+
 const shouldUseFetchedConceptPack = (
 	fetched: ConceptPack | undefined,
 	basePack: ConceptPack,
@@ -308,7 +313,7 @@ const shouldUseFetchedConceptPack = (
 	if (fetched === undefined) {
 		return false
 	}
-	if (!isAdmin && fetched.status !== undefined && fetched.status !== "published") {
+	if (!isConceptPackVisible(fetched, isAdmin)) {
 		return false
 	}
 	if (
@@ -753,15 +758,17 @@ export function RealWorldApplicationsView({
 		})
 	}
 
-	const hydratedEntries = packs.map((pack, index) => {
-		const fetched = fetchedPacksById[pack.conceptId]
-		return {
-			pack: shouldUseFetchedConceptPack(fetched, pack, locale, isAdmin)
-				? fetched
-				: pack,
-			index
-		}
-	})
+	const hydratedEntries = packs
+		.map((pack, index) => {
+			const fetched = fetchedPacksById[pack.conceptId]
+			return {
+				pack: shouldUseFetchedConceptPack(fetched, pack, locale, isAdmin)
+					? fetched
+					: pack,
+				index
+			}
+		})
+		.filter((entry) => isConceptPackVisible(entry.pack, isAdmin))
 
 	const subjectCounts = new Map<Subject, number>()
 	for (const entry of hydratedEntries) {
@@ -798,10 +805,7 @@ export function RealWorldApplicationsView({
 					)
 					const fetchedPack = fetchedPacksById[selectedArticleConceptId]
 					const safeStandaloneFetched =
-						fetchedPack !== undefined &&
-						(isAdmin ||
-							fetchedPack.status === undefined ||
-							fetchedPack.status === "published")
+						fetchedPack !== undefined && isConceptPackVisible(fetchedPack, isAdmin)
 							? fetchedPack
 							: undefined
 					if (idx < 0) {
@@ -815,17 +819,17 @@ export function RealWorldApplicationsView({
 							? { pack: safeStandaloneFetched, index: -1 }
 							: undefined
 					}
-					return {
-						pack: shouldUseFetchedConceptPack(
-							safeStandaloneFetched,
-							basePack,
-							locale,
-							isAdmin
-						)
-							? safeStandaloneFetched
-							: basePack,
-						index: idx
-					}
+					const resolvedPack = shouldUseFetchedConceptPack(
+						safeStandaloneFetched,
+						basePack,
+						locale,
+						isAdmin
+					)
+						? safeStandaloneFetched
+						: basePack
+					return isConceptPackVisible(resolvedPack, isAdmin)
+						? { pack: resolvedPack, index: idx }
+						: undefined
 				})()
 			: undefined
 
@@ -848,7 +852,7 @@ export function RealWorldApplicationsView({
 	}
 
 	const handleSavePostDraft = () => {
-		if (editorDraft === undefined) {
+		if (!isAdmin || editorDraft === undefined) {
 			return
 		}
 		const trimmedTitle =
@@ -1720,7 +1724,7 @@ export function RealWorldApplicationsView({
 											<button
 												type="button"
 												data-slot="application-to-lesson-btn"
-												onClick={() => onOpenConceptLesson(index)}
+												onClick={() => onOpenConceptLesson(index, pack.conceptId)}
 												className="inline-flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 											>
 												<span>{t.applications.practiceTopic}</span>
@@ -1836,7 +1840,7 @@ export function RealWorldApplicationsView({
 										<button
 											type="button"
 											data-slot="application-to-lesson-btn"
-											onClick={() => onOpenConceptLesson(index)}
+											onClick={() => onOpenConceptLesson(index, pack.conceptId)}
 											className="font-medium text-muted-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 										>
 											{t.applications.practiceTopic}

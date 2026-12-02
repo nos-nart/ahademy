@@ -20,11 +20,25 @@ export class DatabaseClient extends Context.Service<
 	AhademyDrizzleDatabase
 >()("@ahademy/database/DatabaseClient") {}
 
+export interface DatabaseClientPoolOptions {
+	/**
+	 * Disable named prepared statements behind Cloudflare Hyperdrive / PgBouncer
+	 * transaction pooling (Effect-TS/effect#8320). Defaults to `false`.
+	 */
+	readonly prepare?: boolean | undefined
+	readonly maxConnections?: number | undefined
+}
+
 export const makePgClientLayerFromUrl = (
-	databaseUrl: string
+	databaseUrl: string,
+	options?: DatabaseClientPoolOptions | undefined
 ): Layer.Layer<PgClient.PgClient, SqlError> =>
 	PgClient.layer({
-		url: Redacted.make(databaseUrl)
+		url: Redacted.make(databaseUrl),
+		prepare: options?.prepare ?? false,
+		...(options?.maxConnections !== undefined
+			? { maxConnections: options.maxConnections }
+			: {})
 	})
 
 export const DatabaseClientFromPgLive: Layer.Layer<
@@ -34,10 +48,11 @@ export const DatabaseClientFromPgLive: Layer.Layer<
 > = Layer.effect(DatabaseClient, PgDrizzle.makeWithDefaults())
 
 export const makeDatabaseClientLayer = (
-	databaseUrl: string
+	databaseUrl: string,
+	options?: DatabaseClientPoolOptions | undefined
 ): Layer.Layer<DatabaseClient, SqlError> =>
 	DatabaseClientFromPgLive.pipe(
-		Layer.provide(makePgClientLayerFromUrl(databaseUrl))
+		Layer.provide(makePgClientLayerFromUrl(databaseUrl, options))
 	)
 
 export const DatabaseClientLive: Layer.Layer<

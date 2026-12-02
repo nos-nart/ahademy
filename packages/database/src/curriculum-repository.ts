@@ -128,6 +128,8 @@ const matchesFilter = (
 		readonly status?: ConceptPublicationStatus | undefined
 		readonly phenomenonQuestion?: string | undefined
 		readonly realWorldMarkdown?: string | undefined
+		readonly analogyTitle?: string | undefined
+		readonly analogyMarkdown?: string | undefined
 		readonly articleMarkdown?: string | undefined
 	},
 	filter?: CurriculumIndexFilter & {
@@ -164,6 +166,8 @@ const matchesFilter = (
 					row.topicSlug ?? "",
 					row.phenomenonQuestion ?? "",
 					row.realWorldMarkdown ?? "",
+					row.analogyTitle ?? "",
+					row.analogyMarkdown ?? "",
 					row.articleMarkdown ?? ""
 				].join(" ")
 			)
