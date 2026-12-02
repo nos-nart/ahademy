@@ -174,6 +174,203 @@ function BarModelEditor({
 	)
 }
 
+function getBalanceScaleMetrics(
+	lab: BalanceScaleManipulative,
+	rightWeight: number,
+	locale: "vi" | "en",
+	labCopy: I18nMessages["lab"]
+): {
+	readonly isBalanced: boolean
+	readonly tiltDeg: number
+	readonly statusText: string
+	readonly leftPanDescription: string
+} {
+	const diff = rightWeight - lab.targetRightWeight
+	const isBalanced = isNearlyEqual(rightWeight, lab.targetRightWeight)
+	const tiltDeg = isBalanced
+		? 0
+		: Math.max(-14, Math.min(14, (diff / Math.max(1, lab.stepWeight)) * 4))
+	const statusText = isBalanced
+		? locale === "en"
+			? "Scale is balanced!"
+			: "Cân đã thăng bằng hoàn hảo!"
+		: diff > 0
+			? labCopy.balanceHintTooHeavy
+			: labCopy.balanceHintTooLight
+	const leftPanDescription = isBalanced
+		? locale === "en"
+			? `Equilibrium verified: ${lab.targetRightWeight} ${lab.unitLabel}`
+			: `Đã đạt mức cân bằng: ${lab.targetRightWeight} ${lab.unitLabel}`
+		: locale === "en"
+			? "Observe the beam tilt and deduce the equilibrium weight"
+			: "Quan sát độ nghiêng của cân để tự tìm mức thăng bằng"
+	return { isBalanced, tiltDeg, statusText, leftPanDescription }
+}
+
+function BalanceScaleBeamSvg({
+	isBalanced,
+	tiltDeg,
+	targetRightWeight,
+	rightWeight,
+	balanceSvgAria
+}: {
+	readonly isBalanced: boolean
+	readonly tiltDeg: number
+	readonly targetRightWeight: number
+	readonly rightWeight: number
+	readonly balanceSvgAria: string
+}) {
+	const beamColor = isBalanced
+		? "var(--color-success)"
+		: "var(--color-foreground)"
+	const rightPanFill = isBalanced
+		? "var(--color-success)"
+		: "var(--color-secondary)"
+	const rightPanStroke = isBalanced
+		? "var(--color-success-border)"
+		: "var(--color-border)"
+	const rightTextFill = isBalanced
+		? "var(--color-success-foreground)"
+		: "var(--color-foreground)"
+	const pivotFill = isBalanced
+		? "var(--color-success)"
+		: "var(--color-primary)"
+
+	return (
+		<svg
+			data-slot="balance-scale-svg"
+			role="img"
+			aria-label={balanceSvgAria}
+			viewBox="0 0 320 132"
+			className="h-32 w-full max-w-xs overflow-visible"
+		>
+			<rect
+				x="110"
+				y="112"
+				width="100"
+				height="10"
+				rx="3"
+				style={{ fill: "var(--color-border)" }}
+			/>
+			<polygon
+				points="160,54 140,112 180,112"
+				style={{
+					fill: "var(--color-muted)",
+					stroke: "var(--color-border)",
+					strokeWidth: 2
+				}}
+			/>
+			<g
+				data-slot="balance-scale-beam"
+				style={{
+					transform: `rotate(${tiltDeg}deg)`,
+					transformOrigin: "160px 56px",
+					transition: "transform 240ms ease-out"
+				}}
+			>
+				<line
+					x1="48"
+					y1="56"
+					x2="272"
+					y2="56"
+					style={{
+						stroke: beamColor,
+						strokeWidth: 5,
+						strokeLinecap: "round"
+					}}
+				/>
+				<line
+					x1="64"
+					y1="56"
+					x2="50"
+					y2="92"
+					style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
+				/>
+				<line
+					x1="64"
+					y1="56"
+					x2="78"
+					y2="92"
+					style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
+				/>
+				<rect
+					x="34"
+					y="90"
+					width="60"
+					height="14"
+					rx="4"
+					style={{
+						fill: "var(--color-primary)",
+						stroke: "var(--color-primary-border)",
+						strokeWidth: 2
+					}}
+				/>
+				<text
+					x="64"
+					y="101"
+					textAnchor="middle"
+					style={{
+						fill: "var(--color-primary-foreground)",
+						fontSize: "10px",
+						fontWeight: 700
+					}}
+				>
+					{isBalanced ? `${targetRightWeight}` : "?"}
+				</text>
+
+				<line
+					x1="256"
+					y1="56"
+					x2="242"
+					y2="92"
+					style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
+				/>
+				<line
+					x1="256"
+					y1="56"
+					x2="270"
+					y2="92"
+					style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
+				/>
+				<rect
+					x="226"
+					y="90"
+					width="60"
+					height="14"
+					rx="4"
+					style={{
+						fill: rightPanFill,
+						stroke: rightPanStroke,
+						strokeWidth: 2
+					}}
+				/>
+				<text
+					x="256"
+					y="101"
+					textAnchor="middle"
+					style={{
+						fill: rightTextFill,
+						fontSize: "10px",
+						fontWeight: 700
+					}}
+				>
+					{rightWeight}
+				</text>
+			</g>
+			<circle
+				cx="160"
+				cy="56"
+				r="6"
+				style={{
+					fill: pivotFill,
+					stroke: "var(--color-background)",
+					strokeWidth: 2
+				}}
+			/>
+		</svg>
+	)
+}
+
 function BalanceScaleEditor({
 	lab,
 	rightWeight,
@@ -187,18 +384,8 @@ function BalanceScaleEditor({
 	readonly locale: "vi" | "en"
 	readonly labCopy: I18nMessages["lab"]
 }) {
-	const diff = rightWeight - lab.targetRightWeight
-	const isBalanced = isNearlyEqual(rightWeight, lab.targetRightWeight)
-	const tiltDeg = isBalanced
-		? 0
-		: Math.max(-14, Math.min(14, (diff / Math.max(1, lab.stepWeight)) * 4))
-	const statusText = isBalanced
-		? locale === "en"
-			? "Scale is balanced!"
-			: "Cân đã thăng bằng hoàn hảo!"
-		: diff > 0
-			? labCopy.balanceHintTooHeavy
-			: labCopy.balanceHintTooLight
+	const { isBalanced, tiltDeg, statusText, leftPanDescription } =
+		getBalanceScaleMetrics(lab, rightWeight, locale, labCopy)
 
 	return (
 		<div
@@ -206,166 +393,19 @@ function BalanceScaleEditor({
 			className="space-y-3 rounded border-2 border-border bg-background/80 p-3"
 		>
 			<div className="flex justify-center rounded border border-border bg-card px-2 py-3">
-				<svg
-					data-slot="balance-scale-svg"
-					role="img"
-					aria-label={labCopy.balanceSvgAria}
-					viewBox="0 0 320 132"
-					className="h-32 w-full max-w-xs overflow-visible"
-				>
-					<rect
-						x="110"
-						y="112"
-						width="100"
-						height="10"
-						rx="3"
-						style={{ fill: "var(--color-border)" }}
-					/>
-					<polygon
-						points="160,54 140,112 180,112"
-						style={{
-							fill: "var(--color-muted)",
-							stroke: "var(--color-border)",
-							strokeWidth: 2
-						}}
-					/>
-					<g
-						data-slot="balance-scale-beam"
-						style={{
-							transform: `rotate(${tiltDeg}deg)`,
-							transformOrigin: "160px 56px",
-							transition: "transform 240ms ease-out"
-						}}
-					>
-						<line
-							x1="48"
-							y1="56"
-							x2="272"
-							y2="56"
-							style={{
-								stroke:
-									isBalanced
-										? "var(--color-success)"
-										: "var(--color-foreground)",
-								strokeWidth: 5,
-								strokeLinecap: "round"
-							}}
-						/>
-						<line
-							x1="64"
-							y1="56"
-							x2="50"
-							y2="92"
-							style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
-						/>
-						<line
-							x1="64"
-							y1="56"
-							x2="78"
-							y2="92"
-							style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
-						/>
-						<rect
-							x="34"
-							y="90"
-							width="60"
-							height="14"
-							rx="4"
-							style={{
-								fill: "var(--color-primary)",
-								stroke: "var(--color-primary-border)",
-								strokeWidth: 2
-							}}
-						/>
-						<text
-							x="64"
-							y="101"
-							textAnchor="middle"
-							style={{
-								fill: "var(--color-primary-foreground)",
-								fontSize: "10px",
-								fontWeight: 700
-							}}
-						>
-							{isBalanced ? `${lab.targetRightWeight}` : "?"}
-						</text>
-
-						<line
-							x1="256"
-							y1="56"
-							x2="242"
-							y2="92"
-							style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
-						/>
-						<line
-							x1="256"
-							y1="56"
-							x2="270"
-							y2="92"
-							style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
-						/>
-						<rect
-							x="226"
-							y="90"
-							width="60"
-							height="14"
-							rx="4"
-							style={{
-								fill:
-									isBalanced
-										? "var(--color-success)"
-										: "var(--color-secondary)",
-								stroke:
-									isBalanced
-										? "var(--color-success-border)"
-										: "var(--color-border)",
-								strokeWidth: 2
-							}}
-						/>
-						<text
-							x="256"
-							y="101"
-							textAnchor="middle"
-							style={{
-								fill:
-									isBalanced
-										? "var(--color-success-foreground)"
-										: "var(--color-foreground)",
-								fontSize: "10px",
-								fontWeight: 700
-							}}
-						>
-							{rightWeight}
-						</text>
-					</g>
-					<circle
-						cx="160"
-						cy="56"
-						r="6"
-						style={{
-							fill:
-								isBalanced
-									? "var(--color-success)"
-									: "var(--color-primary)",
-							stroke: "var(--color-background)",
-							strokeWidth: 2
-						}}
-					/>
-				</svg>
+				<BalanceScaleBeamSvg
+					isBalanced={isBalanced}
+					tiltDeg={tiltDeg}
+					targetRightWeight={lab.targetRightWeight}
+					rightWeight={rightWeight}
+					balanceSvgAria={labCopy.balanceSvgAria}
+				/>
 			</div>
 
 			<div className="grid gap-3 sm:grid-cols-2">
 				<div className="rounded border-2 border-primary-border/50 bg-primary/10 p-3 text-xs">
 					<p className="font-bold text-foreground">{lab.leftPanLabel}</p>
-					<p className="mt-1 text-muted-foreground">
-						{isBalanced
-							? locale === "en"
-								? `Equilibrium verified: ${lab.targetRightWeight} ${lab.unitLabel}`
-								: `Đã đạt mức cân bằng: ${lab.targetRightWeight} ${lab.unitLabel}`
-							: locale === "en"
-								? "Observe the beam tilt and deduce the equilibrium weight"
-								: "Quan sát độ nghiêng của cân để tự tìm mức thăng bằng"}
-					</p>
+					<p className="mt-1 text-muted-foreground">{leftPanDescription}</p>
 				</div>
 				<div className="rounded border-2 border-border bg-card p-3 text-xs">
 					<p className="font-bold text-foreground">{lab.rightPanLabel}</p>
@@ -667,6 +707,278 @@ function LogicTileSorterEditor({
 	)
 }
 
+function evaluateLabGoal({
+	lab,
+	barCounts,
+	rightWeight,
+	sandboxValue,
+	tileBuckets,
+	labCopy,
+	locale
+}: {
+	readonly lab: InteractiveLabBlock
+	readonly barCounts: Record<string, number>
+	readonly rightWeight: number
+	readonly sandboxValue: number
+	readonly tileBuckets: Record<string, string>
+	readonly labCopy: I18nMessages["lab"]
+	readonly locale: "vi" | "en"
+}): {
+	readonly isGoalReached: boolean
+	readonly feedbackMessage: string
+} {
+	return InteractiveLabBlock.match(lab, {
+		BarModelManipulative: (barLab) => {
+			const allMatched = barLab.segments.every(
+				(seg) =>
+					(barCounts[seg.segmentId] ?? seg.initialPartsCount) ===
+					seg.targetPartsCount
+			)
+			return {
+				isGoalReached: allMatched,
+				feedbackMessage: labCopy.barHintUnmatched
+			}
+		},
+		BalanceScaleManipulative: (scaleLab) => ({
+			isGoalReached: isNearlyEqual(rightWeight, scaleLab.targetRightWeight),
+			feedbackMessage:
+				rightWeight > scaleLab.targetRightWeight
+					? labCopy.balanceHintTooHeavy
+					: labCopy.balanceHintTooLight
+		}),
+		ParameterSandboxManipulative: (sandboxLab) => ({
+			isGoalReached: isNearlyEqual(sandboxValue, sandboxLab.targetValue),
+			feedbackMessage:
+				sandboxValue < sandboxLab.targetValue
+					? labCopy.sandboxHintTooLow
+					: labCopy.sandboxHintTooHigh
+		}),
+		LogicTileSorterManipulative: (sorterLab) => {
+			const allSorted = sorterLab.tiles.every(
+				(tile) => tileBuckets[tile.tileId] === tile.correctBucketId
+			)
+			return {
+				isGoalReached: allSorted,
+				feedbackMessage:
+					locale === "en"
+						? "Some items are not in the right category yet. Compare their defining properties!"
+						: "Vẫn còn mục chưa xếp đúng nhóm phân loại. Hãy đối chiếu lại đặc điểm bản chất của từng nhóm nhé!"
+			}
+		}
+	})
+}
+
+function PredictingStep({
+	lab,
+	locale,
+	onSubmitPrediction
+}: {
+	readonly lab: InteractiveLabBlock
+	readonly locale: "vi" | "en"
+	readonly onSubmitPrediction: (optionIndex: 0 | 1 | 2) => void
+}) {
+	return (
+		<div
+			data-slot="interactive-lab-predicting"
+			className="space-y-3 rounded border border-border bg-card p-3"
+		>
+			<Badge variant="secondary">
+				{locale === "en"
+					? "Step 1/3: Predict Before Manipulating"
+					: "Bước 1/3: Dự đoán hiện tượng trước khi thao tác"}
+			</Badge>
+			<div className="text-xs font-semibold text-foreground">
+				<StemMarkdownRenderer markdown={lab.prediction.questionMarkdown} />
+			</div>
+			<div className="grid gap-2">
+				{lab.prediction.options.map((optText, idx) => {
+					const optionIdx = idx as 0 | 1 | 2
+					return (
+						<Button
+							key={optText}
+							type="button"
+							size="xs"
+							variant="secondary"
+							data-slot="interactive-lab-predict-option"
+							className="justify-start text-left"
+							onClick={() => onSubmitPrediction(optionIdx)}
+						>
+							{optText}
+						</Button>
+					)
+				})}
+			</div>
+		</div>
+	)
+}
+
+function PredictionReviewedStep({
+	lab,
+	isCorrect,
+	locale,
+	onStartManipulation
+}: {
+	readonly lab: InteractiveLabBlock
+	readonly isCorrect: boolean
+	readonly locale: "vi" | "en"
+	readonly onStartManipulation: () => void
+}) {
+	return (
+		<div
+			data-slot="interactive-lab-prediction-reviewed"
+			className="space-y-3 rounded border border-border bg-card p-3"
+		>
+			<Badge variant={isCorrect ? "default" : "secondary"}>
+				{isCorrect
+					? locale === "en"
+						? "Spot-on prediction! Now test it with your own hands."
+						: "Dự đoán chính xác! Giờ hãy tự tay thao tác kiểm chứng."
+					: locale === "en"
+						? "Interesting guess! Let's test what actually happens."
+						: "Dự đoán thú vị đấy! Hãy thao tác mô hình để kiểm chứng nhé."}
+			</Badge>
+			<div className="text-xs text-foreground">
+				<StemMarkdownRenderer markdown={lab.prediction.explanationMarkdown} />
+			</div>
+			<Button
+				type="button"
+				size="xs"
+				variant="default"
+				data-slot="interactive-lab-start-manipulation-btn"
+				onClick={onStartManipulation}
+			>
+				{locale === "en"
+					? "Step 2/3: Open Interactive Manipulative →"
+					: "Bước 2/3: Mở Mô hình Thao tác Trực quan →"}
+			</Button>
+		</div>
+	)
+}
+
+function ManipulatingStep({
+	lab,
+	barCounts,
+	rightWeight,
+	sandboxValue,
+	tileBuckets,
+	lastAttemptFeedback,
+	locale,
+	labCopy,
+	onChangePartCount,
+	onChangeWeight,
+	onChangeParamValue,
+	onAssignTile,
+	onEvaluate
+}: {
+	readonly lab: InteractiveLabBlock
+	readonly barCounts: Record<string, number>
+	readonly rightWeight: number
+	readonly sandboxValue: number
+	readonly tileBuckets: Record<string, string>
+	readonly lastAttemptFeedback: string | undefined
+	readonly locale: "vi" | "en"
+	readonly labCopy: I18nMessages["lab"]
+	readonly onChangePartCount: (segmentId: string, nextCount: number) => void
+	readonly onChangeWeight: (nextWeight: number) => void
+	readonly onChangeParamValue: (nextValue: number) => void
+	readonly onAssignTile: (tileId: string, bucketId: string) => void
+	readonly onEvaluate: () => void
+}) {
+	return (
+		<div data-slot="interactive-lab-manipulating" className="space-y-3">
+			<Badge variant="secondary">
+				{locale === "en"
+					? "Step 2/3: Manipulate the Model to Reach the Target"
+					: "Bước 2/3: Thao tác trực tiếp trên mô hình để đạt trạng thái đích"}
+			</Badge>
+
+			{InteractiveLabBlock.match(lab, {
+				BarModelManipulative: (barLab) => (
+					<BarModelEditor
+						lab={barLab}
+						barCounts={barCounts}
+						onChangePartCount={onChangePartCount}
+						locale={locale}
+					/>
+				),
+				BalanceScaleManipulative: (scaleLab) => (
+					<BalanceScaleEditor
+						lab={scaleLab}
+						rightWeight={rightWeight}
+						onChangeWeight={onChangeWeight}
+						locale={locale}
+						labCopy={labCopy}
+					/>
+				),
+				ParameterSandboxManipulative: (sandboxLab) => (
+					<ParameterSandboxEditor
+						lab={sandboxLab}
+						paramValue={sandboxValue}
+						onChangeParamValue={onChangeParamValue}
+						locale={locale}
+						labCopy={labCopy}
+					/>
+				),
+				LogicTileSorterManipulative: (sorterLab) => (
+					<LogicTileSorterEditor
+						lab={sorterLab}
+						tileBuckets={tileBuckets}
+						onAssignTile={onAssignTile}
+						locale={locale}
+						labCopy={labCopy}
+					/>
+				)
+			})}
+
+			{lastAttemptFeedback !== undefined ? (
+				<p
+					role="alert"
+					data-slot="interactive-lab-feedback"
+					className="rounded border-2 border-warning-border bg-warning/10 px-3 py-2 text-xs font-semibold text-foreground"
+				>
+					{lastAttemptFeedback}
+				</p>
+			) : null}
+
+			<Button
+				type="button"
+				size="xs"
+				variant="default"
+				data-slot="interactive-lab-check-goal-btn"
+				onClick={onEvaluate}
+			>
+				{locale === "en"
+					? "Verify Model & Unlock Rule Deduction"
+					: "Kiểm tra Mô hình & Mở khóa Quy tắc Đúc kết"}
+			</Button>
+		</div>
+	)
+}
+
+function SynthesizingStep({
+	deductionTakeawayMarkdown,
+	locale
+}: {
+	readonly deductionTakeawayMarkdown: string
+	readonly locale: "vi" | "en"
+}) {
+	return (
+		<div
+			data-slot="interactive-lab-deduction-card"
+			className="space-y-3 rounded border-2 border-success-border bg-success/10 p-3.5"
+		>
+			<Badge variant="default">
+				{locale === "en"
+					? "Step 3/3: Rule Unlocked from Hands-On Discovery!"
+					: "Bước 3/3: Đúc kết Quy tắc từ Thực nghiệm Trực quan!"}
+			</Badge>
+			<div className="text-xs text-foreground">
+				<StemMarkdownRenderer markdown={deductionTakeawayMarkdown} />
+			</div>
+		</div>
+	)
+}
+
 function InteractiveLabDrillBody({
 	lab
 }: {
@@ -687,49 +999,33 @@ function InteractiveLabDrillBody({
 	)
 	const [tileBuckets, setTileBuckets] = useState<Record<string, string>>({})
 
-	const checkIsGoalReached = (): {
-		readonly isGoalReached: boolean
-		readonly feedbackMessage: string
-	} =>
-		InteractiveLabBlock.match(lab, {
-			BarModelManipulative: (barLab) => {
-				const allMatched = barLab.segments.every(
-					(seg) =>
-						(barCounts[seg.segmentId] ?? seg.initialPartsCount) ===
-						seg.targetPartsCount
-				)
-				return {
-					isGoalReached: allMatched,
-					feedbackMessage: t.lab.barHintUnmatched
-				}
-			},
-			BalanceScaleManipulative: (scaleLab) => ({
-				isGoalReached: isNearlyEqual(rightWeight, scaleLab.targetRightWeight),
-				feedbackMessage:
-					rightWeight > scaleLab.targetRightWeight
-						? t.lab.balanceHintTooHeavy
-						: t.lab.balanceHintTooLight
-			}),
-			ParameterSandboxManipulative: (sandboxLab) => ({
-				isGoalReached: isNearlyEqual(sandboxValue, sandboxLab.targetValue),
-				feedbackMessage:
-					sandboxValue < sandboxLab.targetValue
-						? t.lab.sandboxHintTooLow
-						: t.lab.sandboxHintTooHigh
-			}),
-			LogicTileSorterManipulative: (sorterLab) => {
-				const allSorted = sorterLab.tiles.every(
-					(tile) => tileBuckets[tile.tileId] === tile.correctBucketId
-				)
-				return {
-					isGoalReached: allSorted,
-					feedbackMessage:
-						locale === "en"
-							? "Some items are not in the right category yet. Compare their defining properties!"
-							: "Vẫn còn mục chưa xếp đúng nhóm phân loại. Hãy đối chiếu lại đặc điểm bản chất của từng nhóm nhé!"
-				}
-			}
+	const handleReset = () => {
+		setBarCounts(initialBarCounts(lab))
+		setRightWeight(initialRightPanWeight(lab))
+		setSandboxValue(initialSandboxValue(lab))
+		setTileBuckets({})
+		send(InteractiveLabEvents.ResetLab())
+	}
+
+	const handleEvaluate = () => {
+		const outcome = evaluateLabGoal({
+			lab,
+			barCounts,
+			rightWeight,
+			sandboxValue,
+			tileBuckets,
+			labCopy: t.lab,
+			locale
 		})
+		send(
+			InteractiveLabEvents.EvaluateManipulation({
+				isGoalReached: outcome.isGoalReached,
+				feedbackMessage: outcome.isGoalReached
+					? undefined
+					: outcome.feedbackMessage
+			})
+		)
+	}
 
 	return (
 		<section
@@ -758,13 +1054,7 @@ function InteractiveLabDrillBody({
 							size="xs"
 							variant="ghost"
 							data-slot="interactive-lab-reset-btn"
-							onClick={() => {
-								setBarCounts(initialBarCounts(lab))
-								setRightWeight(initialRightPanWeight(lab))
-								setSandboxValue(initialSandboxValue(lab))
-								setTileBuckets({})
-								send(InteractiveLabEvents.ResetLab())
-							}}
+							onClick={handleReset}
 						>
 							{locale === "en" ? "Reset Lab" : "Làm lại Thí nghiệm"}
 						</Button>
@@ -778,45 +1068,13 @@ function InteractiveLabDrillBody({
 				<CardContent className="space-y-4">
 					<MachineState machine={machine} path="Predicting" inactive={null}>
 						{() => (
-							<div
-								data-slot="interactive-lab-predicting"
-								className="space-y-3 rounded border border-border bg-card p-3"
-							>
-								<Badge variant="secondary">
-									{locale === "en"
-										? "Step 1/3: Predict Before Manipulating"
-										: "Bước 1/3: Dự đoán hiện tượng trước khi thao tác"}
-								</Badge>
-								<div className="text-xs font-semibold text-foreground">
-									<StemMarkdownRenderer
-										markdown={lab.prediction.questionMarkdown}
-									/>
-								</div>
-								<div className="grid gap-2">
-									{lab.prediction.options.map((optText, idx) => {
-										const optionIdx = idx as 0 | 1 | 2
-										return (
-											<Button
-												key={optText}
-												type="button"
-												size="xs"
-												variant="secondary"
-												data-slot="interactive-lab-predict-option"
-												className="justify-start text-left"
-												onClick={() =>
-													send(
-														InteractiveLabEvents.SubmitPrediction({
-															optionIndex: optionIdx
-														})
-													)
-												}
-											>
-												{optText}
-											</Button>
-										)
-									})}
-								</div>
-							</div>
+							<PredictingStep
+								lab={lab}
+								locale={locale}
+								onSubmitPrediction={(optionIndex) =>
+									send(InteractiveLabEvents.SubmitPrediction({ optionIndex }))
+								}
+							/>
 						)}
 					</MachineState>
 
@@ -826,148 +1084,50 @@ function InteractiveLabDrillBody({
 						inactive={null}
 					>
 						{({ value }) => (
-							<div
-								data-slot="interactive-lab-prediction-reviewed"
-								className="space-y-3 rounded border border-border bg-card p-3"
-							>
-								<Badge variant={value.isCorrect ? "default" : "secondary"}>
-									{value.isCorrect
-										? locale === "en"
-											? "Spot-on prediction! Now test it with your own hands."
-											: "Dự đoán chính xác! Giờ hãy tự tay thao tác kiểm chứng."
-										: locale === "en"
-											? "Interesting guess! Let's test what actually happens."
-											: "Dự đoán thú vị đấy! Hãy thao tác mô hình để kiểm chứng nhé."}
-								</Badge>
-								<div className="text-xs text-foreground">
-									<StemMarkdownRenderer
-										markdown={lab.prediction.explanationMarkdown}
-									/>
-								</div>
-								<Button
-									type="button"
-									size="xs"
-									variant="default"
-									data-slot="interactive-lab-start-manipulation-btn"
-									onClick={() => send(InteractiveLabEvents.StartManipulation())}
-								>
-									{locale === "en"
-										? "Step 2/3: Open Interactive Manipulative →"
-										: "Bước 2/3: Mở Mô hình Thao tác Trực quan →"}
-								</Button>
-							</div>
+							<PredictionReviewedStep
+								lab={lab}
+								isCorrect={value.isCorrect}
+								locale={locale}
+								onStartManipulation={() =>
+									send(InteractiveLabEvents.StartManipulation())
+								}
+							/>
 						)}
 					</MachineState>
 
 					<MachineState machine={machine} path="Manipulating" inactive={null}>
 						{({ value }) => (
-							<div
-								data-slot="interactive-lab-manipulating"
-								className="space-y-3"
-							>
-								<Badge variant="secondary">
-									{locale === "en"
-										? "Step 2/3: Manipulate the Model to Reach the Target"
-										: "Bước 2/3: Thao tác trực tiếp trên mô hình để đạt trạng thái đích"}
-								</Badge>
-
-								{InteractiveLabBlock.match(lab, {
-									BarModelManipulative: (barLab) => (
-										<BarModelEditor
-											lab={barLab}
-											barCounts={barCounts}
-											onChangePartCount={(segId, next) =>
-												setBarCounts((prev) => ({ ...prev, [segId]: next }))
-											}
-											locale={locale}
-										/>
-									),
-									BalanceScaleManipulative: (scaleLab) => (
-										<BalanceScaleEditor
-											lab={scaleLab}
-											rightWeight={rightWeight}
-											onChangeWeight={setRightWeight}
-											locale={locale}
-											labCopy={t.lab}
-										/>
-									),
-									ParameterSandboxManipulative: (sandboxLab) => (
-										<ParameterSandboxEditor
-											lab={sandboxLab}
-											paramValue={sandboxValue}
-											onChangeParamValue={setSandboxValue}
-											locale={locale}
-											labCopy={t.lab}
-										/>
-									),
-									LogicTileSorterManipulative: (sorterLab) => (
-										<LogicTileSorterEditor
-											lab={sorterLab}
-											tileBuckets={tileBuckets}
-											onAssignTile={(tileId, bucketId) =>
-												setTileBuckets((prev) => ({
-													...prev,
-													[tileId]: bucketId
-												}))
-											}
-											locale={locale}
-											labCopy={t.lab}
-										/>
-									)
-								})}
-
-								{value.lastAttemptFeedback !== undefined ? (
-									<p
-										role="alert"
-										data-slot="interactive-lab-feedback"
-										className="rounded border-2 border-warning-border bg-warning/10 px-3 py-2 text-xs font-semibold text-foreground"
-									>
-										{value.lastAttemptFeedback}
-									</p>
-								) : null}
-
-								<Button
-									type="button"
-									size="xs"
-									variant="default"
-									data-slot="interactive-lab-check-goal-btn"
-									onClick={() => {
-										const outcome = checkIsGoalReached()
-										send(
-											InteractiveLabEvents.EvaluateManipulation({
-												isGoalReached: outcome.isGoalReached,
-												feedbackMessage: outcome.isGoalReached
-													? undefined
-													: outcome.feedbackMessage
-											})
-										)
-									}}
-								>
-									{locale === "en"
-										? "Verify Model & Unlock Rule Deduction"
-										: "Kiểm tra Mô hình & Mở khóa Quy tắc Đúc kết"}
-								</Button>
-							</div>
+							<ManipulatingStep
+								lab={lab}
+								barCounts={barCounts}
+								rightWeight={rightWeight}
+								sandboxValue={sandboxValue}
+								tileBuckets={tileBuckets}
+								lastAttemptFeedback={value.lastAttemptFeedback}
+								locale={locale}
+								labCopy={t.lab}
+								onChangePartCount={(segId, next) =>
+									setBarCounts((prev) => ({ ...prev, [segId]: next }))
+								}
+								onChangeWeight={setRightWeight}
+								onChangeParamValue={setSandboxValue}
+								onAssignTile={(tileId, bucketId) =>
+									setTileBuckets((prev) => ({
+										...prev,
+										[tileId]: bucketId
+									}))
+								}
+								onEvaluate={handleEvaluate}
+							/>
 						)}
 					</MachineState>
 
 					<MachineState machine={machine} path="Synthesizing" inactive={null}>
 						{() => (
-							<div
-								data-slot="interactive-lab-deduction-card"
-								className="space-y-3 rounded border-2 border-success-border bg-success/10 p-3.5"
-							>
-								<Badge variant="default">
-									{locale === "en"
-										? "Step 3/3: Rule Unlocked from Hands-On Discovery!"
-										: "Bước 3/3: Đúc kết Quy tắc từ Thực nghiệm Trực quan!"}
-								</Badge>
-								<div className="text-xs text-foreground">
-									<StemMarkdownRenderer
-										markdown={lab.deductionTakeawayMarkdown}
-									/>
-								</div>
-							</div>
+							<SynthesizingStep
+								deductionTakeawayMarkdown={lab.deductionTakeawayMarkdown}
+								locale={locale}
+							/>
 						)}
 					</MachineState>
 				</CardContent>
