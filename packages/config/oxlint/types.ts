@@ -198,6 +198,12 @@ export interface OxlintTryStatementNode extends OxlintBaseNode {
   readonly type: "TryStatement";
 }
 
+export interface OxlintVariableDeclaratorNode extends OxlintBaseNode {
+  readonly type: "VariableDeclarator";
+  readonly id: OxlintAstNode;
+  readonly init?: OxlintAstNode | null | undefined;
+}
+
 export interface OxlintOtherExpressionNode extends OxlintBaseNode {
   readonly type:
     | "ArrayExpression"
@@ -263,6 +269,7 @@ export type OxlintAstNode =
   | OxlintJSXOpeningElementNode
   | OxlintTemplateElementNode
   | OxlintTryStatementNode
+  | OxlintVariableDeclaratorNode
   | OxlintSwitchStatementNode
   | OxlintSwitchCaseNode;
 

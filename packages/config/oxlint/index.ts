@@ -25,6 +25,7 @@ import pipeMaxArguments from "#oxlint-rules/pipe-max-arguments";
 import preferOptionFromNullable from "#oxlint-rules/prefer-option-from-nullable";
 import requireApprovedUiPrimitives from "#oxlint-rules/require-approved-ui-primitives";
 import requireBoundAtomMachine from "#oxlint-rules/require-bound-atom-machine";
+import requireMergeUiSdkPartProps from "#oxlint-rules/require-merge-ui-sdk-part-props";
 import requireTaggedUnionMatch from "#oxlint-rules/require-tagged-union-match";
 import requireTsxInUiFolders from "#oxlint-rules/require-tsx-in-ui-folders";
 import type { OxlintRule } from "./types";
@@ -60,7 +61,8 @@ export type AhademyOxlintRuleName =
   | "no-static-editor-imports"
   | "no-ambient-nondeterminism"
   | "require-tagged-union-match"
-  | "require-bound-atom-machine";
+  | "require-bound-atom-machine"
+  | "require-merge-ui-sdk-part-props";
 
 export type AhademyOxlintRuleProfile =
   | "effect"
@@ -332,6 +334,15 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
     description:
       "Require Effect machines in apps/web/src to use MachineAtoms.make bound to AppLayer instead of unbound AtomMachine.make.",
   },
+  {
+    name: "require-merge-ui-sdk-part-props",
+    profile: "architecture",
+    tier: 1,
+    scope: "repo-wide",
+    severity: "error",
+    description:
+      "Require @ui-sdk/core wrapper JSX elements to compose part props through mergeUiSdkPartProps.",
+  },
 ] as const;
 
 export const ahademyOxlintPlugin = {
@@ -368,6 +379,7 @@ export const ahademyOxlintPlugin = {
     "no-ambient-nondeterminism": noAmbientNondeterminism,
     "require-tagged-union-match": requireTaggedUnionMatch,
     "require-bound-atom-machine": requireBoundAtomMachine,
+    "require-merge-ui-sdk-part-props": requireMergeUiSdkPartProps,
   } satisfies Record<AhademyOxlintRuleName, OxlintRule>,
 };
 
@@ -524,6 +536,7 @@ export const AHADEMY_OXLINT_RULES = {
   "automation/no-banned-type-assertions": "error",
   "automation/require-tagged-union-match": "error",
   "automation/require-bound-atom-machine": "error",
+  "automation/require-merge-ui-sdk-part-props": "error",
 } as const;
 
 export const AHADEMY_OXLINT_OVERRIDES = [

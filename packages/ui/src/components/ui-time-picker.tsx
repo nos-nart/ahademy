@@ -243,19 +243,17 @@ function TimeInputSegmentItem({
 	if (!segmentPart.state.editable) {
 		return (
 			<span
-				{...segmentPart.props}
-				className="select-none font-mono text-sm font-medium text-muted-foreground"
+				{...mergeUiSdkPartProps(segmentPart.props, {
+					className:
+						"select-none font-mono text-sm font-medium text-muted-foreground"
+				})}
 			>
 				{segmentPart.state.text}
 			</span>
 		)
 	}
 
-	const {
-		onKeyDown: partOnKeyDown,
-		onChange: _ignoredOnChange,
-		...restSegmentProps
-	} = segmentPart.props
+	const { onChange: _ignoredOnChange, ...restSegmentProps } = segmentPart.props
 
 	const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
 		if (
@@ -290,22 +288,21 @@ function TimeInputSegmentItem({
 				reason: "step-key",
 				event: event.nativeEvent
 			})
-			return
 		}
-		partOnKeyDown?.(event)
 	}
 
 	return (
 		<input
-			{...restSegmentProps}
-			onKeyDown={handleKeyDown}
-			onChange={noopChange}
-			className={cn(
-				"h-6 rounded-sm border-0 bg-transparent p-0 text-center font-mono text-sm font-medium tabular-nums text-foreground caret-transparent outline-none",
-				"placeholder:text-muted-foreground selection:bg-transparent",
-				"focus:bg-primary focus:text-primary-foreground",
-				segmentPart.state.type === "dayPeriod" ? "w-[3.2ch]" : "w-[2.2ch]"
-			)}
+			{...mergeUiSdkPartProps(restSegmentProps, {
+				onKeyDown: handleKeyDown,
+				onChange: noopChange,
+				className: cn(
+					"h-6 rounded-sm border-0 bg-transparent p-0 text-center font-mono text-sm font-medium tabular-nums text-foreground caret-transparent outline-none",
+					"placeholder:text-muted-foreground selection:bg-transparent",
+					"focus:bg-primary focus:text-primary-foreground",
+					segmentPart.state.type === "dayPeriod" ? "w-[3.2ch]" : "w-[2.2ch]"
+				)
+			})}
 		/>
 	)
 }
@@ -317,7 +314,7 @@ interface TimeInputHiddenSlotProps {
 function TimeInputHiddenSlot({ handle }: TimeInputHiddenSlotProps) {
 	const hiddenPart = useUiSdkPart(handle, "hidden-input")
 	const { onChange: _ignoredOnChange, ...restHiddenProps } = hiddenPart.props
-	return <input {...restHiddenProps} readOnly />
+	return <input {...mergeUiSdkPartProps(restHiddenProps, { readOnly: true })} />
 }
 
 interface TimePickerRootAriaProps {

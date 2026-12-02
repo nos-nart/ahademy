@@ -132,25 +132,18 @@ const UiAlertDialogTrigger = React.forwardRef<
 		triggerPartProps.disabled = disabled
 	}
 	const part = useUiSdkPart(handle, "trigger", triggerPartProps)
-	const {
-		ref: partRef,
-		className: partClassName,
-		onClick: partOnClick,
-		...partRest
-	} = part.props
+	const { ref: partRef, ...partRest } = part.props
 	const mergedRef = useMergedUiSdkRef(partRef, ref)
 
 	return (
 		<button
-			{...partRest}
-			{...props}
+			{...mergeUiSdkPartProps(partRest, {
+				...props,
+				type: props.type ?? "button",
+				className,
+				onClick
+			})}
 			ref={mergedRef}
-			type={props.type ?? "button"}
-			className={cn(partClassName, className)}
-			onClick={(event) => {
-				onClick?.(event)
-				partOnClick?.(event)
-			}}
 		/>
 	)
 })
@@ -249,18 +242,16 @@ function UiAlertDialogTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
 	const { handle } = useUiAlertDialogContext("Title")
 	const part = useUiSdkPart(handle, "title")
-	const { ref: partRef, className: partClassName, ...partRest } = part.props
 
 	return (
 		<h2
-			{...partRest}
-			{...props}
-			ref={partRef}
-			className={cn(
-				"font-serif text-lg font-semibold leading-snug text-foreground",
-				partClassName,
-				className
-			)}
+			{...mergeUiSdkPartProps(part.props, {
+				...props,
+				className: cn(
+					"font-serif text-lg font-semibold leading-snug text-foreground",
+					className
+				)
+			})}
 		/>
 	)
 }
@@ -271,18 +262,16 @@ function UiAlertDialogDescription({
 }: React.HTMLAttributes<HTMLParagraphElement>) {
 	const { handle } = useUiAlertDialogContext("Description")
 	const part = useUiSdkPart(handle, "description")
-	const { ref: partRef, className: partClassName, ...partRest } = part.props
 
 	return (
 		<p
-			{...partRest}
-			{...props}
-			ref={partRef}
-			className={cn(
-				"text-sm leading-relaxed text-muted-foreground",
-				partClassName,
-				className
-			)}
+			{...mergeUiSdkPartProps(part.props, {
+				...props,
+				className: cn(
+					"text-sm leading-relaxed text-muted-foreground",
+					className
+				)
+			})}
 		/>
 	)
 }
@@ -329,32 +318,24 @@ const UiAlertDialogClose = React.forwardRef<
 		closePartProps.action = action
 	}
 	const part = useUiSdkPart(handle, "close", closePartProps)
-	const {
-		ref: partRef,
-		className: partClassName,
-		onClick: partOnClick,
-		...partRest
-	} = part.props
+	const { ref: partRef, ...partRest } = part.props
 	const mergedRef = useMergedUiSdkRef(partRef, ref)
 
 	const resolvedAgentConfirm = agentConfirm ?? dataAgentConfirm
 
 	return (
 		<button
-			{...partRest}
-			{...props}
+			{...mergeUiSdkPartProps(partRest, {
+				...props,
+				type: props.type ?? "button",
+				"data-agent-confirm": resolvedAgentConfirm,
+				className: cn(
+					variant !== undefined ? buttonVariants({ variant, size }) : undefined,
+					className
+				),
+				onClick
+			})}
 			ref={mergedRef}
-			type={props.type ?? "button"}
-			data-agent-confirm={resolvedAgentConfirm}
-			className={cn(
-				variant !== undefined ? buttonVariants({ variant, size }) : undefined,
-				partClassName,
-				className
-			)}
-			onClick={(event) => {
-				onClick?.(event)
-				partOnClick?.(event)
-			}}
 		/>
 	)
 })
@@ -371,6 +352,7 @@ export interface ConfirmAlertDialogProps {
 	readonly agentConfirm?: string | undefined
 	readonly children?: React.ReactNode | undefined
 	readonly testSlot?: string | undefined
+	readonly container?: PortalContainer | undefined
 	readonly inline?: boolean | undefined
 }
 
@@ -386,11 +368,13 @@ export function ConfirmAlertDialog({
 	agentConfirm,
 	children,
 	testSlot,
+	container,
 	inline = false
 }: ConfirmAlertDialogProps) {
 	return (
 		<UiAlertDialogRoot
 			open={open}
+			container={container}
 			onOpenChange={(nextOpen) => {
 				onOpenChange(nextOpen)
 			}}

@@ -9,9 +9,11 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import {
 	ConfirmAlertDialog,
+	PortalProvider,
 	UiAlertDialog,
 	UiDrawer
 } from "../src"
+import { resolvePortalContainer } from "../src/lib/portal-provider"
 
 afterEach(() => {
 	cleanup()
@@ -195,5 +197,72 @@ describe("UiAlertDialog and ConfirmAlertDialog on @ui-sdk/core/alert-dialog", ()
 		expect(dialog?.className).toContain("h-dvh")
 		expect(dialog?.className).toContain("max-h-dvh")
 		expect(dialog?.hasAttribute("fullHeight")).toBe(false)
+	})
+
+	it("respects event.preventDefault() in UiAlertDialog.Close and UiDrawer.Close via mergeUiSdkPartProps and portals into PortalProvider", () => {
+		const onConfirm = vi.fn()
+		const portalRoot = document.createElement("div")
+		portalRoot.setAttribute("data-testid", "custom-portal-root")
+		document.body.appendChild(portalRoot)
+
+		try {
+			expect(resolvePortalContainer(portalRoot)).toBe(portalRoot)
+			expect(resolvePortalContainer({ current: portalRoot })).toBe(portalRoot)
+			expect(resolvePortalContainer({ current: null })).toBe(document.body)
+
+			render(
+				<PortalProvider container={portalRoot}>
+					<ConfirmAlertDialog
+						open
+						onOpenChange={() => {}}
+						title="Xác nhận"
+						description="Kiểm tra"
+						cancelLabel="Hủy"
+						confirmLabel="Đồng ý"
+						onConfirm={onConfirm}
+					/>
+					<UiDrawer.Root defaultOpen side="right">
+						<UiDrawer.Content>
+							<UiDrawer.Title>Ngăn kéo</UiDrawer.Title>
+							<UiDrawer.Close
+								onClick={(event) => {
+									event.preventDefault()
+								}}
+							>
+								Giữ mở
+							</UiDrawer.Close>
+						</UiDrawer.Content>
+					</UiDrawer.Root>
+				</PortalProvider>
+			)
+
+			expect(portalRoot.querySelector('[role="alertdialog"]')).not.toBeNull()
+			expect(portalRoot.querySelector('[role="dialog"]')).not.toBeNull()
+
+			fireEvent.click(screen.getByRole("button", { name: "Giữ mở" }))
+			expect(portalRoot.querySelector('[role="dialog"]')).not.toBeNull()
+
+			render(
+				<UiAlertDialog.Root defaultOpen>
+					<UiAlertDialog.Content inline>
+						<UiAlertDialog.Title>Cảnh báo</UiAlertDialog.Title>
+						<UiAlertDialog.Close
+							value="confirm"
+							action={onConfirm}
+							onClick={(event) => {
+								event.preventDefault()
+							}}
+						>
+							Chặn đóng
+						</UiAlertDialog.Close>
+					</UiAlertDialog.Content>
+				</UiAlertDialog.Root>
+			)
+			fireEvent.click(screen.getByRole("button", { name: "Chặn đóng" }))
+			expect(onConfirm).not.toHaveBeenCalled()
+			expect(screen.getAllByRole("alertdialog").length).toBeGreaterThanOrEqual(2)
+		} finally {
+			portalRoot.remove()
+		}
 	})
 })

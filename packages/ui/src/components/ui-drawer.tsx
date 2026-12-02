@@ -261,18 +261,16 @@ function UiDrawerTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
 	const { handle } = useUiDrawerContext("Title")
 	const part = useUiSdkPart(handle, "title")
-	const { ref: partRef, className: partClassName, ...partRest } = part.props
 
 	return (
 		<h2
-			{...partRest}
-			{...props}
-			ref={partRef}
-			className={cn(
-				"font-serif text-base font-semibold tracking-tight text-foreground",
-				partClassName,
-				className
-			)}
+			{...mergeUiSdkPartProps(part.props, {
+				...props,
+				className: cn(
+					"font-serif text-base font-semibold tracking-tight text-foreground",
+					className
+				)
+			})}
 		/>
 	)
 }
@@ -283,14 +281,13 @@ function UiDrawerDescription({
 }: React.HTMLAttributes<HTMLParagraphElement>) {
 	const { handle } = useUiDrawerContext("Description")
 	const part = useUiSdkPart(handle, "description")
-	const { ref: partRef, className: partClassName, ...partRest } = part.props
 
 	return (
 		<p
-			{...partRest}
-			{...props}
-			ref={partRef}
-			className={cn("text-xs text-muted-foreground", partClassName, className)}
+			{...mergeUiSdkPartProps(part.props, {
+				...props,
+				className: cn("text-xs text-muted-foreground", className)
+			})}
 		/>
 	)
 }
@@ -308,27 +305,18 @@ const UiDrawerClose = React.forwardRef<HTMLButtonElement, UiDrawerCloseProps>(
 			...(value !== undefined ? { value } : {}),
 			...(action !== undefined ? { action } : {})
 		})
-		const {
-			ref: partRef,
-			className: partClassName,
-			onClick: partOnClick,
-			...partRest
-		} = part.props
+		const { ref: partRef, ...partRest } = part.props
 		const mergedRef = useMergedUiSdkRef(partRef, ref)
 
 		return (
 			<button
-				{...partRest}
-				{...props}
+				{...mergeUiSdkPartProps(partRest, {
+					...props,
+					type: props.type ?? "button",
+					className,
+					onClick
+				})}
 				ref={mergedRef}
-				type={props.type ?? "button"}
-				className={cn(partClassName, className)}
-				onClick={(event) => {
-					onClick?.(event)
-					if (typeof partOnClick === "function") {
-						partOnClick(event)
-					}
-				}}
 			/>
 		)
 	}
@@ -340,18 +328,16 @@ function UiDrawerHandle({
 }: React.HTMLAttributes<HTMLDivElement>) {
 	const { handle } = useUiDrawerContext("Handle")
 	const part = useUiSdkPart(handle, "handle")
-	const { ref: partRef, className: partClassName, ...partRest } = part.props
 
 	return (
 		<div
-			{...partRest}
-			{...props}
-			ref={partRef}
-			className={cn(
-				"mx-auto my-2 h-1.5 w-12 shrink-0 rounded-full bg-border",
-				partClassName,
-				className
-			)}
+			{...mergeUiSdkPartProps(part.props, {
+				...props,
+				className: cn(
+					"mx-auto my-2 h-1.5 w-12 shrink-0 rounded-full bg-border",
+					className
+				)
+			})}
 		/>
 	)
 }

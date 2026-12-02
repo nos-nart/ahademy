@@ -345,7 +345,8 @@ const ALLOWED_COMARK_PROPS_BY_TAG: Readonly<
 	"exam-question-ref": new Set(["source", "label", "year", "question"])
 }
 
-const VIEWPORT_HIJACK_CLASS_TOKEN_REGEX = /^(?:.*:)?!?(?:fixed|sticky)!?$/i
+const VIEWPORT_HIJACK_CLASS_TOKEN_REGEX =
+	/^(?:.*:)?!?(?:fixed|sticky|\[position:_*(?:fixed|sticky)_*\])!?$/i
 
 function sanitizeComarkClassValue(rawValue: unknown): string | null {
 	const rawTokens =
@@ -445,10 +446,16 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 	const safeProps: Record<string, unknown> = {}
 	for (const [propKey, propValue] of Object.entries(rawProps)) {
 		const trimmedPropKey = propKey.trim()
+		const lowerTrimmedPropKey = trimmedPropKey.toLowerCase()
 		if (
 			propKey === "$" ||
+			trimmedPropKey.length === 0 ||
 			trimmedPropKey.startsWith(":") ||
-			trimmedPropKey.toLowerCase().startsWith("v-bind:")
+			trimmedPropKey.startsWith(".") ||
+			trimmedPropKey.startsWith("^") ||
+			trimmedPropKey.startsWith("@") ||
+			lowerTrimmedPropKey.startsWith("v-bind:") ||
+			lowerTrimmedPropKey.startsWith("v-on:")
 		) {
 			continue
 		}

@@ -65,6 +65,7 @@ import {
 	tokenizeLatexSource,
 	tokenizePlainMathRun
 } from "../src/index"
+import { sanitizeComarkDocumentSync } from "../src/stem/ComarkMarkdownRenderer"
 
 beforeAll(() => {
 	if (
@@ -395,6 +396,8 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 					'<img src="x" onerror="alert(1)" />',
 					'<a href="javascript:alert(1)" onclick="alert(2)">Raw link</a>',
 					'<div as="script">Morphed</div>',
+					'<div class="[position:fixed] md:[position:_sticky]! text-sm">Arbitrary</div>',
+					'::trap-alert{title="Safe" .title="hidden" ^class="fixed"}\nBody\n::',
 					"[Click me](javascript:alert(1))",
 					"[External docs](https://ahademy.edu.vn/docs)"
 				].join("\n\n")}
@@ -406,8 +409,33 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(xssComarkHtml).not.toContain("onerror")
 		expect(xssComarkHtml).not.toContain("onclick")
 		expect(xssComarkHtml).not.toContain('href="javascript:')
+		expect(xssComarkHtml).not.toContain("[position:fixed]")
+		expect(xssComarkHtml).not.toContain("[position:_sticky]")
+		expect(xssComarkHtml).not.toContain(".title")
+		expect(xssComarkHtml).not.toContain("^class")
+		expect(xssComarkHtml).toContain('class="text-sm"')
+		expect(xssComarkHtml).toContain("Safe")
 		expect(xssComarkHtml).toContain('rel="noopener noreferrer"')
 		expect(xssComarkHtml).toContain('href="https://ahademy.edu.vn/docs"')
+
+		const sanitizedAst = sanitizeComarkDocumentSync({
+			nodes: [
+				[
+					"div",
+					{
+						class: "[position:fixed] md:[position:_sticky]! text-sm",
+						".title": "hidden",
+						"^class": "fixed",
+						"@click": "alert(1)",
+						"v-on:click": "alert(2)"
+					},
+					"Arbitrary"
+				]
+			],
+			frontmatter: {},
+			meta: {}
+		})
+		expect(sanitizedAst.nodes).toEqual([["div", { class: "text-sm" }, "Arbitrary"]])
 
 		const unsafeStemImgHtml = renderToStaticMarkup(
 			<StemMarkdownRenderer

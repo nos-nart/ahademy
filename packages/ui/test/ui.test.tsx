@@ -305,17 +305,17 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
 	})
 
-	it("exports the 29-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+	it("exports the 30-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
 		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
-		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(29)
-		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(29)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(30)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(30)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
 			expect(ahademyOxlintPlugin.rules[entry.name].create).toBeInstanceOf(
 				Function
 			)
 		}
-		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(25)
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(26)
 
 		const boundAtomReports: Array<string> = []
 		const boundAtomVisitor = ahademyOxlintPlugin.rules[
@@ -1563,5 +1563,78 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		ceilingVisitor["Program:exit"]?.({ type: "Program", body: [] })
 		expect(ceilingReports).toHaveLength(1)
 		expect(ceilingReports[0]).toContain("tighten legacyMaxViolations")
+
+		const mergePartReports: Array<string> = []
+		const mergePartVisitor = ahademyOxlintPlugin.rules[
+			"require-merge-ui-sdk-part-props"
+		].create({
+			filename: "/repo/packages/ui/src/components/SampleWidget.tsx",
+			options: [],
+			sourceCode: dummyScope,
+			report: ({ message }) => mergePartReports.push(message)
+		})
+		mergePartVisitor.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "div" },
+			attributes: [
+				{
+					type: "JSXSpreadAttribute",
+					argument: {
+						type: "MemberExpression",
+						computed: false,
+						object: { type: "Identifier", name: "rootPart" },
+						property: { type: "Identifier", name: "props" }
+					}
+				},
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "className" },
+					value: { type: "Literal", value: "p-2" }
+				}
+			]
+		})
+		mergePartVisitor.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "button" },
+			attributes: [
+				{
+					type: "JSXSpreadAttribute",
+					argument: {
+						type: "CallExpression",
+						callee: { type: "Identifier", name: "mergeUiSdkPartProps" },
+						arguments: []
+					}
+				},
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "onClick" }
+				},
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "ref" }
+				}
+			]
+		})
+		mergePartVisitor.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "button" },
+			attributes: [
+				{
+					type: "JSXSpreadAttribute",
+					argument: {
+						type: "CallExpression",
+						callee: { type: "Identifier", name: "mergeUiSdkPartProps" },
+						arguments: []
+					}
+				},
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "ref" }
+				}
+			]
+		})
+		expect(mergePartReports).toHaveLength(2)
+		expect(mergePartReports[0]).toContain("mergeUiSdkPartProps")
+		expect(mergePartReports[1]).toContain("sibling JSX attributes")
 	})
 })

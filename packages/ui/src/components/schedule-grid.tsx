@@ -23,6 +23,7 @@ import * as React from "react"
 import { cn } from "../lib/utils"
 import { ScheduleSpecialDayPills } from "./schedule-special-day-pills"
 import {
+	mergeUiSdkPartProps,
 	type UiSdkExportedPrimitive,
 	useUiSdkPart,
 	useUiSdkPrimitive
@@ -424,9 +425,11 @@ function ScheduleGridSpanItem({
 	if (isDraft) {
 		return (
 			<div
-				{...spanPart.props}
-				data-slot="schedule-draft-block"
-				className="pointer-events-none absolute inset-x-0.5 z-20 flex flex-col justify-between overflow-hidden rounded-sm border-2 border-dashed border-primary-border bg-primary/15 px-2 py-1 text-xs font-medium text-foreground"
+				{...mergeUiSdkPartProps(spanPart.props, {
+					"data-slot": "schedule-draft-block",
+					className:
+						"pointer-events-none absolute inset-x-0.5 z-20 flex flex-col justify-between overflow-hidden rounded-sm border-2 border-dashed border-primary-border bg-primary/15 px-2 py-1 text-xs font-medium text-foreground"
+				})}
 			>
 				<span className="truncate font-semibold">{copy.draftBlockLabel}</span>
 				<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
@@ -448,27 +451,28 @@ function ScheduleGridSpanItem({
 
 	return (
 		<div
-			{...spanPart.props}
-			data-slot="schedule-span"
-			data-occurrence-key={occurrence.occurrenceKey}
-			data-category={occurrence.category}
-			data-recurring={occurrence.isRecurring ? "true" : "false"}
-			data-override={occurrence.isOverride ? "true" : "false"}
-			data-lane={String(lane?.lane ?? 0)}
-			data-lanes={String(laneCount)}
-			data-short={isShort ? "" : undefined}
-			data-selected={isSelected ? "true" : undefined}
-			aria-label={accessibleLabel}
-			className={cn(
-				"group/span absolute z-10 flex cursor-grab flex-col overflow-hidden rounded-sm border border-l-4 px-2 py-1 text-left transition-colors select-none outline-none active:cursor-grabbing",
-				"focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-primary-border",
-				"data-[dragging]:z-30 data-[dragging]:opacity-90 data-[dragging]:elevate",
-				"data-[resizing]:z-30 data-[resizing]:ring-2 data-[resizing]:ring-primary-border",
-				styleSpec.tintSurfaceClass,
-				styleSpec.accentBorderClass,
-				styleSpec.inkClass,
-				isSelected && "z-20 ring-2 ring-primary-border"
-			)}
+			{...mergeUiSdkPartProps(spanPart.props, {
+				"data-slot": "schedule-span",
+				"data-occurrence-key": occurrence.occurrenceKey,
+				"data-category": occurrence.category,
+				"data-recurring": occurrence.isRecurring ? "true" : "false",
+				"data-override": occurrence.isOverride ? "true" : "false",
+				"data-lane": String(lane?.lane ?? 0),
+				"data-lanes": String(laneCount),
+				"data-short": isShort ? "" : undefined,
+				"data-selected": isSelected ? "true" : undefined,
+				"aria-label": accessibleLabel,
+				className: cn(
+					"group/span absolute z-10 flex cursor-grab flex-col overflow-hidden rounded-sm border border-l-4 px-2 py-1 text-left transition-colors select-none outline-none active:cursor-grabbing",
+					"focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-primary-border",
+					"data-[dragging]:z-30 data-[dragging]:opacity-90 data-[dragging]:elevate",
+					"data-[resizing]:z-30 data-[resizing]:ring-2 data-[resizing]:ring-primary-border",
+					styleSpec.tintSurfaceClass,
+					styleSpec.accentBorderClass,
+					styleSpec.inkClass,
+					isSelected && "z-20 ring-2 ring-primary-border"
+				)
+			})}
 		>
 			<div
 				data-span-edge="start"
@@ -577,18 +581,18 @@ function ScheduleGridDayTrack({
 
 	return (
 		<div
-			{...trackPart.props}
-			data-slot="schedule-day-track"
-			data-date={day.date}
-			aria-label={day.accessibleLabel}
-			style={{
-				...(trackPart.props.style ?? {}),
-				height: `max(100%, ${totalHeightPx}px)`
-			}}
-			className={cn(
-				"relative min-w-0 flex-1 touch-none border-l border-border bg-background select-none",
-				day.isToday && "bg-primary/[0.04] dark:bg-primary/[0.08]"
-			)}
+			{...mergeUiSdkPartProps(trackPart.props, {
+				"data-slot": "schedule-day-track",
+				"data-date": day.date,
+				"aria-label": day.accessibleLabel,
+				style: {
+					height: `max(100%, ${totalHeightPx}px)`
+				},
+				className: cn(
+					"relative min-w-0 flex-1 touch-none border-l border-border bg-background select-none",
+					day.isToday && "bg-primary/[0.04] dark:bg-primary/[0.08]"
+				)
+			})}
 		>
 			{hours.slice(0, -1).map((hourMinute) => {
 				const topPercent =
@@ -823,14 +827,15 @@ export function ScheduleGrid({
 
 	return (
 		<div
-			{...rootPart.props}
-			data-slot="schedule-grid"
-			data-view-mode={viewMode}
-			aria-label={copy.gridAriaLabel}
-			className={cn(
-				"flex min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-background",
-				className
-			)}
+			{...mergeUiSdkPartProps(rootPart.props, {
+				"data-slot": "schedule-grid",
+				"data-view-mode": viewMode,
+				"aria-label": copy.gridAriaLabel,
+				className: cn(
+					"flex min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-background",
+					className
+				)
+			})}
 		>
 			<div
 				className={cn(

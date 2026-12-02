@@ -484,7 +484,7 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		const onMoveNodes = vi.fn()
 		const onSelectNode = vi.fn()
 
-		const { container } = render(
+		const { container, unmount } = render(
 			<NodeFlowCanvas
 				root={unalignedRoot}
 				layout={layout}
@@ -553,6 +553,7 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		)
 		expect(movedRoot?.x).toBe(24)
 		expect(movedRoot?.y).toBe(32)
+		unmount()
 
 		const primOptions = {
 			defaultPositions: { "0": { x: 24, y: 24 }, "0.0": { x: 240, y: 24 } },

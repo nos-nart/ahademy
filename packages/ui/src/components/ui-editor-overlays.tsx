@@ -197,8 +197,10 @@ function UiEditorCommandMenuGroup({
 		<div {...mergeUiSdkPartProps(groupPart.props, { className: "space-y-0.5 py-1" })}>
 			{label ? (
 				<div
-					{...labelPart.props}
-					className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
+					{...mergeUiSdkPartProps(labelPart.props, {
+						className:
+							"px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
+					})}
 				>
 					{label}
 				</div>
@@ -400,8 +402,9 @@ function UiEditorCommandMenuSurface({
 					/>
 				</div>
 				<div
-					{...listPart.props}
-					className="max-h-60 overflow-y-auto p-1"
+					{...mergeUiSdkPartProps(listPart.props, {
+						className: "max-h-60 overflow-y-auto p-1"
+					})}
 				>
 					{groupedItems.map(([groupLabel, groupEntries]) =>
 						groupLabel ? (
@@ -421,8 +424,10 @@ function UiEditorCommandMenuSurface({
 					)}
 					{filteredItems.length === 0 ? (
 						<div
-							{...emptyPart.props}
-							className="px-3 py-4 text-center text-xs text-muted-foreground"
+							{...mergeUiSdkPartProps(emptyPart.props, {
+								className:
+									"px-3 py-4 text-center text-xs text-muted-foreground"
+							})}
 						>
 							{emptyLabel}
 						</div>
@@ -489,8 +494,13 @@ function UiTriggerListboxOptionRow<T>({
 		value: itemKey,
 		label: itemKey
 	})
+	const {
+		ref: itemPartRef,
+		onClick: itemPartOnClick,
+		...itemPartRest
+	} = itemPart.props
 	const mergedRef = useMergedUiSdkRef(
-		itemPart.props.ref,
+		itemPartRef,
 		isActive ? activeOptionRef : undefined
 	)
 
@@ -499,39 +509,40 @@ function UiTriggerListboxOptionRow<T>({
 
 	return (
 		<div
-			{...itemPart.props}
-			ref={mergedRef}
-			id={optionIdPrefix ? `${optionIdPrefix}-${itemKey}` : itemPartId}
-			tabIndex={-1}
-			aria-selected={isActive}
-			data-slot={itemDataSlot}
-			data-highlighted={isActive ? "" : undefined}
-			{...extraAttrs}
-			onMouseDown={(event) => {
-				event.preventDefault()
-				selectedOnMouseDownRef.current = true
-				onSelect(item)
-			}}
-			onClick={(event) => {
-				if (selectedOnMouseDownRef.current) {
-					selectedOnMouseDownRef.current = false
-					return
-				}
-				selectedInClickRef.current = false
-				itemPart.props.onClick?.(event)
-				if (selectedInClickRef.current) {
+			{...mergeUiSdkPartProps(itemPartRest, {
+				...extraAttrs,
+				id: optionIdPrefix ? `${optionIdPrefix}-${itemKey}` : itemPartId,
+				tabIndex: -1,
+				"aria-selected": isActive,
+				"data-slot": itemDataSlot,
+				"data-highlighted": isActive ? "" : undefined,
+				onMouseDown: (event: React.MouseEvent<HTMLDivElement>) => {
+					event.preventDefault()
+					selectedOnMouseDownRef.current = true
+					onSelect(item)
+				},
+				onClick: (event: React.MouseEvent<HTMLDivElement>) => {
+					if (selectedOnMouseDownRef.current) {
+						selectedOnMouseDownRef.current = false
+						return
+					}
 					selectedInClickRef.current = false
-					return
-				}
-				onSelect(item)
-			}}
-			onMouseEnter={() => onActiveIndexChange(index)}
-			className={cn(
-				"flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors",
-				isActive
-					? "bg-accent text-accent-foreground"
-					: "text-popover-foreground hover:bg-muted/70"
-			)}
+					itemPartOnClick?.(event)
+					if (selectedInClickRef.current) {
+						selectedInClickRef.current = false
+						return
+					}
+					onSelect(item)
+				},
+				onMouseEnter: () => onActiveIndexChange(index),
+				className: cn(
+					"flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors",
+					isActive
+						? "bg-accent text-accent-foreground"
+						: "text-popover-foreground hover:bg-muted/70"
+				)
+			})}
+			ref={mergedRef}
 		>
 			{renderItem(item, isActive)}
 		</div>
@@ -637,33 +648,39 @@ function UiEditorTriggerListboxSurface<T>({
 	const rootPartId =
 		typeof rootPart.props.id === "string" ? rootPart.props.id : undefined
 
+	const outerSurfaceProps = {
+		"data-slot": dataSlot,
+		"data-open": "true",
+		"data-testid": dataTestId,
+		style:
+			!inline && clamped
+				? {
+						position: "fixed" as const,
+						top: clamped.top,
+						left: clamped.left,
+						width: widthPx,
+						zIndex: 130
+					}
+				: undefined,
+		className: cn(
+			"overflow-hidden rounded border-2 border-border bg-popover text-popover-foreground elevate",
+			isDirectListbox && "max-h-72 overflow-y-auto p-1",
+			className
+		),
+		onMouseDown: (event: React.MouseEvent<HTMLDivElement>) => {
+			event.preventDefault()
+		}
+	}
+
 	const surface = (
 		<div
-			{...(isDirectListbox ? rootPart.props : undefined)}
-			id={isDirectListbox ? (id ?? rootPartId) : undefined}
-			aria-label={isDirectListbox ? ariaLabel : undefined}
-			data-slot={dataSlot}
-			data-open="true"
-			data-testid={dataTestId}
-			style={
-				!inline && clamped
-					? {
-							position: "fixed",
-							top: clamped.top,
-							left: clamped.left,
-							width: widthPx,
-							zIndex: 130
-						}
-					: undefined
-			}
-			className={cn(
-				"overflow-hidden rounded border-2 border-border bg-popover text-popover-foreground elevate",
-				isDirectListbox && "max-h-72 overflow-y-auto p-1",
-				className
-			)}
-			onMouseDown={(event) => {
-				event.preventDefault()
-			}}
+			{...(isDirectListbox
+				? mergeUiSdkPartProps(rootPart.props, {
+						...outerSurfaceProps,
+						id: id ?? rootPartId,
+						"aria-label": ariaLabel
+					})
+				: outerSurfaceProps)}
 		>
 			{header ? (
 				<div className="border-b border-border bg-muted/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -671,12 +688,13 @@ function UiEditorTriggerListboxSurface<T>({
 				</div>
 			) : null}
 			<div
-				{...(isDirectListbox ? undefined : rootPart.props)}
-				id={isDirectListbox ? undefined : (id ?? rootPartId)}
-				aria-label={isDirectListbox ? undefined : ariaLabel}
-				className={
-					isDirectListbox ? "space-y-0.5" : "max-h-56 overflow-y-auto p-1"
-				}
+				{...(isDirectListbox
+					? { className: "space-y-0.5" }
+					: mergeUiSdkPartProps(rootPart.props, {
+							id: id ?? rootPartId,
+							"aria-label": ariaLabel,
+							className: "max-h-56 overflow-y-auto p-1"
+						}))}
 			>
 				{items.map((item, index) => {
 					const itemKey = getItemKey(item)
@@ -799,33 +817,40 @@ function UiMathPaletteTile({
 		value: item.id,
 		label: item.label
 	})
+	const {
+		ref: itemPartRef,
+		onClick: _ignoredItemPartOnClick,
+		...itemPartRest
+	} = itemPart.props
 	const tileRef = React.useCallback(
 		(node: HTMLButtonElement | null) => {
 			onTileRef(index, node)
 		},
 		[index, onTileRef]
 	)
-	const mergedRef = useMergedUiSdkRef(itemPart.props.ref, tileRef)
+	const mergedRef = useMergedUiSdkRef(itemPartRef, tileRef)
 
 	return (
 		<button
-			{...itemPart.props}
+			{...mergeUiSdkPartProps(itemPartRest, {
+				type: "button" as const,
+				"aria-selected": isHighlighted,
+				"data-slot": getItemDataSlot?.(item) ?? itemDataSlot,
+				"data-highlighted": isHighlighted ? "" : undefined,
+				onMouseDown: (event: React.MouseEvent<HTMLButtonElement>) =>
+					event.preventDefault(),
+				onFocus: () => onFocusIndex(index),
+				onKeyDown: onGridKeyDown,
+				onClick: () => onSelect(item),
+				className: cn(
+					"flex min-w-0 items-start gap-1.5 rounded-sm border border-border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+					renderItemContent ? "items-center" : "flex-col gap-0.5",
+					isHighlighted
+						? "bg-accent text-accent-foreground"
+						: "bg-background text-foreground hover:bg-muted/70"
+				)
+			})}
 			ref={mergedRef}
-			type="button"
-			aria-selected={isHighlighted}
-			data-slot={getItemDataSlot?.(item) ?? itemDataSlot}
-			data-highlighted={isHighlighted ? "" : undefined}
-			onMouseDown={(event) => event.preventDefault()}
-			onFocus={() => onFocusIndex(index)}
-			onKeyDown={onGridKeyDown}
-			onClick={() => onSelect(item)}
-			className={cn(
-				"flex min-w-0 items-start gap-1.5 rounded-sm border border-border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-				renderItemContent ? "items-center" : "flex-col gap-0.5",
-				isHighlighted
-					? "bg-accent text-accent-foreground"
-					: "bg-background text-foreground hover:bg-muted/70"
-			)}
 		>
 			{renderItemContent ? (
 				renderItemContent(item, isHighlighted)
@@ -1142,15 +1167,16 @@ export function UiMathPalette({
 				</div>
 			) : (
 				<div
-					{...listboxRootPart.props}
-					aria-label={searchAriaLabel}
-					onKeyDown={(event) => {
-						handleGridKeyDown(event, false)
-					}}
-					style={{
-						gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
-					}}
-					className="grid max-h-56 gap-1.5 overflow-y-auto pr-0.5"
+					{...mergeUiSdkPartProps(listboxRootPart.props, {
+						"aria-label": searchAriaLabel,
+						onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+							handleGridKeyDown(event, false)
+						},
+						style: {
+							gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
+						},
+						className: "grid max-h-56 gap-1.5 overflow-y-auto pr-0.5"
+					})}
 				>
 					{visibleItems.map((item, index) => (
 						<UiMathPaletteTile
