@@ -298,7 +298,7 @@ export const extractPdfDecodedText = Effect.fn(
 				})
 			)
 		},
-		{ concurrency: 4 }
+		{ concurrency: 1 }
 	)
 
 	let flateAttemptCount = 0
@@ -1215,9 +1215,11 @@ export function resizeExamQuestionSections(
 	exam: MockExam,
 	counts: PdfSectionQuestionCounts
 ): MockExam {
-	const rawP1 = Math.max(0, Math.floor(counts.part1Count))
-	const rawP2 = Math.max(0, Math.floor(counts.part2Count))
-	const rawP3 = Math.max(0, Math.floor(counts.part3Count))
+	const normalizeSectionCount = (value: number): number =>
+		Number.isFinite(value) ? Math.max(0, Math.min(1000, Math.floor(value))) : 0
+	const rawP1 = normalizeSectionCount(counts.part1Count)
+	const rawP2 = normalizeSectionCount(counts.part2Count)
+	const rawP3 = normalizeSectionCount(counts.part3Count)
 	const clampedCounts: PdfSectionQuestionCounts =
 		rawP1 + rawP2 + rawP3 < 1
 			? { part1Count: 1, part2Count: 0, part3Count: 0 }

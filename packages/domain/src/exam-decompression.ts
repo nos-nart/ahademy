@@ -25,6 +25,12 @@ const readStreamWithByteLimit = async (
 	readable: ReadableStream<Uint8Array>,
 	maxBytes: number
 ): Promise<Uint8Array> => {
+	if (maxBytes < 0) {
+		await readable.cancel().catch(() => undefined)
+		throw new Error(
+			`Decompressed stream exceeded limit of ${String(maxBytes)} bytes.`
+		)
+	}
 	const reader = readable.getReader()
 	const chunks: Array<Uint8Array> = []
 	let totalBytes = 0
@@ -83,6 +89,7 @@ const inflateWithSingleFormat = (
 			try {
 				const copy = new Uint8Array(compressed.byteLength)
 				copy.set(compressed)
+				let totalLimitAbort = false
 				const writePromise = writer
 					.write(copy)
 					.then(() => writer.close())
@@ -92,7 +99,6 @@ const inflateWithSingleFormat = (
 						}
 						throw err
 					})
-				let totalLimitAbort = false
 				const readPromise = readStreamWithByteLimit(
 					stream.readable,
 					maxBytes

@@ -55,12 +55,12 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 	): Effect.Effect<MockExam, ExamNotFoundError> =>
 		Effect.gen(function*() {
 			const cached = state.examsById.get(examId)
-			if (cached !== undefined) {
-				return cached
-			}
 			if (state.indexRepo !== undefined && state.r2Reader !== undefined) {
 				const row = yield* state.indexRepo.getExamIndexRow(examId)
 				if (row !== undefined) {
+					if (cached !== undefined && cached.version >= row.version) {
+						return cached
+					}
 					const loadedOpt = yield* state.r2Reader
 						.readExamPack(row.examId, row.version)
 						.pipe(Effect.option)
@@ -69,6 +69,9 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 						return loadedOpt.value
 					}
 				}
+			}
+			if (cached !== undefined) {
+				return cached
 			}
 			return yield* new ExamNotFoundError({ examId })
 		})
@@ -83,13 +86,17 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 			}
 			if (state.indexRepo !== undefined) {
 				const rows = yield* state.indexRepo.listExamIndexRows(filter)
-				const missingRows = rows.filter(
-					(row) => !summariesById.has(row.examId) && matchesExamFilter(row, filter)
-				)
+				const rowsToHydrate = rows.filter((row) => {
+					if (!matchesExamFilter(row, filter)) {
+						return false
+					}
+					const existing = summariesById.get(row.examId)
+					return existing === undefined || row.version > existing.version
+				})
 				if (state.r2Reader !== undefined) {
 					const r2Reader = state.r2Reader
 					const hydrated = yield* Effect.forEach(
-						missingRows,
+						rowsToHydrate,
 						(row) =>
 							r2Reader.readExamPack(row.examId, row.version).pipe(
 								Effect.map((exam): MockExamSummary => {
@@ -115,7 +122,7 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 						summariesById.set(summary.examId, summary)
 					}
 				} else {
-					for (const row of missingRows) {
+					for (const row of rowsToHydrate) {
 						summariesById.set(row.examId, {
 							examId: row.examId,
 							title: row.title,
@@ -187,13 +194,22 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 				return yield* new ExamAlreadySubmittedError({ attemptId })
 			}
 			const exam = yield* resolveExamById(existing.examId)
+			// Re-verify attempt state after async exam resolution so concurrent submissions cannot double-score or double-count mastery.
+			const latest = state.attemptsById.get(attemptId)
+			if (!latest || (userId !== undefined && latest.userId !== userId)) {
+				return yield* new ExamAttemptNotFoundError({ attemptId })
+			}
+			if (latest.submittedAtEpochMs !== undefined) {
+				return yield* new ExamAlreadySubmittedError({ attemptId })
+			}
 
 			const rawElapsedSeconds =
-				(submittedAtEpochMs - existing.startedAtEpochMs) / 1000
+				(submittedAtEpochMs - latest.startedAtEpochMs) / 1000
 			const allowedSecondsWithGrace =
 				exam.durationSeconds + NETWORK_GRACE_SECONDS
 			if (
-				submittedAtEpochMs < existing.startedAtEpochMs ||
+				!Number.isFinite(rawElapsedSeconds) ||
+				submittedAtEpochMs < latest.startedAtEpochMs ||
 				rawElapsedSeconds > allowedSecondsWithGrace
 			) {
 				return yield* new ExamTimeExpiredError({
@@ -205,7 +221,7 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 
 			const scoreSummary = scoreMockExam(exam, answers)
 			const updatedAttempt: ExamAttemptRecord = {
-				...existing,
+				...latest,
 				submittedAtEpochMs,
 				answers: [...answers],
 				scoreSummary
@@ -221,13 +237,13 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 					if (question?.conceptId === undefined) {
 						continue
 					}
-					const key = conceptMasteryKey(existing.userId, question.conceptId)
+					const key = conceptMasteryKey(latest.userId, question.conceptId)
 					const prev = state.masteryByKey.get(key)
 					const failedNodeId = !detail.isFullyCorrect
 						? question.backwardTree?.goalNodeId
 						: prev?.lastFailedNodeId
 					state.masteryByKey.set(key, {
-						userId: existing.userId,
+						userId: latest.userId,
 						conceptId: question.conceptId,
 						attemptsCount: (prev?.attemptsCount ?? 0) + 1,
 						correctCount:

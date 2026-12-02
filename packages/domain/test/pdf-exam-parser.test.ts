@@ -3,6 +3,7 @@ import * as path from "node:path"
 import * as zlib from "node:zlib"
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
+import { DEFAULT_MAX_DECOMPRESSED_BYTES } from "../src/exam-decompression"
 import {
 	extractPdfDecodedText,
 	extractPdfEmbeddedImages,
@@ -325,6 +326,72 @@ describe("parsePdfExamArchive", () => {
 				if (shortQ?._tag === "ShortResponseQuestion") {
 					expect(shortQ.expectedNumericAnswer).toBe(-12.5)
 				}
+			})
+	)
+
+	it.effect(
+		"enforces cumulative PDF decompression budget before opening extra streams and handles NaN section counts safely",
+		() =>
+			Effect.gen(function* () {
+				const minimalPdf = yield* parsePdfExamArchive(
+					new TextEncoder().encode("%PDF-1.7\n%%EOF"),
+					{
+						sectionCounts: { part1Count: 2, part2Count: 0, part3Count: 0 }
+					}
+				)
+				const nanResized = resizeExamQuestionSections(minimalPdf, {
+					part1Count: Number.NaN,
+					part2Count: Number.POSITIVE_INFINITY,
+					part3Count: 0
+				})
+				expect(nanResized.questions.length).toBeGreaterThanOrEqual(1)
+
+				const maxStreamRaw = Buffer.alloc(DEFAULT_MAX_DECOMPRESSED_BYTES, 0x20)
+				const maxCompressed = zlib.deflateSync(maxStreamRaw)
+				const extraCompressed = zlib.deflateSync(
+					Buffer.from("BT /F1 12 Tf (PHAN I) Tj ET", "latin1")
+				)
+				const bombPdf = Buffer.concat([
+					Buffer.from(
+						`%PDF-1.4\n1 0 obj << /Filter /FlateDecode /Length ${maxCompressed.length} >>\nstream\n`,
+						"latin1"
+					),
+					maxCompressed,
+					Buffer.from(
+						`\nendstream\nendobj\n2 0 obj << /Filter /FlateDecode /Length ${maxCompressed.length} >>\nstream\n`,
+						"latin1"
+					),
+					maxCompressed,
+					Buffer.from(
+						`\nendstream\nendobj\n3 0 obj << /Filter /FlateDecode /Length ${extraCompressed.length} >>\nstream\n`,
+						"latin1"
+					),
+					extraCompressed,
+					Buffer.from("\nendstream\nendobj\n%%EOF", "latin1")
+				])
+
+				let streamOpenedCount = 0
+				const bombErr = yield* Effect.acquireUseRelease(
+					Effect.sync(() => {
+						const original = globalThis.DecompressionStream
+						class CountingDecompressionStream extends original {
+							constructor(format: CompressionFormat) {
+								super(format)
+								streamOpenedCount += 1
+							}
+						}
+						globalThis.DecompressionStream = CountingDecompressionStream
+						return original
+					}),
+					() => Effect.flip(extractPdfDecodedText(new Uint8Array(bombPdf))),
+					(original) =>
+						Effect.sync(() => {
+							globalThis.DecompressionStream = original
+						})
+				)
+				expect(bombErr._tag).toBe("ExamParseError")
+				expect(bombErr.reason).toBe("DECOMPRESSION_FAILED")
+				expect(streamOpenedCount).toBe(2)
 			})
 	)
 })

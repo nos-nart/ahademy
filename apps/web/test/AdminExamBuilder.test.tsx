@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import {
 	AdminExamBuilder,
 	MESSAGES,
+	normalizePublishedExamTitle,
 	resolvePdfCropPlaceholdersInExam
 } from "../src/index"
 
@@ -198,4 +199,12 @@ describe("AdminExamBuilder .docx ingestion, publish action, and seamless paper s
 				expect(html).not.toContain('data-slot="exam-paper-sheet"')
 			})
 	)
+
+	it("normalizes blank or whitespace-only exam titles before publishing", () => {
+		expect(normalizePublishedExamTitle("")).toBe("THPT Mock Exam")
+		expect(normalizePublishedExamTitle("   \t  ")).toBe("THPT Mock Exam")
+		expect(normalizePublishedExamTitle("  Đề thi thử Toán  ")).toBe(
+			"Đề thi thử Toán"
+		)
+	})
 })

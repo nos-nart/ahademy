@@ -53,6 +53,7 @@ import {
 	deletePublishedExamFromCatalog,
 	loadPublishedExamCatalogFromStorage,
 	loadPublishedExamFromStorage,
+	normalizePublishedExamTitle,
 	PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
 	PUBLISHED_EXAM_STORAGE_KEY,
 	savePublishedExamToStorage,
@@ -1006,6 +1007,7 @@ export function AdminExamBuilder({
 				: activeExam.version
 		const publishedExam: MockExam = {
 			...activeExam,
+			title: normalizePublishedExamTitle(activeExam.title),
 			version: nextVersion
 		}
 		const imageBytes = importedState?.compressedImageBytes ?? 0

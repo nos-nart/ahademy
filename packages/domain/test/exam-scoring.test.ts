@@ -7,6 +7,7 @@ import {
 	normalizeShortResponseNumber,
 	QuestionId,
 	resolveShortResponseMaxPoints,
+	scoreExamQuestion,
 	scoreMockExam,
 	scoreTrueFalseCluster,
 	syncPlaceholderAnswerExplanation,
@@ -249,5 +250,45 @@ describe("THPT Quoc Gia three-part exam scoring engine", () => {
 		expect(preservedReal.explanationMarkdown).toBe(
 			"Đáp án đúng: Vì f'(x) > 0 trên R nên hàm đồng biến."
 		)
+	})
+
+	it("ignores answers with mismatched questionId and clamps negative or NaN ShortResponse tolerance", () => {
+		const mcqScore = scoreExamQuestion(
+			{
+				_tag: "MultipleChoiceQuestion",
+				questionId: QuestionId.makeUnsafe("q-target"),
+				promptMarkdown: "1 + 1 = ?",
+				options: ["1", "2", "3", "4"],
+				correctOptionIndex: 1,
+				explanationMarkdown: "2"
+			},
+			{
+				_tag: "MultipleChoiceAnswer",
+				questionId: QuestionId.makeUnsafe("q-other"),
+				selectedOptionIndex: 1
+			},
+			{ subject: "math" }
+		)
+		expect(mcqScore.isFullyCorrect).toBe(false)
+		expect(mcqScore.pointsEarned).toBe(0)
+
+		const negativeTolScore = scoreExamQuestion(
+			{
+				_tag: "ShortResponseQuestion",
+				questionId: QuestionId.makeUnsafe("q-sr-neg-tol"),
+				promptMarkdown: "2 + 3 = ?",
+				expectedNumericAnswer: 5,
+				tolerance: -0.5,
+				explanationMarkdown: "5"
+			},
+			{
+				_tag: "ShortResponseAnswer",
+				questionId: QuestionId.makeUnsafe("q-sr-neg-tol"),
+				rawText: "5"
+			},
+			{ subject: "math" }
+		)
+		expect(negativeTolScore.isFullyCorrect).toBe(true)
+		expect(negativeTolScore.pointsEarned).toBe(0.5)
 	})
 })

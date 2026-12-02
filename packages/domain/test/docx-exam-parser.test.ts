@@ -1,8 +1,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import * as zlib from "node:zlib";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { formatSubjectPaperHeader } from "../src/curriculum";
+import { DEFAULT_MAX_DECOMPRESSED_BYTES } from "../src/exam-decompression";
 import { MockExam } from "../src/rpc/admin-rpcs";
 import {
 	computeDeterministicExamId,
@@ -492,6 +494,148 @@ describe("parseDocxMockExam", () => {
 				expect(missingDocError._tag).toBe("ExamParseError");
 				expect(missingDocError.format).toBe("docx");
 				expect(missingDocError.reason).toBe("MISSING_DOCUMENT_XML");
+			}),
+	);
+
+	it.effect(
+		"rejects truncated stored ZIP entries, treats unparseable Part III table cells as incomplete keys, and enforces cumulative decompression budget before inflating past 64MB",
+		() =>
+			Effect.gen(function* () {
+				const buildZip = (
+					entries: ReadonlyArray<{
+						readonly name: string;
+						readonly method: 0 | 8;
+						readonly payload: Uint8Array;
+						readonly overrideCompressedSize?: number;
+					}>,
+				): Uint8Array => {
+					const localChunks: Array<Uint8Array> = [];
+					const cdChunks: Array<Uint8Array> = [];
+					let offset = 0;
+					for (const entry of entries) {
+						const nameBytes = new TextEncoder().encode(entry.name);
+						const local = new Uint8Array(30 + nameBytes.length + entry.payload.length);
+						const lv = new DataView(local.buffer);
+						lv.setUint32(0, 0x04034b50, true);
+						lv.setUint16(4, 20, true);
+						lv.setUint16(8, entry.method, true);
+						lv.setUint32(18, entry.overrideCompressedSize ?? entry.payload.length, true);
+						lv.setUint32(22, entry.payload.length, true);
+						lv.setUint16(26, nameBytes.length, true);
+						local.set(nameBytes, 30);
+						local.set(entry.payload, 30 + nameBytes.length);
+						localChunks.push(local);
+
+						const cd = new Uint8Array(46 + nameBytes.length);
+						const cv = new DataView(cd.buffer);
+						cv.setUint32(0, 0x02014b50, true);
+						cv.setUint16(4, 20, true);
+						cv.setUint16(6, 20, true);
+						cv.setUint16(10, entry.method, true);
+						cv.setUint32(20, entry.overrideCompressedSize ?? entry.payload.length, true);
+						cv.setUint32(24, entry.payload.length, true);
+						cv.setUint16(28, nameBytes.length, true);
+						cv.setUint32(42, offset, true);
+						cd.set(nameBytes, 46);
+						cdChunks.push(cd);
+						offset += local.length;
+					}
+					const cdSize = cdChunks.reduce((s, c) => s + c.length, 0);
+					const eocd = new Uint8Array(22);
+					const ev = new DataView(eocd.buffer);
+					ev.setUint32(0, 0x06054b50, true);
+					ev.setUint16(8, entries.length, true);
+					ev.setUint16(10, entries.length, true);
+					ev.setUint32(12, cdSize, true);
+					ev.setUint32(16, offset, true);
+					const out = new Uint8Array(offset + cdSize + eocd.length);
+					let cursor = 0;
+					for (const c of [...localChunks, ...cdChunks, eocd]) {
+						out.set(c, cursor);
+						cursor += c.length;
+					}
+					return out;
+				};
+
+				// 1. Truncated stored entry claims compressedSize larger than remaining archive
+				const truncatedZip = buildZip([
+					{
+						name: "word/document.xml",
+						method: 0,
+						payload: new TextEncoder().encode("<w:document><w:body></w:body></w:document>"),
+						overrideCompressedSize: 5000,
+					},
+				]);
+				const truncatedErr = yield* Effect.flip(parseDocxMockExam(truncatedZip));
+				expect(truncatedErr._tag).toBe("ExamParseError");
+				expect(truncatedErr.reason).toBe("INVALID_ARCHIVE");
+
+				// 2. Non-numeric Part III cell must not mark hasCompleteAnswerKey=true with 0 fallback
+				const nonNumericPart3Xml =
+					'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+					"<w:p><w:r><w:t>PHẦN III</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>Câu 1. Tính giá trị x.</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>ĐÁP ÁN THAM KHẢO</w:t></w:r></w:p>" +
+					"<w:tbl>" +
+					"<w:tr><w:tc><w:p><w:r><w:t>Câu</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>1</w:t></w:r></w:p></w:tc></w:tr>" +
+					"<w:tr><w:tc><w:p><w:r><w:t>Đáp án</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Đang cập nhật</w:t></w:r></w:p></w:tc></w:tr>" +
+					"</w:tbl>" +
+					"</w:body></w:document>";
+				const nonNumericZip = buildZip([
+					{
+						name: "word/document.xml",
+						method: 0,
+						payload: new TextEncoder().encode(nonNumericPart3Xml),
+					},
+				]);
+				const nonNumericParsed = yield* parseDocxMockExam(nonNumericZip, {
+					subject: "math",
+				});
+				expect(nonNumericParsed.hasCompleteAnswerKey).toBe(false);
+				expect(nonNumericParsed.exam.hasOfficialAnswerKey).toBe(false);
+				expect(nonNumericParsed.exam.questions[0]?.explanationMarkdown).toBe("");
+
+				// 3. Cumulative budget must stop before inflating a 3rd compressed entry when 2x32MB already hit 64MB
+				const maxEntryRaw = new Uint8Array(DEFAULT_MAX_DECOMPRESSED_BYTES);
+				const maxEntryDeflated = new Uint8Array(zlib.deflateRawSync(maxEntryRaw));
+				const smallEntryDeflated = new Uint8Array(
+					zlib.deflateRawSync(new TextEncoder().encode("extra payload")),
+				);
+				const bombZip = buildZip([
+					{ name: "word/media/a.png", method: 8, payload: maxEntryDeflated },
+					{ name: "word/media/b.png", method: 8, payload: maxEntryDeflated },
+					{ name: "word/media/c.png", method: 8, payload: smallEntryDeflated },
+					{
+						name: "word/document.xml",
+						method: 8,
+						payload: new Uint8Array(
+							zlib.deflateRawSync(new TextEncoder().encode("<w:document/>")),
+						),
+					},
+				]);
+
+				let streamOpenedCount = 0;
+				const bombErr = yield* Effect.acquireUseRelease(
+					Effect.sync(() => {
+						const original = globalThis.DecompressionStream;
+						class CountingDecompressionStream extends original {
+							constructor(format: CompressionFormat) {
+								super(format);
+								streamOpenedCount += 1;
+							}
+						}
+						globalThis.DecompressionStream = CountingDecompressionStream;
+						return original;
+					}),
+					() => Effect.flip(parseDocxMockExam(bombZip)),
+					(original) =>
+						Effect.sync(() => {
+							globalThis.DecompressionStream = original;
+						}),
+				);
+				expect(bombErr._tag).toBe("ExamParseError");
+				expect(bombErr.reason).toBe("DECOMPRESSION_FAILED");
+				expect(streamOpenedCount).toBe(2);
 			}),
 	);
 });

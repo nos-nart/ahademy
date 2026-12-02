@@ -273,13 +273,17 @@ export const scoreExamQuestion = (
 ): QuestionScoreDetail => {
 	const baseConcept =
 		question.conceptId !== undefined ? { conceptId: question.conceptId } : {}
+	const matchedAnswer =
+		answer !== undefined && answer.questionId === question.questionId
+			? answer
+			: undefined
 
 	return ExamQuestion.match(question, {
 		MultipleChoiceQuestion: (mc) => {
 			const maxPoints = 0.25
 			const isCorrect =
-				answer !== undefined &&
-				ExamQuestionAnswer.match(answer, {
+				matchedAnswer !== undefined &&
+				ExamQuestionAnswer.match(matchedAnswer, {
 					MultipleChoiceAnswer: (a) =>
 						a.selectedOptionIndex === mc.correctOptionIndex,
 					TrueFalseClusterAnswer: () => false,
@@ -302,8 +306,8 @@ export const scoreExamQuestion = (
 				tf.statements[3].isTrue
 			]
 			const pointsEarned =
-				answer !== undefined
-					? ExamQuestionAnswer.match(answer, {
+				matchedAnswer !== undefined
+					? ExamQuestionAnswer.match(matchedAnswer, {
 							TrueFalseClusterAnswer: (a) =>
 								scoreTrueFalseCluster(expected, a.choices),
 							MultipleChoiceAnswer: () => 0,
@@ -321,17 +325,20 @@ export const scoreExamQuestion = (
 		ShortResponseQuestion: (sr) => {
 			const maxPoints = resolveShortResponseMaxPoints(options.subject, sr)
 			const parsed =
-				answer !== undefined
-					? ExamQuestionAnswer.match(answer, {
+				matchedAnswer !== undefined
+					? ExamQuestionAnswer.match(matchedAnswer, {
 							ShortResponseAnswer: (a) =>
 								normalizeShortResponseNumber(a.rawText),
 							MultipleChoiceAnswer: () => null,
 							TrueFalseClusterAnswer: () => null
 						})
 					: null
+			const safeTolerance =
+				Number.isFinite(sr.tolerance) && sr.tolerance >= 0 ? sr.tolerance : 0
 			const isCorrect =
 				parsed !== null &&
-				Math.abs(parsed - sr.expectedNumericAnswer) <= sr.tolerance + 1e-9
+				Number.isFinite(sr.expectedNumericAnswer) &&
+				Math.abs(parsed - sr.expectedNumericAnswer) <= safeTolerance + 1e-9
 
 			return {
 				questionId: sr.questionId,

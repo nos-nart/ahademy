@@ -148,6 +148,11 @@ export function loadPublishedExamCatalogFromStorage(
 	return entries
 }
 
+export function normalizePublishedExamTitle(title: string): string {
+	const trimmed = title.trim()
+	return trimmed.length > 0 ? trimmed : "THPT Mock Exam"
+}
+
 export function savePublishedExamToStorage(
 	exam: MockExam,
 	compressedImageBytes = 0,
@@ -158,7 +163,7 @@ export function savePublishedExamToStorage(
 ): StoredExamCatalogEntry {
 	const safeExam: MockExam = {
 		...exam,
-		title: exam.title.trim().length > 0 ? exam.title : "THPT Mock Exam"
+		title: normalizePublishedExamTitle(exam.title)
 	}
 	const r2Key = r2KeyForExamPack(safeExam.examId, safeExam.version)
 	const entry: StoredExamCatalogEntry = {

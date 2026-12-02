@@ -532,4 +532,123 @@ describe("ExamStore and ProgressStore", () => {
 			)
 		}
 	)
+
+	it.effect(
+		"enforces atomic submitExamAttempt scoring under concurrent submissions and refreshes cached exams when DB/R2 bumps version",
+		() =>
+			Effect.gen(function* () {
+				const v1Exam: MockExam = seedExam
+				const v2Exam: MockExam = {
+					...seedExam,
+					version: 2,
+					title: "De kiem tra Hoa 10 (Phien ban v2)"
+				}
+				const r2Bucket = makeInMemoryR2Bucket({
+					[r2KeyForExamPack(v1Exam.examId, 1)]: Schema.encodeSync(
+						Schema.fromJsonString(MockExamSchema)
+					)(v1Exam)
+				})
+				const baseR2Reader = makeR2ContentPackReader(r2Bucket)
+				const r2Reader = {
+					...baseR2Reader,
+					readExamPack: (examId: ExamId, version: number) =>
+						Effect.yieldNow.pipe(
+							Effect.andThen(baseR2Reader.readExamPack(examId, version))
+						)
+				}
+				const indexRepo = makeInMemoryCurriculumIndexRepository({
+					exams: [
+						{
+							examId: v1Exam.examId,
+							stage: v1Exam.stage,
+							gradeOrTrack: v1Exam.gradeOrTrack,
+							subject: v1Exam.subject,
+							examCategory: "mock_exam",
+							title: v1Exam.title,
+							durationSeconds: v1Exam.durationSeconds,
+							r2Key: r2KeyForExamPack(v1Exam.examId, 1),
+							version: 1,
+							updatedAt: new Date("2026-11-29T00:00:00.000Z")
+						}
+					]
+				})
+
+				const layer = makeInMemoryExamAndProgressLayer({
+					indexRepo,
+					r2Reader
+				})
+
+				yield* Effect.gen(function* () {
+					const examStore = yield* ExamStore
+					const progressStore = yield* ProgressStore
+
+					// Start attempt (caches v1Exam in ExamStore memory)
+					const started = yield* examStore.startExamAttempt({
+						userId: studentId,
+						examId: v1Exam.examId,
+						startedAtEpochMs: 1_000_000
+					})
+					expect(started.exam.version).toBe(1)
+
+					// Bump DB + R2 to v2 (simulating AdminStore publish without shared Map)
+					yield* r2Reader.writeExamPack(v2Exam)
+					yield* indexRepo.upsertExamIndexRow({
+						examId: v2Exam.examId,
+						stage: v2Exam.stage,
+						gradeOrTrack: v2Exam.gradeOrTrack,
+						subject: v2Exam.subject,
+						examCategory: "mock_exam",
+						title: v2Exam.title,
+						durationSeconds: v2Exam.durationSeconds,
+						r2Key: r2KeyForExamPack(v2Exam.examId, 2),
+						version: 2,
+						updatedAt: new Date("2026-11-30T00:00:00.000Z")
+					})
+
+					// Concurrent submitExamAttempt on the same attemptId (resolveExamById yields on R2 read)
+					const submitPayload = {
+						attemptId: started.attempt.attemptId,
+						submittedAtEpochMs: 1_060_000,
+						userId: studentId,
+						answers: [
+							{
+								_tag: "MultipleChoiceAnswer" as const,
+								questionId: QuestionId.makeUnsafe("q-1"),
+								selectedOptionIndex: 0 as const
+							}
+						]
+					}
+					const results = yield* Effect.all(
+						[
+							Effect.result(examStore.submitExamAttempt(submitPayload)),
+							Effect.result(examStore.submitExamAttempt(submitPayload))
+						],
+						{ concurrency: "unbounded" }
+					)
+					const successes = results.filter((r) => r._tag === "Success")
+					const failures = results.filter((r) => r._tag === "Failure")
+					expect(successes).toHaveLength(1)
+					expect(failures).toHaveLength(1)
+					if (failures[0]?._tag === "Failure") {
+						expect(failures[0].failure._tag).toBe("ExamAlreadySubmittedError")
+					}
+
+					const mastery = yield* progressStore.listConceptMastery(studentId)
+					expect(mastery).toHaveLength(2)
+					expect(mastery.every((m) => m.attemptsCount === 1)).toBe(true)
+
+					const listed = yield* examStore.listMockExams({})
+					expect(listed[0]?.version).toBe(2)
+					expect(listed[0]?.title).toBe(v2Exam.title)
+
+					const nextAttempt = yield* examStore.startExamAttempt({
+						userId: studentId,
+						examId: v2Exam.examId,
+						startedAtEpochMs: 2_000_000
+					})
+					expect(nextAttempt.exam.version).toBe(2)
+					expect(nextAttempt.exam.title).toBe(v2Exam.title)
+				}).pipe(Effect.provide(layer))
+			})
+	)
 })

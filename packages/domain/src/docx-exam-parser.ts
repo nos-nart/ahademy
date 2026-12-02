@@ -117,12 +117,29 @@ const unzipArchive = Effect.fn("DocxExamParser.unzipArchive")(function* (
 		if (!isRequiredDocxEntry(fileName)) {
 			continue;
 		}
+		if (localHeaderOffset + 30 > archiveBytes.length) {
+			return yield* new ExamParseError({
+				format: "docx",
+				reason: "INVALID_ARCHIVE",
+				message: "Tệp .docx bị cắt cụt hoặc hỏng cấu trúc mục nén.",
+			});
+		}
 		if (readUint32LE(archiveBytes, localHeaderOffset) !== 0x04034b50) {
 			continue;
 		}
 		const localNameLen = readUint16LE(archiveBytes, localHeaderOffset + 26);
 		const localExtraLen = readUint16LE(archiveBytes, localHeaderOffset + 28);
 		const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+		if (
+			dataStart > archiveBytes.length ||
+			dataStart + compressedSize > archiveBytes.length
+		) {
+			return yield* new ExamParseError({
+				format: "docx",
+				reason: "INVALID_ARCHIVE",
+				message: "Tệp .docx bị cắt cụt hoặc hỏng cấu trúc mục nén.",
+			});
+		}
 		const rawSlice = archiveBytes.subarray(
 			dataStart,
 			dataStart + compressedSize,
@@ -169,7 +186,7 @@ const unzipArchive = Effect.fn("DocxExamParser.unzipArchive")(function* (
 				cumulativeBytes += entryBytes.byteLength;
 				return [descriptor.fileName, entryBytes] as const;
 			}),
-		{ concurrency: 4 },
+		{ concurrency: 1 },
 	);
 
 	return new Map<string, Uint8Array>(inflatedEntries);
@@ -1029,7 +1046,7 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 									upperAns === "D")
 							) {
 								part1AnswerKey.set(qNum, upperAns);
-							} else {
+							} else if (parseExpectedNumericAnswer(ans) !== null) {
 								part3AnswerKey.set(qNum, ans);
 							}
 						}
