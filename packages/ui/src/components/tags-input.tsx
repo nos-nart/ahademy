@@ -145,6 +145,22 @@ export const TagsInput = React.forwardRef<HTMLDivElement, TagsInputProps>(
 			inputRef.current?.focus();
 		};
 
+		const tagCounts = new Map<string, number>();
+		const tagElements = tags.map((tag, index) => {
+			const seenCount = tagCounts.get(tag) ?? 0;
+			tagCounts.set(tag, seenCount + 1);
+			const tagKey = seenCount === 0 ? tag : `${tag}#${seenCount}`;
+			return (
+				<Tag
+					key={tagKey}
+					disabled={disabled || readOnly}
+					onRemove={readOnly || disabled ? undefined : () => removeTag(index)}
+				>
+					{tag}
+				</Tag>
+			);
+		});
+
 		return (
 			<div
 				ref={ref}
@@ -152,15 +168,7 @@ export const TagsInput = React.forwardRef<HTMLDivElement, TagsInputProps>(
 				className={cn(tagsInputVariants({ size }), className)}
 				{...props}
 			>
-				{tags.map((tag, index) => (
-					<Tag
-						key={`${tag}-${index}`}
-						disabled={disabled || readOnly}
-						onRemove={readOnly || disabled ? undefined : () => removeTag(index)}
-					>
-						{tag}
-					</Tag>
-				))}
+				{tagElements}
 				{(!maxTags || tags.length < maxTags) && !readOnly && (
 					<input
 						ref={inputRef}

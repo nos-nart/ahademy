@@ -39,6 +39,21 @@ export interface KbdProps
 
 const Kbd = React.forwardRef<HTMLElement, KbdProps>(
 	({ className, variant, size, keys, children, ...props }, ref) => {
+		const keyCounts = new Map<string, number>();
+		const keyNodes = keys
+			? keys.map((k, i) => {
+					const seenCount = keyCounts.get(k) ?? 0;
+					keyCounts.set(k, seenCount + 1);
+					const itemKey = seenCount === 0 ? k : `${k}#${seenCount}`;
+					return (
+						<React.Fragment key={itemKey}>
+							{i > 0 && <span className="text-muted-foreground/60">+</span>}
+							<span>{k}</span>
+						</React.Fragment>
+					);
+				})
+			: children;
+
 		return (
 			<kbd
 				ref={ref}
@@ -46,14 +61,7 @@ const Kbd = React.forwardRef<HTMLElement, KbdProps>(
 				className={cn(kbdVariants({ variant, size, className }))}
 				{...props}
 			>
-				{keys
-					? keys.map((k, i) => (
-							<React.Fragment key={i}>
-								{i > 0 && <span className="text-muted-foreground/60">+</span>}
-								<span>{k}</span>
-							</React.Fragment>
-						))
-					: children}
+				{keyNodes}
 			</kbd>
 		);
 	},

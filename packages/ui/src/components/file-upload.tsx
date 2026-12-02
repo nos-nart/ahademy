@@ -74,25 +74,7 @@ export const formatBytes = (bytes: number, decimals = 2): string => {
 
 // --- Pure helpers (no hooks needed) ---
 
-function createPreview(file: File | FileMetadata): string | undefined {
-	if (file instanceof File) {
-		if (file.type.startsWith("image/")) {
-			return URL.createObjectURL(file);
-		}
-		return undefined;
-	}
-	return file.url;
-}
-
-function revokeFilePreview(item: FileWithPreview): void {
-	if (
-		typeof item.preview === "string" &&
-		item.preview.startsWith("blob:") &&
-		item.file instanceof File
-	) {
-		URL.revokeObjectURL(item.preview);
-	}
-}
+const previewUrlCache = new Map<string, string>();
 
 function generateUniqueId(file: File | FileMetadata): string {
 	return `${file.name}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
@@ -154,6 +136,7 @@ export function useFileUpload(
 
 	const inputRef = React.useRef<HTMLInputElement | null>(null);
 	const filesRef = React.useRef<FileWithPreview[]>(state.files);
+	const createdObjectUrlsRef = React.useRef<Set<string>>(new Set());
 
 	// Store consumer callbacks in refs for stable references (advanced-event-handler-refs)
 	const onFilesChangeRef = React.useRef(onFilesChange);
@@ -165,29 +148,35 @@ export function useFileUpload(
 		onErrorRef.current = onError;
 	});
 
-	// Fire onFilesChange reactively instead of as side effect inside setState (rerender-move-effect-to-event)
-	const prevFilesRef = React.useRef(state.files);
-	React.useEffect(() => {
-		filesRef.current = state.files;
-		if (prevFilesRef.current !== state.files) {
-			prevFilesRef.current = state.files;
-			onFilesChangeRef.current?.(state.files);
+	const revokeCachedPreview = React.useCallback((fileId: string) => {
+		if (!createdObjectUrlsRef.current.delete(fileId)) {
+			return;
 		}
-	}, [state.files]);
+		const cachedUrl = previewUrlCache.get(fileId);
+		if (cachedUrl) {
+			URL.revokeObjectURL(cachedUrl);
+		}
+		previewUrlCache.delete(fileId);
+	}, []);
+
+	const revokeTrackedObjectUrls = React.useCallback(() => {
+		for (const fileId of Array.from(createdObjectUrlsRef.current)) {
+			revokeCachedPreview(fileId);
+		}
+	}, [revokeCachedPreview]);
 
 	// Cleanup blob URLs on unmount to prevent memory leaks
 	React.useEffect(() => {
+		const trackedIds = createdObjectUrlsRef.current;
 		return () => {
-			for (const f of filesRef.current) {
-				revokeFilePreview(f);
+			for (const fileId of Array.from(trackedIds)) {
+				revokeCachedPreview(fileId);
 			}
 		};
-	}, []);
+	}, [revokeCachedPreview]);
 
 	const clearFiles = React.useCallback(() => {
-		for (const f of filesRef.current) {
-			revokeFilePreview(f);
-		}
+		revokeTrackedObjectUrls();
 		filesRef.current = [];
 		if (inputRef.current) {
 			inputRef.current.value = "";
@@ -197,16 +186,19 @@ export function useFileUpload(
 			files: [],
 			errors: [],
 		}));
-	}, []);
+		onFilesChangeRef.current?.([]);
+	}, [revokeTrackedObjectUrls]);
 
 	const addFiles = React.useCallback(
 		(newFiles: FileList | File[]) => {
 			if (!newFiles || newFiles.length === 0 || disabled) return;
 
 			const incoming = Array.from(newFiles);
+			const hadFiles = filesRef.current.length > 0;
 
-			if (!multiple) {
-				clearFiles();
+			if (!multiple && hadFiles) {
+				revokeTrackedObjectUrls();
+				filesRef.current = [];
 			}
 
 			const currentFiles = multiple ? filesRef.current : [];
@@ -247,10 +239,21 @@ export function useFileUpload(
 				if (error) {
 					errors.push(error);
 				} else {
+					const id = generateUniqueId(file);
+					let preview: string | undefined;
+					if (file.type.startsWith("image/")) {
+						const existingUrl = previewUrlCache.get(id);
+						if (existingUrl) {
+							URL.revokeObjectURL(existingUrl);
+						}
+						previewUrlCache.set(id, URL.createObjectURL(file));
+						preview = previewUrlCache.get(id);
+						createdObjectUrlsRef.current.add(id);
+					}
 					validFiles.push({
 						file,
-						id: generateUniqueId(file),
-						preview: createPreview(file),
+						id,
+						preview,
 					});
 				}
 			}
@@ -263,35 +266,47 @@ export function useFileUpload(
 					files: nextFiles,
 					errors,
 				}));
+				onFilesChangeRef.current?.(nextFiles);
 				onFilesAddedRef.current?.(validFiles);
 				if (errors.length > 0) {
 					onErrorRef.current?.(errors);
 				}
 			} else if (errors.length > 0) {
-				setState((prev) => ({ ...prev, errors }));
+				setState((prev) => ({
+					...prev,
+					...(!multiple && hadFiles ? { files: [] } : {}),
+					errors,
+				}));
+				if (!multiple && hadFiles) {
+					onFilesChangeRef.current?.([]);
+				}
 				onErrorRef.current?.(errors);
+			} else if (!multiple && hadFiles) {
+				setState((prev) => ({ ...prev, files: [], errors: [] }));
+				onFilesChangeRef.current?.([]);
 			}
 
 			if (inputRef.current) {
 				inputRef.current.value = "";
 			}
 		},
-		[disabled, multiple, clearFiles, maxFiles, accept, maxSize],
+		[disabled, multiple, revokeTrackedObjectUrls, maxFiles, accept, maxSize],
 	);
 
-	const removeFile = React.useCallback((id: string) => {
-		const toRemove = filesRef.current.find((f) => f.id === id);
-		if (toRemove !== undefined) {
-			revokeFilePreview(toRemove);
-		}
-		const nextFiles = filesRef.current.filter((f) => f.id !== id);
-		filesRef.current = nextFiles;
-		setState((prev) => ({
-			...prev,
-			files: nextFiles,
-			errors: [],
-		}));
-	}, []);
+	const removeFile = React.useCallback(
+		(id: string) => {
+			revokeCachedPreview(id);
+			const nextFiles = filesRef.current.filter((f) => f.id !== id);
+			filesRef.current = nextFiles;
+			setState((prev) => ({
+				...prev,
+				files: nextFiles,
+				errors: [],
+			}));
+			onFilesChangeRef.current?.(nextFiles);
+		},
+		[revokeCachedPreview],
+	);
 
 	const clearErrors = React.useCallback(() => {
 		setState((prev) => ({ ...prev, errors: [] }));

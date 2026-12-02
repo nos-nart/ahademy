@@ -54,6 +54,7 @@ export function UiSwipeDeckCard({
 		readonly y: number
 		readonly timeStamp: number
 	} | null>(null)
+	const cardRef = React.useRef<HTMLDivElement | null>(null)
 	const suppressNextClickRef = React.useRef(false)
 	const [dragOffsetX, setDragOffsetX] = React.useState(0)
 
@@ -120,17 +121,31 @@ export function UiSwipeDeckCard({
 		return () => window.removeEventListener("keydown", handleKeyDown)
 	}, [enableGlobalShortcuts])
 
+	React.useEffect(() => {
+		const cardElement = cardRef.current
+		if (!cardElement) {
+			return
+		}
+		const handleClickCapture = (event: MouseEvent) => {
+			if (suppressNextClickRef.current) {
+				suppressNextClickRef.current = false
+				event.stopPropagation()
+				event.preventDefault()
+			}
+		}
+		cardElement.addEventListener("click", handleClickCapture, { capture: true })
+		return () => {
+			cardElement.removeEventListener("click", handleClickCapture, {
+				capture: true
+			})
+		}
+	}, [])
+
 	return (
 		<div
+			ref={cardRef}
 			data-slot="ui-swipe-deck-card"
 			data-swiping={dragOffsetX !== 0 ? "true" : undefined}
-			onClickCapture={(event) => {
-				if (suppressNextClickRef.current) {
-					suppressNextClickRef.current = false
-					event.stopPropagation()
-					event.preventDefault()
-				}
-			}}
 			onPointerDown={(event) => {
 				if (event.pointerType === "mouse" && event.button !== 0) {
 					return

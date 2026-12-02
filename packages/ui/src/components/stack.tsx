@@ -76,10 +76,15 @@ const StackRoot = React.forwardRef<HTMLDivElement, StackProps>(
 
 		let content = children;
 		if (divider && validChildren.length > 1) {
+			const fallbackCounts = new Map<string, number>();
 			content = validChildren.map((child, index) => {
 				const isLast = index === validChildren.length - 1;
+				const seenCount = fallbackCounts.get("stack") ?? 0;
+				fallbackCounts.set("stack", seenCount + 1);
+				const resolvedKey =
+					child.key ?? (seenCount === 0 ? "stack" : `stack#${seenCount}`);
 				return (
-					<React.Fragment key={child.key ?? index}>
+					<React.Fragment key={resolvedKey}>
 						{child}
 						{!isLast && divider}
 					</React.Fragment>

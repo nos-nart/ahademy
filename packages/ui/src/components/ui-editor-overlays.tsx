@@ -902,7 +902,19 @@ export function UiMathPalette({
 	className
 }: UiMathPaletteProps) {
 	const [query, setQuery] = React.useState("")
-	const [activeIndex, setActiveIndex] = React.useState(0)
+	const currentFilterKey = `${query}\u0000${activeCategory}`
+	const [activeSelection, setActiveSelection] = React.useState<{
+		readonly filterKey: string
+		readonly index: number
+	}>({ filterKey: currentFilterKey, index: 0 })
+	const activeIndex =
+		activeSelection.filterKey === currentFilterKey ? activeSelection.index : 0
+	const setActiveIndex = React.useCallback(
+		(index: number) => {
+			setActiveSelection({ filterKey: currentFilterKey, index })
+		},
+		[currentFilterKey]
+	)
 	const searchInputRef = React.useRef<HTMLInputElement | null>(null)
 	const tileRefs = React.useRef<Array<HTMLButtonElement | null>>([])
 	const onSelectRef = React.useRef(onSelect)
@@ -989,10 +1001,6 @@ export function UiMathPalette({
 
 	const listboxHandle = useUiSdkPrimitive(listbox, listboxOptions)
 	const listboxRootPart = useUiSdkPart(listboxHandle, "root")
-
-	React.useEffect(() => {
-		setActiveIndex(0)
-	}, [query, activeCategory])
 
 	const handleTileRef = React.useCallback(
 		(index: number, element: HTMLButtonElement | null) => {

@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { useIsomorphicLayoutEffect } from "./ui-sdk-primitive";
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
@@ -84,13 +85,15 @@ const Carousel = React.forwardRef<
 		[scrollPrev, scrollNext],
 	);
 
-	React.useEffect(() => {
-		if (!api || !setApi) {
-			return;
+	const setApiRef = React.useRef(setApi);
+	const lastNotifiedApiRef = React.useRef<CarouselApi | undefined>(undefined);
+	useIsomorphicLayoutEffect(() => {
+		setApiRef.current = setApi;
+		if (api && lastNotifiedApiRef.current !== api) {
+			lastNotifiedApiRef.current = api;
+			setApiRef.current?.(api);
 		}
-
-		setApi(api);
-	}, [api, setApi]);
+	});
 
 	React.useEffect(() => {
 		if (!api) {
