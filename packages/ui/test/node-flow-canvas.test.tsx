@@ -2,17 +2,15 @@
 import {
 	layoutMindMapTree,
 	makeMindMapCrossLinkId,
-	type MindMapNode
+	type MindMapNode,
+	type MindMapNodeEditDraft
 } from "@ahademy/domain"
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { createAgent } from "@ui-sdk/core/agent"
 import { checkServer, mount } from "@ui-sdk/core/testing"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
-import {
-	NodeFlowCanvas,
-	nodeFlowCanvasPrimitive
-} from "../src/components/node-flow-canvas"
+import { NodeFlowCanvas, nodeFlowCanvasPrimitive } from "../src/components/node-flow-canvas"
 import { MIND_MAP_COPY } from "../src/study-studio/MindMapInspector"
 import { MindMapTreeViewer } from "../src/study-studio/MindMapTreeViewer"
 
@@ -45,8 +43,7 @@ function makePointerEvent(
 		readonly shiftKey?: boolean
 	}
 ): PointerEvent {
-	const EventCtor =
-		typeof window.PointerEvent === "function" ? window.PointerEvent : MouseEvent
+	const EventCtor = typeof window.PointerEvent === "function" ? window.PointerEvent : MouseEvent
 	const event = new EventCtor(type, {
 		bubbles: true,
 		cancelable: true,
@@ -167,37 +164,25 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			/>
 		)
 
-		const node01 = container.querySelector(
-			'[data-slot="mind-map-node-0.1"]'
-		) as HTMLElement
+		const node01 = container.querySelector('[data-slot="mind-map-node-0.1"]') as HTMLElement
 		expect(node01).not.toBeNull()
 
 		act(() => {
-			node01.dispatchEvent(
-				makePointerEvent("pointerdown", { clientX: 250, clientY: 250 })
-			)
-			document.dispatchEvent(
-				makePointerEvent("pointermove", { clientX: 279, clientY: 269 })
-			)
+			node01.dispatchEvent(makePointerEvent("pointerdown", { clientX: 250, clientY: 250 }))
+			document.dispatchEvent(makePointerEvent("pointermove", { clientX: 279, clientY: 269 }))
 			document.dispatchEvent(
 				makePointerEvent("pointerup", { clientX: 279, clientY: 269, buttons: 0 })
 			)
 		})
 
 		expect(onMoveNodes).toHaveBeenCalledTimes(1)
-		expect(onMoveNodes).toHaveBeenLastCalledWith([
-			{ nodeId: "0.1", x: 272, y: 256 }
-		])
+		expect(onMoveNodes).toHaveBeenLastCalledWith([{ nodeId: "0.1", x: 272, y: 256 }])
 
 		fireEvent.keyDown(node01, { key: "ArrowRight", altKey: true })
 		expect(onMoveNodes).toHaveBeenCalledTimes(2)
-		expect(onMoveNodes).toHaveBeenLastCalledWith([
-			{ nodeId: "0.1", x: 248, y: 240 }
-		])
+		expect(onMoveNodes).toHaveBeenLastCalledWith([{ nodeId: "0.1", x: 248, y: 240 }])
 
-		const node00 = container.querySelector(
-			'[data-slot="mind-map-node-0.0"]'
-		) as HTMLElement
+		const node00 = container.querySelector('[data-slot="mind-map-node-0.0"]') as HTMLElement
 		act(() => {
 			node00.dispatchEvent(
 				makePointerEvent("pointerdown", {
@@ -273,50 +258,24 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			/>
 		)
 
-		const surface = container.querySelector(
-			'[data-slot="mind-map-canvas-viewport"]'
-		) as HTMLElement
-		const outPort00 = container.querySelector(
-			'[data-slot="mind-map-port-out-0.0"]'
-		) as HTMLElement
-		const inPort01 = container.querySelector(
-			'[data-slot="mind-map-port-in-0.1"]'
-		) as HTMLElement
-		const inPort00 = container.querySelector(
-			'[data-slot="mind-map-port-in-0.0"]'
-		) as HTMLElement
-		const inPortRoot = container.querySelector(
-			'[data-slot="mind-map-port-in-0"]'
-		) as HTMLElement
+		const surface = container.querySelector('[data-slot="mind-map-canvas-viewport"]') as HTMLElement
+		const outPort00 = container.querySelector('[data-slot="mind-map-port-out-0.0"]') as HTMLElement
+		const inPort01 = container.querySelector('[data-slot="mind-map-port-in-0.1"]') as HTMLElement
+		const inPort00 = container.querySelector('[data-slot="mind-map-port-in-0.0"]') as HTMLElement
+		const inPortRoot = container.querySelector('[data-slot="mind-map-port-in-0"]') as HTMLElement
 
-		vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(
-			makeRect(0, 0, 900, 600)
-		)
-		vi.spyOn(outPort00, "getBoundingClientRect").mockReturnValue(
-			makeRect(360, 100, 12, 12)
-		)
-		vi.spyOn(inPort00, "getBoundingClientRect").mockReturnValue(
-			makeRect(240, 100, 12, 12)
-		)
-		vi.spyOn(inPort01, "getBoundingClientRect").mockReturnValue(
-			makeRect(240, 260, 12, 12)
-		)
-		vi.spyOn(inPortRoot, "getBoundingClientRect").mockReturnValue(
-			makeRect(28, 180, 12, 12)
-		)
+		vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(makeRect(0, 0, 900, 600))
+		vi.spyOn(outPort00, "getBoundingClientRect").mockReturnValue(makeRect(360, 100, 12, 12))
+		vi.spyOn(inPort00, "getBoundingClientRect").mockReturnValue(makeRect(240, 100, 12, 12))
+		vi.spyOn(inPort01, "getBoundingClientRect").mockReturnValue(makeRect(240, 260, 12, 12))
+		vi.spyOn(inPortRoot, "getBoundingClientRect").mockReturnValue(makeRect(28, 180, 12, 12))
 
 		act(() => {
-			outPort00.dispatchEvent(
-				makePointerEvent("pointerdown", { clientX: 366, clientY: 106 })
-			)
-			document.dispatchEvent(
-				makePointerEvent("pointermove", { clientX: 246, clientY: 266 })
-			)
+			outPort00.dispatchEvent(makePointerEvent("pointerdown", { clientX: 366, clientY: 106 }))
+			document.dispatchEvent(makePointerEvent("pointermove", { clientX: 246, clientY: 266 }))
 		})
 
-		expect(
-			container.querySelector('[data-slot="mind-map-draft-wire"]')
-		).not.toBeNull()
+		expect(container.querySelector('[data-slot="mind-map-draft-wire"]')).not.toBeNull()
 		await waitFor(() => {
 			expect(inPort01.getAttribute("data-connect-role")).toBe("target")
 		})
@@ -330,12 +289,8 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		expect(onAddCrossLink).toHaveBeenCalledTimes(1)
 		expect(onAddCrossLink).toHaveBeenLastCalledWith("0.0", "0.1")
 
-		const node00 = container.querySelector(
-			'[data-slot="mind-map-node-0.0"]'
-		) as HTMLElement
-		const liveRegion = container.querySelector(
-			'[data-slot="mind-map-live-region"]'
-		) as HTMLElement
+		const node00 = container.querySelector('[data-slot="mind-map-node-0.0"]') as HTMLElement
+		const liveRegion = container.querySelector('[data-slot="mind-map-live-region"]') as HTMLElement
 
 		fireEvent.keyDown(node00, { key: "c" })
 		expect(liveRegion.textContent).toContain("Connecting from Intuition")
@@ -388,24 +343,16 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		await waitFor(() => {
 			expect(tidyBtn.disabled).toBe(true)
 		})
-		expect(
-			container.querySelector('[data-edge-kind="cross_link"]')
-		).not.toBeNull()
+		expect(container.querySelector('[data-edge-kind="cross_link"]')).not.toBeNull()
 
-		const edgesSvg = container.querySelector(
-			'[data-slot="mind-map-edges-svg"]'
-		) as SVGSVGElement
+		const edgesSvg = container.querySelector('[data-slot="mind-map-edges-svg"]') as SVGSVGElement
 		expect(edgesSvg.getAttribute("aria-hidden")).toBeNull()
 
-		const linkHit = container.querySelector(
-			'[data-slot="mind-map-cross-link-hit"]'
-		) as Element
+		const linkHit = container.querySelector('[data-slot="mind-map-cross-link-hit"]') as Element
 		fireEvent.click(linkHit)
 
 		await waitFor(() => {
-			expect(
-				container.querySelector('[data-slot="mind-map-cross-link-inspector"]')
-			).not.toBeNull()
+			expect(container.querySelector('[data-slot="mind-map-cross-link-inspector"]')).not.toBeNull()
 		})
 
 		const labelInput = container.querySelector(
@@ -414,18 +361,12 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		fireEvent.change(labelInput, { target: { value: "Restoring force" } })
 
 		await waitFor(() => {
-			const pill = container.querySelector(
-				'[data-slot="mind-map-cross-link-label"]'
-			)
+			const pill = container.querySelector('[data-slot="mind-map-cross-link-label"]')
 			expect(pill?.textContent).toBe("Restoring force")
 		})
 
-		const undoBtn = container.querySelector(
-			'[data-slot="mind-map-undo-btn"]'
-		) as HTMLButtonElement
-		const redoBtn = container.querySelector(
-			'[data-slot="mind-map-redo-btn"]'
-		) as HTMLButtonElement
+		const undoBtn = container.querySelector('[data-slot="mind-map-undo-btn"]') as HTMLButtonElement
+		const redoBtn = container.querySelector('[data-slot="mind-map-redo-btn"]') as HTMLButtonElement
 		fireEvent.click(undoBtn)
 		await waitFor(() => {
 			expect(labelInput.value).toBe("Physical model")
@@ -435,22 +376,14 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			expect(labelInput.value).toBe("Restoring force")
 		})
 
-		const viewer = container.querySelector(
-			'[data-slot="mind-map-tree-viewer"]'
-		) as HTMLElement
+		const viewer = container.querySelector('[data-slot="mind-map-tree-viewer"]') as HTMLElement
 		fireEvent.keyDown(viewer, { key: "Delete" })
 
 		await waitFor(() => {
-			expect(
-				container.querySelector('[data-edge-kind="cross_link"]')
-			).toBeNull()
+			expect(container.querySelector('[data-edge-kind="cross_link"]')).toBeNull()
 		})
-		expect(
-			container.querySelector('[data-slot="mind-map-node-0.0"]')
-		).not.toBeNull()
-		expect(
-			container.querySelector('[data-slot="mind-map-node-0.1"]')
-		).not.toBeNull()
+		expect(container.querySelector('[data-slot="mind-map-node-0.0"]')).not.toBeNull()
+		expect(container.querySelector('[data-slot="mind-map-node-0.1"]')).not.toBeNull()
 	})
 
 	it("preserves small negative Shift-drags from unaligned auto-layout coordinates, selects on Space, and passes checkServer/LTR-RTL mount/SSR", async () => {
@@ -516,9 +449,7 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			/>
 		)
 
-		const rootCard = container.querySelector(
-			'[data-slot="mind-map-node-0"]'
-		) as HTMLElement
+		const rootCard = container.querySelector('[data-slot="mind-map-node-0"]') as HTMLElement
 		expect(rootCard.getAttribute("data-mind-map-node-card")).toBe("true")
 		fireEvent.keyDown(rootCard, { key: " " })
 		expect(onSelectNode).toHaveBeenCalledWith("0")
@@ -700,9 +631,7 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			/>
 		)
 
-		const rootCard = container.querySelector(
-			'[data-slot="mind-map-node-0"]'
-		) as HTMLElement
+		const rootCard = container.querySelector('[data-slot="mind-map-node-0"]') as HTMLElement
 		act(() => {
 			rootCard.dispatchEvent(
 				makePointerEvent("pointerdown", {
@@ -770,16 +699,184 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			'[data-mind-map-node-card="true"]'
 		).length
 		fireEvent.keyDown(hit, { key: "Tab" })
-		expect(
-			viewerRender.container.querySelectorAll(
-				'[data-mind-map-node-card="true"]'
-			).length
-		).toBe(countBeforeTab)
+		expect(viewerRender.container.querySelectorAll('[data-mind-map-node-card="true"]').length).toBe(
+			countBeforeTab
+		)
 		fireEvent.keyDown(pill, { key: "Delete" })
 		await waitFor(() => {
-			expect(
-				viewerRender.container.querySelector('[data-edge-kind="cross_link"]')
-			).toBeNull()
+			expect(viewerRender.container.querySelector('[data-edge-kind="cross_link"]')).toBeNull()
 		})
+	})
+
+	it("writes tabindex='0' on all node cards across initial mount and inline-edit unmount/remount without firing [ui-sdk] focus warnings", async () => {
+		const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+		const expandedIds = new Set(["0", "0.0"])
+		const layout = layoutMindMapTree(SAMPLE_ROOT, expandedIds)
+		const formattedLabels = new Map<string, string>([
+			["0", "Harmonic Oscillator"],
+			["0.0", "Intuition"],
+			["0.0.0", "Car Shock Absorber"],
+			["0.0.1", "Park Swing"],
+			["0.1", "Angular Frequency"]
+		])
+		const draft: MindMapNodeEditDraft = {
+			nodeId: "0.0",
+			label: "Intuition",
+			detailMarkdown: "",
+			category: "eli5"
+		}
+
+		const renderCanvas = (editingDraft: MindMapNodeEditDraft | null) => (
+			<NodeFlowCanvas
+				root={SAMPLE_ROOT}
+				layout={layout}
+				expandedIds={expandedIds}
+				selectedNodeId="0.0"
+				selectedCrossLinkId={null}
+				editingDraft={editingDraft}
+				surface="canvas"
+				hasManualPositions
+				formattedLabels={formattedLabels}
+				copy={{
+					...MIND_MAP_COPY.en,
+					expandBranch: MIND_MAP_COPY.en.expandAll,
+					collapseBranch: MIND_MAP_COPY.en.collapseAll
+				}}
+				onSelectNode={() => {}}
+				onSelectCrossLink={() => {}}
+				onToggleBranch={() => {}}
+				onMoveNodes={() => {}}
+				onTidyLayout={() => {}}
+				onAddCrossLink={() => {}}
+				onStartEditNode={() => {}}
+				onUpdateEditingDraftLabel={() => {}}
+				onCommitEditingDraft={() => {}}
+				onCancelEditingDraft={() => {}}
+				onCommitAndAddChild={() => {}}
+				onAddChildBlock={() => {}}
+				onDeleteNode={() => {}}
+			/>
+		)
+
+		const canvasRender = render(renderCanvas(null))
+		const initialCards = Array.from(
+			canvasRender.container.querySelectorAll('[data-mind-map-node-card="true"]')
+		)
+		expect(initialCards.length).toBe(5)
+		for (const card of initialCards) {
+			expect(card.getAttribute("tabindex")).toBe("0")
+		}
+		const initialPorts = Array.from(canvasRender.container.querySelectorAll("[data-port]"))
+		expect(initialPorts.length).toBe(10)
+		for (const port of initialPorts) {
+			expect(port.tagName).toBe("BUTTON")
+		}
+
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 25))
+		})
+
+		canvasRender.rerender(renderCanvas(draft))
+		expect(
+			canvasRender.container.querySelector('[data-slot="mind-map-inline-edit-input"]')
+		).not.toBeNull()
+		expect(canvasRender.container.querySelector('[data-slot="mind-map-node-0.0"]')).toBeNull()
+
+		canvasRender.rerender(renderCanvas(null))
+		const remountedCards = Array.from(
+			canvasRender.container.querySelectorAll('[data-mind-map-node-card="true"]')
+		)
+		expect(remountedCards.length).toBe(5)
+		for (const card of remountedCards) {
+			expect(card.getAttribute("tabindex")).toBe("0")
+		}
+
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 25))
+		})
+		canvasRender.unmount()
+
+		const viewerRender = render(
+			<MindMapTreeViewer
+				resetKey="tab-stop-focus-regression"
+				root={SAMPLE_ROOT}
+				locale="en"
+				surface="canvas"
+			/>
+		)
+
+		const viewerInitialCards = Array.from(
+			viewerRender.container.querySelectorAll('[data-mind-map-node-card="true"]')
+		)
+		expect(viewerInitialCards.length).toBeGreaterThan(0)
+		for (const card of viewerInitialCards) {
+			expect(card.getAttribute("tabindex")).toBe("0")
+		}
+
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 25))
+		})
+
+		const targetCard = viewerRender.container.querySelector(
+			'[data-slot="mind-map-node-0.0"]'
+		) as HTMLElement
+		expect(targetCard).not.toBeNull()
+
+		// Double-click to enter inline edit (unmounts node card) then Escape to cancel (remounts node card)
+		fireEvent.doubleClick(targetCard)
+		const editInputAfterDblClick = await waitFor(() => {
+			const input = viewerRender.container.querySelector('[data-slot="mind-map-inline-edit-input"]')
+			expect(input).not.toBeNull()
+			return input as HTMLInputElement
+		})
+		expect(viewerRender.container.querySelector('[data-slot="mind-map-node-0.0"]')).toBeNull()
+
+		fireEvent.keyDown(editInputAfterDblClick, { key: "Escape" })
+		await waitFor(() => {
+			const remounted = viewerRender.container.querySelector('[data-slot="mind-map-node-0.0"]')
+			expect(remounted).not.toBeNull()
+			expect(remounted?.getAttribute("tabindex")).toBe("0")
+		})
+
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 25))
+		})
+
+		// Double-click again, change value, and Enter to commit (unmounts and remounts node card)
+		const cardBeforeCommit = viewerRender.container.querySelector(
+			'[data-slot="mind-map-node-0.0"]'
+		) as HTMLElement
+		fireEvent.doubleClick(cardBeforeCommit)
+		const editInputForCommit = await waitFor(() => {
+			const input = viewerRender.container.querySelector('[data-slot="mind-map-inline-edit-input"]')
+			expect(input).not.toBeNull()
+			return input as HTMLInputElement
+		})
+		fireEvent.change(editInputForCommit, { target: { value: "Updated Intuition" } })
+		fireEvent.keyDown(editInputForCommit, { key: "Enter" })
+
+		await waitFor(() => {
+			const committedCard = viewerRender.container.querySelector('[data-slot="mind-map-node-0.0"]')
+			expect(committedCard).not.toBeNull()
+			expect(committedCard?.getAttribute("tabindex")).toBe("0")
+			expect(committedCard?.textContent).toContain("Updated Intuition")
+		})
+
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 25))
+		})
+
+		const viewerFinalCards = Array.from(
+			viewerRender.container.querySelectorAll('[data-mind-map-node-card="true"]')
+		)
+		for (const card of viewerFinalCards) {
+			expect(card.getAttribute("tabindex")).toBe("0")
+		}
+
+		const uiSdkWarnings = warnSpy.mock.calls.filter((call) =>
+			call.some((arg) => String(arg).includes("[ui-sdk]"))
+		)
+		expect(uiSdkWarnings).toEqual([])
+		expect(warnSpy).not.toHaveBeenCalled()
 	})
 })
