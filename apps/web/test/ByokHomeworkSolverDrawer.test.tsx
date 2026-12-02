@@ -20,6 +20,7 @@ import {
 	resolveInitialActiveQueueItemId,
 	sanitizePersistedFollowUpMessages
 } from "../src/domains/curriculum/byok-provider-status"
+import { TutorProviderSettingsDialog } from "../src/domains/curriculum/TutorProviderSettingsDialog"
 import { signOutUserInAtoms } from "../src/domains/identity/atoms"
 import { MESSAGES } from "../src/i18n"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
@@ -69,7 +70,8 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 		expect(closedHtml).toContain('data-prompt-kind="missing_api_key"')
 		expect(closedHtml).toContain('data-slot="tutor-prompt-open-settings-btn"')
 		expect(closedHtml).not.toContain('data-slot="byok-drawer-tabs"')
-		expect(closedHtml).toContain("gemini-2.5-flash")
+		expect(closedHtml).toContain("gemini-4-hydrogen")
+		expect(closedHtml).not.toContain('type="checkbox"')
 
 		const openHtml = renderToStaticMarkup(
 			<ByokHomeworkSolverDrawer defaultProviderSettingsOpen />
@@ -79,7 +81,7 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 		expect(openHtml).toContain('data-slot="byok-custom-model-input"')
 		expect(openHtml).toContain('data-slot="byok-test-connection-button"')
 		expect(openHtml).toContain("Gemini")
-		expect(openHtml).toContain("gemini-2.5-flash")
+		expect(openHtml).toContain("gemini-4-hydrogen")
 	})
 
 	it("renders provider-specific configuration panels and local connection prompts correctly", () => {
@@ -666,5 +668,103 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 		await inFlight
 		expect(backing.get(BYOK_REMEMBER_KEY_STORAGE_KEY)).toBeUndefined()
 		expect(backing.get(BYOK_GEMINI_KEY_STORAGE_KEY)).toBeUndefined()
+	})
+
+	it("shows banner errors on the target non-active provider tab in TutorProviderSettingsDialog and renders localized manual question type labels", () => {
+		const messages = MESSAGES.vi
+		const dialogHtml = renderToStaticMarkup(
+			<TutorProviderSettingsDialog
+				open
+				onOpenChange={() => {}}
+				activeProvider="gemini"
+				activeModel="gemini-4-hydrogen"
+				selectedProvider="ollama"
+				selectedProviderModel="gemma4:12b"
+				bannerErrorMessage={messages.byok.errorEndpointBlocked}
+				bannerErrorProvider="ollama"
+				onSelectProviderTab={() => {}}
+				enabledProviders={{
+					gemini: true,
+					openai: true,
+					anthropic: true,
+					openrouter: true,
+					ollama: true,
+					lmstudio: true
+				}}
+				onToggleProviderEnabled={() => {}}
+				apiKeyByProvider={{
+					gemini: "",
+					openai: "",
+					anthropic: "",
+					openrouter: "",
+					ollama: "",
+					lmstudio: ""
+				}}
+				apiKeyLabelByProvider={{
+					gemini: messages.byok.apiKeyLabel,
+					openai: messages.byok.apiKeyLabelOpenai,
+					anthropic: messages.byok.apiKeyLabelAnthropic,
+					openrouter: messages.byok.apiKeyLabelOpenrouter,
+					ollama: messages.byok.apiKeyLabelOllama,
+					lmstudio: messages.byok.apiKeyLabelLmstudio
+				}}
+				localBaseUrlByProvider={{
+					gemini: BYOK_PROVIDER_CATALOG.gemini.defaultBaseUrl,
+					openai: BYOK_PROVIDER_CATALOG.openai.defaultBaseUrl,
+					anthropic: BYOK_PROVIDER_CATALOG.anthropic.defaultBaseUrl,
+					openrouter: BYOK_PROVIDER_CATALOG.openrouter.defaultBaseUrl,
+					ollama: BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl,
+					lmstudio: BYOK_PROVIDER_CATALOG.lmstudio.defaultBaseUrl
+				}}
+				customModelsByProvider={{
+					gemini: [],
+					openai: [],
+					anthropic: [],
+					openrouter: [],
+					ollama: [],
+					lmstudio: []
+				}}
+				modelsByProvider={{
+					gemini: BYOK_PROVIDER_CATALOG.gemini.builtInModels,
+					openai: BYOK_PROVIDER_CATALOG.openai.builtInModels,
+					anthropic: BYOK_PROVIDER_CATALOG.anthropic.builtInModels,
+					openrouter: BYOK_PROVIDER_CATALOG.openrouter.builtInModels,
+					ollama: BYOK_PROVIDER_CATALOG.ollama.builtInModels,
+					lmstudio: BYOK_PROVIDER_CATALOG.lmstudio.builtInModels
+				}}
+				rememberKeyOnDevice={false}
+				connectionProbeByProvider={{}}
+				probingProvider={null}
+				isRefreshingAll={false}
+				hasCheckedAny={false}
+				modelSearchQuery=""
+				customModelDraft=""
+				byokMessages={messages.byok}
+				workspaceCopy={messages.tutorWorkspace}
+				onModelSearchChange={() => {}}
+				onCustomModelDraftChange={() => {}}
+				onAddCustomModel={() => {}}
+				onRemoveCustomModel={() => {}}
+				onApiKeyChange={() => {}}
+				onClearApiKey={() => {}}
+				onLocalBaseUrlChange={() => {}}
+				onToggleRememberKeyOnDevice={() => {}}
+				onSelectActiveModel={() => {}}
+				onTestConnection={() => {}}
+				onRefreshAll={() => {}}
+			/>
+		)
+		expect(dialogHtml).toContain('data-slot="provider-dialog-error-alert"')
+		expect(dialogHtml).toContain(messages.byok.errorEndpointBlocked)
+		expect(dialogHtml).not.toContain(">Close<")
+
+		const manualHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialIntakeMode="manual_structured"
+			/>
+		)
+		expect(manualHtml).toContain(messages.byok.manualTypeMcqLabel)
+		expect(manualHtml).not.toContain(">multiple_choice<")
 	})
 })

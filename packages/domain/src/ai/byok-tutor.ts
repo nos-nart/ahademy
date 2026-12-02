@@ -325,8 +325,6 @@ export interface ByokModelOption {
 export interface ByokProviderCatalogEntry {
 	readonly id: ByokProviderKind
 	readonly label: string
-	readonly apiKeyLabelVi: string
-	readonly apiKeyLabelEn: string
 	readonly keyPlaceholder: string
 	readonly defaultModel: string
 	readonly defaultBaseUrl: string
@@ -339,32 +337,40 @@ export const BYOK_PROVIDER_CATALOG: Readonly<Record<ByokProviderKind, ByokProvid
 	gemini: {
 		id: "gemini",
 		label: "Google Gemini",
-		apiKeyLabelVi: "Google AI Studio Gemini API Key (chỉ lưu trên trình duyệt)",
-		apiKeyLabelEn: "Google AI Studio Gemini API Key (stored only in browser)",
 		keyPlaceholder: "AIzaSy...",
-		defaultModel: "gemini-2.5-flash",
+		defaultModel: "gemini-4-hydrogen",
 		defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta/models",
 		requiresApiKey: true,
 		isLocal: false,
 		builtInModels: [
 			{
-				slug: "gemini-2.5-flash",
-				label: "Gemini 2.5 Flash (Nhanh & Đa phương thức)",
+				slug: "gemini-4-hydrogen",
+				label: "Gemini 4 Hydrogen (Nhanh & Đa phương thức mặc định)",
 				supportsVision: true
 			},
 			{
-				slug: "gemini-2.5-pro",
-				label: "Gemini 2.5 Pro (Suy luận STEM sâu)",
+				slug: "gemini-4-neon",
+				label: "Gemini 4 Neon (Cân bằng tốc độ & suy luận STEM sâu)",
 				supportsVision: true
 			},
 			{
-				slug: "gemini-3.1-pro-preview",
-				label: "Gemini 3.1 Pro Preview (Lập luận học thuật thế hệ mới)",
+				slug: "gemini-4-carbon",
+				label: "Gemini 4 Carbon (Lập luận nghiên cứu & học thuật cao nhất)",
 				supportsVision: true
 			},
 			{
-				slug: "gemini-3-flash-preview",
-				label: "Gemini 3 Flash Preview (Tốc độ cao thế hệ mới)",
+				slug: "gemini-4-argon",
+				label: "Gemini 4 Argon (Suy luận hiệu quả chi phí thấp)",
+				supportsVision: true
+			},
+			{
+				slug: "gemini-3.8-flash",
+				label: "Gemini 3.8 Flash (Tốc độ cao & ngữ cảnh 1M)",
+				supportsVision: true
+			},
+			{
+				slug: "gemini-3.5-flash-lite",
+				label: "Gemini 3.5 Flash-Lite (Siêu nhẹ & độ trễ thấp)",
 				supportsVision: true
 			}
 		]
@@ -372,37 +378,35 @@ export const BYOK_PROVIDER_CATALOG: Readonly<Record<ByokProviderKind, ByokProvid
 	openai: {
 		id: "openai",
 		label: "OpenAI",
-		apiKeyLabelVi: "OpenAI API Key (chỉ lưu trên trình duyệt)",
-		apiKeyLabelEn: "OpenAI API Key (stored only in browser)",
 		keyPlaceholder: "sk-proj-...",
-		defaultModel: "gpt-5-mini",
+		defaultModel: "gpt-6.2-sol",
 		defaultBaseUrl: "https://api.openai.com/v1",
 		requiresApiKey: true,
 		isLocal: false,
 		builtInModels: [
 			{
-				slug: "gpt-5-mini",
-				label: "GPT-5 Mini (Tối ưu tốc độ & chi phí)",
+				slug: "gpt-6.2-sol",
+				label: "GPT-6.2 Sol (Cân bằng tốc độ & suy luận STEM)",
 				supportsVision: true
 			},
 			{
-				slug: "gpt-5.4-mini",
-				label: "GPT-5.4 Mini (Nhanh & Đa phương thức mới nhất)",
+				slug: "gpt-6.2-astra",
+				label: "GPT-6.2 Astra (Lập luận học thuật & Toán-Lý cao nhất)",
 				supportsVision: true
 			},
 			{
-				slug: "gpt-5.4",
-				label: "GPT-5.4 (Lập luận STEM nâng cao mới nhất)",
+				slug: "gpt-6.1-terra",
+				label: "GPT-6.1 Terra (Nhanh & Đa phương thức trực quan)",
 				supportsVision: true
 			},
 			{
-				slug: "gpt-5",
-				label: "GPT-5 (Lập luận toán lý nâng cao)",
+				slug: "gpt-6-luna",
+				label: "GPT-6 Luna (Tiết kiệm chi phí & phản hồi nhanh)",
 				supportsVision: true
 			},
 			{
-				slug: "o4-mini",
-				label: "OpenAI o4-mini (Chuyên sâu Toán & Thuật toán)",
+				slug: "gpt-5.5",
+				label: "GPT-5.5 (Ổn định cho bài toán ngữ cảnh dài)",
 				supportsVision: true
 			}
 		]
@@ -410,32 +414,30 @@ export const BYOK_PROVIDER_CATALOG: Readonly<Record<ByokProviderKind, ByokProvid
 	anthropic: {
 		id: "anthropic",
 		label: "Anthropic Claude",
-		apiKeyLabelVi: "Anthropic Claude API Key (chỉ lưu trên trình duyệt)",
-		apiKeyLabelEn: "Anthropic Claude API Key (stored only in browser)",
 		keyPlaceholder: "sk-ant-...",
-		defaultModel: "claude-sonnet-4-5",
+		defaultModel: "claude-sonnet-5-5",
 		defaultBaseUrl: "https://api.anthropic.com/v1",
 		requiresApiKey: true,
 		isLocal: false,
 		builtInModels: [
 			{
-				slug: "claude-sonnet-4-5",
-				label: "Claude Sonnet 4.5 (Giải thích Socratic mạch lạc)",
+				slug: "claude-sonnet-5-5",
+				label: "Claude Sonnet 5.5 (Giải thích Socratic mạch lạc)",
 				supportsVision: true
 			},
 			{
-				slug: "claude-sonnet-4-6",
-				label: "Claude Sonnet 4.6 (Lập luận Socratic thế hệ mới)",
+				slug: "claude-opus-5-5",
+				label: "Claude Opus 5.5 (Phân tích chuyên sâu & suy luận phức tạp)",
 				supportsVision: true
 			},
 			{
-				slug: "claude-opus-4-6",
-				label: "Claude Opus 4.6 (Phân tích chuyên sâu)",
+				slug: "claude-fable-5-2",
+				label: "Claude Fable 5.2 (Suy luận học thuật chuyên sâu tối đa)",
 				supportsVision: true
 			},
 			{
-				slug: "claude-haiku-4-5",
-				label: "Claude Haiku 4.5 (Phản hồi tức thì)",
+				slug: "claude-haiku-5-5",
+				label: "Claude Haiku 5.5 (Phản hồi tức thì & chi phí thấp)",
 				supportsVision: true
 			}
 		]
@@ -443,10 +445,8 @@ export const BYOK_PROVIDER_CATALOG: Readonly<Record<ByokProviderKind, ByokProvid
 	openrouter: {
 		id: "openrouter",
 		label: "OpenRouter",
-		apiKeyLabelVi: "OpenRouter API Key (chỉ lưu trên trình duyệt)",
-		apiKeyLabelEn: "OpenRouter API Key (stored only in browser)",
 		keyPlaceholder: "sk-or-v1-...",
-		defaultModel: "google/gemini-2.5-flash",
+		defaultModel: "google/gemini-4-hydrogen",
 		defaultBaseUrl: "https://openrouter.ai/api/v1",
 		requiresApiKey: true,
 		isLocal: false,
@@ -458,77 +458,85 @@ export const BYOK_PROVIDER_CATALOG: Readonly<Record<ByokProviderKind, ByokProvid
 				isFree: true
 			},
 			{
-				slug: "nvidia/nemotron-3-ultra-550b-a55b:free",
-				label: "NVIDIA Nemotron 3 Ultra 550B (Suy luận STEM)",
-				supportsVision: false,
-				isFree: true
-			},
-			{
-				slug: "nvidia/nemotron-3.5-super-vl:free",
-				label: "NVIDIA Nemotron 3.5 Super VL 120B (Ảnh & tài liệu)",
-				supportsVision: true,
-				isFree: true
-			},
-			{
 				slug: "google/gemma-4-31b-it:free",
 				label: "Google Gemma 4 31B (Đa phương thức)",
 				supportsVision: true,
 				isFree: true
 			},
 			{
-				slug: "inclusionai/ling-3.2-flash:free",
-				label: "inclusionAI Ling 3.2 Flash (Ảnh & suy luận nhanh)",
+				slug: "google/gemma-4-26b-a4b-it:free",
+				label: "Google Gemma 4 26B A4B MoE (Đa phương thức nhanh)",
 				supportsVision: true,
 				isFree: true
 			},
 			{
-				slug: "particle-ai/particle-1:free",
-				label: "Particle-1 • DeepSeek V4.1 Flash (Tin học & STEM)",
+				slug: "qwen/qwen3.8-27b:free",
+				label: "Qwen 3.8 27B (STEM, Tin học & Ảnh)",
 				supportsVision: true,
 				isFree: true
 			},
 			{
-				slug: "google/gemini-2.5-flash",
-				label: "Google Gemini 2.5 Flash (qua OpenRouter)",
+				slug: "nvidia/nemotron-3-ultra:free",
+				label: "NVIDIA Nemotron 3 Ultra (Suy luận STEM 1M)",
+				supportsVision: false,
+				isFree: true
+			},
+			{
+				slug: "nvidia/nemotron-3.5-super-vl:free",
+				label: "NVIDIA Nemotron 3.5 Super VL (Ảnh & tài liệu)",
+				supportsVision: true,
+				isFree: true
+			},
+			{
+				slug: "google/gemini-4-hydrogen",
+				label: "Google Gemini 4 Hydrogen (qua OpenRouter)",
 				supportsVision: true
 			},
 			{
-				slug: "openai/gpt-5.4-mini",
-				label: "OpenAI GPT-5.4 Mini (qua OpenRouter)",
+				slug: "google/gemini-4-neon",
+				label: "Google Gemini 4 Neon (qua OpenRouter)",
 				supportsVision: true
 			},
 			{
-				slug: "deepseek/deepseek-r1-0528",
-				label: "DeepSeek R1 0528 (Tư duy toán học)",
-				supportsVision: false
-			},
-			{
-				slug: "anthropic/claude-sonnet-4.6",
-				label: "Claude Sonnet 4.6 (qua OpenRouter)",
+				slug: "openai/gpt-6.2-sol",
+				label: "OpenAI GPT-6.2 Sol (qua OpenRouter)",
 				supportsVision: true
 			},
 			{
-				slug: "qwen/qwen3-235b-a22b-2507",
-				label: "Qwen 3 235B A22B (STEM & Toán học)",
-				supportsVision: false
+				slug: "anthropic/claude-sonnet-5.5",
+				label: "Claude Sonnet 5.5 (qua OpenRouter)",
+				supportsVision: true
+			},
+			{
+				slug: "deepseek/deepseek-v4.1-flash",
+				label: "DeepSeek V4.1 Flash (Toán học & Tin học)",
+				supportsVision: true
 			}
 		]
 	},
 	ollama: {
 		id: "ollama",
 		label: "Ollama (Local • Chạy miễn phí trên máy)",
-		apiKeyLabelVi: "Token máy chủ Ollama (không bắt buộc, có thể để trống)",
-		apiKeyLabelEn: "Ollama Server Token (optional, leave blank for local)",
 		keyPlaceholder: "Không cần API Key khi chạy Ollama trên máy",
-		defaultModel: "qwen2.5-math:7b",
+		defaultModel: "gemma4:12b",
 		defaultBaseUrl: "http://localhost:11434/v1",
 		requiresApiKey: false,
 		isLocal: true,
 		builtInModels: [
 			{
-				slug: "qwen2.5-math:7b",
-				label: "Qwen 2.5 Math 7B (Chuyên giải Toán & Lý cục bộ)",
-				supportsVision: false
+				slug: "gemma4:12b",
+				label: "Google Gemma 4 12B (Đa phương thức & Ảnh đề bài)",
+				supportsVision: true
+			},
+			{
+				slug: "qwen3.5:9b",
+				label: "Qwen 3.5 9B (Toán, Lý, Tin học & Đa phương thức)",
+				supportsVision: true
+			},
+			{
+				slug: "qwen3-vl:8b",
+				label: "Qwen 3 VL 8B (Đọc ảnh đề bài & OCR công thức)",
+				supportsVision: true
 			},
 			{
 				slug: "deepseek-r1:8b",
@@ -536,13 +544,8 @@ export const BYOK_PROVIDER_CATALOG: Readonly<Record<ByokProviderKind, ByokProvid
 				supportsVision: false
 			},
 			{
-				slug: "gemma3:12b",
-				label: "Google Gemma 3 12B (Đa phương thức & Ảnh đề bài)",
-				supportsVision: true
-			},
-			{
-				slug: "qwen2.5-coder:7b",
-				label: "Qwen 2.5 Coder 7B (Tin học & Thuật toán)",
+				slug: "qwen3:8b",
+				label: "Qwen 3 8B (Nhanh, nhẹ & hỗ trợ tool calling)",
 				supportsVision: false
 			}
 		]
@@ -550,32 +553,30 @@ export const BYOK_PROVIDER_CATALOG: Readonly<Record<ByokProviderKind, ByokProvid
 	lmstudio: {
 		id: "lmstudio",
 		label: "LM Studio (Local • OpenAI Server)",
-		apiKeyLabelVi: "Token máy chủ LM Studio (không bắt buộc, có thể để trống)",
-		apiKeyLabelEn: "LM Studio Server Token (optional, leave blank for local)",
 		keyPlaceholder: "Không cần API Key khi chạy LM Studio trên máy",
-		defaultModel: "qwen2.5-math-7b-instruct",
+		defaultModel: "gemma-4-12b-it",
 		defaultBaseUrl: "http://localhost:1234/v1",
 		requiresApiKey: false,
 		isLocal: true,
 		builtInModels: [
 			{
-				slug: "qwen2.5-math-7b-instruct",
-				label: "Qwen 2.5 Math 7B Instruct (GGUF / MLX)",
-				supportsVision: false
+				slug: "gemma-4-12b-it",
+				label: "Gemma 4 12B Instruct Vision (GGUF / MLX)",
+				supportsVision: true
+			},
+			{
+				slug: "qwen3.5-9b-instruct",
+				label: "Qwen 3.5 9B Instruct (GGUF / MLX)",
+				supportsVision: true
+			},
+			{
+				slug: "qwen3.5-27b-instruct",
+				label: "Qwen 3.5 27B Instruct (Suy luận STEM sâu)",
+				supportsVision: true
 			},
 			{
 				slug: "deepseek-r1-distill-qwen-7b",
 				label: "DeepSeek R1 Distill Qwen 7B (GGUF / MLX)",
-				supportsVision: false
-			},
-			{
-				slug: "gemma-3-12b-it",
-				label: "Gemma 3 12B Instruct Vision (GGUF / MLX)",
-				supportsVision: true
-			},
-			{
-				slug: "qwen2.5-coder-7b-instruct",
-				label: "Qwen 2.5 Coder 7B Instruct (GGUF / MLX)",
 				supportsVision: false
 			}
 		]
@@ -1066,9 +1067,11 @@ const collectErrorCauseDetails = (
 ): {
 	readonly messages: ReadonlyArray<string>
 	readonly tags: ReadonlySet<string>
+	readonly codes: ReadonlySet<string>
 } => {
 	const messages: Array<string> = []
 	const tags = new Set<string>()
+	const codes = new Set<string>()
 	let current: unknown = cause
 	for (let depth = 0; depth < 8 && current !== undefined && current !== null; depth += 1) {
 		if (typeof current === "object") {
@@ -1077,6 +1080,15 @@ const collectErrorCauseDetails = (
 				tags.add(record._tag)
 				if (record._tag.includes("Interrupt")) {
 					messages.push("AbortError: Fiber interrupted")
+				}
+			}
+			if (typeof record.code === "string" && record.code.length > 0) {
+				codes.add(record.code)
+			}
+			if (record.error !== null && typeof record.error === "object") {
+				const nestedError = record.error as Record<string, unknown>
+				if (typeof nestedError.code === "string" && nestedError.code.length > 0) {
+					codes.add(nestedError.code)
 				}
 			}
 		}
@@ -1108,7 +1120,7 @@ const collectErrorCauseDetails = (
 		}
 		break
 	}
-	return { messages, tags }
+	return { messages, tags, codes }
 }
 
 export const classifyByokProviderError = (
@@ -1118,7 +1130,7 @@ export const classifyByokProviderError = (
 		readonly explicitSecrets?: ReadonlyArray<string> | undefined
 	}
 ): ByokProviderFailure => {
-	const { messages: chainMessages, tags } = collectErrorCauseDetails(cause)
+	const { messages: chainMessages, tags, codes } = collectErrorCauseDetails(cause)
 	const combinedRaw = chainMessages.length > 0 ? chainMessages.join(" | ") : String(cause)
 	const message = redactByokFailureText(
 		chainMessages[0] ?? String(cause),
@@ -1126,7 +1138,11 @@ export const classifyByokProviderError = (
 	)
 	const lower = combinedRaw.toLowerCase()
 
+	const statusMatch = combinedRaw.match(/\bHTTP\s+(\d{3})\b/i)
+	const statusCode = statusMatch?.[1] !== undefined ? Number.parseInt(statusMatch[1], 10) : null
+
 	if (
+		codes.has("aborted") ||
 		lower.includes("aborterror") ||
 		lower.includes("signal is aborted") ||
 		lower.includes("the operation was aborted") ||
@@ -1142,7 +1158,11 @@ export const classifyByokProviderError = (
 		}
 	}
 
-	if (tags.has("MissingByokApiKeyError") || lower.includes("missingbyokapikeyerror")) {
+	if (
+		codes.has("missing_api_key") ||
+		tags.has("MissingByokApiKeyError") ||
+		lower.includes("missingbyokapikeyerror")
+	) {
 		return {
 			class: "missing_api_key",
 			message,
@@ -1151,7 +1171,11 @@ export const classifyByokProviderError = (
 		}
 	}
 
-	if (tags.has("InvalidByokEndpointError") || lower.includes("invalidbyokendpointerror")) {
+	if (
+		codes.has("endpoint_blocked") ||
+		tags.has("InvalidByokEndpointError") ||
+		lower.includes("invalidbyokendpointerror")
+	) {
 		return {
 			class: "endpoint_blocked",
 			message,
@@ -1160,10 +1184,8 @@ export const classifyByokProviderError = (
 		}
 	}
 
-	const statusMatch = combinedRaw.match(/\bHTTP\s+(\d{3})\b/i)
-	const statusCode = statusMatch?.[1] !== undefined ? Number.parseInt(statusMatch[1], 10) : null
-
 	if (
+		codes.has("invalid_api_key") ||
 		statusCode === 401 ||
 		statusCode === 403 ||
 		lower.includes("api_key_invalid") ||
@@ -1181,6 +1203,7 @@ export const classifyByokProviderError = (
 	}
 
 	if (
+		codes.has("rate_limited") ||
 		statusCode === 429 ||
 		lower.includes("resource_exhausted") ||
 		lower.includes("rate_limit") ||
@@ -1197,6 +1220,7 @@ export const classifyByokProviderError = (
 	}
 
 	if (
+		codes.has("context_overflow") ||
 		lower.includes("context_length_exceeded") ||
 		lower.includes("maximum context length") ||
 		lower.includes("prompt is too long") ||
@@ -1211,6 +1235,7 @@ export const classifyByokProviderError = (
 	}
 
 	if (
+		codes.has("model_not_found") ||
 		statusCode === 404 ||
 		lower.includes("model_not_found") ||
 		lower.includes("is not found for api version") ||
@@ -1231,9 +1256,10 @@ export const classifyByokProviderError = (
 		lower.includes("networkerror") ||
 		lower.includes("econnrefused")
 	if (
-		isNetworkSymptom &&
-		options?.provider !== undefined &&
-		isByokLocalProvider(options.provider)
+		codes.has("local_unreachable_or_cors") ||
+		(isNetworkSymptom &&
+			options?.provider !== undefined &&
+			isByokLocalProvider(options.provider))
 	) {
 		return {
 			class: "local_unreachable_or_cors",
@@ -1294,61 +1320,79 @@ export const BYOK_MODEL_SLUG_ALIASES_BY_PROVIDER: Readonly<
 	Record<ByokProviderKind, Readonly<Record<string, string>>>
 > = {
 	gemini: {
-		flash: "gemini-2.5-flash",
-		"gemini-flash": "gemini-2.5-flash",
-		"2.5-flash": "gemini-2.5-flash",
-		"gemini-1.5-flash": "gemini-2.5-flash",
-		"gemini-2.0-flash": "gemini-2.5-flash",
-		pro: "gemini-2.5-pro",
-		"gemini-pro": "gemini-2.5-pro",
-		"2.5-pro": "gemini-2.5-pro",
-		"gemini-1.5-pro": "gemini-2.5-pro",
-		"3.1-pro": "gemini-3.1-pro-preview",
-		"3-flash": "gemini-3-flash-preview"
+		flash: "gemini-4-hydrogen",
+		"gemini-flash": "gemini-4-hydrogen",
+		hydrogen: "gemini-4-hydrogen",
+		"4-hydrogen": "gemini-4-hydrogen",
+		"gemini-1.5-flash": "gemini-4-hydrogen",
+		"gemini-2.0-flash": "gemini-4-hydrogen",
+		neon: "gemini-4-neon",
+		"4-neon": "gemini-4-neon",
+		pro: "gemini-4-neon",
+		"gemini-pro": "gemini-4-neon",
+		"gemini-1.5-pro": "gemini-4-neon",
+		carbon: "gemini-4-carbon",
+		"4-carbon": "gemini-4-carbon",
+		argon: "gemini-4-argon",
+		"4-argon": "gemini-4-argon",
+		"3.8-flash": "gemini-3.8-flash",
+		"3.5-flash-lite": "gemini-3.5-flash-lite"
 	},
 	openai: {
-		"5": "gpt-5",
-		"5-mini": "gpt-5-mini",
-		"5.4": "gpt-5.4",
-		"5.4-mini": "gpt-5.4-mini",
-		o4: "o4-mini",
-		"4o": "gpt-5-mini",
-		"gpt-4o": "gpt-5-mini",
-		"gpt-4o-mini": "gpt-5-mini"
+		sol: "gpt-6.2-sol",
+		"6.2-sol": "gpt-6.2-sol",
+		astra: "gpt-6.2-astra",
+		"6.2-astra": "gpt-6.2-astra",
+		terra: "gpt-6.1-terra",
+		"6.1-terra": "gpt-6.1-terra",
+		luna: "gpt-6-luna",
+		"6-luna": "gpt-6-luna",
+		"4o": "gpt-6-luna",
+		"gpt-4o": "gpt-6-luna",
+		"gpt-4o-mini": "gpt-6-luna",
+		"5.5": "gpt-5.5"
 	},
 	anthropic: {
-		sonnet: "claude-sonnet-4-5",
-		"sonnet-4.5": "claude-sonnet-4-5",
-		"sonnet-4.6": "claude-sonnet-4-6",
-		"claude-3-5-sonnet-latest": "claude-sonnet-4-6",
-		"claude-3-7-sonnet-latest": "claude-sonnet-4-6",
-		opus: "claude-opus-4-6",
-		"claude-opus-4-1": "claude-opus-4-6",
-		haiku: "claude-haiku-4-5",
-		"haiku-4.5": "claude-haiku-4-5",
-		"claude-3-5-haiku-latest": "claude-haiku-4-5"
+		sonnet: "claude-sonnet-5-5",
+		"sonnet-5.5": "claude-sonnet-5-5",
+		"claude-3-5-sonnet-latest": "claude-sonnet-5-5",
+		"claude-3-7-sonnet-latest": "claude-sonnet-5-5",
+		opus: "claude-opus-5-5",
+		"opus-5.5": "claude-opus-5-5",
+		"claude-opus-4-1": "claude-opus-5-5",
+		fable: "claude-fable-5-2",
+		"fable-5.2": "claude-fable-5-2",
+		haiku: "claude-haiku-5-5",
+		"haiku-5.5": "claude-haiku-5-5",
+		"claude-3-5-haiku-latest": "claude-haiku-5-5"
 	},
 	openrouter: {
-		"gemini-flash": "google/gemini-2.5-flash",
-		"deepseek-r1": "deepseek/deepseek-r1-0528",
-		"deepseek/deepseek-r1": "deepseek/deepseek-r1-0528",
-		"qwen/qwen3-235b-a22b": "qwen/qwen3-235b-a22b-2507",
-		"nemotron-ultra": "nvidia/nemotron-3-ultra-550b-a55b:free",
-		"nemotron-vl": "nvidia/nemotron-3.5-super-vl:free",
-		"sonnet-4.5": "anthropic/claude-sonnet-4.6",
-		"sonnet-4.6": "anthropic/claude-sonnet-4.6",
-		"anthropic/claude-sonnet-4-5": "anthropic/claude-sonnet-4.6"
+		"gemini-flash": "google/gemini-4-hydrogen",
+		"gemini-4-hydrogen": "google/gemini-4-hydrogen",
+		"gemini-4-neon": "google/gemini-4-neon",
+		sonnet: "anthropic/claude-sonnet-5.5",
+		"sonnet-5.5": "anthropic/claude-sonnet-5.5",
+		"deepseek-r1": "deepseek/deepseek-v4.1-flash",
+		"deepseek/deepseek-r1": "deepseek/deepseek-v4.1-flash",
+		"nemotron-ultra": "nvidia/nemotron-3-ultra:free",
+		"nvidia/nemotron-3-ultra-550b-a55b:free": "nvidia/nemotron-3-ultra:free",
+		"nemotron-vl": "nvidia/nemotron-3.5-super-vl:free"
 	},
 	ollama: {
-		"qwen-math": "qwen2.5-math:7b",
+		gemma4: "gemma4:12b",
+		gemma: "gemma4:12b",
+		"qwen-math": "qwen3.5:9b",
+		"qwen3.5": "qwen3.5:9b",
+		"qwen-vl": "qwen3-vl:8b",
 		r1: "deepseek-r1:8b",
-		"deepseek-r1": "deepseek-r1:8b",
-		gemma3: "gemma3:12b"
+		"deepseek-r1": "deepseek-r1:8b"
 	},
 	lmstudio: {
-		"qwen-math": "qwen2.5-math-7b-instruct",
-		r1: "deepseek-r1-distill-qwen-7b",
-		gemma3: "gemma-3-12b-it"
+		gemma4: "gemma-4-12b-it",
+		gemma: "gemma-4-12b-it",
+		"qwen-math": "qwen3.5-9b-instruct",
+		"qwen3.5": "qwen3.5-9b-instruct",
+		r1: "deepseek-r1-distill-qwen-7b"
 	}
 }
 
@@ -1361,8 +1405,9 @@ export const normalizeByokModelSlug = (
 		return cleaned
 	}
 	const aliases = BYOK_MODEL_SLUG_ALIASES_BY_PROVIDER[provider]
-	const aliased = Object.prototype.hasOwnProperty.call(aliases, cleaned)
-		? aliases[cleaned]
+	const lowerCleaned = cleaned.toLowerCase()
+	const aliased = Object.prototype.hasOwnProperty.call(aliases, lowerCleaned)
+		? aliases[lowerCleaned]
 		: undefined
 	return typeof aliased === "string" ? aliased : cleaned
 }
@@ -1486,11 +1531,33 @@ export const readCustomByokModelEntries = (
 export const resolveSelectableByokModel = (
 	provider: ByokProviderKind,
 	rawValue: string | null | undefined,
-	customSlugs: ReadonlyArray<string> = []
+	customSlugs: ReadonlyArray<string> = [],
+	discoveredSlugs: ReadonlyArray<string> = []
 ): string => {
 	const catalog = BYOK_PROVIDER_CATALOG[provider]
 	const customOptions = readCustomByokModelEntries(customSlugs, provider)
-	const allOptions = [...catalog.builtInModels, ...customOptions]
+	const seen = new Set<string>()
+	const allOptions: Array<ByokModelOption | CustomByokModelEntry> = []
+	for (const entry of [...catalog.builtInModels, ...customOptions]) {
+		const lower = entry.slug.toLowerCase()
+		if (!seen.has(lower)) {
+			seen.add(lower)
+			allOptions.push(entry)
+		}
+	}
+	for (const rawDiscovered of discoveredSlugs) {
+		const slug = normalizeCustomByokModelSlug(rawDiscovered)
+		const lower = slug.toLowerCase()
+		if (slug.length === 0 || seen.has(lower)) {
+			continue
+		}
+		seen.add(lower)
+		allOptions.push({
+			slug,
+			label: slug,
+			supportsVision: true
+		})
+	}
 	if (typeof rawValue !== "string") {
 		return catalog.defaultModel
 	}
@@ -2666,7 +2733,12 @@ const createProviderStreamParser = (
 
 		if (Array.isArray(choice.delta?.tool_calls)) {
 			for (const tcDelta of choice.delta.tool_calls) {
-				const idx = typeof tcDelta.index === "number" ? tcDelta.index : openAiToolCalls.size
+				const idx =
+					typeof tcDelta.index === "number"
+						? tcDelta.index
+						: typeof tcDelta.id === "string" && tcDelta.id.length > 0
+							? openAiToolCalls.size
+							: Math.max(0, openAiToolCalls.size - 1)
 				let entry = openAiToolCalls.get(idx)
 				if (entry === undefined) {
 					entry = {
@@ -2895,7 +2967,8 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 			if (signal?.aborted) {
 				throw new DOMException("The operation was aborted.", "AbortError")
 			}
-			throw cause
+			const raw = extractHttpClientFailureMessage(cause)
+			throw new Error(this.scrubErrorText(`${providerLabel} invalid JSON response: ${raw}`))
 		}
 	}
 
@@ -3214,7 +3287,7 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 			{
 				model: this.model,
 				messages: openAiMessages,
-				...(expectJson
+				...(expectJson && !isByokLocalProvider(this.provider)
 					? {
 							response_format: { type: "json_object" }
 						}
@@ -3304,7 +3377,13 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 				const errBody = await Effect.runPromise(
 					response.text,
 					signal !== undefined ? { signal } : undefined
-				)
+				).catch((cause) => {
+					if (signal?.aborted) {
+						throw new DOMException("The operation was aborted.", "AbortError")
+					}
+					const raw = extractHttpClientFailureMessage(cause)
+					throw new Error(this.scrubErrorText(`${providerLabel} API returned HTTP ${response.status}: ${raw}`))
+				})
 				throw new Error(
 					this.scrubErrorText(`${providerLabel} API returned HTTP ${response.status}: ${errBody}`)
 				)
@@ -3376,6 +3455,13 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 					}
 				}
 
+				const trailingText = decoder.decode()
+				if (trailingText.length > 0) {
+					for (const event of drainSseBuffer(trailingText)) {
+						emittedAny = true
+						yield event
+					}
+				}
 				if (buffer.trim().startsWith("data:")) {
 					const tailEvents = parser.consume(buffer.trim().slice(5).trim())
 					for (const event of tailEvents) {
@@ -3682,7 +3768,8 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 				type: EventType.RUN_ERROR,
 				timestamp: Date.now(),
 				message: classified.message,
-				error: { message: classified.message }
+				code: classified.class,
+				error: { message: classified.message, code: classified.class }
 			}
 		}
 	}
@@ -3734,6 +3821,28 @@ export interface ByokProviderProbeResult {
 	readonly failure: ByokProviderFailure | null
 }
 
+const NON_CHAT_DISCOVERED_MODEL_TOKENS = [
+	"embedding",
+	"text-embedding",
+	"aqa",
+	"whisper",
+	"tts",
+	"dall-e",
+	"imagen",
+	"veo",
+	"moderation",
+	"transcribe",
+	"realtime",
+	"audio-preview",
+	"babbage",
+	"davinci"
+] as const
+
+const isChatCapableDiscoveredModelSlug = (slug: string): boolean => {
+	const lower = slug.toLowerCase()
+	return !NON_CHAT_DISCOVERED_MODEL_TOKENS.some((token) => lower.includes(token))
+}
+
 const extractDiscoveredModelSlugs = (
 	provider: ByokProviderKind,
 	payload: unknown
@@ -3749,7 +3858,7 @@ const extractDiscoveredModelSlugs = (
 			return
 		}
 		const cleaned = provider === "gemini" ? raw.trim().replace(/^models\//i, "") : raw.trim()
-		if (cleaned.length === 0) {
+		if (cleaned.length === 0 || !isChatCapableDiscoveredModelSlug(cleaned)) {
 			return
 		}
 		const lower = cleaned.toLowerCase()
@@ -3763,6 +3872,15 @@ const extractDiscoveredModelSlugs = (
 		for (const entry of record.models) {
 			if (entry !== null && typeof entry === "object") {
 				const item = entry as Record<string, unknown>
+				if (
+					provider === "gemini" &&
+					Array.isArray(item.supportedGenerationMethods) &&
+					!item.supportedGenerationMethods.some(
+						(method) => typeof method === "string" && method === "generateContent"
+					)
+				) {
+					continue
+				}
 				pushSlug(item.name ?? item.model ?? item.id)
 			}
 		}
@@ -3793,6 +3911,13 @@ export const matchesDiscoveredModel = (
 			return true
 		}
 		if (provider === "ollama" && !target.includes(":") && lower === `${target}:latest`) {
+			return true
+		}
+		if (
+			provider === "anthropic" &&
+			lower.startsWith(`${target}-`) &&
+			/^\d{8}$/.test(lower.slice(target.length + 1))
+		) {
 			return true
 		}
 	}

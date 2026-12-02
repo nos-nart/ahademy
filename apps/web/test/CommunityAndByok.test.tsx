@@ -321,13 +321,11 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 			/>
 		)
 		expect(openRouterDialogHtml).toContain("openrouter/free")
-		expect(openRouterDialogHtml).toContain(
-			"nvidia/nemotron-3-ultra-550b-a55b:free"
-		)
-		expect(openRouterDialogHtml).toContain("nvidia/nemotron-3.5-super-vl:free")
 		expect(openRouterDialogHtml).toContain("google/gemma-4-31b-it:free")
-		expect(openRouterDialogHtml).toContain("inclusionai/ling-3.2-flash:free")
-		expect(openRouterDialogHtml).toContain("particle-ai/particle-1:free")
+		expect(openRouterDialogHtml).toContain("google/gemma-4-26b-a4b-it:free")
+		expect(openRouterDialogHtml).toContain("qwen/qwen3.8-27b:free")
+		expect(openRouterDialogHtml).toContain("nvidia/nemotron-3-ultra:free")
+		expect(openRouterDialogHtml).toContain("nvidia/nemotron-3.5-super-vl:free")
 		expect(openRouterDialogHtml).toContain('data-slot="byok-openrouter-free-guide"')
 		expect(openRouterDialogHtml).not.toContain("rounded-lg")
 		expect(openRouterDialogHtml).not.toContain("rounded-md")

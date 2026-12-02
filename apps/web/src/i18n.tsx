@@ -644,6 +644,8 @@ export interface I18nMessages {
 		readonly canvasActionUndo: string
 		readonly canvasActionOpenStudio: string
 		readonly canvasActionRunning: string
+		readonly maskedKeyPrefix: string
+		readonly dialogCloseLabel: string
 	}
 	readonly tutorWorkspace: {
 		readonly backToHomeLabel: string
@@ -1808,7 +1810,9 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			canvasActionMindmapUpdated: m.byok_canvas_action_mindmap_updated({}, opt),
 			canvasActionUndo: m.byok_canvas_action_undo({}, opt),
 			canvasActionOpenStudio: m.byok_canvas_action_open_studio({}, opt),
-			canvasActionRunning: m.byok_canvas_action_running({}, opt)
+			canvasActionRunning: m.byok_canvas_action_running({}, opt),
+			maskedKeyPrefix: m.byok_masked_key_prefix({}, opt),
+			dialogCloseLabel: m.byok_dialog_close_label({}, opt)
 		},
 		tutorWorkspace: {
 			backToHomeLabel: m.tutor_workspace_back_to_home_label({}, opt),

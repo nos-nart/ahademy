@@ -109,6 +109,7 @@ export interface TutorProviderSettingsDialogProps {
 	readonly selectedProvider: ByokProviderKind
 	readonly selectedProviderModel?: string | undefined
 	readonly bannerErrorMessage?: string | null | undefined
+	readonly bannerErrorProvider?: ByokProviderKind | null | undefined
 	readonly onSelectProviderTab: (provider: ByokProviderKind) => void
 	readonly enabledProviders: Readonly<Record<ByokProviderKind, boolean>>
 	readonly onToggleProviderEnabled: (
@@ -165,6 +166,7 @@ export function TutorProviderSettingsDialog({
 	selectedProvider,
 	selectedProviderModel,
 	bannerErrorMessage,
+	bannerErrorProvider,
 	onSelectProviderTab,
 	enabledProviders,
 	onToggleProviderEnabled,
@@ -296,7 +298,7 @@ export function TutorProviderSettingsDialog({
 				<div className="flex flex-wrap items-center gap-1.5">
 					{selectedApiKey.trim().length >= 6 && (
 						<Badge variant="outline" data-slot="byok-masked-key-badge">
-							Key {maskByokApiKey(selectedApiKey)}
+							{byokMessages.maskedKeyPrefix} {maskByokApiKey(selectedApiKey)}
 						</Badge>
 					)}
 					{selectedApiKey.trim().length > 0 && (
@@ -369,7 +371,7 @@ export function TutorProviderSettingsDialog({
 						</Button>
 						<Dialog.Close className="inline-flex size-8 shrink-0 items-center justify-center rounded border-2 border-border bg-background text-muted-foreground transition-[color,background-color,border-color,transform] duration-150 ease-out hover:border-primary-border hover:bg-accent hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
 							<X className="size-4" aria-hidden="true" />
-							<span className="sr-only">Close</span>
+							<span className="sr-only">{byokMessages.dialogCloseLabel}</span>
 						</Dialog.Close>
 					</div>
 				</div>
@@ -519,7 +521,7 @@ export function TutorProviderSettingsDialog({
 
 							{(() => {
 								const scopedBannerError =
-									selectedProvider === activeProvider &&
+									(bannerErrorProvider ?? activeProvider) === selectedProvider &&
 									bannerErrorMessage !== undefined &&
 									bannerErrorMessage !== null &&
 									bannerErrorMessage.trim().length > 0

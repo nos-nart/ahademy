@@ -1464,6 +1464,41 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		})
 		expect(primitiveReports).toHaveLength(2)
 
+		const checkboxReports: Array<string> = []
+		const checkboxVisitor = ahademyOxlintPlugin.rules[
+			"require-approved-ui-primitives"
+		].create({
+			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
+			options: [{ applicationPathMarkers: ["/apps/web/src/"] }],
+			sourceCode: dummyScope,
+			report: ({ message }) => checkboxReports.push(message)
+		})
+		checkboxVisitor.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "input" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "type" },
+					value: { type: "Literal", value: "checkbox" }
+				}
+			]
+		})
+		checkboxVisitor.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "input" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "type" },
+					value: { type: "Literal", value: "text" }
+				}
+			]
+		})
+		expect(checkboxReports).toEqual([
+			'Use Checkbox from @ahademy/ui instead of native <input type="checkbox"> in app UI.'
+		])
+
 		const editorReports: Array<string> = []
 		const editorVisitor = ahademyOxlintPlugin.rules[
 			"no-static-editor-imports"

@@ -83,6 +83,7 @@ import {
 	Button,
 	ButtonGroup,
 	buttonVariants,
+	Checkbox,
 	ConfirmAlertDialog,
 	hasRenderableMath,
 	Input,
@@ -695,14 +696,14 @@ function ByokImportPickerModal({
 							key={cand.candidateId}
 							className="flex flex-wrap items-start justify-between gap-2 rounded border border-border bg-background p-2.5 text-xs"
 						>
-							<label className="flex flex-1 cursor-pointer items-start gap-2">
-								<input
-									type="checkbox"
+							<div className="flex flex-1 items-start gap-2">
+								<Checkbox
 									checked={isChecked}
-									onChange={(e) =>
+									aria-label={cand.label}
+									onCheckedChange={(checked) =>
 										onToggleCandidateSelection(
 											cand.candidateId,
-											e.target.checked
+											checked === true
 										)
 									}
 									className="mt-0.5"
@@ -716,7 +717,7 @@ function ByokImportPickerModal({
 										{cand.promptMarkdown}
 									</p>
 								</div>
-							</label>
+							</div>
 							<Button
 								type="button"
 								size="xs"
@@ -782,7 +783,13 @@ function ByokManualQuestionBuilderPanel({
 							aria-label={byokMessages.manualFormatLabel}
 							className="w-full text-xs font-semibold"
 						>
-							<Select.Value>{manualDraft.questionType}</Select.Value>
+							<Select.Value>
+								{manualDraft.questionType === "multiple_choice"
+									? byokMessages.manualTypeMcqLabel
+									: manualDraft.questionType === "true_false_cluster"
+										? byokMessages.manualTypeTfLabel
+										: byokMessages.manualTypeShortLabel}
+							</Select.Value>
 							<Select.Icon />
 						</Select.Trigger>
 						<Select.Portal>
@@ -2826,6 +2833,7 @@ interface ByokUiSessionState {
 		Readonly<Record<ByokProviderKind, ByokProviderProbeResult>>
 	>
 	readonly bannerErrorMessage: string | null
+	readonly bannerErrorProvider: ByokProviderKind | null
 	readonly coachingStyleOverride: TutorCoachingStyle | undefined
 	readonly drawingCanvasThreadIds: ReadonlySet<string>
 	readonly lastCanvasAction: ByokCanvasActionSummary | null
@@ -2900,7 +2908,6 @@ export function ByokHomeworkSolverDrawer({
 	const [provider, setProvider] = useState<ByokProviderKind>(
 		resolvedInitialProvider
 	)
-	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
 
 	const apiKey = configState.apiKeys[provider]
 	const rememberKeyOnDevice = configState.rememberKeyOnDevice
@@ -3112,6 +3119,7 @@ export function ByokHomeworkSolverDrawer({
 			probingProvider: null,
 			connectionProbeByProvider: {},
 			bannerErrorMessage: null,
+			bannerErrorProvider: null,
 			coachingStyleOverride: coachingStyle,
 			drawingCanvasThreadIds: new Set<string>(),
 			lastCanvasAction: null,
@@ -3156,10 +3164,14 @@ export function ByokHomeworkSolverDrawer({
 	const currentHandoffKey = `${examQuestion?.questionId ?? ""}:${initialQuestion}:${initialStudentAttempt}`
 	const prevHandoffKeyRef = useRef(currentHandoffKey)
 
-	const setBannerError = (nextError: string | null) => {
+	const setBannerError = (
+		nextError: string | null,
+		errorProvider: ByokProviderKind | null = null
+	) => {
 		setUiSessionState((prev) => ({
 			...prev,
-			bannerErrorMessage: nextError
+			bannerErrorMessage: nextError,
+			bannerErrorProvider: nextError === null ? null : errorProvider
 		}))
 	}
 
@@ -3447,6 +3459,7 @@ export function ByokHomeworkSolverDrawer({
 				pendingFlushTimerRef.current = null
 			}
 			suppressNextPersistRef.current = true
+			hasHydratedStoreRef.current = false
 			hasPendingFlushRef.current = false
 			probeGenerationSeqRef.current += 1
 			probeAbortRef.current?.abort()
@@ -3490,6 +3503,7 @@ export function ByokHomeworkSolverDrawer({
 				probingProvider: null,
 				connectionProbeByProvider: {},
 				bannerErrorMessage: null,
+				bannerErrorProvider: null,
 				isRefreshingAllProviders: false,
 				hasCheckedAnyProvider: false,
 				drawingCanvasThreadIds: new Set<string>(),
@@ -3735,7 +3749,8 @@ export function ByokHomeworkSolverDrawer({
 		const resolvedModel = resolveSelectableByokModel(
 			nextProvider,
 			threadPreferredModel,
-			readCustomModelsFor(nextProvider)
+			readCustomModelsFor(nextProvider),
+			uiSessionState.connectionProbeByProvider[nextProvider]?.discoveredModels
 		)
 		setSelectedModel(resolvedModel)
 		applyNewStickySelection(nextProvider, resolvedModel)
@@ -3744,6 +3759,7 @@ export function ByokHomeworkSolverDrawer({
 			return {
 				...prev,
 				bannerErrorMessage: null,
+				bannerErrorProvider: null,
 				...(existingProbe !== undefined
 					? {
 							connectionProbeByProvider: {
@@ -3766,7 +3782,8 @@ export function ByokHomeworkSolverDrawer({
 		const resolved = resolveSelectableByokModel(
 			provider,
 			nextModel,
-			customOverride ?? effectiveCustomModels
+			customOverride ?? effectiveCustomModels,
+			uiSessionState.connectionProbeByProvider[provider]?.discoveredModels
 		)
 		setSelectedModel(resolved)
 		applyNewStickySelection(provider, resolved)
@@ -3845,7 +3862,7 @@ export function ByokHomeworkSolverDrawer({
 			nextBaseUrl
 		)
 		if (!endpointValidation.ok) {
-			setBannerError(t.byok.errorEndpointBlocked)
+			setBannerError(t.byok.errorEndpointBlocked, targetProvider)
 			return
 		}
 		sendConfig(
@@ -3886,7 +3903,9 @@ export function ByokHomeworkSolverDrawer({
 				: resolveSelectableByokModel(
 						probeProvider,
 						stickyModelSelectionByProvider[probeProvider]?.model,
-						readCustomModelsFor(probeProvider)
+						readCustomModelsFor(probeProvider),
+						uiSessionState.connectionProbeByProvider[probeProvider]
+							?.discoveredModels
 					)
 		const probeApiKey = configState.apiKeys[probeProvider]
 		const probeBaseUrl = isByokLocalProvider(probeProvider)
@@ -3900,7 +3919,8 @@ export function ByokHomeworkSolverDrawer({
 		setUiSessionState((prev) => ({
 			...prev,
 			probingProvider: probeProvider,
-			bannerErrorMessage: null
+			bannerErrorMessage: null,
+			bannerErrorProvider: null
 		}))
 
 		const probeInput: ByokServiceProbeInput = {
@@ -3944,7 +3964,8 @@ export function ByokHomeworkSolverDrawer({
 				...prev.connectionProbeByProvider,
 				[probeProvider]: probeResult
 			},
-			bannerErrorMessage: null
+			bannerErrorMessage: null,
+			bannerErrorProvider: null
 		}))
 	}
 
@@ -3964,7 +3985,8 @@ export function ByokHomeworkSolverDrawer({
 			...prev,
 			isRefreshingAllProviders: true,
 			probingProvider: null,
-			bannerErrorMessage: null
+			bannerErrorMessage: null,
+			bannerErrorProvider: null
 		}))
 
 		const probeInputs: ReadonlyArray<ByokServiceProbeInput> =
@@ -3975,7 +3997,9 @@ export function ByokHomeworkSolverDrawer({
 						: resolveSelectableByokModel(
 								provId,
 								stickyModelSelectionByProvider[provId]?.model,
-								readCustomModelsFor(provId)
+								readCustomModelsFor(provId),
+								uiSessionState.connectionProbeByProvider[provId]
+									?.discoveredModels
 							)
 				const probeBaseUrl = isByokLocalProvider(provId)
 					? localBaseUrlByProvider[provId]
@@ -4098,7 +4122,8 @@ export function ByokHomeworkSolverDrawer({
 		const finalSlug = resolveSelectableByokModel(
 			targetProvider,
 			resolvedSlug,
-			resolvedCustom
+			resolvedCustom,
+			uiSessionState.connectionProbeByProvider[targetProvider]?.discoveredModels
 		)
 		if (targetProvider !== provider) {
 			setProvider(targetProvider)
@@ -4123,6 +4148,8 @@ export function ByokHomeworkSolverDrawer({
 				...prev,
 				bannerErrorMessage:
 					nextProbe.status === "ready" ? null : prev.bannerErrorMessage,
+				bannerErrorProvider:
+					nextProbe.status === "ready" ? null : prev.bannerErrorProvider,
 				connectionProbeByProvider: {
 					...prev.connectionProbeByProvider,
 					[targetProvider]: nextProbe
@@ -4131,10 +4158,41 @@ export function ByokHomeworkSolverDrawer({
 		})
 	}
 
-	const availableModels = [
-		...providerCatalog.builtInModels,
-		...readCustomByokModelEntries(effectiveCustomModels, provider)
-	]
+	const buildProviderModelEntries = (
+		targetProvider: ByokProviderKind,
+		includeDiscovered: boolean
+	): ReadonlyArray<CustomByokModelEntry> => {
+		const baseEntries: Array<CustomByokModelEntry> = [
+			...BYOK_PROVIDER_CATALOG[targetProvider].builtInModels,
+			...readCustomByokModelEntries(
+				readCustomModelsFor(targetProvider),
+				targetProvider
+			)
+		]
+		if (!includeDiscovered) {
+			return baseEntries
+		}
+		const seen = new Set(baseEntries.map((entry) => entry.slug.toLowerCase()))
+		const discovered =
+			uiSessionState.connectionProbeByProvider[targetProvider]
+				?.discoveredModels ?? []
+		for (const slug of discovered) {
+			const lower = slug.toLowerCase()
+			if (seen.has(lower)) {
+				continue
+			}
+			seen.add(lower)
+			baseEntries.push({
+				slug,
+				label: slug,
+				supportsVision: true,
+				isFree: slug.endsWith(":free")
+			})
+		}
+		return baseEntries
+	}
+
+	const availableModels = buildProviderModelEntries(provider, true)
 
 	const handleAddCustomModel = (
 		targetProvider: ByokProviderKind = provider
@@ -4154,7 +4212,7 @@ export function ByokHomeworkSolverDrawer({
 						: validation.reason === "builtin"
 							? t.byok.customModelBuiltinError
 							: t.byok.customModelDuplicateError
-			setBannerError(errorText)
+			setBannerError(errorText, targetProvider)
 			return
 		}
 		const updated = readCustomByokModelEntries(
@@ -4618,6 +4676,7 @@ export function ByokHomeworkSolverDrawer({
 		setUiSessionState((prev) => ({
 			...prev,
 			bannerErrorMessage: null,
+			bannerErrorProvider: null,
 			expandedSubjectIds: prev.expandedSubjectIds.includes(target.subject)
 				? prev.expandedSubjectIds
 				: [...prev.expandedSubjectIds, target.subject]
@@ -4638,7 +4697,9 @@ export function ByokHomeworkSolverDrawer({
 			resolveSelectableByokModel(
 				targetProvider,
 				preferredModel,
-				readCustomModelsFor(targetProvider)
+				readCustomModelsFor(targetProvider),
+				uiSessionState.connectionProbeByProvider[targetProvider]
+					?.discoveredModels
 			)
 		)
 	}
@@ -4665,6 +4726,7 @@ export function ByokHomeworkSolverDrawer({
 		setUiSessionState((prev) => ({
 			...prev,
 			bannerErrorMessage: null,
+			bannerErrorProvider: null,
 			draftThread: nextDraft,
 			lessonPickerOpen: false,
 			expandedSubjectIds:
@@ -5553,36 +5615,23 @@ export function ByokHomeworkSolverDrawer({
 	const modelsByProvider: Readonly<
 		Record<ByokProviderKind, ReadonlyArray<CustomByokModelEntry>>
 	> = {
-		gemini: [
-			...BYOK_PROVIDER_CATALOG.gemini.builtInModels,
-			...readCustomByokModelEntries(readCustomModelsFor("gemini"), "gemini")
-		],
-		openai: [
-			...BYOK_PROVIDER_CATALOG.openai.builtInModels,
-			...readCustomByokModelEntries(readCustomModelsFor("openai"), "openai")
-		],
-		anthropic: [
-			...BYOK_PROVIDER_CATALOG.anthropic.builtInModels,
-			...readCustomByokModelEntries(
-				readCustomModelsFor("anthropic"),
-				"anthropic"
-			)
-		],
-		openrouter: [
-			...BYOK_PROVIDER_CATALOG.openrouter.builtInModels,
-			...readCustomByokModelEntries(
-				readCustomModelsFor("openrouter"),
-				"openrouter"
-			)
-		],
-		ollama: [
-			...BYOK_PROVIDER_CATALOG.ollama.builtInModels,
-			...readCustomByokModelEntries(readCustomModelsFor("ollama"), "ollama")
-		],
-		lmstudio: [
-			...BYOK_PROVIDER_CATALOG.lmstudio.builtInModels,
-			...readCustomByokModelEntries(readCustomModelsFor("lmstudio"), "lmstudio")
-		]
+		gemini: buildProviderModelEntries("gemini", false),
+		openai: buildProviderModelEntries("openai", false),
+		anthropic: buildProviderModelEntries("anthropic", false),
+		openrouter: buildProviderModelEntries("openrouter", false),
+		ollama: buildProviderModelEntries("ollama", false),
+		lmstudio: buildProviderModelEntries("lmstudio", false)
+	}
+
+	const composerModelsByProvider: Readonly<
+		Record<ByokProviderKind, ReadonlyArray<CustomByokModelEntry>>
+	> = {
+		gemini: buildProviderModelEntries("gemini", true),
+		openai: buildProviderModelEntries("openai", true),
+		anthropic: buildProviderModelEntries("anthropic", true),
+		openrouter: buildProviderModelEntries("openrouter", true),
+		ollama: buildProviderModelEntries("ollama", true),
+		lmstudio: buildProviderModelEntries("lmstudio", true)
 	}
 
 	const hasKeyByProvider: Readonly<Record<ByokProviderKind, boolean>> = {
@@ -6149,7 +6198,7 @@ export function ByokHomeworkSolverDrawer({
 			provider={provider}
 			selectedModel={selectedModel}
 			availableModels={availableModels}
-			modelsByProvider={modelsByProvider}
+			modelsByProvider={composerModelsByProvider}
 			connectionProbeByProvider={uiSessionState.connectionProbeByProvider}
 			hasKeyByProvider={hasKeyByProvider}
 			hasConfiguredAuth={hasConfiguredAuth}
@@ -6401,7 +6450,8 @@ export function ByokHomeworkSolverDrawer({
 						: {
 								probingProvider: null,
 								isRefreshingAllProviders: false,
-								bannerErrorMessage: null
+								bannerErrorMessage: null,
+								bannerErrorProvider: null
 							})
 				}))
 			}}
@@ -6412,16 +6462,21 @@ export function ByokHomeworkSolverDrawer({
 				uiSessionState.providerSettingsSelected,
 				stickyModelSelectionByProvider[uiSessionState.providerSettingsSelected]
 					?.model,
-				readCustomModelsFor(uiSessionState.providerSettingsSelected)
+				readCustomModelsFor(uiSessionState.providerSettingsSelected),
+				uiSessionState.connectionProbeByProvider[
+					uiSessionState.providerSettingsSelected
+				]?.discoveredModels
 			)}
 			bannerErrorMessage={uiSessionState.bannerErrorMessage}
+			bannerErrorProvider={uiSessionState.bannerErrorProvider}
 			onSelectProviderTab={(nextProv) => {
 				setCustomModelDraft("")
 				setUiSessionState((prev) => ({
 					...prev,
 					providerSettingsSelected: nextProv,
 					providerDialogModelSearch: "",
-					bannerErrorMessage: null
+					bannerErrorMessage: null,
+					bannerErrorProvider: null
 				}))
 			}}
 			enabledProviders={enabledProviders}

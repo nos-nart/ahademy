@@ -1129,4 +1129,65 @@ describe("Web security, BYOK sign-out isolation, banned-admin UI, and studio nav
 			registry.dispose()
 		}
 	})
+
+	it("surfaces live discovered models from probeByokProviderConnection inside the composer model picker", async () => {
+		const mockClient = makeFetchHttpClient(async (input) => {
+			const url =
+				typeof input === "string"
+					? input
+					: input instanceof URL
+						? input.toString()
+						: input.url
+			if (url.endsWith("/models")) {
+				return new Response(
+					JSON.stringify({
+						data: [{ id: "gemma4:12b" }, { id: "qwen3.5:27b-custom-probe" }]
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } }
+				)
+			}
+			return new Response(JSON.stringify({}), { status: 200 })
+		})
+		const registry = AtomRegistry.make()
+		try {
+			const view = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<ByokHomeworkSolverDrawer
+						mode="page"
+						initialProvider="ollama"
+						httpClient={mockClient}
+					/>
+				</AhademyAtomRegistryProvider>
+			)
+			const probeBtn = view.container.querySelector(
+				'[data-slot="tutor-prompt-test-connection-btn"]'
+			) as HTMLButtonElement | null
+			expect(probeBtn).not.toBeNull()
+			if (probeBtn !== null) {
+				fireEvent.click(probeBtn)
+			}
+			await waitFor(() => {
+				expect(
+					view.container.querySelector(
+						'[data-slot="tutor-provider-setup-prompt"]'
+					)
+				).toBeNull()
+			})
+			const pickerTrigger = view.container.querySelector(
+				'[data-slot="composer-model-picker-trigger"]'
+			) as HTMLButtonElement | null
+			expect(pickerTrigger).not.toBeNull()
+			if (pickerTrigger !== null) {
+				fireEvent.click(pickerTrigger)
+			}
+			await waitFor(() => {
+				expect(document.body.textContent ?? "").toContain(
+					"qwen3.5:27b-custom-probe"
+				)
+			})
+			view.unmount()
+		} finally {
+			registry.dispose()
+		}
+	})
 })

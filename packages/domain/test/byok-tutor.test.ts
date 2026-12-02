@@ -171,11 +171,11 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 
 	it.effect("executes @tanstack/ai-effect chat + toolSchema with fakeText and multi-provider BYOK adapters", () =>
 		Effect.gen(function*() {
-			expect(BYOK_PROVIDER_CATALOG.gemini.defaultModel).toBe("gemini-2.5-flash")
-			expect(BYOK_PROVIDER_CATALOG.openai.defaultModel).toBe("gpt-5-mini")
-			expect(BYOK_PROVIDER_CATALOG.anthropic.defaultModel).toBe("claude-sonnet-4-5")
+			expect(BYOK_PROVIDER_CATALOG.gemini.defaultModel).toBe("gemini-4-hydrogen")
+			expect(BYOK_PROVIDER_CATALOG.openai.defaultModel).toBe("gpt-6.2-sol")
+			expect(BYOK_PROVIDER_CATALOG.anthropic.defaultModel).toBe("claude-sonnet-5-5")
 			expect(BYOK_PROVIDER_CATALOG.openrouter.defaultModel).toBe(
-				"google/gemini-2.5-flash"
+				"google/gemini-4-hydrogen"
 			)
 			const openRouterFreeModels =
 				BYOK_PROVIDER_CATALOG.openrouter.builtInModels.filter(
@@ -183,18 +183,18 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 				)
 			expect(openRouterFreeModels.map((model) => model.slug)).toEqual([
 				"openrouter/free",
-				"nvidia/nemotron-3-ultra-550b-a55b:free",
-				"nvidia/nemotron-3.5-super-vl:free",
 				"google/gemma-4-31b-it:free",
-				"inclusionai/ling-3.2-flash:free",
-				"particle-ai/particle-1:free"
+				"google/gemma-4-26b-a4b-it:free",
+				"qwen/qwen3.8-27b:free",
+				"nvidia/nemotron-3-ultra:free",
+				"nvidia/nemotron-3.5-super-vl:free"
 			])
 			expect(
 				normalizeByokModelSlug("deepseek/deepseek-r1", "openrouter")
-			).toBe("deepseek/deepseek-r1-0528")
+			).toBe("deepseek/deepseek-v4.1-flash")
 			expect(
 				normalizeByokModelSlug("qwen/qwen3-235b-a22b", "openrouter")
-			).toBe("qwen/qwen3-235b-a22b-2507")
+			).toBe("qwen/qwen3-235b-a22b")
 			expect(normalizeByokModelSlug("  openai/gpt-5-mini  ")).toBe(
 				"openai/gpt-5-mini"
 			)
@@ -402,10 +402,10 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 		expect(fromExamQuestions[1]?.sectionLabel).toContain("PHẦN III")
 
 		expect(normalizeByokModelSlug(" sonnet ", "anthropic")).toBe(
-			"claude-sonnet-4-5"
+			"claude-sonnet-5-5"
 		)
-		expect(normalizeByokModelSlug("4o", "openai")).toBe("gpt-5-mini")
-		expect(normalizeByokModelSlug("gpt-4o", "openai")).toBe("gpt-5-mini")
+		expect(normalizeByokModelSlug("4o", "openai")).toBe("gpt-6-luna")
+		expect(normalizeByokModelSlug("gpt-4o", "openai")).toBe("gpt-6-luna")
 		expect(
 			BYOK_PROVIDER_CATALOG.openai.builtInModels.some(
 				(m) => m.slug === "gpt-4o"
@@ -413,12 +413,12 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 		).toBe(false)
 		expect(
 			BYOK_PROVIDER_CATALOG.openai.builtInModels.some(
-				(m) => m.slug === "gpt-5.4"
+				(m) => m.slug === "gpt-6.2-astra"
 			)
 		).toBe(true)
 		expect(
 			BYOK_PROVIDER_CATALOG.anthropic.builtInModels.some(
-				(m) => m.slug === "claude-sonnet-4-6"
+				(m) => m.slug === "claude-sonnet-5-5"
 			)
 		).toBe(true)
 
@@ -426,7 +426,7 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 			[
 				" gpt-5-pro ",
 				"gpt-5-pro",
-				"gpt-5-mini",
+				"gpt-6.2-sol",
 				{ slug: "o4-mini-high", label: "OpenAI o4-mini High" }
 			],
 			"openai"
@@ -442,13 +442,13 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 			resolveSelectableByokModel("openai", "unlisted-custom-model", [
 				"gpt-5-pro"
 			])
-		).toBe("gpt-5-mini")
+		).toBe("gpt-6.2-sol")
 
 		expect(validateCustomByokModelSlug("openai", "  ", [])).toEqual({
 			ok: false,
 			reason: "empty"
 		})
-		expect(validateCustomByokModelSlug("openai", "gpt-5-mini", [])).toEqual({
+		expect(validateCustomByokModelSlug("openai", "gpt-6.2-sol", [])).toEqual({
 			ok: false,
 			reason: "builtin"
 		})
@@ -1047,7 +1047,7 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 
 				expect(
 					resolveSelectableByokModel("openai", "gpt-4o", ["gpt-4o"])
-				).toBe("gpt-5-mini")
+				).toBe("gpt-6-luna")
 				expect(
 					readCustomByokModelEntries(
 						[{ slug: "gpt-4o" }, { slug: "ft:gpt-5.4-custom-olympiad" }],
@@ -1099,18 +1099,18 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 					decodePersistedTutorThreadStore(legacyPersistedJson)
 				expect(
 					decodedLegacyStore?.stickyModelSelectionByProvider.openai?.model
-				).toBe("gpt-5-mini")
+				).toBe("gpt-6-luna")
 				expect(
 					decodedLegacyStore?.stickyModelSelectionByProvider.gemini?.model
-				).toBe("gemini-2.5-flash")
+				).toBe("gemini-4-hydrogen")
 				expect(
 					decodedLegacyStore?.threads[0]?.modelSelectionByProvider?.openai
 						?.model
-				).toBe("gpt-5-mini")
+				).toBe("gpt-6-luna")
 				expect(
 					decodedLegacyStore?.threads[0]?.modelSelectionByProvider?.anthropic
 						?.model
-				).toBe("claude-sonnet-4-6")
+				).toBe("claude-sonnet-5-5")
 
 				const ssePayload = [
 					'data: {"choices":[{"delta":{"content":"Bước 1: "}}]}',
@@ -1802,7 +1802,7 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 						return Promise.resolve(
 							new Response(
 								JSON.stringify({
-									data: [{ id: "nvidia/nemotron-3-ultra-550b-a55b:free" }]
+									data: [{ id: "nvidia/nemotron-3-ultra:free" }]
 								}),
 								{
 									status: 200,
@@ -1847,13 +1847,13 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 							const single = yield* byok.probeProvider({
 								provider: "openrouter",
 								apiKey: "sk-or-v1-strict-receiver-test",
-								model: "nvidia/nemotron-3-ultra-550b-a55b:free"
+								model: "nvidia/nemotron-3-ultra:free"
 							})
 							const batch = yield* byok.probeProviders([
 								{
 									provider: "openrouter",
 									apiKey: "sk-or-v1-strict-receiver-test",
-									model: "nvidia/nemotron-3-ultra-550b-a55b:free"
+									model: "nvidia/nemotron-3-ultra:free"
 								}
 							])
 							const chunks = yield* Stream.runCollect(
@@ -1861,7 +1861,7 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 									providerConfig: {
 										provider: "openrouter",
 										apiKey: "sk-or-v1-strict-receiver-test",
-										model: "nvidia/nemotron-3-ultra-550b-a55b:free"
+										model: "nvidia/nemotron-3-ultra:free"
 									},
 									studentQuestion: "test",
 									coachingStyle: "step_by_step_hint"
@@ -2269,6 +2269,211 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 				expect(coalesced[0]?.parts).toHaveLength(2)
 				expect(coalesced[1]?.parts).toHaveLength(2)
 				expect(coalesced[2]?.parts).toHaveLength(2)
+			})
+	)
+
+	it.effect(
+		"supports case-insensitive aliases, preserves active older slugs, filters non-chat discovery models, matches Anthropic snapshots, flushes trailing UTF-8 SSE bytes, omits response_format for local providers, and preserves RUN_ERROR failure classes",
+		() =>
+			Effect.gen(function* () {
+				expect(normalizeByokModelSlug("FLASH", "gemini")).toBe(
+					"gemini-4-hydrogen"
+				)
+				expect(normalizeByokModelSlug("SONNET", "anthropic")).toBe(
+					"claude-sonnet-5-5"
+				)
+				expect(normalizeByokModelSlug("gemini-2.5-flash", "gemini")).toBe(
+					"gemini-2.5-flash"
+				)
+				expect(normalizeByokModelSlug("gpt-5.4", "openai")).toBe("gpt-5.4")
+				expect(normalizeByokModelSlug("claude-sonnet-4-6", "anthropic")).toBe(
+					"claude-sonnet-4-6"
+				)
+
+				const fullCustomSlugs = Array.from(
+					{ length: 32 },
+					(_, i) => `custom-model-${i}`
+				)
+				expect(
+					resolveSelectableByokModel(
+						"ollama",
+						"qwen3.5:27b",
+						fullCustomSlugs,
+						["qwen3.5:27b", "gemma4:31b"]
+					)
+				).toBe("qwen3.5:27b")
+
+				const geminiProbe = yield* probeByokProviderConnection({
+					provider: "gemini",
+					apiKey: "AIza-probe-filter-test",
+					model: "gemini-4-hydrogen",
+					httpClient: makeFetchHttpClient(async () =>
+						new Response(
+							JSON.stringify({
+								models: [
+									{
+										name: "models/gemini-4-hydrogen",
+										supportedGenerationMethods: ["generateContent"]
+									},
+									{
+										name: "models/text-embedding-004",
+										supportedGenerationMethods: ["embedContent"]
+									},
+									{
+										name: "models/imagen-3.0-generate-002",
+										supportedGenerationMethods: ["predict"]
+									}
+								]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					)
+				})
+				expect(geminiProbe.discoveredModels).toEqual(["gemini-4-hydrogen"])
+
+				const anthropicProbe = yield* probeByokProviderConnection({
+					provider: "anthropic",
+					apiKey: "sk-ant-snapshot-test",
+					model: "claude-sonnet-5-5",
+					httpClient: makeFetchHttpClient(async () =>
+						new Response(
+							JSON.stringify({
+								data: [{ id: "claude-sonnet-5-5-20261001" }]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					)
+				})
+				expect(anthropicProbe.status).toBe("ready")
+				expect(anthropicProbe.selectedModelAvailable).toBe(true)
+
+				let capturedLocalBody: Record<string, unknown> | null = null
+				const localAdapter = makeByokTanStackAdapter({
+					provider: "lmstudio",
+					model: "gemma-4-12b-it",
+					httpClient: makeFetchHttpClient(async (_url, init) => {
+						capturedLocalBody = JSON.parse(String(init?.body ?? "{}")) as Record<
+							string,
+							unknown
+						>
+						return new Response(
+							JSON.stringify({
+								choices: [
+									{
+										message: {
+											content: sampleBreakdownJson
+										}
+									}
+								]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					})
+				})
+				const localResult = yield* generateByokHomeworkBreakdownWithTanStackAi({
+					adapter: localAdapter,
+					studentQuestion: "Giải bài tập",
+					coachingStyle: "step_by_step_hint"
+				})
+				expect(localResult.title).toBe("Chuyen dong nem ngang")
+				expect(capturedLocalBody?.["response_format"]).toBeUndefined()
+
+				const vietnameseSse =
+					'data: {"choices":[{"delta":{"content":"Xin chào Việt Nam"}}]}\n\n'
+				const utf8Bytes = new TextEncoder().encode(vietnameseSse)
+				const splitAt = utf8Bytes.indexOf(0xc3) + 1
+				const sseUtf8Adapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: "sk-proj-utf8-split",
+					httpClient: makeFetchHttpClient(async () =>
+						new Response(
+							new ReadableStream({
+								start(controller) {
+									controller.enqueue(utf8Bytes.slice(0, splitAt))
+									controller.enqueue(utf8Bytes.slice(splitAt))
+									controller.close()
+								}
+							}),
+							{
+								status: 200,
+								headers: { "Content-Type": "text/event-stream" }
+							}
+						)
+					)
+				})
+				const utf8Text = yield* askByokFollowUpWithTanStackAi({
+					adapter: sseUtf8Adapter,
+					studentQuestion: "Chào"
+				})
+				expect(utf8Text).toBe("Xin chào Việt Nam")
+
+				const toolStreamSse = [
+					'data: {"choices":[{"delta":{"tool_calls":[{"id":"call_missing_idx","function":{"name":"read_studio_canvas","arguments":"{\\"tab\\":"}}]}}]}',
+					"",
+					'data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"\\"mindmap\\"}"}}]}}]}',
+					"",
+					'data: {"choices":[{"finish_reason":"tool_calls"}]}',
+					"",
+					"data: [DONE]",
+					""
+				].join("\n")
+				const openAiMissingIndexAdapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: "sk-proj-tool-missing-index",
+					httpClient: makeFetchHttpClient(async () =>
+						new Response(toolStreamSse, {
+							status: 200,
+							headers: { "Content-Type": "text/event-stream" }
+						})
+					)
+				})
+				const streamedToolChunkIterable = yield* Stream.runCollect(
+					streamByokFollowUpWithTanStackAi({
+						adapter: openAiMissingIndexAdapter,
+						studentQuestion: "Read canvas"
+					})
+				)
+				const streamedToolChunks = Array.from(streamedToolChunkIterable)
+				const toolStarts = streamedToolChunks.filter(
+					(c) => c.type === "TOOL_CALL_START"
+				)
+				const toolArgs = streamedToolChunks.filter(
+					(c) => c.type === "TOOL_CALL_ARGS"
+				)
+				expect(toolStarts).toHaveLength(1)
+				expect(
+					"toolCallId" in (toolStarts[0] ?? {})
+						? (toolStarts[0] as { readonly toolCallId?: string }).toolCallId
+						: undefined
+				).toBe("call_missing_idx")
+				expect(
+					toolArgs
+						.map((c) =>
+							"delta" in c && typeof c.delta === "string" ? c.delta : ""
+						)
+						.join("")
+				).toBe('{"tab":"mindmap"}')
+
+				const missingKeyAdapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: ""
+				})
+				const streamFailure = yield* Effect.result(
+					Stream.runCollect(
+						streamByokFollowUpWithTanStackAi({
+							adapter: missingKeyAdapter,
+							studentQuestion: "Test missing key"
+						})
+					)
+				)
+				expect(streamFailure._tag).toBe("Failure")
+				if (streamFailure._tag === "Failure") {
+					expect(
+						classifyByokProviderError(streamFailure.failure, {
+							provider: "openai"
+						}).class
+					).toBe("missing_api_key")
+				}
 			})
 	)
 })

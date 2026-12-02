@@ -302,6 +302,36 @@ const rule: Rule = {
           }
         }
 
+        if (node.name.name === "input" && Array.isArray(node.attributes)) {
+          for (const attr of node.attributes) {
+            if (
+              attr.type === "JSXAttribute" &&
+              "name" in attr &&
+              typeof attr.name === "object" &&
+              attr.name !== null &&
+              "type" in attr.name &&
+              attr.name.type === "JSXIdentifier" &&
+              "name" in attr.name &&
+              attr.name.name === "type" &&
+              "value" in attr
+            ) {
+              let hasCheckboxType = false;
+              collectStringNodes(attr["value"], (text) => {
+                if (text.trim().toLowerCase() === "checkbox") {
+                  hasCheckboxType = true;
+                }
+              });
+              if (hasCheckboxType) {
+                context.report({
+                  node: attr,
+                  message:
+                    'Use Checkbox from @ahademy/ui instead of native <input type="checkbox"> in app UI.',
+                });
+              }
+            }
+          }
+        }
+
         if (node.name.name === "Card" && Array.isArray(node.attributes)) {
           for (const attr of node.attributes) {
             if (
