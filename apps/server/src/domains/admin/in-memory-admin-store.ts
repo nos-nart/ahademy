@@ -416,7 +416,23 @@ export const makeInMemoryAdminStoreLayer = (
 			}),
 			listCommunityPosts: Effect.fn("AdminStore.listCommunityPosts")(
 				function*() {
-					return yield* Effect.sync(() => Array.from(postsById.values()))
+					return yield* Effect.sync(() => {
+						const merged = new Map<ThreadId, CommunityPostRecord>(postsById)
+						if (seed.sharedThreadsMap !== undefined) {
+							for (const [threadId, thread] of seed.sharedThreadsMap.entries()) {
+								if (!merged.has(threadId)) {
+									merged.set(threadId, {
+										threadId: thread.threadId,
+										authorId: thread.authorId,
+										title: thread.title,
+										bodyMarkdown: thread.bodyMarkdown,
+										isHidden: thread.isHidden
+									})
+								}
+							}
+						}
+						return Array.from(merged.values())
+					})
 				}
 			),
 			getUser: Effect.fn("AdminStore.getUser")(function*(userId) {

@@ -1073,4 +1073,165 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 			})
 	)
+
+	it.effect(
+		"prevents expired upstream banExpires from bypassing permanent BanUserAccount overlay and clears ban fields on unban",
+		() =>
+			Effect.gen(function*() {
+				const studentId = UserId.make("student-expired-ban-1")
+				const adminId = UserId.make("admin-ban-overlay-1")
+				const expiredActor: AuthUserActor = {
+					id: studentId,
+					email: "expired@ahademy.vn",
+					role: "user",
+					banned: true,
+					banReason: "Lần khóa cũ đã hết hạn",
+					banExpires: new Date("2020-01-01T00:00:00.000Z")
+				}
+				const adminActor: AuthUserActor = {
+					id: adminId,
+					email: "admin-overlay@ahademy.vn",
+					role: "admin",
+					banned: false
+				}
+				const worker = makeAhademyWorkerHandler({
+					resolveSessionActor: (headers) => {
+						const cookie = headers.get("cookie") ?? ""
+						if (cookie.includes("session=admin")) {
+							return Effect.succeed(Option.some(adminActor))
+						}
+						if (cookie.includes("session=student")) {
+							return Effect.succeed(Option.some(expiredActor))
+						}
+						return Effect.succeed(Option.none())
+					}
+				})
+
+				yield* Effect.gen(function*() {
+					const beforeBan = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"expired-before-ban",
+								"CreateThread",
+								{
+									authorId: studentId,
+									category: "general",
+									title: "Bài trước khi bị khóa vĩnh viễn",
+									bodyMarkdown: "Nội dung hợp lệ.",
+									createdAtEpochMs: 1_700_000_000_000
+								},
+								"session=student"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => beforeBan.text())).toContain(
+						'"_tag":"Success"'
+					)
+
+					const banRes = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"ban-permanent",
+								"BanUserAccount",
+								{
+									actorUserId: adminId,
+									targetUserId: studentId,
+									banReason: "Khóa vĩnh viễn mới",
+									hideUserContributions: true
+								},
+								"session=admin"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => banRes.text())).toContain(
+						'"banned":true'
+					)
+
+					const afterPermanentBan = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"expired-after-ban",
+								"CreateThread",
+								{
+									authorId: studentId,
+									category: "general",
+									title: "Cố đăng bài sau khi bị khóa",
+									bodyMarkdown: "Phải bị chặn.",
+									createdAtEpochMs: 1_700_000_000_100
+								},
+								"session=student"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => afterPermanentBan.text())).toContain(
+						"UserBannedError"
+					)
+
+					const afterPermanentBanSchedule = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"expired-after-ban-schedule",
+								"GetStudentSchedule",
+								{ userId: studentId },
+								"session=student"
+							)
+						)
+					)
+					expect(
+						yield* Effect.promise(() => afterPermanentBanSchedule.text())
+					).toContain("UserBannedError")
+
+					const unbanRes = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"unban-user",
+								"UnbanUserAccount",
+								{
+									actorUserId: adminId,
+									targetUserId: studentId
+								},
+								"session=admin"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => unbanRes.text())).toContain(
+						'"banned":false'
+					)
+
+					const afterUnban = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"expired-after-unban",
+								"CreateThread",
+								{
+									authorId: studentId,
+									category: "general",
+									title: "Đăng lại sau khi mở khóa",
+									bodyMarkdown: "Đã được mở khóa.",
+									createdAtEpochMs: 1_700_000_000_200
+								},
+								"session=student"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => afterUnban.text())).toContain(
+						'"_tag":"Success"'
+					)
+
+					const afterUnbanSchedule = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"expired-after-unban-schedule",
+								"GetStudentSchedule",
+								{ userId: studentId },
+								"session=student"
+							)
+						)
+					)
+					expect(
+						yield* Effect.promise(() => afterUnbanSchedule.text())
+					).toContain('"_tag":"Success"')
+				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
+			})
+	)
 })

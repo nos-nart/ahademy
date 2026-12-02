@@ -134,16 +134,31 @@ export const makeDefaultRpcHandlersLayer = (
 											return actor
 										}
 										if (tracked.banned === true) {
+											const {
+												banReason: _actorBanReason,
+												banExpires: _actorBanExpires,
+												...restActor
+											} = actor
+											const nextBanReason = tracked.banReason ?? actor.banReason
 											return {
-												...actor,
+												...restActor,
 												banned: true,
-												banReason: tracked.banReason ?? actor.banReason,
-												banExpires: tracked.banExpires ?? actor.banExpires
+												...(nextBanReason !== undefined
+													? { banReason: nextBanReason }
+													: {}),
+												...(tracked.banExpires !== undefined
+													? { banExpires: tracked.banExpires }
+													: {})
 											}
 										}
 										if (tracked.banned === false) {
+											const {
+												banReason: _actorBanReason,
+												banExpires: _actorBanExpires,
+												...restActor
+											} = actor
 											return {
-												...actor,
+												...restActor,
 												banned: false
 											}
 										}

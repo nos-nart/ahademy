@@ -163,6 +163,8 @@ export function useCommunityStateResult(): AsyncResult.AsyncResult<CommunityView
 	return useAtomValue(communityStateAtom)
 }
 
+let nextOptimisticCommunitySeq = 0
+
 export function createCommunityThreadInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	input: {
@@ -184,7 +186,9 @@ export function createCommunityThreadInAtoms(
 	const authorId =
 		progressView.profile?.userId ?? UserId.makeUnsafe("guest-student")
 	const createdAtEpochMs = Date.now()
-	const tempThreadId = ThreadId.makeUnsafe(`thread-${createdAtEpochMs}`)
+	const tempThreadId = ThreadId.makeUnsafe(
+		`thread-${createdAtEpochMs}-${++nextOptimisticCommunitySeq}`
+	)
 	const newThread: ThreadWithReplies = {
 		thread: {
 			threadId: tempThreadId,
@@ -261,7 +265,9 @@ export function replyToCommunityThreadInAtoms(
 	const authorId =
 		progressView.profile?.userId ?? UserId.makeUnsafe("guest-student")
 	const createdAtEpochMs = Date.now()
-	const replyId = ReplyId.makeUnsafe(`reply-${createdAtEpochMs}`)
+	const replyId = ReplyId.makeUnsafe(
+		`reply-${createdAtEpochMs}-${++nextOptimisticCommunitySeq}`
+	)
 	const newReply: ThreadReply = {
 		replyId,
 		threadId: input.threadId,
@@ -349,7 +355,9 @@ export function submitCommunityAnalogyInAtoms(
 		progressView.profile?.userId ?? UserId.makeUnsafe("guest-student")
 	const createdAtEpochMs = Date.now()
 	const record: CommunityAnalogyRecord = {
-		analogyId: CommunityAnalogyId.makeUnsafe(`analogy-${createdAtEpochMs}`),
+		analogyId: CommunityAnalogyId.makeUnsafe(
+			`analogy-${createdAtEpochMs}-${++nextOptimisticCommunitySeq}`
+		),
 		conceptId: input.conceptId,
 		authorId,
 		title: cleanTitle,
@@ -448,13 +456,35 @@ export function castCommunityHelpfulVoteInAtoms(
 
 	if (targetType === "concept_lesson") {
 		const prevCounts = current.lessonHelpfulCountsById ?? {}
+		const nextHelpfulCount = (prevCounts[targetId] ?? 0) + 1
+		const prevFeedback = current.lessonFeedbackByConceptId?.[targetId]
+		const nextLessonFeedbackByConceptId =
+			prevFeedback !== undefined
+				? {
+						...(current.lessonFeedbackByConceptId ?? {}),
+						[targetId]: {
+							helpfulCount: Math.max(
+								nextHelpfulCount,
+								prevFeedback.helpfulCount + 1
+							),
+							unhelpfulCount:
+								prevFeedback.userVote === "unhelpful"
+									? Math.max(0, prevFeedback.unhelpfulCount - 1)
+									: prevFeedback.unhelpfulCount,
+							userVote: "helpful" as const
+						}
+					}
+				: current.lessonFeedbackByConceptId
 		const nextState: CommunityViewData = {
 			...current,
 			votedHelpfulKeys: [...existingVotes, voteKey],
 			lessonHelpfulCountsById: {
 				...prevCounts,
-				[targetId]: (prevCounts[targetId] ?? 0) + 1
-			}
+				[targetId]: nextHelpfulCount
+			},
+			...(nextLessonFeedbackByConceptId !== undefined
+				? { lessonFeedbackByConceptId: nextLessonFeedbackByConceptId }
+				: {})
 		}
 		persistCommunityState(registry, nextState)
 		return

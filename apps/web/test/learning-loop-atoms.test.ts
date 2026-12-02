@@ -667,4 +667,72 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 			setSpy.mockRestore()
 		}
 	})
+
+	it("reconciles concept_lesson helpful votes after prior unhelpful feedback and avoids same-millisecond optimistic thread ID collisions", () => {
+		const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000)
+		const dispatchSpy = vi
+			.spyOn(rpcClient, "dispatchAhademyRpc")
+			.mockImplementation(() => {})
+		const callSpy = vi
+			.spyOn(rpcClient, "callAhademyRpc")
+			.mockResolvedValue(null)
+		try {
+			const registry = AtomRegistry.make()
+			registry.set(
+				studentProgressAtom,
+				AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
+			)
+			registry.set(
+				communityStateAtom,
+				AsyncResult.success(EMPTY_COMMUNITY_VIEW_DATA)
+			)
+
+			const conceptId = ConceptId.makeUnsafe("phys-10-dong-hoc")
+			submitLessonFeedbackInAtoms(registry, {
+				conceptId,
+				isHelpful: false,
+				reason: "unclear_explanation"
+			})
+			castCommunityHelpfulVoteInAtoms(registry, "concept_lesson", conceptId)
+
+			const reconciled = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			)
+			expect(reconciled.lessonHelpfulCountsById?.[conceptId]).toBe(1)
+			expect(
+				reconciled.lessonFeedbackByConceptId?.[conceptId]?.helpfulCount
+			).toBe(1)
+			expect(
+				reconciled.lessonFeedbackByConceptId?.[conceptId]?.unhelpfulCount
+			).toBe(0)
+			expect(
+				reconciled.lessonFeedbackByConceptId?.[conceptId]?.userVote
+			).toBe("helpful")
+
+			createCommunityThreadInAtoms(registry, {
+				category: "concept_question",
+				title: "Câu hỏi 1 cùng mili-giây",
+				bodyMarkdown: "Nội dung 1"
+			})
+			createCommunityThreadInAtoms(registry, {
+				category: "concept_question",
+				title: "Câu hỏi 2 cùng mili-giây",
+				bodyMarkdown: "Nội dung 2"
+			})
+
+			const afterSameMsThreads = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			)
+			expect(afterSameMsThreads.threads).toHaveLength(2)
+			expect(afterSameMsThreads.threads[0]?.thread.threadId).not.toBe(
+				afterSameMsThreads.threads[1]?.thread.threadId
+			)
+		} finally {
+			callSpy.mockRestore()
+			dispatchSpy.mockRestore()
+			dateNowSpy.mockRestore()
+		}
+	})
 })

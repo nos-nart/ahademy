@@ -1,6 +1,7 @@
 import {
 	CommunityAnalogyId,
 	ConceptId,
+	type ForumThread,
 	ReplyId,
 	ThreadId,
 	UserId
@@ -8,8 +9,10 @@ import {
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import {
+	AdminStore,
 	CommunityRpcHandlersLive,
 	CommunityStore,
+	makeInMemoryAdminStoreLayer,
 	makeInMemoryCommunityStoreLayer,
 	makeRpcSessionAuthLayer
 } from "../src/index"
@@ -373,6 +376,57 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 				})
 				expect(afterUnhelpful.helpfulCount).toBe(0)
 				expect(afterUnhelpful.unhelpfulCount).toBe(1)
+
+				// Reconcile in reverse order: unhelpful feedback first, then castHelpfulVote("concept_lesson")
+				const voterTwo = UserId.makeUnsafe("user-voter-3")
+				const otherConcept = ConceptId.makeUnsafe("phys-10-dong-hoc")
+				const initialUnhelpful = yield* store.submitLessonFeedback({
+					conceptId: otherConcept,
+					userId: voterTwo,
+					isHelpful: false,
+					reason: "unclear_explanation"
+				})
+				expect(initialUnhelpful.helpfulCount).toBe(0)
+				expect(initialUnhelpful.unhelpfulCount).toBe(1)
+
+				const flippedHelpful = yield* store.castHelpfulVote({
+					voterId: voterTwo,
+					targetType: "concept_lesson",
+					targetId: otherConcept
+				})
+				expect(flippedHelpful.updatedHelpfulCount).toBe(1)
+				const reconciledSummary = yield* store.getLessonFeedbackSummary(otherConcept)
+				expect(reconciledSummary.helpfulCount).toBe(1)
+				expect(reconciledSummary.unhelpfulCount).toBe(0)
+			})
+	)
+
+	it.effect(
+		"exposes CommunityStore threads in AdminStore.listCommunityPosts via sharedThreadsMap",
+		() =>
+			Effect.gen(function*() {
+				const sharedThreadsMap = new Map<ThreadId, ForumThread>()
+				const sharedLayer = Layer.merge(
+					makeInMemoryCommunityStoreLayer({ sharedThreadsMap }),
+					makeInMemoryAdminStoreLayer({ sharedThreadsMap })
+				)
+				const result = yield* Effect.gen(function*() {
+					const community = yield* CommunityStore
+					const admin = yield* AdminStore
+					const created = yield* community.createThread({
+						authorId: UserId.makeUnsafe("student-shared-1"),
+						category: "general",
+						title: "Chủ đề đồng bộ sang AdminStore",
+						bodyMarkdown: "Nội dung kiểm tra.",
+						createdAtEpochMs: 1_700_000_000_000
+					})
+					const posts = yield* admin.listCommunityPosts()
+					return { created, posts }
+				}).pipe(Effect.provide(sharedLayer))
+
+				expect(
+					result.posts.some((p) => p.threadId === result.created.threadId)
+				).toBe(true)
 			})
 	)
 })

@@ -3,7 +3,7 @@ import {
 	CommunityAnalogyId,
 	CommunityAnalogyNotFoundError,
 	type CommunityAnalogyRecord,
-	type ConceptId,
+	ConceptId,
 	DuplicateVoteError,
 	type ForumThread,
 	LessonFeedbackId,
@@ -244,9 +244,25 @@ export const makeInMemoryCommunityStoreLayer = (
 				}
 
 				if (input.targetType === "concept_lesson") {
+					const conceptId = ConceptId.makeUnsafe(input.targetId)
 					const updatedCount = (lessonHelpfulCounts.get(input.targetId) ?? 0) + 1
 					lessonHelpfulCounts.set(input.targetId, updatedCount)
 					voteCompositeKeys.add(compositeKey)
+					const existingFeedback = lessonFeedbackByConcept.get(conceptId) ?? []
+					const priorForUser = existingFeedback.find(
+						(r) => r.userId === input.voterId
+					)
+					if (priorForUser !== undefined && !priorForUser.isHelpful) {
+						const { reason: _omittedReason, ...restPrior } = priorForUser
+						lessonFeedbackByConcept.set(
+							conceptId,
+							existingFeedback.map((r) =>
+								r.userId === input.voterId
+									? { ...restPrior, isHelpful: true }
+									: r
+							)
+						)
+					}
 					return {
 						voterId: input.voterId,
 						targetType: input.targetType,

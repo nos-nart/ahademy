@@ -245,21 +245,21 @@ describe("Unified STEM editor rollout across admin & student surfaces", () => {
 			'[data-slot="admin-add-exercise-btn"]'
 		)
 		const exerciseTitleInput = container.querySelector<HTMLInputElement>(
-			'[aria-label="Tên bài tập tự luyện"]'
+			'[aria-label="Tiêu đề bài tập mới"]'
 		)
 		const numericAnswerInput = container.querySelector<HTMLInputElement>(
 			'[aria-label="Đáp số chuẩn (số)"]'
 		)
+		expect(exerciseTitleInput).not.toBeNull()
+		expect(addExerciseBtn).not.toBeNull()
 		expect(numericAnswerInput).not.toBeNull()
-		if (exerciseTitleInput !== null && addExerciseBtn !== null && numericAnswerInput !== null) {
-			fireEvent.change(exerciseTitleInput, { target: { value: "Bài kiểm tra số" } })
-			fireEvent.change(numericAnswerInput, { target: { value: "abc" } })
-			fireEvent.click(addExerciseBtn)
-			expect(
-				container.querySelector('[data-slot="admin-lesson-status-banner"]')?.textContent ??
-					container.textContent
-			).toContain("số")
-		}
+		fireEvent.change(exerciseTitleInput!, { target: { value: "Bài kiểm tra số" } })
+		fireEvent.change(numericAnswerInput!, { target: { value: "abc" } })
+		fireEvent.click(addExerciseBtn!)
+		expect(
+			container.querySelector('[data-slot="admin-lesson-status-banner"]')?.textContent ??
+				container.textContent
+		).toContain("số")
 
 		fireEvent.click(
 			container.querySelector<HTMLButtonElement>('[data-slot="admin-save-lesson-btn"]')!
