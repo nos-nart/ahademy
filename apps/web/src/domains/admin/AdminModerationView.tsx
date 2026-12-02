@@ -29,6 +29,468 @@ import type { ModerationUserAccountEntry } from "../community/atoms"
 import { AdminSectionHeader } from "./AdminSectionHeader"
 import { AdminTableHeader } from "./AdminTableHeader"
 
+function AdminModerationLoadingSkeleton() {
+	return (
+		<section
+			aria-label="Kiểm duyệt & Cấm tài khoản"
+			data-slot="admin-moderation-loading-skeleton"
+			className="space-y-6"
+		>
+			<Skeleton className="h-8 w-80" />
+			<Skeleton className="h-44 w-full" />
+			<Skeleton className="h-52 w-full" />
+		</section>
+	)
+}
+
+function AdminModerationThreadsCard({
+	threads,
+	onToggleThreadHidden,
+	onStatusMessage
+}: {
+	readonly threads: ReadonlyArray<ThreadWithReplies>
+	readonly onToggleThreadHidden: (
+		threadId: ThreadId,
+		nextHidden: boolean
+	) => void
+	readonly onStatusMessage: (message: string) => void
+}) {
+	return (
+		<Card size="sm">
+			<CardHeader>
+				<CardTitle>
+					Kiểm duyệt chủ đề thảo luận cộng đồng ({threads.length} chủ đề)
+				</CardTitle>
+				<CardDescription>
+					Ẩn hoặc khôi phục hiển thị các câu hỏi trên diễn đàn học sinh thông qua{" "}
+					<code className="font-mono">UpdateCommunityPostRpc</code>.
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				{threads.length === 0 ? (
+					<Empty
+						data-slot="admin-moderation-threads-empty"
+						title="Chưa có chủ đề thảo luận nào cần kiểm duyệt"
+						description="Các câu hỏi và bình luận mới từ học sinh trên trang Cộng đồng sẽ xuất hiện tại đây."
+					/>
+				) : (
+					<Table>
+						<AdminTableHeader
+							columns={[
+								"Mã bài viết",
+								"Tác giả",
+								"Tiêu đề & Nội dung",
+								"Trạng thái hiển thị",
+								"Hành động kiểm duyệt"
+							]}
+						/>
+						<TableBody>
+							{threads.map(({ thread }) => (
+								<TableRow
+									key={thread.threadId}
+									data-slot="moderation-thread-row"
+								>
+									<TableCell className="font-mono text-xs">
+										{thread.threadId}
+									</TableCell>
+									<TableCell className="font-mono text-xs font-semibold">
+										{thread.authorId}
+									</TableCell>
+									<TableCell>
+										<div className="space-y-0.5">
+											<p className="font-semibold text-foreground">
+												{thread.title}
+											</p>
+											<div
+												data-slot="moderation-thread-body-preview"
+												className="line-clamp-2 text-xs text-muted-foreground"
+											>
+												<StemMarkdownRenderer markdown={thread.bodyMarkdown} />
+											</div>
+										</div>
+									</TableCell>
+									<TableCell>
+										{thread.isHidden ? (
+											<Badge
+												variant="warning"
+												data-slot="thread-hidden-badge"
+											>
+												Chờ duyệt / Đã ẩn (Kiểm duyệt)
+											</Badge>
+										) : (
+											<Badge variant="success">Hiển thị công khai</Badge>
+										)}
+									</TableCell>
+									<TableCell>
+										<Button
+											type="button"
+											size="xs"
+											variant={thread.isHidden ? "default" : "secondary"}
+											data-slot="moderate-toggle-post"
+											onClick={() => {
+												const nextHidden = !thread.isHidden
+												onToggleThreadHidden(thread.threadId, nextHidden)
+												onStatusMessage(
+													nextHidden
+														? `Đã ẩn bài viết "${thread.title}" khỏi trang Cộng đồng.`
+														: `Đã duyệt hiển thị công khai bài viết "${thread.title}".`
+												)
+											}}
+										>
+											{thread.isHidden
+												? "Duyệt hiển thị công khai"
+												: "Ẩn bài viết (Kiểm duyệt)"}
+										</Button>
+									</TableCell>
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
+				)}
+			</CardContent>
+		</Card>
+	)
+}
+
+function AdminModerationUsersCard({
+	users,
+	targetUserId,
+	banReason,
+	hideContributions,
+	onTargetUserIdChange,
+	onBanReasonChange,
+	onHideContributionsChange,
+	onBanSubmit,
+	onBanUser,
+	onUnbanUser,
+	onStatusMessage
+}: {
+	readonly users: ReadonlyArray<ModerationUserAccountEntry>
+	readonly targetUserId: string
+	readonly banReason: string
+	readonly hideContributions: boolean
+	readonly onTargetUserIdChange: (value: string) => void
+	readonly onBanReasonChange: (value: string) => void
+	readonly onHideContributionsChange: (checked: boolean) => void
+	readonly onBanSubmit: () => void
+	readonly onBanUser: (input: {
+		readonly userId: string
+		readonly banReason: string
+		readonly hideUserContributions: boolean
+	}) => void
+	readonly onUnbanUser: (userId: string) => void
+	readonly onStatusMessage: (message: string) => void
+}) {
+	return (
+		<Card size="sm">
+			<CardHeader>
+				<CardTitle>Cấm hoặc mở khóa tài khoản người dùng</CardTitle>
+				<CardDescription>
+					Thực thi <code className="font-mono">BanUserAccountRpc</code> kèm lý do
+					khóa và tùy chọn ẩn toàn bộ bài đăng của tài khoản vi phạm.
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="space-y-4">
+				<div className="grid gap-3 rounded border border-border/80 bg-muted/25 p-3.5 dark:bg-muted/20 sm:grid-cols-3">
+					<div className="space-y-1">
+						<label
+							htmlFor="moderation-ban-user-id"
+							className="text-xs font-semibold text-foreground"
+						>
+							Mã tài khoản (UserId)
+						</label>
+						<Input
+							id="moderation-ban-user-id"
+							data-slot="ban-user-id-input"
+							placeholder="Ví dụ: student-minh"
+							value={targetUserId}
+							onChange={(e) => onTargetUserIdChange(e.target.value)}
+						/>
+					</div>
+					<div className="space-y-1 sm:col-span-2">
+						<label
+							htmlFor="moderation-ban-reason"
+							className="text-xs font-semibold text-foreground"
+						>
+							Lý do cấm tài khoản
+						</label>
+						<div className="flex flex-wrap items-center gap-2">
+							<Input
+								id="moderation-ban-reason"
+								data-slot="ban-reason-input"
+								className="flex-1"
+								placeholder="Nhập lý do vi phạm (spam, quảng cáo, ngôn từ không phù hợp...)"
+								value={banReason}
+								onChange={(e) => onBanReasonChange(e.target.value)}
+							/>
+							<Button
+								type="button"
+								size="sm"
+								variant="default"
+								data-slot="ban-user-submit-button"
+								onClick={onBanSubmit}
+							>
+								Cấm tài khoản
+							</Button>
+						</div>
+						<label className="mt-1 inline-flex items-center gap-2 text-xs text-muted-foreground">
+							<Checkbox
+								checked={hideContributions}
+								onCheckedChange={(checked) =>
+									onHideContributionsChange(checked === true)
+								}
+							/>
+							<span>
+								Đồng thời ẩn toàn bộ câu hỏi và bình luận của tài khoản này
+							</span>
+						</label>
+					</div>
+				</div>
+
+				{users.length === 0 ? (
+					<Empty
+						data-slot="admin-moderation-users-empty"
+						title="Chưa có tài khoản nào trong danh sách khóa"
+						description="Nhập mã tài khoản ở biểu mẫu phía trên để thực thi lệnh cấm khi phát hiện vi phạm."
+					/>
+				) : (
+					<Table>
+						<AdminTableHeader
+							columns={[
+								"Tài khoản",
+								"Email",
+								"Trạng thái",
+								"Lý do / Ghi chú",
+								"Thao tác"
+							]}
+						/>
+						<TableBody>
+							{users.map((user) => (
+								<TableRow key={user.userId} data-slot="moderation-user-row">
+									<TableCell>
+										<div className="font-semibold text-foreground">
+											{user.displayName}
+										</div>
+										<div className="font-mono text-xs text-muted-foreground">
+											{user.userId}
+										</div>
+									</TableCell>
+									<TableCell className="text-xs text-muted-foreground">
+										{user.email}
+									</TableCell>
+									<TableCell>
+										{user.isBanned ? (
+											<Badge variant="destructive" data-slot="user-banned-badge">
+												Đã khóa tài khoản
+											</Badge>
+										) : (
+											<Badge variant="success">Đang hoạt động</Badge>
+										)}
+									</TableCell>
+									<TableCell className="text-xs text-muted-foreground">
+										{user.banReason ?? "Không có vi phạm"}
+									</TableCell>
+									<TableCell>
+										{user.isBanned ? (
+											<Button
+												type="button"
+												size="xs"
+												variant="secondary"
+												data-slot="unban-user-button"
+												onClick={() => {
+													onUnbanUser(user.userId)
+													onStatusMessage(
+														`Đã thực thi RPC UnbanUserAccount để mở khóa "${user.userId}".`
+													)
+												}}
+											>
+												Mở khóa tài khoản
+											</Button>
+										) : (
+											<Button
+												type="button"
+												size="xs"
+												variant="outline"
+												data-slot="quick-ban-user-button"
+												onClick={() => {
+													onBanUser({
+														userId: user.userId,
+														banReason: "Vi phạm nội quy thảo luận cộng đồng",
+														hideUserContributions: true
+													})
+													onStatusMessage(
+														`Đã thực thi RPC BanUserAccount cho tài khoản "${user.userId}".`
+													)
+												}}
+											>
+												Cấm tài khoản
+											</Button>
+										)}
+									</TableCell>
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
+				)}
+			</CardContent>
+		</Card>
+	)
+}
+
+function TeacherVerificationStatusBadge({
+	status
+}: {
+	readonly status: TeacherVerificationRequestRecord["status"]
+}) {
+	if (status === "verified") {
+		return (
+			<Badge variant="success" data-slot="admin-teacher-status-badge">
+				Đã cấp tích xanh Giáo viên ✓
+			</Badge>
+		)
+	}
+	if (status === "rejected") {
+		return (
+			<Badge variant="destructive" data-slot="admin-teacher-status-badge">
+				Đã từ chối
+			</Badge>
+		)
+	}
+	return (
+		<Badge variant="warning" data-slot="admin-teacher-status-badge">
+			Chờ Admin duyệt
+		</Badge>
+	)
+}
+
+function AdminTeacherVerificationCard({
+	requests,
+	onReviewTeacherVerification,
+	onStatusMessage
+}: {
+	readonly requests: ReadonlyArray<TeacherVerificationRequestRecord>
+	readonly onReviewTeacherVerification?:
+		| ((input: {
+				readonly targetUserId: UserId
+				readonly decision: TeacherVerificationDecision
+				readonly reviewNote?: string | undefined
+		  }) => void)
+		| undefined
+	readonly onStatusMessage: (message: string) => void
+}) {
+	return (
+		<Card size="sm" data-slot="admin-teacher-verification-card">
+			<CardHeader>
+				<CardTitle>
+					Duyệt Xác thực Tài khoản Giáo viên ({requests.length} hồ sơ)
+				</CardTitle>
+				<CardDescription>
+					Xác minh hồ sơ trường THPT, môn giảng dạy và email công vụ qua{" "}
+					<code className="font-mono">ReviewTeacherVerificationRpc</code> trước
+					khi cấp huy hiệu <strong>Giáo viên Xác thực ✓</strong> và quyền vinh
+					danh lời giải trên Cộng đồng.
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				{requests.length === 0 ? (
+					<Empty
+						data-slot="admin-teacher-verification-empty"
+						title="Chưa có yêu cầu xác thực Giáo viên nào đang chờ duyệt"
+						description="Khi giáo viên gửi hồ sơ xác thực tại trang Cài đặt (/settings), yêu cầu sẽ xuất hiện tại đây để Quản trị viên kiểm tra."
+					/>
+				) : (
+					<Table>
+						<AdminTableHeader
+							columns={[
+								"Giáo viên & Email",
+								"Trường THPT & Bộ môn",
+								"Minh chứng công tác",
+								"Trạng thái xác thực",
+								"Thao tác của Admin"
+							]}
+						/>
+						<TableBody>
+							{requests.map((req) => (
+								<TableRow
+									key={req.userId}
+									data-slot="teacher-verification-row"
+								>
+									<TableCell>
+										<div className="font-semibold text-foreground">
+											{req.displayName}
+										</div>
+										<div className="text-xs text-muted-foreground">
+											{req.email}
+										</div>
+									</TableCell>
+									<TableCell className="text-xs">
+										<div className="font-semibold text-foreground">
+											{req.schoolName}
+										</div>
+										<div className="text-muted-foreground">
+											{req.focusSubjects
+												.map((s) => SUBJECT_VI_LABELS[s])
+												.join(", ")}
+										</div>
+									</TableCell>
+									<TableCell className="text-xs text-muted-foreground">
+										{req.credentialNote}
+									</TableCell>
+									<TableCell>
+										<TeacherVerificationStatusBadge status={req.status} />
+									</TableCell>
+									<TableCell>
+										<div className="flex flex-wrap items-center gap-1.5">
+											<Button
+												type="button"
+												size="xs"
+												variant="default"
+												data-slot="approve-teacher-verification-btn"
+												onClick={() => {
+													onReviewTeacherVerification?.({
+														targetUserId: req.userId,
+														decision: "verified",
+														reviewNote:
+															"Đã đối chiếu hồ sơ trường THPT và email công vụ."
+													})
+													onStatusMessage(
+														`Đã duyệt cấp huy hiệu Giáo viên Xác thực ✓ cho "${req.displayName}".`
+													)
+												}}
+											>
+												Duyệt cấp tích xanh ✓
+											</Button>
+											<Button
+												type="button"
+												size="xs"
+												variant="outline"
+												data-slot="reject-teacher-verification-btn"
+												onClick={() => {
+													onReviewTeacherVerification?.({
+														targetUserId: req.userId,
+														decision: "rejected",
+														reviewNote:
+															"Chưa đủ thông tin xác minh đơn vị công tác."
+													})
+													onStatusMessage(
+														`Đã từ chối yêu cầu xác thực Giáo viên của "${req.displayName}".`
+													)
+												}}
+											>
+												Từ chối
+											</Button>
+										</div>
+									</TableCell>
+								</TableRow>
+							))}
+						</TableBody>
+					</Table>
+				)}
+			</CardContent>
+		</Card>
+	)
+}
+
 export function AdminModerationView({
 	threads,
 	users,
@@ -88,17 +550,7 @@ export function AdminModerationView({
 	}
 
 	if (isLoading) {
-		return (
-			<section
-				aria-label="Kiểm duyệt & Cấm tài khoản"
-				data-slot="admin-moderation-loading-skeleton"
-				className="space-y-6"
-			>
-				<Skeleton className="h-8 w-80" />
-				<Skeleton className="h-44 w-full" />
-				<Skeleton className="h-52 w-full" />
-			</section>
-		)
+		return <AdminModerationLoadingSkeleton />
 	}
 
 	return (
@@ -135,387 +587,31 @@ export function AdminModerationView({
 				</div>
 			) : null}
 
-			<Card size="sm">
-				<CardHeader>
-					<CardTitle>
-						Kiểm duyệt chủ đề thảo luận cộng đồng ({threads.length} chủ đề)
-					</CardTitle>
-					<CardDescription>
-						Ẩn hoặc khôi phục hiển thị các câu hỏi trên diễn đàn học sinh thông
-						qua <code className="font-mono">UpdateCommunityPostRpc</code>.
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					{threads.length === 0 ? (
-						<Empty
-							data-slot="admin-moderation-threads-empty"
-							title="Chưa có chủ đề thảo luận nào cần kiểm duyệt"
-							description="Các câu hỏi và bình luận mới từ học sinh trên trang Cộng đồng sẽ xuất hiện tại đây."
-						/>
-					) : (
-						<Table>
-							<AdminTableHeader
-								columns={[
-									"Mã bài viết",
-									"Tác giả",
-									"Tiêu đề & Nội dung",
-									"Trạng thái hiển thị",
-									"Hành động kiểm duyệt"
-								]}
-							/>
-							<TableBody>
-								{threads.map(({ thread }) => (
-									<TableRow
-										key={thread.threadId}
-										data-slot="moderation-thread-row"
-									>
-										<TableCell className="font-mono text-xs">
-											{thread.threadId}
-										</TableCell>
-										<TableCell className="font-mono text-xs font-semibold">
-											{thread.authorId}
-										</TableCell>
-										<TableCell>
-											<div className="space-y-0.5">
-												<p className="font-semibold text-foreground">
-													{thread.title}
-												</p>
-												<div
-													data-slot="moderation-thread-body-preview"
-													className="line-clamp-2 text-xs text-muted-foreground"
-												>
-													<StemMarkdownRenderer markdown={thread.bodyMarkdown} />
-												</div>
-											</div>
-										</TableCell>
-										<TableCell>
-											{thread.isHidden ? (
-												<Badge
-													variant="warning"
-													data-slot="thread-hidden-badge"
-												>
-													Chờ duyệt / Đã ẩn (Kiểm duyệt)
-												</Badge>
-											) : (
-												<Badge variant="success">Hiển thị công khai</Badge>
-											)}
-										</TableCell>
-										<TableCell>
-											<Button
-												type="button"
-												size="xs"
-												variant={thread.isHidden ? "default" : "secondary"}
-												data-slot="moderate-toggle-post"
-												onClick={() => {
-													const nextHidden = !thread.isHidden
-													onToggleThreadHidden(thread.threadId, nextHidden)
-													setRpcStatusBanner(
-														nextHidden
-															? `Đã ẩn bài viết "${thread.title}" khỏi trang Cộng đồng.`
-															: `Đã duyệt hiển thị công khai bài viết "${thread.title}".`
-													)
-												}}
-											>
-												{thread.isHidden
-													? "Duyệt hiển thị công khai"
-													: "Ẩn bài viết (Kiểm duyệt)"}
-											</Button>
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					)}
-				</CardContent>
-			</Card>
+			<AdminModerationThreadsCard
+				threads={threads}
+				onToggleThreadHidden={onToggleThreadHidden}
+				onStatusMessage={setRpcStatusBanner}
+			/>
 
-			<Card size="sm">
-				<CardHeader>
-					<CardTitle>Cấm hoặc mở khóa tài khoản người dùng</CardTitle>
-					<CardDescription>
-						Thực thi <code className="font-mono">BanUserAccountRpc</code> kèm lý
-						do khóa và tùy chọn ẩn toàn bộ bài đăng của tài khoản vi phạm.
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="space-y-4">
-					<div className="grid gap-3 rounded border border-border/80 bg-muted/25 p-3.5 dark:bg-muted/20 sm:grid-cols-3">
-						<div className="space-y-1">
-							<label
-								htmlFor="moderation-ban-user-id"
-								className="text-xs font-semibold text-foreground"
-							>
-								Mã tài khoản (UserId)
-							</label>
-							<Input
-								id="moderation-ban-user-id"
-								data-slot="ban-user-id-input"
-								placeholder="Ví dụ: student-minh"
-								value={targetUserId}
-								onChange={(e) => setTargetUserId(e.target.value)}
-							/>
-						</div>
-						<div className="space-y-1 sm:col-span-2">
-							<label
-								htmlFor="moderation-ban-reason"
-								className="text-xs font-semibold text-foreground"
-							>
-								Lý do cấm tài khoản
-							</label>
-							<div className="flex flex-wrap items-center gap-2">
-								<Input
-									id="moderation-ban-reason"
-									data-slot="ban-reason-input"
-									className="flex-1"
-									placeholder="Nhập lý do vi phạm (spam, quảng cáo, ngôn từ không phù hợp...)"
-									value={banReason}
-									onChange={(e) => setBanReason(e.target.value)}
-								/>
-								<Button
-									type="button"
-									size="sm"
-									variant="default"
-									data-slot="ban-user-submit-button"
-									onClick={handleBanSubmit}
-								>
-									Cấm tài khoản
-								</Button>
-							</div>
-							<label className="mt-1 inline-flex items-center gap-2 text-xs text-muted-foreground">
-								<Checkbox
-									checked={hideContributions}
-									onCheckedChange={(checked) =>
-										setHideContributions(checked === true)
-									}
-								/>
-								<span>
-									Đồng thời ẩn toàn bộ câu hỏi và bình luận của tài khoản này
-								</span>
-							</label>
-						</div>
-					</div>
+			<AdminModerationUsersCard
+				users={users}
+				targetUserId={targetUserId}
+				banReason={banReason}
+				hideContributions={hideContributions}
+				onTargetUserIdChange={setTargetUserId}
+				onBanReasonChange={setBanReason}
+				onHideContributionsChange={setHideContributions}
+				onBanSubmit={handleBanSubmit}
+				onBanUser={onBanUser}
+				onUnbanUser={onUnbanUser}
+				onStatusMessage={setRpcStatusBanner}
+			/>
 
-					{users.length === 0 ? (
-						<Empty
-							data-slot="admin-moderation-users-empty"
-							title="Chưa có tài khoản nào trong danh sách khóa"
-							description="Nhập mã tài khoản ở biểu mẫu phía trên để thực thi lệnh cấm khi phát hiện vi phạm."
-						/>
-					) : (
-						<Table>
-							<AdminTableHeader
-								columns={[
-									"Tài khoản",
-									"Email",
-									"Trạng thái",
-									"Lý do / Ghi chú",
-									"Thao tác"
-								]}
-							/>
-							<TableBody>
-								{users.map((user) => (
-									<TableRow key={user.userId} data-slot="moderation-user-row">
-										<TableCell>
-											<div className="font-semibold text-foreground">
-												{user.displayName}
-											</div>
-											<div className="font-mono text-xs text-muted-foreground">
-												{user.userId}
-											</div>
-										</TableCell>
-										<TableCell className="text-xs text-muted-foreground">
-											{user.email}
-										</TableCell>
-										<TableCell>
-											{user.isBanned ? (
-												<Badge variant="destructive" data-slot="user-banned-badge">
-													Đã khóa tài khoản
-												</Badge>
-											) : (
-												<Badge variant="success">Đang hoạt động</Badge>
-											)}
-										</TableCell>
-										<TableCell className="text-xs text-muted-foreground">
-											{user.banReason ?? "Không có vi phạm"}
-										</TableCell>
-										<TableCell>
-											{user.isBanned ? (
-												<Button
-													type="button"
-													size="xs"
-													variant="secondary"
-													data-slot="unban-user-button"
-													onClick={() => {
-														onUnbanUser(user.userId)
-														setRpcStatusBanner(
-															`Đã thực thi RPC UnbanUserAccount để mở khóa "${user.userId}".`
-														)
-													}}
-												>
-													Mở khóa tài khoản
-												</Button>
-											) : (
-												<Button
-													type="button"
-													size="xs"
-													variant="outline"
-													data-slot="quick-ban-user-button"
-													onClick={() => {
-														onBanUser({
-															userId: user.userId,
-															banReason: "Vi phạm nội quy thảo luận cộng đồng",
-															hideUserContributions: true
-														})
-														setRpcStatusBanner(
-															`Đã thực thi RPC BanUserAccount cho tài khoản "${user.userId}".`
-														)
-													}}
-												>
-													Cấm tài khoản
-												</Button>
-											)}
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					)}
-				</CardContent>
-			</Card>
-
-			<Card
-				size="sm"
-				data-slot="admin-teacher-verification-card"
-			>
-				<CardHeader>
-					<CardTitle>
-						Duyệt Xác thực Tài khoản Giáo viên (
-						{teacherVerificationRequests.length} hồ sơ)
-					</CardTitle>
-					<CardDescription>
-						Xác minh hồ sơ trường THPT, môn giảng dạy và email công vụ qua{" "}
-						<code className="font-mono">ReviewTeacherVerificationRpc</code>{" "}
-						trước khi cấp huy hiệu <strong>Giáo viên Xác thực ✓</strong> và
-						quyền vinh danh lời giải trên Cộng đồng.
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					{teacherVerificationRequests.length === 0 ? (
-						<Empty
-							data-slot="admin-teacher-verification-empty"
-							title="Chưa có yêu cầu xác thực Giáo viên nào đang chờ duyệt"
-							description="Khi giáo viên gửi hồ sơ xác thực tại trang Cài đặt (/settings), yêu cầu sẽ xuất hiện tại đây để Quản trị viên kiểm tra."
-						/>
-					) : (
-						<Table>
-							<AdminTableHeader
-								columns={[
-									"Giáo viên & Email",
-									"Trường THPT & Bộ môn",
-									"Minh chứng công tác",
-									"Trạng thái xác thực",
-									"Thao tác của Admin"
-								]}
-							/>
-							<TableBody>
-								{teacherVerificationRequests.map((req) => (
-									<TableRow
-										key={req.userId}
-										data-slot="teacher-verification-row"
-									>
-										<TableCell>
-											<div className="font-semibold text-foreground">
-												{req.displayName}
-											</div>
-											<div className="text-xs text-muted-foreground">
-												{req.email}
-											</div>
-										</TableCell>
-										<TableCell className="text-xs">
-											<div className="font-semibold text-foreground">
-												{req.schoolName}
-											</div>
-											<div className="text-muted-foreground">
-												{req.focusSubjects
-													.map((s) => SUBJECT_VI_LABELS[s])
-													.join(", ")}
-											</div>
-										</TableCell>
-										<TableCell className="text-xs text-muted-foreground">
-											{req.credentialNote}
-										</TableCell>
-										<TableCell>
-											{req.status === "verified" ? (
-												<Badge
-													variant="success"
-													data-slot="admin-teacher-status-badge"
-												>
-													Đã cấp tích xanh Giáo viên ✓
-												</Badge>
-											) : req.status === "rejected" ? (
-												<Badge
-													variant="destructive"
-													data-slot="admin-teacher-status-badge"
-												>
-													Đã từ chối
-												</Badge>
-											) : (
-												<Badge
-													variant="warning"
-													data-slot="admin-teacher-status-badge"
-												>
-													Chờ Admin duyệt
-												</Badge>
-											)}
-										</TableCell>
-										<TableCell>
-											<div className="flex flex-wrap items-center gap-1.5">
-												<Button
-													type="button"
-													size="xs"
-													variant="default"
-													data-slot="approve-teacher-verification-btn"
-													onClick={() => {
-														onReviewTeacherVerification?.({
-															targetUserId: req.userId,
-															decision: "verified",
-															reviewNote:
-																"Đã đối chiếu hồ sơ trường THPT và email công vụ."
-														})
-														setRpcStatusBanner(
-															`Đã duyệt cấp huy hiệu Giáo viên Xác thực ✓ cho "${req.displayName}".`
-														)
-													}}
-												>
-													Duyệt cấp tích xanh ✓
-												</Button>
-												<Button
-													type="button"
-													size="xs"
-													variant="outline"
-													data-slot="reject-teacher-verification-btn"
-													onClick={() => {
-														onReviewTeacherVerification?.({
-															targetUserId: req.userId,
-															decision: "rejected",
-															reviewNote:
-																"Chưa đủ thông tin xác minh đơn vị công tác."
-														})
-														setRpcStatusBanner(
-															`Đã từ chối yêu cầu xác thực Giáo viên của "${req.displayName}".`
-														)
-													}}
-												>
-													Từ chối
-												</Button>
-											</div>
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					)}
-				</CardContent>
-			</Card>
+			<AdminTeacherVerificationCard
+				requests={teacherVerificationRequests}
+				onReviewTeacherVerification={onReviewTeacherVerification}
+				onStatusMessage={setRpcStatusBanner}
+			/>
 		</section>
 	)
 }

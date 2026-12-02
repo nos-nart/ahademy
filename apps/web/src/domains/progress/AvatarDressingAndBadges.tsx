@@ -5,7 +5,7 @@ import {
 	normalizeAvatarFrameId
 } from "@ahademy/domain"
 import { toSvgSafeId } from "@ahademy/ui"
-import { useId } from "react"
+import { type JSX, useId } from "react"
 
 const BADGE_SURFACE_CLASSES = {
 	"backward-chain-initiate": {
@@ -984,6 +984,686 @@ const EDUCATOR_WING_BLADES: ReadonlyArray<WingBladeSpec> = [
 	}
 ]
 
+interface FrameLayerProps {
+	readonly idBase: string
+}
+
+function RankIronFrameLayers({ idBase }: FrameLayerProps) {
+	const metalId = `${idBase}-metal`
+	const grooveId = `${idBase}-groove`
+	const studId = `${idBase}-stud`
+	return (
+		<>
+			<defs>
+				<linearGradient id={metalId} x1="28" y1="24" x2="132" y2="136" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#E2E8F0" }} />
+					<stop offset="28%" style={{ stopColor: "#94A3B8" }} />
+					<stop offset="66%" style={{ stopColor: "#475569" }} />
+					<stop offset="100%" style={{ stopColor: "#94A3B8" }} />
+				</linearGradient>
+				<linearGradient id={grooveId} x1="34" y1="30" x2="126" y2="130" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#334155" }} />
+					<stop offset="50%" style={{ stopColor: "#1E293B" }} />
+					<stop offset="100%" style={{ stopColor: "#334155" }} />
+				</linearGradient>
+				<linearGradient id={studId} x1="72" y1="124" x2="88" y2="140" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#CBD5E1" }} />
+					<stop offset="55%" style={{ stopColor: "#64748B" }} />
+					<stop offset="100%" style={{ stopColor: "#334155" }} />
+				</linearGradient>
+			</defs>
+			<circle cx="80" cy="80" r="55.2" stroke="#1E293B" strokeWidth="1.8" />
+			<circle cx="80" cy="80" r="53.6" stroke={`url(#${metalId})`} strokeWidth="3.2" />
+			<circle cx="80" cy="80" r="50.4" stroke={`url(#${grooveId})`} strokeWidth="5.4" />
+			<circle cx="80" cy="80" r="47.2" stroke={`url(#${metalId})`} strokeWidth="1.9" />
+			<circle cx="80" cy="80" r="54.2" stroke="#F8FAFC" strokeOpacity="0.45" strokeWidth="0.85" />
+			{IRON_RIVET_POINTS.map((rivet) => (
+				<g key={rivet.angleDeg}>
+					<circle cx={rivet.x} cy={rivet.y} r="2.6" fill="#CBD5E1" stroke="#1E293B" strokeWidth="1.05" />
+					<circle cx={rivet.x} cy={rivet.y} r="0.95" fill="#475569" />
+				</g>
+			))}
+			<polygon points="80,23.2 84.5,28.8 75.5,28.8" fill={`url(#${studId})`} stroke="#1E293B" strokeWidth="1.1" strokeLinejoin="round" />
+			<polygon
+				points="80,124.2 86.4,127.8 86.4,135.2 80,138.8 73.6,135.2 73.6,127.8"
+				fill={`url(#${studId})`}
+				stroke="#1E293B"
+				strokeWidth="1.4"
+				strokeLinejoin="round"
+			/>
+			<polygon
+				points="80,126.8 83.8,129 83.8,134 80,136.2 76.2,134 76.2,129"
+				fill="#475569"
+				stroke="#CBD5E1"
+				strokeOpacity="0.6"
+				strokeWidth="0.8"
+			/>
+		</>
+	)
+}
+
+function RankBronzeFrameLayers({ idBase }: FrameLayerProps) {
+	const ringId = `${idBase}-ring`
+	const innerId = `${idBase}-inner`
+	const bladeLitId = `${idBase}-blade-lit`
+	const bladeShadeId = `${idBase}-blade-shade`
+	const claspId = `${idBase}-clasp`
+	return (
+		<>
+			<defs>
+				<linearGradient id={ringId} x1="26" y1="22" x2="134" y2="138" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FDE6C4" }} />
+					<stop offset="26%" style={{ stopColor: "#E0914E" }} />
+					<stop offset="68%" style={{ stopColor: "#9A4A18" }} />
+					<stop offset="100%" style={{ stopColor: "#D97F3E" }} />
+				</linearGradient>
+				<linearGradient id={innerId} x1="32" y1="30" x2="128" y2="130" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#7C3510" }} />
+					<stop offset="50%" style={{ stopColor: "#4C1D07" }} />
+					<stop offset="100%" style={{ stopColor: "#6B2C0D" }} />
+				</linearGradient>
+				<linearGradient id={bladeLitId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#C97538" }} />
+					<stop offset="55%" style={{ stopColor: "#F2B578" }} />
+					<stop offset="100%" style={{ stopColor: "#FFF1DC" }} />
+				</linearGradient>
+				<linearGradient id={bladeShadeId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#6B2B0C" }} />
+					<stop offset="60%" style={{ stopColor: "#A6531E" }} />
+					<stop offset="100%" style={{ stopColor: "#D8894B" }} />
+				</linearGradient>
+				<linearGradient id={claspId} x1="72" y1="123" x2="88" y2="141" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FDE6C4" }} />
+					<stop offset="45%" style={{ stopColor: "#C97538" }} />
+					<stop offset="100%" style={{ stopColor: "#6E2E0E" }} />
+				</linearGradient>
+			</defs>
+			<circle cx="80" cy="80" r="55.6" stroke="#431A05" strokeWidth="1.9" />
+			<circle cx="80" cy="80" r="53.6" stroke={`url(#${ringId})`} strokeWidth="3.8" />
+			<circle cx="80" cy="80" r="50.2" stroke={`url(#${innerId})`} strokeWidth="4.6" />
+			<circle cx="80" cy="80" r="47.2" stroke={`url(#${ringId})`} strokeWidth="2.1" />
+			<MirroredWingLayer
+				blades={BRONZE_WING_BLADES}
+				palette={{
+					litFill: `url(#${bladeLitId})`,
+					shadeFill: `url(#${bladeShadeId})`,
+					stroke: "#431A05",
+					ridgeHighlight: "#FFF4E4"
+				}}
+			/>
+			<circle cx="80" cy="131.8" r="8.8" fill={`url(#${claspId})`} stroke="#431A05" strokeWidth="1.5" />
+			<circle cx="80" cy="131.8" r="5.4" fill={`url(#${innerId})`} stroke="#F5BD82" strokeWidth="1.15" />
+			<StarGlint cx={46} cy={40} size={6.5} fill="#FFF7ED" />
+		</>
+	)
+}
+
+function RankSilverFrameLayers({ idBase }: FrameLayerProps) {
+	const ringId = `${idBase}-ring`
+	const grooveId = `${idBase}-groove`
+	const bladeLitId = `${idBase}-blade-lit`
+	const bladeShadeId = `${idBase}-blade-shade`
+	const crestLitId = `${idBase}-crest-lit`
+	const crestShadeId = `${idBase}-crest-shade`
+	return (
+		<>
+			<defs>
+				<linearGradient id={ringId} x1="26" y1="20" x2="134" y2="140" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
+					<stop offset="28%" style={{ stopColor: "#CBD5E1" }} />
+					<stop offset="68%" style={{ stopColor: "#64748B" }} />
+					<stop offset="100%" style={{ stopColor: "#E2E8F0" }} />
+				</linearGradient>
+				<linearGradient id={grooveId} x1="34" y1="28" x2="126" y2="132" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#475569" }} />
+					<stop offset="50%" style={{ stopColor: "#1E293B" }} />
+					<stop offset="100%" style={{ stopColor: "#334155" }} />
+				</linearGradient>
+				<linearGradient id={bladeLitId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#94A3B8" }} />
+					<stop offset="52%" style={{ stopColor: "#E2E8F0" }} />
+					<stop offset="100%" style={{ stopColor: "#FFFFFF" }} />
+				</linearGradient>
+				<linearGradient id={bladeShadeId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#334155" }} />
+					<stop offset="60%" style={{ stopColor: "#64748B" }} />
+					<stop offset="100%" style={{ stopColor: "#CBD5E1" }} />
+				</linearGradient>
+				<linearGradient id={crestLitId} x1="60" y1="14" x2="80" y2="34" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
+					<stop offset="100%" style={{ stopColor: "#CBD5E1" }} />
+				</linearGradient>
+				<linearGradient id={crestShadeId} x1="80" y1="14" x2="100" y2="34" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#CBD5E1" }} />
+					<stop offset="100%" style={{ stopColor: "#64748B" }} />
+				</linearGradient>
+			</defs>
+			<circle cx="80" cy="80" r="55.8" stroke="#1E293B" strokeWidth="1.9" />
+			<circle cx="80" cy="80" r="53.6" stroke={`url(#${ringId})`} strokeWidth="4.0" />
+			<circle cx="80" cy="80" r="50.2" stroke={`url(#${grooveId})`} strokeWidth="4.6" />
+			<circle cx="80" cy="80" r="47.2" stroke={`url(#${ringId})`} strokeWidth="2.1" />
+			<path
+				d="M 55 32.5 Q 68 25 80 14 L 80 28.5 Q 69 29 58 35 Z"
+				fill={`url(#${crestLitId})`}
+				stroke="#1E293B"
+				strokeWidth="1.25"
+				strokeLinejoin="round"
+			/>
+			<path
+				d="M 105 32.5 Q 92 25 80 14 L 80 28.5 Q 91 29 102 35 Z"
+				fill={`url(#${crestShadeId})`}
+				stroke="#1E293B"
+				strokeWidth="1.25"
+				strokeLinejoin="round"
+			/>
+			<line x1="80" y1="15.5" x2="80" y2="27.5" stroke="#FFFFFF" strokeWidth="1.15" strokeLinecap="round" />
+			<MirroredWingLayer
+				blades={SILVER_WING_BLADES}
+				palette={{
+					litFill: `url(#${bladeLitId})`,
+					shadeFill: `url(#${bladeShadeId})`,
+					stroke: "#1E293B",
+					ridgeHighlight: "#FFFFFF"
+				}}
+			/>
+			<circle cx="80" cy="132" r="9.2" fill={`url(#${ringId})`} stroke="#1E293B" strokeWidth="1.5" />
+			<circle cx="80" cy="132" r="5.8" fill={`url(#${grooveId})`} stroke="#E2E8F0" strokeWidth="1.2" />
+			<StarGlint cx={47} cy={42} size={7.2} fill="#FFFFFF" />
+			<StarGlint cx={80} cy={14.8} size={5.2} fill="#F8FAFC" />
+		</>
+	)
+}
+
+function RankGoldFrameLayers({ idBase }: FrameLayerProps) {
+	const ringId = `${idBase}-ring`
+	const grooveId = `${idBase}-groove`
+	const bladeLitId = `${idBase}-blade-lit`
+	const bladeShadeId = `${idBase}-blade-shade`
+	const crestLitId = `${idBase}-crest-lit`
+	const crestShadeId = `${idBase}-crest-shade`
+	return (
+		<>
+			<defs>
+				<linearGradient id={ringId} x1="24" y1="18" x2="136" y2="142" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
+					<stop offset="28%" style={{ stopColor: "#FACC15" }} />
+					<stop offset="68%" style={{ stopColor: "#B45309" }} />
+					<stop offset="100%" style={{ stopColor: "#FDE047" }} />
+				</linearGradient>
+				<linearGradient id={grooveId} x1="34" y1="28" x2="126" y2="132" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#92400E" }} />
+					<stop offset="50%" style={{ stopColor: "#451A03" }} />
+					<stop offset="100%" style={{ stopColor: "#78350F" }} />
+				</linearGradient>
+				<linearGradient id={bladeLitId} x1="0" y1="0" x2="0" y2="-31" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#D97706" }} />
+					<stop offset="50%" style={{ stopColor: "#FACC15" }} />
+					<stop offset="100%" style={{ stopColor: "#FEF9C3" }} />
+				</linearGradient>
+				<linearGradient id={bladeShadeId} x1="0" y1="0" x2="0" y2="-31" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#78350F" }} />
+					<stop offset="55%" style={{ stopColor: "#B45309" }} />
+					<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
+				</linearGradient>
+				<linearGradient id={crestLitId} x1="56" y1="11" x2="80" y2="32" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
+					<stop offset="100%" style={{ stopColor: "#FACC15" }} />
+				</linearGradient>
+				<linearGradient id={crestShadeId} x1="80" y1="11" x2="104" y2="32" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#F59E0B" }} />
+					<stop offset="100%" style={{ stopColor: "#92400E" }} />
+				</linearGradient>
+			</defs>
+			<circle cx="80" cy="80" r="56.0" stroke="#451A03" strokeWidth="2.0" />
+			<circle cx="80" cy="80" r="53.6" stroke={`url(#${ringId})`} strokeWidth="4.2" />
+			<circle cx="80" cy="80" r="50.1" stroke={`url(#${grooveId})`} strokeWidth="4.5" />
+			<circle cx="80" cy="80" r="47.1" stroke={`url(#${ringId})`} strokeWidth="2.2" />
+			<path
+				d="M 52 34 Q 67 24 80 11 L 80 28 Q 68 28.5 56 36 Z"
+				fill={`url(#${crestLitId})`}
+				stroke="#451A03"
+				strokeWidth="1.3"
+				strokeLinejoin="round"
+			/>
+			<path
+				d="M 108 34 Q 93 24 80 11 L 80 28 Q 92 28.5 104 36 Z"
+				fill={`url(#${crestShadeId})`}
+				stroke="#451A03"
+				strokeWidth="1.3"
+				strokeLinejoin="round"
+			/>
+			<line x1="80" y1="13" x2="80" y2="27" stroke="#FEF9C3" strokeWidth="1.25" strokeLinecap="round" />
+			<MirroredWingLayer
+				blades={GOLD_WING_BLADES}
+				palette={{
+					litFill: `url(#${bladeLitId})`,
+					shadeFill: `url(#${bladeShadeId})`,
+					stroke: "#451A03",
+					ridgeHighlight: "#FEF9C3"
+				}}
+			/>
+			<circle cx="80" cy="132.5" r="9.6" fill={`url(#${ringId})`} stroke="#451A03" strokeWidth="1.55" />
+			<circle cx="80" cy="132.5" r="6.2" fill={`url(#${bladeShadeId})`} stroke="#FEF08A" strokeWidth="1.25" />
+			<circle cx="80" cy="132.5" r="2.6" fill="#FEF9C3" />
+			<StarGlint cx={47} cy={41} size={7.6} fill="#FEF9C3" />
+			<StarGlint cx={113} cy={41} size={5.2} fill="#FEF08A" opacity={0.85} />
+			<StarGlint cx={80} cy={12} size={5.8} fill="#FFFFFF" />
+		</>
+	)
+}
+
+function RankPlatinumFrameLayers({ idBase }: FrameLayerProps) {
+	const platRingId = `${idBase}-plat-ring`
+	const tealChannelId = `${idBase}-teal-channel`
+	const platLitId = `${idBase}-plat-lit`
+	const platShadeId = `${idBase}-plat-shade`
+	const tealLitId = `${idBase}-teal-lit`
+	const tealShadeId = `${idBase}-teal-shade`
+	const gemId = `${idBase}-gem`
+	return (
+		<>
+			<defs>
+				<linearGradient id={platRingId} x1="24" y1="18" x2="136" y2="142" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
+					<stop offset="30%" style={{ stopColor: "#CCFBF1" }} />
+					<stop offset="68%" style={{ stopColor: "#0F766E" }} />
+					<stop offset="100%" style={{ stopColor: "#99F6E4" }} />
+				</linearGradient>
+				<linearGradient id={tealChannelId} x1="30" y1="24" x2="130" y2="136" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#115E59" }} />
+					<stop offset="50%" style={{ stopColor: "#042F2E" }} />
+					<stop offset="100%" style={{ stopColor: "#134E4A" }} />
+				</linearGradient>
+				<linearGradient id={platLitId} x1="0" y1="0" x2="0" y2="-32" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#94A3B8" }} />
+					<stop offset="48%" style={{ stopColor: "#E2E8F0" }} />
+					<stop offset="100%" style={{ stopColor: "#FFFFFF" }} />
+				</linearGradient>
+				<linearGradient id={platShadeId} x1="0" y1="0" x2="0" y2="-32" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#334155" }} />
+					<stop offset="55%" style={{ stopColor: "#64748B" }} />
+					<stop offset="100%" style={{ stopColor: "#CBD5E1" }} />
+				</linearGradient>
+				<linearGradient id={tealLitId} x1="0" y1="0" x2="0" y2="-34" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#0F766E" }} />
+					<stop offset="55%" style={{ stopColor: "#2DD4BF" }} />
+					<stop offset="100%" style={{ stopColor: "#CCFBF1" }} />
+				</linearGradient>
+				<linearGradient id={tealShadeId} x1="0" y1="0" x2="0" y2="-34" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#042F2E" }} />
+					<stop offset="55%" style={{ stopColor: "#0D9488" }} />
+					<stop offset="100%" style={{ stopColor: "#5EEAD4" }} />
+				</linearGradient>
+				<linearGradient id={gemId} x1="72" y1="12" x2="88" y2="34" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#CCFBF1" }} />
+					<stop offset="45%" style={{ stopColor: "#14B8A6" }} />
+					<stop offset="100%" style={{ stopColor: "#0F766E" }} />
+				</linearGradient>
+			</defs>
+			<MirroredWingLayer
+				blades={PLATINUM_TEAL_PLUMES}
+				palette={{
+					litFill: `url(#${tealLitId})`,
+					shadeFill: `url(#${tealShadeId})`,
+					stroke: "#042F2E",
+					ridgeHighlight: "#CCFBF1"
+				}}
+			/>
+			<circle cx="80" cy="80" r="56.0" stroke="#042F2E" strokeWidth="2.0" />
+			<circle cx="80" cy="80" r="53.6" stroke={`url(#${platRingId})`} strokeWidth="4.2" />
+			<circle cx="80" cy="80" r="50.1" stroke={`url(#${tealChannelId})`} strokeWidth="4.8" />
+			<circle cx="80" cy="80" r="47.1" stroke={`url(#${platRingId})`} strokeWidth="2.2" />
+			<MirroredWingLayer
+				blades={PLATINUM_ARMOR_VANES}
+				palette={{
+					litFill: `url(#${platLitId})`,
+					shadeFill: `url(#${platShadeId})`,
+					stroke: "#0F2933",
+					ridgeHighlight: "#FFFFFF"
+				}}
+			/>
+			<polygon
+				points="49,35 66,22 72,27 80,10 88,27 94,22 111,35 98,35 80,27 62,35"
+				fill={`url(#${platRingId})`}
+				stroke="#042F2E"
+				strokeWidth="1.35"
+				strokeLinejoin="round"
+			/>
+			<polygon
+				points="80,12.5 85.4,21.5 80,29 74.6,21.5"
+				fill={`url(#${gemId})`}
+				stroke="#042F2E"
+				strokeWidth="1.2"
+				strokeLinejoin="round"
+			/>
+			<polygon points="80,12.5 85.4,21.5 80,21.5" fill="#CCFBF1" fillOpacity="0.85" />
+			<polygon
+				points="80,122.2 90.2,127.6 88,137.4 80,143.2 72,137.4 69.8,127.6"
+				fill={`url(#${platRingId})`}
+				stroke="#042F2E"
+				strokeWidth="1.5"
+				strokeLinejoin="round"
+			/>
+			<polygon
+				points="80,125.6 86,129.4 84.5,135.8 80,139.6 75.5,135.8 74,129.4"
+				fill={`url(#${gemId})`}
+				stroke="#CCFBF1"
+				strokeWidth="1.05"
+				strokeLinejoin="round"
+			/>
+			<polygon points="80,125.6 86,129.4 80,132.5 74,129.4" fill="#99F6E4" fillOpacity="0.7" />
+			<StarGlint cx={44} cy={38} size={7.2} fill="#CCFBF1" />
+			<StarGlint cx={116} cy={38} size={5.4} fill="#99F6E4" />
+			<StarGlint cx={80} cy={12} size={5.8} fill="#FFFFFF" />
+		</>
+	)
+}
+
+function RankDiamondFrameLayers({ idBase }: FrameLayerProps) {
+	const cobaltRingId = `${idBase}-cobalt-ring`
+	const abyssId = `${idBase}-abyss`
+	const iceLitId = `${idBase}-ice-lit`
+	const iceShadeId = `${idBase}-ice-shade`
+	const sapphLitId = `${idBase}-sapph-lit`
+	const sapphShadeId = `${idBase}-sapph-shade`
+	const diamondGemId = `${idBase}-diamond-gem`
+	return (
+		<>
+			<defs>
+				<linearGradient id={cobaltRingId} x1="22" y1="16" x2="138" y2="144" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#F0F9FF" }} />
+					<stop offset="28%" style={{ stopColor: "#38BDF8" }} />
+					<stop offset="68%" style={{ stopColor: "#1D4ED8" }} />
+					<stop offset="100%" style={{ stopColor: "#7DD3FC" }} />
+				</linearGradient>
+				<linearGradient id={abyssId} x1="30" y1="24" x2="130" y2="136" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#1E3A8A" }} />
+					<stop offset="50%" style={{ stopColor: "#0F172A" }} />
+					<stop offset="100%" style={{ stopColor: "#172554" }} />
+				</linearGradient>
+				<linearGradient id={iceLitId} x1="0" y1="0" x2="0" y2="-35" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#38BDF8" }} />
+					<stop offset="52%" style={{ stopColor: "#BAE6FD" }} />
+					<stop offset="100%" style={{ stopColor: "#FFFFFF" }} />
+				</linearGradient>
+				<linearGradient id={iceShadeId} x1="0" y1="0" x2="0" y2="-35" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#1D4ED8" }} />
+					<stop offset="58%" style={{ stopColor: "#0284C7" }} />
+					<stop offset="100%" style={{ stopColor: "#7DD3FC" }} />
+				</linearGradient>
+				<linearGradient id={sapphLitId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#1E40AF" }} />
+					<stop offset="55%" style={{ stopColor: "#60A5FA" }} />
+					<stop offset="100%" style={{ stopColor: "#E0F2FE" }} />
+				</linearGradient>
+				<linearGradient id={sapphShadeId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#0F172A" }} />
+					<stop offset="55%" style={{ stopColor: "#1D4ED8" }} />
+					<stop offset="100%" style={{ stopColor: "#38BDF8" }} />
+				</linearGradient>
+				<linearGradient id={diamondGemId} x1="70" y1="122" x2="90" y2="145" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
+					<stop offset="35%" style={{ stopColor: "#67E8F9" }} />
+					<stop offset="75%" style={{ stopColor: "#2563EB" }} />
+					<stop offset="100%" style={{ stopColor: "#1E3A8A" }} />
+				</linearGradient>
+			</defs>
+			<MirroredWingLayer
+				blades={DIAMOND_OUTER_SHARDS}
+				palette={{
+					litFill: `url(#${iceLitId})`,
+					shadeFill: `url(#${iceShadeId})`,
+					stroke: "#0F172A",
+					ridgeHighlight: "#FFFFFF"
+				}}
+			/>
+			<circle cx="80" cy="80" r="56.2" stroke="#0F172A" strokeWidth="2.0" />
+			<circle cx="80" cy="80" r="53.6" stroke={`url(#${cobaltRingId})`} strokeWidth="4.4" />
+			<circle cx="80" cy="80" r="50.0" stroke={`url(#${abyssId})`} strokeWidth="4.8" />
+			<circle cx="80" cy="80" r="47.0" stroke="#BAE6FD" strokeWidth="2.2" />
+			<MirroredWingLayer
+				blades={DIAMOND_INNER_FACETS}
+				palette={{
+					litFill: `url(#${sapphLitId})`,
+					shadeFill: `url(#${sapphShadeId})`,
+					stroke: "#0F172A",
+					ridgeHighlight: "#E0F2FE"
+				}}
+			/>
+			<polygon
+				points="56,34 62,15 73,26 80,6.5 87,26 98,15 104,34 89,29 80,32 71,29"
+				fill={`url(#${cobaltRingId})`}
+				stroke="#0F172A"
+				strokeWidth="1.4"
+				strokeLinejoin="round"
+			/>
+			<polygon points="80,6.5 86.2,23 80,29.5 73.8,23" fill="#E0F2FE" stroke="#1E3A8A" strokeWidth="1.05" strokeLinejoin="round" />
+			<polygon points="80,6.5 80,29.5 73.8,23" fill="#FFFFFF" />
+			<polygon points="62,15 69,27 60,31" fill="#BAE6FD" fillOpacity="0.85" />
+			<polygon points="98,15 91,27 100,31" fill="#38BDF8" fillOpacity="0.85" />
+			<polygon
+				points="74,122.5 86,122.5 92.2,128.8 92.2,138.2 86,144.5 74,144.5 67.8,138.2 67.8,128.8"
+				fill={`url(#${diamondGemId})`}
+				stroke="#0F172A"
+				strokeWidth="1.55"
+				strokeLinejoin="round"
+			/>
+			<polygon
+				points="76.5,127 83.5,127 87.2,130.6 87.2,136.4 83.5,140 76.5,140 72.8,136.4 72.8,130.6"
+				fill="#E0F2FE"
+				fillOpacity="0.72"
+				stroke="#FFFFFF"
+				strokeWidth="0.95"
+			/>
+			<line x1="74" y1="122.5" x2="76.5" y2="127" stroke="#FFFFFF" strokeWidth="0.95" />
+			<line x1="86" y1="122.5" x2="83.5" y2="127" stroke="#FFFFFF" strokeWidth="0.95" />
+			<line x1="67.8" y1="128.8" x2="72.8" y2="130.6" stroke="#BAE6FD" strokeWidth="0.9" />
+			<line x1="92.2" y1="128.8" x2="87.2" y2="130.6" stroke="#BAE6FD" strokeWidth="0.9" />
+			<StarGlint cx={80} cy={7.5} size={7.0} fill="#FFFFFF" />
+			<StarGlint cx={41} cy={38} size={6.8} fill="#E0F2FE" />
+			<StarGlint cx={119} cy={38} size={5.8} fill="#67E8F9" />
+			<StarGlint cx={80} cy={133.5} size={5.2} fill="#FFFFFF" />
+		</>
+	)
+}
+
+function RankMasterFrameLayers({ idBase }: FrameLayerProps) {
+	const goldRingId = `${idBase}-gold-ring`
+	const plumTrackId = `${idBase}-plum-track`
+	const purpleLitId = `${idBase}-purple-lit`
+	const purpleShadeId = `${idBase}-purple-shade`
+	const goldLitId = `${idBase}-gold-lit`
+	const goldShadeId = `${idBase}-gold-shade`
+	const orbId = `${idBase}-orb`
+	return (
+		<>
+			<defs>
+				<linearGradient id={goldRingId} x1="20" y1="14" x2="140" y2="146" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
+					<stop offset="28%" style={{ stopColor: "#FACC15" }} />
+					<stop offset="68%" style={{ stopColor: "#A16207" }} />
+					<stop offset="100%" style={{ stopColor: "#FDE047" }} />
+				</linearGradient>
+				<linearGradient id={plumTrackId} x1="28" y1="22" x2="132" y2="138" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#581C87" }} />
+					<stop offset="50%" style={{ stopColor: "#2E1065" }} />
+					<stop offset="100%" style={{ stopColor: "#4C1D95" }} />
+				</linearGradient>
+				<linearGradient id={purpleLitId} x1="0" y1="0" x2="0" y2="-36" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#7E22CE" }} />
+					<stop offset="48%" style={{ stopColor: "#C084FC" }} />
+					<stop offset="100%" style={{ stopColor: "#FAE8FF" }} />
+				</linearGradient>
+				<linearGradient id={purpleShadeId} x1="0" y1="0" x2="0" y2="-36" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#3B0764" }} />
+					<stop offset="55%" style={{ stopColor: "#6B21A8" }} />
+					<stop offset="100%" style={{ stopColor: "#A855F7" }} />
+				</linearGradient>
+				<linearGradient id={goldLitId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#CA8A04" }} />
+					<stop offset="50%" style={{ stopColor: "#FDE047" }} />
+					<stop offset="100%" style={{ stopColor: "#FEF9C3" }} />
+				</linearGradient>
+				<linearGradient id={goldShadeId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#713F12" }} />
+					<stop offset="58%" style={{ stopColor: "#B45309" }} />
+					<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
+				</linearGradient>
+				<radialGradient id={orbId} cx="38%" cy="32%" r="65%">
+					<stop offset="0%" style={{ stopColor: "#FDF4FF" }} />
+					<stop offset="32%" style={{ stopColor: "#D946EF" }} />
+					<stop offset="72%" style={{ stopColor: "#7E22CE" }} />
+					<stop offset="100%" style={{ stopColor: "#3B0764" }} />
+				</radialGradient>
+			</defs>
+			<MirroredWingLayer
+				blades={MASTER_AMETHYST_PLUMES}
+				palette={{
+					litFill: `url(#${purpleLitId})`,
+					shadeFill: `url(#${purpleShadeId})`,
+					stroke: "#2E1065",
+					ridgeHighlight: "#FAE8FF"
+				}}
+			/>
+			<circle cx="80" cy="80" r="56.4" stroke="#2E1065" strokeWidth="2.1" />
+			<circle cx="80" cy="80" r="53.6" stroke={`url(#${goldRingId})`} strokeWidth="4.6" />
+			<circle cx="80" cy="80" r="49.9" stroke={`url(#${plumTrackId})`} strokeWidth="4.8" />
+			<circle cx="80" cy="80" r="46.9" stroke={`url(#${goldRingId})`} strokeWidth="2.3" />
+			<MirroredWingLayer
+				blades={MASTER_GOLD_GUARD_BLADES}
+				palette={{
+					litFill: `url(#${goldLitId})`,
+					shadeFill: `url(#${goldShadeId})`,
+					stroke: "#451A03",
+					ridgeHighlight: "#FEF9C3"
+				}}
+			/>
+			<path
+				d="M 48 37 Q 55 21 59 13 L 69 24 L 80 5 L 91 24 L 101 13 Q 105 21 112 37 Q 96 29 80 30 Q 64 29 48 37 Z"
+				fill={`url(#${goldRingId})`}
+				stroke="#2E1065"
+				strokeWidth="1.45"
+				strokeLinejoin="round"
+			/>
+			<polygon
+				points="80,9.5 85.4,19.5 80,27.5 74.6,19.5"
+				fill={`url(#${orbId})`}
+				stroke="#2E1065"
+				strokeWidth="1.15"
+				strokeLinejoin="round"
+			/>
+			<polygon points="80,9.5 80,27.5 74.6,19.5" fill="#F5D0FE" fillOpacity="0.6" />
+			<circle cx="60.5" cy="18.2" r="2.3" fill="#F0ABFC" stroke="#2E1065" strokeWidth="0.95" />
+			<circle cx="99.5" cy="18.2" r="2.3" fill="#F0ABFC" stroke="#2E1065" strokeWidth="0.95" />
+			<path
+				d="M 60 132 Q 68 124 80 123 Q 92 124 100 132 L 94 140 Q 87 136 80 144 Q 73 136 66 140 Z"
+				fill={`url(#${goldRingId})`}
+				stroke="#2E1065"
+				strokeWidth="1.4"
+				strokeLinejoin="round"
+			/>
+			<circle cx="80" cy="133.5" r="9.0" fill={`url(#${orbId})`} stroke="#FEF08A" strokeWidth="1.8" />
+			<polygon
+				points="80,126.5 85.2,133.5 80,140.5 74.8,133.5"
+				fill="#FAE8FF"
+				fillOpacity="0.32"
+				stroke="#F5D0FE"
+				strokeWidth="0.85"
+			/>
+			<StarGlint cx={80} cy={6.2} size={7.4} fill="#FEF9C3" />
+			<StarGlint cx={39} cy={36} size={6.6} fill="#FAE8FF" />
+			<StarGlint cx={121} cy={36} size={6.2} fill="#FEF08A" />
+			<StarGlint cx={77.2} cy={130.5} size={4.8} fill="#FFFFFF" />
+		</>
+	)
+}
+
+function VerifiedEducatorSealFrameLayers({ idBase }: FrameLayerProps) {
+	const royalGoldId = `${idBase}-gold`
+	const sapphireId = `${idBase}-sapphire`
+	const sealEmeraldId = `${idBase}-emerald`
+	const wingLitId = `${idBase}-wing-lit`
+	const wingShadeId = `${idBase}-wing-shade`
+	return (
+		<>
+			<defs>
+				<linearGradient id={royalGoldId} x1="22" y1="18" x2="138" y2="142" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
+					<stop offset="32%" style={{ stopColor: "#EAB308" }} />
+					<stop offset="68%" style={{ stopColor: "#92400E" }} />
+					<stop offset="100%" style={{ stopColor: "#FDE047" }} />
+				</linearGradient>
+				<linearGradient id={sapphireId} x1="28" y1="24" x2="132" y2="136" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#2563EB" }} />
+					<stop offset="50%" style={{ stopColor: "#1E3A8A" }} />
+					<stop offset="100%" style={{ stopColor: "#172554" }} />
+				</linearGradient>
+				<linearGradient id={sealEmeraldId} x1="70" y1="122" x2="90" y2="144" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#34D399" }} />
+					<stop offset="100%" style={{ stopColor: "#047857" }} />
+				</linearGradient>
+				<linearGradient id={wingLitId} x1="0" y1="0" x2="0" y2="-24" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#D97706" }} />
+					<stop offset="55%" style={{ stopColor: "#FACC15" }} />
+					<stop offset="100%" style={{ stopColor: "#FEF9C3" }} />
+				</linearGradient>
+				<linearGradient id={wingShadeId} x1="0" y1="0" x2="0" y2="-24" gradientUnits="userSpaceOnUse">
+					<stop offset="0%" style={{ stopColor: "#78350F" }} />
+					<stop offset="60%" style={{ stopColor: "#B45309" }} />
+					<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
+				</linearGradient>
+			</defs>
+			<MirroredWingLayer
+				blades={EDUCATOR_WING_BLADES}
+				palette={{
+					litFill: `url(#${wingLitId})`,
+					shadeFill: `url(#${wingShadeId})`,
+					stroke: "#451A03",
+					ridgeHighlight: "#FEF9C3"
+				}}
+			/>
+			<path d={EDUCATOR_ROSETTE_PATH} stroke={`url(#${royalGoldId})`} strokeWidth="3.8" strokeLinejoin="round" />
+			<circle cx="80" cy="80" r="51.4" stroke={`url(#${sapphireId})`} strokeWidth="8.2" />
+			<circle cx="80" cy="80" r="46.9" stroke={`url(#${royalGoldId})`} strokeWidth="2.1" />
+			{EDUCATOR_CROWN_DOTS.map((dot) =>
+				dot.isBottomGap ? null : (
+					<circle
+						key={dot.angleDeg}
+						cx={dot.x}
+						cy={dot.y}
+						r="1.45"
+						fill="#FEF08A"
+						fillOpacity="0.9"
+					/>
+				)
+			)}
+			<polygon points="80,17.8 84.8,23.2 80,28.6 75.2,23.2" fill={`url(#${royalGoldId})`} stroke="#172554" strokeWidth="1.1" strokeLinejoin="round" />
+			<circle cx="80" cy="132.5" r="10.2" fill={`url(#${sealEmeraldId})`} stroke={`url(#${royalGoldId})`} strokeWidth="2.4" />
+			<path
+				d="M 75.2 132.7 L 78.7 136.0 L 85.4 129.0"
+				stroke="#FFFFFF"
+				strokeWidth="2.6"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</>
+	)
+}
+
+const FRAME_LAYER_RENDERERS = {
+	"rank-iron": RankIronFrameLayers,
+	"rank-bronze": RankBronzeFrameLayers,
+	"rank-silver": RankSilverFrameLayers,
+	"rank-gold": RankGoldFrameLayers,
+	"rank-platinum": RankPlatinumFrameLayers,
+	"rank-diamond": RankDiamondFrameLayers,
+	"rank-master": RankMasterFrameLayers,
+	"verified-educator-seal": VerifiedEducatorSealFrameLayers
+} as const satisfies Record<
+	ReturnType<typeof normalizeAvatarFrameId>,
+	(props: FrameLayerProps) => JSX.Element
+>
+
 export function AvatarFrameOverlaySvg({
 	frameId,
 	className
@@ -997,726 +1677,20 @@ export function AvatarFrameOverlaySvg({
 	const sharedClass =
 		className ??
 		"pointer-events-none absolute -inset-[33%] size-[166%]"
+	const FrameLayers = FRAME_LAYER_RENDERERS[canonicalFrameId]
 
-	switch (canonicalFrameId) {
-		case "rank-iron": {
-			const metalId = `${idBase}-metal`
-			const grooveId = `${idBase}-groove`
-			const studId = `${idBase}-stud`
-			return (
-				<svg
-					viewBox="0 0 160 160"
-					fill="none"
-					data-slot="avatar-frame-svg"
-					data-frame-id={canonicalFrameId}
-					className={sharedClass}
-					aria-hidden="true"
-				>
-					<defs>
-						<linearGradient id={metalId} x1="28" y1="24" x2="132" y2="136" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#E2E8F0" }} />
-							<stop offset="28%" style={{ stopColor: "#94A3B8" }} />
-							<stop offset="66%" style={{ stopColor: "#475569" }} />
-							<stop offset="100%" style={{ stopColor: "#94A3B8" }} />
-						</linearGradient>
-						<linearGradient id={grooveId} x1="34" y1="30" x2="126" y2="130" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#334155" }} />
-							<stop offset="50%" style={{ stopColor: "#1E293B" }} />
-							<stop offset="100%" style={{ stopColor: "#334155" }} />
-						</linearGradient>
-						<linearGradient id={studId} x1="72" y1="124" x2="88" y2="140" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#CBD5E1" }} />
-							<stop offset="55%" style={{ stopColor: "#64748B" }} />
-							<stop offset="100%" style={{ stopColor: "#334155" }} />
-						</linearGradient>
-					</defs>
-					<circle cx="80" cy="80" r="55.2" stroke="#1E293B" strokeWidth="1.8" />
-					<circle cx="80" cy="80" r="53.6" stroke={`url(#${metalId})`} strokeWidth="3.2" />
-					<circle cx="80" cy="80" r="50.4" stroke={`url(#${grooveId})`} strokeWidth="5.4" />
-					<circle cx="80" cy="80" r="47.2" stroke={`url(#${metalId})`} strokeWidth="1.9" />
-					<circle cx="80" cy="80" r="54.2" stroke="#F8FAFC" strokeOpacity="0.45" strokeWidth="0.85" />
-					{IRON_RIVET_POINTS.map((rivet) => (
-						<g key={rivet.angleDeg}>
-							<circle cx={rivet.x} cy={rivet.y} r="2.6" fill="#CBD5E1" stroke="#1E293B" strokeWidth="1.05" />
-							<circle cx={rivet.x} cy={rivet.y} r="0.95" fill="#475569" />
-						</g>
-					))}
-					<polygon points="80,23.2 84.5,28.8 75.5,28.8" fill={`url(#${studId})`} stroke="#1E293B" strokeWidth="1.1" strokeLinejoin="round" />
-					<polygon
-						points="80,124.2 86.4,127.8 86.4,135.2 80,138.8 73.6,135.2 73.6,127.8"
-						fill={`url(#${studId})`}
-						stroke="#1E293B"
-						strokeWidth="1.4"
-						strokeLinejoin="round"
-					/>
-					<polygon
-						points="80,126.8 83.8,129 83.8,134 80,136.2 76.2,134 76.2,129"
-						fill="#475569"
-						stroke="#CBD5E1"
-						strokeOpacity="0.6"
-						strokeWidth="0.8"
-					/>
-				</svg>
-			)
-		}
-
-		case "rank-bronze": {
-			const ringId = `${idBase}-ring`
-			const innerId = `${idBase}-inner`
-			const bladeLitId = `${idBase}-blade-lit`
-			const bladeShadeId = `${idBase}-blade-shade`
-			const claspId = `${idBase}-clasp`
-			return (
-				<svg
-					viewBox="0 0 160 160"
-					fill="none"
-					data-slot="avatar-frame-svg"
-					data-frame-id={canonicalFrameId}
-					className={sharedClass}
-					aria-hidden="true"
-				>
-					<defs>
-						<linearGradient id={ringId} x1="26" y1="22" x2="134" y2="138" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FDE6C4" }} />
-							<stop offset="26%" style={{ stopColor: "#E0914E" }} />
-							<stop offset="68%" style={{ stopColor: "#9A4A18" }} />
-							<stop offset="100%" style={{ stopColor: "#D97F3E" }} />
-						</linearGradient>
-						<linearGradient id={innerId} x1="32" y1="30" x2="128" y2="130" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#7C3510" }} />
-							<stop offset="50%" style={{ stopColor: "#4C1D07" }} />
-							<stop offset="100%" style={{ stopColor: "#6B2C0D" }} />
-						</linearGradient>
-						<linearGradient id={bladeLitId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#C97538" }} />
-							<stop offset="55%" style={{ stopColor: "#F2B578" }} />
-							<stop offset="100%" style={{ stopColor: "#FFF1DC" }} />
-						</linearGradient>
-						<linearGradient id={bladeShadeId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#6B2B0C" }} />
-							<stop offset="60%" style={{ stopColor: "#A6531E" }} />
-							<stop offset="100%" style={{ stopColor: "#D8894B" }} />
-						</linearGradient>
-						<linearGradient id={claspId} x1="72" y1="123" x2="88" y2="141" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FDE6C4" }} />
-							<stop offset="45%" style={{ stopColor: "#C97538" }} />
-							<stop offset="100%" style={{ stopColor: "#6E2E0E" }} />
-						</linearGradient>
-					</defs>
-					<circle cx="80" cy="80" r="55.6" stroke="#431A05" strokeWidth="1.9" />
-					<circle cx="80" cy="80" r="53.6" stroke={`url(#${ringId})`} strokeWidth="3.8" />
-					<circle cx="80" cy="80" r="50.2" stroke={`url(#${innerId})`} strokeWidth="4.6" />
-					<circle cx="80" cy="80" r="47.2" stroke={`url(#${ringId})`} strokeWidth="2.1" />
-					<MirroredWingLayer
-						blades={BRONZE_WING_BLADES}
-						palette={{
-							litFill: `url(#${bladeLitId})`,
-							shadeFill: `url(#${bladeShadeId})`,
-							stroke: "#431A05",
-							ridgeHighlight: "#FFF4E4"
-						}}
-					/>
-					<circle cx="80" cy="131.8" r="8.8" fill={`url(#${claspId})`} stroke="#431A05" strokeWidth="1.5" />
-					<circle cx="80" cy="131.8" r="5.4" fill={`url(#${innerId})`} stroke="#F5BD82" strokeWidth="1.15" />
-					<StarGlint cx={46} cy={40} size={6.5} fill="#FFF7ED" />
-				</svg>
-			)
-		}
-
-		case "rank-silver": {
-			const ringId = `${idBase}-ring`
-			const grooveId = `${idBase}-groove`
-			const bladeLitId = `${idBase}-blade-lit`
-			const bladeShadeId = `${idBase}-blade-shade`
-			const crestLitId = `${idBase}-crest-lit`
-			const crestShadeId = `${idBase}-crest-shade`
-			return (
-				<svg
-					viewBox="0 0 160 160"
-					fill="none"
-					data-slot="avatar-frame-svg"
-					data-frame-id={canonicalFrameId}
-					className={sharedClass}
-					aria-hidden="true"
-				>
-					<defs>
-						<linearGradient id={ringId} x1="26" y1="20" x2="134" y2="140" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
-							<stop offset="28%" style={{ stopColor: "#CBD5E1" }} />
-							<stop offset="68%" style={{ stopColor: "#64748B" }} />
-							<stop offset="100%" style={{ stopColor: "#E2E8F0" }} />
-						</linearGradient>
-						<linearGradient id={grooveId} x1="34" y1="28" x2="126" y2="132" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#475569" }} />
-							<stop offset="50%" style={{ stopColor: "#1E293B" }} />
-							<stop offset="100%" style={{ stopColor: "#334155" }} />
-						</linearGradient>
-						<linearGradient id={bladeLitId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#94A3B8" }} />
-							<stop offset="52%" style={{ stopColor: "#E2E8F0" }} />
-							<stop offset="100%" style={{ stopColor: "#FFFFFF" }} />
-						</linearGradient>
-						<linearGradient id={bladeShadeId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#334155" }} />
-							<stop offset="60%" style={{ stopColor: "#64748B" }} />
-							<stop offset="100%" style={{ stopColor: "#CBD5E1" }} />
-						</linearGradient>
-						<linearGradient id={crestLitId} x1="60" y1="14" x2="80" y2="34" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
-							<stop offset="100%" style={{ stopColor: "#CBD5E1" }} />
-						</linearGradient>
-						<linearGradient id={crestShadeId} x1="80" y1="14" x2="100" y2="34" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#CBD5E1" }} />
-							<stop offset="100%" style={{ stopColor: "#64748B" }} />
-						</linearGradient>
-					</defs>
-					<circle cx="80" cy="80" r="55.8" stroke="#1E293B" strokeWidth="1.9" />
-					<circle cx="80" cy="80" r="53.6" stroke={`url(#${ringId})`} strokeWidth="4.0" />
-					<circle cx="80" cy="80" r="50.2" stroke={`url(#${grooveId})`} strokeWidth="4.6" />
-					<circle cx="80" cy="80" r="47.2" stroke={`url(#${ringId})`} strokeWidth="2.1" />
-					<path
-						d="M 55 32.5 Q 68 25 80 14 L 80 28.5 Q 69 29 58 35 Z"
-						fill={`url(#${crestLitId})`}
-						stroke="#1E293B"
-						strokeWidth="1.25"
-						strokeLinejoin="round"
-					/>
-					<path
-						d="M 105 32.5 Q 92 25 80 14 L 80 28.5 Q 91 29 102 35 Z"
-						fill={`url(#${crestShadeId})`}
-						stroke="#1E293B"
-						strokeWidth="1.25"
-						strokeLinejoin="round"
-					/>
-					<line x1="80" y1="15.5" x2="80" y2="27.5" stroke="#FFFFFF" strokeWidth="1.15" strokeLinecap="round" />
-					<MirroredWingLayer
-						blades={SILVER_WING_BLADES}
-						palette={{
-							litFill: `url(#${bladeLitId})`,
-							shadeFill: `url(#${bladeShadeId})`,
-							stroke: "#1E293B",
-							ridgeHighlight: "#FFFFFF"
-						}}
-					/>
-					<circle cx="80" cy="132" r="9.2" fill={`url(#${ringId})`} stroke="#1E293B" strokeWidth="1.5" />
-					<circle cx="80" cy="132" r="5.8" fill={`url(#${grooveId})`} stroke="#E2E8F0" strokeWidth="1.2" />
-					<StarGlint cx={47} cy={42} size={7.2} fill="#FFFFFF" />
-					<StarGlint cx={80} cy={14.8} size={5.2} fill="#F8FAFC" />
-				</svg>
-			)
-		}
-
-		case "rank-gold": {
-			const ringId = `${idBase}-ring`
-			const grooveId = `${idBase}-groove`
-			const bladeLitId = `${idBase}-blade-lit`
-			const bladeShadeId = `${idBase}-blade-shade`
-			const crestLitId = `${idBase}-crest-lit`
-			const crestShadeId = `${idBase}-crest-shade`
-			return (
-				<svg
-					viewBox="0 0 160 160"
-					fill="none"
-					data-slot="avatar-frame-svg"
-					data-frame-id={canonicalFrameId}
-					className={sharedClass}
-					aria-hidden="true"
-				>
-					<defs>
-						<linearGradient id={ringId} x1="24" y1="18" x2="136" y2="142" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
-							<stop offset="28%" style={{ stopColor: "#FACC15" }} />
-							<stop offset="68%" style={{ stopColor: "#B45309" }} />
-							<stop offset="100%" style={{ stopColor: "#FDE047" }} />
-						</linearGradient>
-						<linearGradient id={grooveId} x1="34" y1="28" x2="126" y2="132" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#92400E" }} />
-							<stop offset="50%" style={{ stopColor: "#451A03" }} />
-							<stop offset="100%" style={{ stopColor: "#78350F" }} />
-						</linearGradient>
-						<linearGradient id={bladeLitId} x1="0" y1="0" x2="0" y2="-31" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#D97706" }} />
-							<stop offset="50%" style={{ stopColor: "#FACC15" }} />
-							<stop offset="100%" style={{ stopColor: "#FEF9C3" }} />
-						</linearGradient>
-						<linearGradient id={bladeShadeId} x1="0" y1="0" x2="0" y2="-31" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#78350F" }} />
-							<stop offset="55%" style={{ stopColor: "#B45309" }} />
-							<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
-						</linearGradient>
-						<linearGradient id={crestLitId} x1="56" y1="11" x2="80" y2="32" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
-							<stop offset="100%" style={{ stopColor: "#FACC15" }} />
-						</linearGradient>
-						<linearGradient id={crestShadeId} x1="80" y1="11" x2="104" y2="32" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#F59E0B" }} />
-							<stop offset="100%" style={{ stopColor: "#92400E" }} />
-						</linearGradient>
-					</defs>
-					<circle cx="80" cy="80" r="56.0" stroke="#451A03" strokeWidth="2.0" />
-					<circle cx="80" cy="80" r="53.6" stroke={`url(#${ringId})`} strokeWidth="4.2" />
-					<circle cx="80" cy="80" r="50.1" stroke={`url(#${grooveId})`} strokeWidth="4.5" />
-					<circle cx="80" cy="80" r="47.1" stroke={`url(#${ringId})`} strokeWidth="2.2" />
-					<path
-						d="M 52 34 Q 67 24 80 11 L 80 28 Q 68 28.5 56 36 Z"
-						fill={`url(#${crestLitId})`}
-						stroke="#451A03"
-						strokeWidth="1.3"
-						strokeLinejoin="round"
-					/>
-					<path
-						d="M 108 34 Q 93 24 80 11 L 80 28 Q 92 28.5 104 36 Z"
-						fill={`url(#${crestShadeId})`}
-						stroke="#451A03"
-						strokeWidth="1.3"
-						strokeLinejoin="round"
-					/>
-					<line x1="80" y1="13" x2="80" y2="27" stroke="#FEF9C3" strokeWidth="1.25" strokeLinecap="round" />
-					<MirroredWingLayer
-						blades={GOLD_WING_BLADES}
-						palette={{
-							litFill: `url(#${bladeLitId})`,
-							shadeFill: `url(#${bladeShadeId})`,
-							stroke: "#451A03",
-							ridgeHighlight: "#FEF9C3"
-						}}
-					/>
-					<circle cx="80" cy="132.5" r="9.6" fill={`url(#${ringId})`} stroke="#451A03" strokeWidth="1.55" />
-					<circle cx="80" cy="132.5" r="6.2" fill={`url(#${bladeShadeId})`} stroke="#FEF08A" strokeWidth="1.25" />
-					<circle cx="80" cy="132.5" r="2.6" fill="#FEF9C3" />
-					<StarGlint cx={47} cy={41} size={7.6} fill="#FEF9C3" />
-					<StarGlint cx={113} cy={41} size={5.2} fill="#FEF08A" opacity={0.85} />
-					<StarGlint cx={80} cy={12} size={5.8} fill="#FFFFFF" />
-				</svg>
-			)
-		}
-
-		case "rank-platinum": {
-			const platRingId = `${idBase}-plat-ring`
-			const tealChannelId = `${idBase}-teal-channel`
-			const platLitId = `${idBase}-plat-lit`
-			const platShadeId = `${idBase}-plat-shade`
-			const tealLitId = `${idBase}-teal-lit`
-			const tealShadeId = `${idBase}-teal-shade`
-			const gemId = `${idBase}-gem`
-			return (
-				<svg
-					viewBox="0 0 160 160"
-					fill="none"
-					data-slot="avatar-frame-svg"
-					data-frame-id={canonicalFrameId}
-					className={sharedClass}
-					aria-hidden="true"
-				>
-					<defs>
-						<linearGradient id={platRingId} x1="24" y1="18" x2="136" y2="142" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
-							<stop offset="30%" style={{ stopColor: "#CCFBF1" }} />
-							<stop offset="68%" style={{ stopColor: "#0F766E" }} />
-							<stop offset="100%" style={{ stopColor: "#99F6E4" }} />
-						</linearGradient>
-						<linearGradient id={tealChannelId} x1="30" y1="24" x2="130" y2="136" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#115E59" }} />
-							<stop offset="50%" style={{ stopColor: "#042F2E" }} />
-							<stop offset="100%" style={{ stopColor: "#134E4A" }} />
-						</linearGradient>
-						<linearGradient id={platLitId} x1="0" y1="0" x2="0" y2="-32" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#94A3B8" }} />
-							<stop offset="48%" style={{ stopColor: "#E2E8F0" }} />
-							<stop offset="100%" style={{ stopColor: "#FFFFFF" }} />
-						</linearGradient>
-						<linearGradient id={platShadeId} x1="0" y1="0" x2="0" y2="-32" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#334155" }} />
-							<stop offset="55%" style={{ stopColor: "#64748B" }} />
-							<stop offset="100%" style={{ stopColor: "#CBD5E1" }} />
-						</linearGradient>
-						<linearGradient id={tealLitId} x1="0" y1="0" x2="0" y2="-34" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#0F766E" }} />
-							<stop offset="55%" style={{ stopColor: "#2DD4BF" }} />
-							<stop offset="100%" style={{ stopColor: "#CCFBF1" }} />
-						</linearGradient>
-						<linearGradient id={tealShadeId} x1="0" y1="0" x2="0" y2="-34" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#042F2E" }} />
-							<stop offset="55%" style={{ stopColor: "#0D9488" }} />
-							<stop offset="100%" style={{ stopColor: "#5EEAD4" }} />
-						</linearGradient>
-						<linearGradient id={gemId} x1="72" y1="12" x2="88" y2="34" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#CCFBF1" }} />
-							<stop offset="45%" style={{ stopColor: "#14B8A6" }} />
-							<stop offset="100%" style={{ stopColor: "#0F766E" }} />
-						</linearGradient>
-					</defs>
-					<MirroredWingLayer
-						blades={PLATINUM_TEAL_PLUMES}
-						palette={{
-							litFill: `url(#${tealLitId})`,
-							shadeFill: `url(#${tealShadeId})`,
-							stroke: "#042F2E",
-							ridgeHighlight: "#CCFBF1"
-						}}
-					/>
-					<circle cx="80" cy="80" r="56.0" stroke="#042F2E" strokeWidth="2.0" />
-					<circle cx="80" cy="80" r="53.6" stroke={`url(#${platRingId})`} strokeWidth="4.2" />
-					<circle cx="80" cy="80" r="50.1" stroke={`url(#${tealChannelId})`} strokeWidth="4.8" />
-					<circle cx="80" cy="80" r="47.1" stroke={`url(#${platRingId})`} strokeWidth="2.2" />
-					<MirroredWingLayer
-						blades={PLATINUM_ARMOR_VANES}
-						palette={{
-							litFill: `url(#${platLitId})`,
-							shadeFill: `url(#${platShadeId})`,
-							stroke: "#0F2933",
-							ridgeHighlight: "#FFFFFF"
-						}}
-					/>
-					<polygon
-						points="49,35 66,22 72,27 80,10 88,27 94,22 111,35 98,35 80,27 62,35"
-						fill={`url(#${platRingId})`}
-						stroke="#042F2E"
-						strokeWidth="1.35"
-						strokeLinejoin="round"
-					/>
-					<polygon
-						points="80,12.5 85.4,21.5 80,29 74.6,21.5"
-						fill={`url(#${gemId})`}
-						stroke="#042F2E"
-						strokeWidth="1.2"
-						strokeLinejoin="round"
-					/>
-					<polygon points="80,12.5 85.4,21.5 80,21.5" fill="#CCFBF1" fillOpacity="0.85" />
-					<polygon
-						points="80,122.2 90.2,127.6 88,137.4 80,143.2 72,137.4 69.8,127.6"
-						fill={`url(#${platRingId})`}
-						stroke="#042F2E"
-						strokeWidth="1.5"
-						strokeLinejoin="round"
-					/>
-					<polygon
-						points="80,125.6 86,129.4 84.5,135.8 80,139.6 75.5,135.8 74,129.4"
-						fill={`url(#${gemId})`}
-						stroke="#CCFBF1"
-						strokeWidth="1.05"
-						strokeLinejoin="round"
-					/>
-					<polygon points="80,125.6 86,129.4 80,132.5 74,129.4" fill="#99F6E4" fillOpacity="0.7" />
-					<StarGlint cx={44} cy={38} size={7.2} fill="#CCFBF1" />
-					<StarGlint cx={116} cy={38} size={5.4} fill="#99F6E4" />
-					<StarGlint cx={80} cy={12} size={5.8} fill="#FFFFFF" />
-				</svg>
-			)
-		}
-
-		case "rank-diamond": {
-			const cobaltRingId = `${idBase}-cobalt-ring`
-			const abyssId = `${idBase}-abyss`
-			const iceLitId = `${idBase}-ice-lit`
-			const iceShadeId = `${idBase}-ice-shade`
-			const sapphLitId = `${idBase}-sapph-lit`
-			const sapphShadeId = `${idBase}-sapph-shade`
-			const diamondGemId = `${idBase}-diamond-gem`
-			return (
-				<svg
-					viewBox="0 0 160 160"
-					fill="none"
-					data-slot="avatar-frame-svg"
-					data-frame-id={canonicalFrameId}
-					className={sharedClass}
-					aria-hidden="true"
-				>
-					<defs>
-						<linearGradient id={cobaltRingId} x1="22" y1="16" x2="138" y2="144" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#F0F9FF" }} />
-							<stop offset="28%" style={{ stopColor: "#38BDF8" }} />
-							<stop offset="68%" style={{ stopColor: "#1D4ED8" }} />
-							<stop offset="100%" style={{ stopColor: "#7DD3FC" }} />
-						</linearGradient>
-						<linearGradient id={abyssId} x1="30" y1="24" x2="130" y2="136" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#1E3A8A" }} />
-							<stop offset="50%" style={{ stopColor: "#0F172A" }} />
-							<stop offset="100%" style={{ stopColor: "#172554" }} />
-						</linearGradient>
-						<linearGradient id={iceLitId} x1="0" y1="0" x2="0" y2="-35" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#38BDF8" }} />
-							<stop offset="52%" style={{ stopColor: "#BAE6FD" }} />
-							<stop offset="100%" style={{ stopColor: "#FFFFFF" }} />
-						</linearGradient>
-						<linearGradient id={iceShadeId} x1="0" y1="0" x2="0" y2="-35" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#1D4ED8" }} />
-							<stop offset="58%" style={{ stopColor: "#0284C7" }} />
-							<stop offset="100%" style={{ stopColor: "#7DD3FC" }} />
-						</linearGradient>
-						<linearGradient id={sapphLitId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#1E40AF" }} />
-							<stop offset="55%" style={{ stopColor: "#60A5FA" }} />
-							<stop offset="100%" style={{ stopColor: "#E0F2FE" }} />
-						</linearGradient>
-						<linearGradient id={sapphShadeId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#0F172A" }} />
-							<stop offset="55%" style={{ stopColor: "#1D4ED8" }} />
-							<stop offset="100%" style={{ stopColor: "#38BDF8" }} />
-						</linearGradient>
-						<linearGradient id={diamondGemId} x1="70" y1="122" x2="90" y2="145" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
-							<stop offset="35%" style={{ stopColor: "#67E8F9" }} />
-							<stop offset="75%" style={{ stopColor: "#2563EB" }} />
-							<stop offset="100%" style={{ stopColor: "#1E3A8A" }} />
-						</linearGradient>
-					</defs>
-					<MirroredWingLayer
-						blades={DIAMOND_OUTER_SHARDS}
-						palette={{
-							litFill: `url(#${iceLitId})`,
-							shadeFill: `url(#${iceShadeId})`,
-							stroke: "#0F172A",
-							ridgeHighlight: "#FFFFFF"
-						}}
-					/>
-					<circle cx="80" cy="80" r="56.2" stroke="#0F172A" strokeWidth="2.0" />
-					<circle cx="80" cy="80" r="53.6" stroke={`url(#${cobaltRingId})`} strokeWidth="4.4" />
-					<circle cx="80" cy="80" r="50.0" stroke={`url(#${abyssId})`} strokeWidth="4.8" />
-					<circle cx="80" cy="80" r="47.0" stroke="#BAE6FD" strokeWidth="2.2" />
-					<MirroredWingLayer
-						blades={DIAMOND_INNER_FACETS}
-						palette={{
-							litFill: `url(#${sapphLitId})`,
-							shadeFill: `url(#${sapphShadeId})`,
-							stroke: "#0F172A",
-							ridgeHighlight: "#E0F2FE"
-						}}
-					/>
-					<polygon
-						points="56,34 62,15 73,26 80,6.5 87,26 98,15 104,34 89,29 80,32 71,29"
-						fill={`url(#${cobaltRingId})`}
-						stroke="#0F172A"
-						strokeWidth="1.4"
-						strokeLinejoin="round"
-					/>
-					<polygon points="80,6.5 86.2,23 80,29.5 73.8,23" fill="#E0F2FE" stroke="#1E3A8A" strokeWidth="1.05" strokeLinejoin="round" />
-					<polygon points="80,6.5 80,29.5 73.8,23" fill="#FFFFFF" />
-					<polygon points="62,15 69,27 60,31" fill="#BAE6FD" fillOpacity="0.85" />
-					<polygon points="98,15 91,27 100,31" fill="#38BDF8" fillOpacity="0.85" />
-					<polygon
-						points="74,122.5 86,122.5 92.2,128.8 92.2,138.2 86,144.5 74,144.5 67.8,138.2 67.8,128.8"
-						fill={`url(#${diamondGemId})`}
-						stroke="#0F172A"
-						strokeWidth="1.55"
-						strokeLinejoin="round"
-					/>
-					<polygon
-						points="76.5,127 83.5,127 87.2,130.6 87.2,136.4 83.5,140 76.5,140 72.8,136.4 72.8,130.6"
-						fill="#E0F2FE"
-						fillOpacity="0.72"
-						stroke="#FFFFFF"
-						strokeWidth="0.95"
-					/>
-					<line x1="74" y1="122.5" x2="76.5" y2="127" stroke="#FFFFFF" strokeWidth="0.95" />
-					<line x1="86" y1="122.5" x2="83.5" y2="127" stroke="#FFFFFF" strokeWidth="0.95" />
-					<line x1="67.8" y1="128.8" x2="72.8" y2="130.6" stroke="#BAE6FD" strokeWidth="0.9" />
-					<line x1="92.2" y1="128.8" x2="87.2" y2="130.6" stroke="#BAE6FD" strokeWidth="0.9" />
-					<StarGlint cx={80} cy={7.5} size={7.0} fill="#FFFFFF" />
-					<StarGlint cx={41} cy={38} size={6.8} fill="#E0F2FE" />
-					<StarGlint cx={119} cy={38} size={5.8} fill="#67E8F9" />
-					<StarGlint cx={80} cy={133.5} size={5.2} fill="#FFFFFF" />
-				</svg>
-			)
-		}
-
-		case "rank-master": {
-			const goldRingId = `${idBase}-gold-ring`
-			const plumTrackId = `${idBase}-plum-track`
-			const purpleLitId = `${idBase}-purple-lit`
-			const purpleShadeId = `${idBase}-purple-shade`
-			const goldLitId = `${idBase}-gold-lit`
-			const goldShadeId = `${idBase}-gold-shade`
-			const orbId = `${idBase}-orb`
-			return (
-				<svg
-					viewBox="0 0 160 160"
-					fill="none"
-					data-slot="avatar-frame-svg"
-					data-frame-id={canonicalFrameId}
-					className={sharedClass}
-					aria-hidden="true"
-				>
-					<defs>
-						<linearGradient id={goldRingId} x1="20" y1="14" x2="140" y2="146" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
-							<stop offset="28%" style={{ stopColor: "#FACC15" }} />
-							<stop offset="68%" style={{ stopColor: "#A16207" }} />
-							<stop offset="100%" style={{ stopColor: "#FDE047" }} />
-						</linearGradient>
-						<linearGradient id={plumTrackId} x1="28" y1="22" x2="132" y2="138" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#581C87" }} />
-							<stop offset="50%" style={{ stopColor: "#2E1065" }} />
-							<stop offset="100%" style={{ stopColor: "#4C1D95" }} />
-						</linearGradient>
-						<linearGradient id={purpleLitId} x1="0" y1="0" x2="0" y2="-36" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#7E22CE" }} />
-							<stop offset="48%" style={{ stopColor: "#C084FC" }} />
-							<stop offset="100%" style={{ stopColor: "#FAE8FF" }} />
-						</linearGradient>
-						<linearGradient id={purpleShadeId} x1="0" y1="0" x2="0" y2="-36" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#3B0764" }} />
-							<stop offset="55%" style={{ stopColor: "#6B21A8" }} />
-							<stop offset="100%" style={{ stopColor: "#A855F7" }} />
-						</linearGradient>
-						<linearGradient id={goldLitId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#CA8A04" }} />
-							<stop offset="50%" style={{ stopColor: "#FDE047" }} />
-							<stop offset="100%" style={{ stopColor: "#FEF9C3" }} />
-						</linearGradient>
-						<linearGradient id={goldShadeId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#713F12" }} />
-							<stop offset="58%" style={{ stopColor: "#B45309" }} />
-							<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
-						</linearGradient>
-						<radialGradient id={orbId} cx="38%" cy="32%" r="65%">
-							<stop offset="0%" style={{ stopColor: "#FDF4FF" }} />
-							<stop offset="32%" style={{ stopColor: "#D946EF" }} />
-							<stop offset="72%" style={{ stopColor: "#7E22CE" }} />
-							<stop offset="100%" style={{ stopColor: "#3B0764" }} />
-						</radialGradient>
-					</defs>
-					<MirroredWingLayer
-						blades={MASTER_AMETHYST_PLUMES}
-						palette={{
-							litFill: `url(#${purpleLitId})`,
-							shadeFill: `url(#${purpleShadeId})`,
-							stroke: "#2E1065",
-							ridgeHighlight: "#FAE8FF"
-						}}
-					/>
-					<circle cx="80" cy="80" r="56.4" stroke="#2E1065" strokeWidth="2.1" />
-					<circle cx="80" cy="80" r="53.6" stroke={`url(#${goldRingId})`} strokeWidth="4.6" />
-					<circle cx="80" cy="80" r="49.9" stroke={`url(#${plumTrackId})`} strokeWidth="4.8" />
-					<circle cx="80" cy="80" r="46.9" stroke={`url(#${goldRingId})`} strokeWidth="2.3" />
-					<MirroredWingLayer
-						blades={MASTER_GOLD_GUARD_BLADES}
-						palette={{
-							litFill: `url(#${goldLitId})`,
-							shadeFill: `url(#${goldShadeId})`,
-							stroke: "#451A03",
-							ridgeHighlight: "#FEF9C3"
-						}}
-					/>
-					<path
-						d="M 48 37 Q 55 21 59 13 L 69 24 L 80 5 L 91 24 L 101 13 Q 105 21 112 37 Q 96 29 80 30 Q 64 29 48 37 Z"
-						fill={`url(#${goldRingId})`}
-						stroke="#2E1065"
-						strokeWidth="1.45"
-						strokeLinejoin="round"
-					/>
-					<polygon
-						points="80,9.5 85.4,19.5 80,27.5 74.6,19.5"
-						fill={`url(#${orbId})`}
-						stroke="#2E1065"
-						strokeWidth="1.15"
-						strokeLinejoin="round"
-					/>
-					<polygon points="80,9.5 80,27.5 74.6,19.5" fill="#F5D0FE" fillOpacity="0.6" />
-					<circle cx="60.5" cy="18.2" r="2.3" fill="#F0ABFC" stroke="#2E1065" strokeWidth="0.95" />
-					<circle cx="99.5" cy="18.2" r="2.3" fill="#F0ABFC" stroke="#2E1065" strokeWidth="0.95" />
-					<path
-						d="M 60 132 Q 68 124 80 123 Q 92 124 100 132 L 94 140 Q 87 136 80 144 Q 73 136 66 140 Z"
-						fill={`url(#${goldRingId})`}
-						stroke="#2E1065"
-						strokeWidth="1.4"
-						strokeLinejoin="round"
-					/>
-					<circle cx="80" cy="133.5" r="9.0" fill={`url(#${orbId})`} stroke="#FEF08A" strokeWidth="1.8" />
-					<polygon
-						points="80,126.5 85.2,133.5 80,140.5 74.8,133.5"
-						fill="#FAE8FF"
-						fillOpacity="0.32"
-						stroke="#F5D0FE"
-						strokeWidth="0.85"
-					/>
-					<StarGlint cx={80} cy={6.2} size={7.4} fill="#FEF9C3" />
-					<StarGlint cx={39} cy={36} size={6.6} fill="#FAE8FF" />
-					<StarGlint cx={121} cy={36} size={6.2} fill="#FEF08A" />
-					<StarGlint cx={77.2} cy={130.5} size={4.8} fill="#FFFFFF" />
-				</svg>
-			)
-		}
-
-		case "verified-educator-seal": {
-			const royalGoldId = `${idBase}-gold`
-			const sapphireId = `${idBase}-sapphire`
-			const sealEmeraldId = `${idBase}-emerald`
-			const wingLitId = `${idBase}-wing-lit`
-			const wingShadeId = `${idBase}-wing-shade`
-			return (
-				<svg
-					viewBox="0 0 160 160"
-					fill="none"
-					data-slot="avatar-frame-svg"
-					data-frame-id={canonicalFrameId}
-					className={sharedClass}
-					aria-hidden="true"
-				>
-					<defs>
-						<linearGradient id={royalGoldId} x1="22" y1="18" x2="138" y2="142" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
-							<stop offset="32%" style={{ stopColor: "#EAB308" }} />
-							<stop offset="68%" style={{ stopColor: "#92400E" }} />
-							<stop offset="100%" style={{ stopColor: "#FDE047" }} />
-						</linearGradient>
-						<linearGradient id={sapphireId} x1="28" y1="24" x2="132" y2="136" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#2563EB" }} />
-							<stop offset="50%" style={{ stopColor: "#1E3A8A" }} />
-							<stop offset="100%" style={{ stopColor: "#172554" }} />
-						</linearGradient>
-						<linearGradient id={sealEmeraldId} x1="70" y1="122" x2="90" y2="144" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#34D399" }} />
-							<stop offset="100%" style={{ stopColor: "#047857" }} />
-						</linearGradient>
-						<linearGradient id={wingLitId} x1="0" y1="0" x2="0" y2="-24" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#D97706" }} />
-							<stop offset="55%" style={{ stopColor: "#FACC15" }} />
-							<stop offset="100%" style={{ stopColor: "#FEF9C3" }} />
-						</linearGradient>
-						<linearGradient id={wingShadeId} x1="0" y1="0" x2="0" y2="-24" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#78350F" }} />
-							<stop offset="60%" style={{ stopColor: "#B45309" }} />
-							<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
-						</linearGradient>
-					</defs>
-					<MirroredWingLayer
-						blades={EDUCATOR_WING_BLADES}
-						palette={{
-							litFill: `url(#${wingLitId})`,
-							shadeFill: `url(#${wingShadeId})`,
-							stroke: "#451A03",
-							ridgeHighlight: "#FEF9C3"
-						}}
-					/>
-					<path d={EDUCATOR_ROSETTE_PATH} stroke={`url(#${royalGoldId})`} strokeWidth="3.8" strokeLinejoin="round" />
-					<circle cx="80" cy="80" r="51.4" stroke={`url(#${sapphireId})`} strokeWidth="8.2" />
-					<circle cx="80" cy="80" r="46.9" stroke={`url(#${royalGoldId})`} strokeWidth="2.1" />
-					{EDUCATOR_CROWN_DOTS.map((dot) =>
-						dot.isBottomGap ? null : (
-							<circle
-								key={dot.angleDeg}
-								cx={dot.x}
-								cy={dot.y}
-								r="1.45"
-								fill="#FEF08A"
-								fillOpacity="0.9"
-							/>
-						)
-					)}
-					<polygon points="80,17.8 84.8,23.2 80,28.6 75.2,23.2" fill={`url(#${royalGoldId})`} stroke="#172554" strokeWidth="1.1" strokeLinejoin="round" />
-					<circle cx="80" cy="132.5" r="10.2" fill={`url(#${sealEmeraldId})`} stroke={`url(#${royalGoldId})`} strokeWidth="2.4" />
-					<path
-						d="M 75.2 132.7 L 78.7 136.0 L 85.4 129.0"
-						stroke="#FFFFFF"
-						strokeWidth="2.6"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					/>
-				</svg>
-			)
-		}
-	}
+	return (
+		<svg
+			viewBox="0 0 160 160"
+			fill="none"
+			data-slot="avatar-frame-svg"
+			data-frame-id={canonicalFrameId}
+			className={sharedClass}
+			aria-hidden="true"
+		>
+			<FrameLayers idBase={idBase} />
+		</svg>
+	)
 }
 
 type DressedAvatarSize = "sm" | "md" | "lg" | "xl"
