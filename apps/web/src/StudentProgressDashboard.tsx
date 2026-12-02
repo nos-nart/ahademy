@@ -310,7 +310,7 @@ export function StudentProgressDashboard({
 
 				<div
 					data-slot="student-gamification-card"
-					className="space-y-5 rounded border border-border/80 bg-paper-warm px-6 py-6"
+					className="space-y-5 rounded border border-border/80 bg-paper-warm p-6"
 				>
 					<div className="flex flex-wrap items-center justify-between gap-4">
 						<div className="flex items-center gap-6 py-2.5 pl-3">

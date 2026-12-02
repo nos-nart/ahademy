@@ -426,7 +426,7 @@ export function HomePersonalizedFeed({
 				{visibleFocusPacks.length === 0 ? (
 					<div
 						data-slot="learn-search-empty-state"
-						className="flex flex-wrap items-center justify-between gap-4 rounded bg-muted/35 px-6 py-6"
+						className="flex flex-wrap items-center justify-between gap-4 rounded bg-muted/35 p-6"
 					>
 						<div className="space-y-1">
 							<p className="text-sm font-semibold text-foreground">

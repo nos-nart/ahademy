@@ -1104,7 +1104,7 @@ function AhademyAppShellBody({
 						<div
 							key={adminSection}
 							data-slot="admin-content"
-							className="w-full flex-1 px-6 py-6"
+							className="w-full flex-1 p-6"
 						>
 							<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
 								{adminSection === "lessons" ? (
@@ -1383,7 +1383,7 @@ function AhademyAppShellBody({
 			<a
 				href="#ahademy-main-content"
 				data-slot="skip-to-content-link"
-				className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:border-2 focus:border-primary-border focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground"
+				className="sr-only px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:border-2 focus:border-primary-border focus:bg-primary focus:text-xs focus:font-semibold focus:text-primary-foreground"
 			>
 				{t.nav.skipToContent}
 			</a>

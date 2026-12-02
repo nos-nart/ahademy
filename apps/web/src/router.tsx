@@ -15,8 +15,16 @@ import {
 	useNavigate,
 	useRouter
 } from "@tanstack/react-router"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
-import { type ReactElement, useRef } from "react"
+import { Atom } from "effect/reactivity"
+import {
+	type ReactElement,
+	useCallback,
+	useLayoutEffect,
+	useMemo,
+	useRef
+} from "react"
 import type {
 	AdminWorkspaceSection,
 	AhademyNavTab
@@ -190,38 +198,49 @@ function RootRouteComponent() {
 	const router = useRouter()
 	const location = useLocation()
 	const { locale: contextLocale, onLocaleChange } = rootRoute.useRouteContext()
-	const initialPublicHrefRef = useRef<string>(location.publicHref)
-	const hasUrlOrLocaleChangedRef = useRef<boolean>(false)
+	const initialPublicHrefAtom = useMemo(
+		() => Atom.make(location.publicHref),
+		[]
+	)
+	const localeManuallyChangedAtom = useMemo(() => Atom.make(false), [])
+	const initialPublicHref = useAtomValue(initialPublicHrefAtom)
+	const localeManuallyChanged = useAtomValue(localeManuallyChangedAtom)
+	const setLocaleManuallyChanged = useAtomSet(localeManuallyChangedAtom)
 	const prevPublicHrefRef = useRef<string>(location.publicHref)
 
-	if (location.publicHref !== initialPublicHrefRef.current) {
-		hasUrlOrLocaleChangedRef.current = true
-	}
-
+	const hasUrlOrLocaleChanged =
+		localeManuallyChanged || location.publicHref !== initialPublicHref
 	const explicitUrlLocale = extractLocaleFromPathname(location.publicHref)
-	const resolvedUrlLocale = hasUrlOrLocaleChangedRef.current
+	const resolvedUrlLocale = hasUrlOrLocaleChanged
 		? (explicitUrlLocale ?? DEFAULT_LOCALE)
 		: (explicitUrlLocale ?? contextLocale)
 
-	if (prevPublicHrefRef.current !== location.publicHref) {
-		prevPublicHrefRef.current = location.publicHref
-		onLocaleChange?.(resolvedUrlLocale)
-	}
+	useLayoutEffect(() => {
+		if (prevPublicHrefRef.current !== location.publicHref) {
+			prevPublicHrefRef.current = location.publicHref
+			onLocaleChange?.(resolvedUrlLocale)
+		}
+	}, [location.publicHref, onLocaleChange, resolvedUrlLocale])
+
+	const handleLocaleChange = useCallback(
+		(nextLocale: AhademyLocale) => {
+			setLocaleManuallyChanged(true)
+			onLocaleChange?.(nextLocale)
+			const localized = localizeUrl(
+				new URL(router.state.location.href, "http://localhost"),
+				{ locale: nextLocale }
+			)
+			router.history.replace(
+				`${localized.pathname}${localized.search}${localized.hash}`
+			)
+		},
+		[onLocaleChange, router, setLocaleManuallyChanged]
+	)
 
 	return (
 		<AhademyI18nProvider
 			initialLocale={resolvedUrlLocale}
-			onLocaleChange={(nextLocale) => {
-				hasUrlOrLocaleChangedRef.current = true
-				onLocaleChange?.(nextLocale)
-				const localized = localizeUrl(
-					new URL(router.state.location.href, "http://localhost"),
-					{ locale: nextLocale }
-				)
-				router.history.replace(
-					`${localized.pathname}${localized.search}${localized.hash}`
-				)
-			}}
+			onLocaleChange={handleLocaleChange}
 		>
 			<Outlet />
 		</AhademyI18nProvider>

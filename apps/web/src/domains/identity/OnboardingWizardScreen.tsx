@@ -150,7 +150,7 @@ export function OnboardingStepperDialog({
 				<Stepper
 					value={draft.step}
 					onValueChange={handleStepperChange}
-					className="flex min-h-0 flex-1 flex-col space-y-0"
+					className="flex min-h-0 flex-1 flex-col"
 				>
 					<div className="shrink-0 space-y-4 border-b border-border/70 px-6 pt-6 pb-4">
 						<Dialog.Header>

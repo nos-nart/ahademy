@@ -550,7 +550,7 @@ export function TutorProviderSettingsDialog({
 						<div
 							key={selectedProvider}
 							data-slot="provider-dialog-detail"
-							className="min-h-0 flex-1 overflow-y-auto px-5 py-5"
+							className="min-h-0 flex-1 overflow-y-auto p-5"
 						>
 							<section className="space-y-4">
 								<div className="flex flex-wrap items-center justify-between gap-2">

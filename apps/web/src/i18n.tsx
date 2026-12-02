@@ -1,5 +1,14 @@
 import type { ExamParseError } from "@ahademy/domain"
-import { createContext, type ReactNode, useContext, useRef, useState } from "react"
+import {
+	createContext,
+	type ReactNode,
+	useCallback,
+	useContext,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState
+} from "react"
 import type { WhiteboardCopy } from "./domains/curriculum/study-studio/whiteboard-paths"
 import { m } from "./paraglide/messages"
 import {
@@ -2537,17 +2546,50 @@ export function AhademyI18nProvider({
 	readonly children: ReactNode
 }) {
 	const hasParentProvider = useContext(AhademyI18nProvidedContext)
-	const [locale, setLocaleState] = useState<AhademyLocale>(
-		() => initialLocale ?? getLocale()
-	)
-	const prevInitialLocaleRef = useRef<AhademyLocale | undefined>(initialLocale)
+	const [localeState, setLocaleState] = useState<{
+		readonly locale: AhademyLocale
+		readonly prevInitialLocale: AhademyLocale | undefined
+	}>(() => ({
+		locale: initialLocale ?? getLocale(),
+		prevInitialLocale: initialLocale
+	}))
 	if (
 		initialLocale !== undefined &&
-		initialLocale !== prevInitialLocaleRef.current
+		initialLocale !== localeState.prevInitialLocale
 	) {
-		prevInitialLocaleRef.current = initialLocale
-		setLocaleState(initialLocale)
+		setLocaleState({
+			locale: initialLocale,
+			prevInitialLocale: initialLocale
+		})
 	}
+	const locale =
+		initialLocale !== undefined &&
+		initialLocale !== localeState.prevInitialLocale
+			? initialLocale
+			: localeState.locale
+
+	const onLocaleChangeRef = useRef(onLocaleChange)
+	useLayoutEffect(() => {
+		onLocaleChangeRef.current = onLocaleChange
+	})
+
+	const setLocale = useCallback((next: AhademyLocale) => {
+		setLocaleState((prev) => ({
+			...prev,
+			locale: next
+		}))
+		void paraglideSetLocale(next, { reload: false })
+		onLocaleChangeRef.current?.(next)
+	}, [])
+
+	const contextValue = useMemo(
+		() => ({
+			locale,
+			setLocale,
+			t: MESSAGES[locale]
+		}),
+		[locale, setLocale]
+	)
 
 	if (
 		hasParentProvider &&
@@ -2557,21 +2599,9 @@ export function AhademyI18nProvider({
 		return <>{children}</>
 	}
 
-	const setLocale = (next: AhademyLocale) => {
-		setLocaleState(next)
-		void paraglideSetLocale(next, { reload: false })
-		onLocaleChange?.(next)
-	}
-
 	return (
 		<AhademyI18nProvidedContext.Provider value={true}>
-			<AhademyI18nContext.Provider
-				value={{
-					locale,
-					setLocale,
-					t: MESSAGES[locale]
-				}}
-			>
+			<AhademyI18nContext.Provider value={contextValue}>
 				{children}
 			</AhademyI18nContext.Provider>
 		</AhademyI18nProvidedContext.Provider>
