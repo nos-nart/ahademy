@@ -1640,6 +1640,31 @@ describe("Study Studio deterministic derivations and Whiteboard schemas", () => 
 					events: [{ _tag: "SelectOption", optionIndex: 99 }]
 				})
 				expect(r5QuizTrace.steps[0]?.after.value.answers[0]).toBeNull()
+
+				// Zoom and SVG safety for tiny/non-finite inputs
+				const tinyZoomScene: WhiteboardScene = {
+					...emptyWhiteboardScene(),
+					view: { x: 0, y: 0, zoom: 1e-308 }
+				}
+				const zoomedFromTiny = applyWhiteboardZoom(tinyZoomScene, {
+					delta: 0,
+					factor: 1.5,
+					anchorX: 400,
+					anchorY: 300
+				})
+				expect(Number.isFinite(zoomedFromTiny.view?.x)).toBe(true)
+				expect(Number.isFinite(zoomedFromTiny.view?.y)).toBe(true)
+				expect(zoomedFromTiny.view?.zoom).toBeGreaterThanOrEqual(
+					WHITEBOARD_ZOOM_MIN
+				)
+
+				const svgSafeDims = renderWhiteboardSceneToSvgMarkup(
+					emptyWhiteboardScene(),
+					{ width: Number.NaN, height: -50 }
+				)
+				expect(svgSafeDims).not.toContain('width="NaN"')
+				expect(svgSafeDims).toContain('width="960"')
+				expect(svgSafeDims).toContain('height="540"')
 			})
 	)
 })

@@ -44,6 +44,7 @@ import {
 import { InlineMathQuickPicker } from "../../../shared/InlineMathQuickPicker"
 import { insertSnippetAtInputCursor } from "../../../shared/input-cursor"
 import { WhiteboardCanvas } from "./WhiteboardCanvas"
+import { resolveFiniteWhiteboardView } from "./whiteboard-paths"
 import { WhiteboardToolbar } from "./WhiteboardToolbar"
 
 export type StemWhiteboardMachineAtom = AtomMachine.MachineAtom<
@@ -286,7 +287,7 @@ function StemWhiteboardBody({
 		readonly trailPoints: Array<readonly [number, number]>
 	} | null>(null)
 
-	const activeView = present.view ?? { x: 0, y: 0, zoom: 1 }
+	const activeView = resolveFiniteWhiteboardView(present.view)
 
 	const toScenePoint = (
 		event: React.PointerEvent<SVGSVGElement>

@@ -2,12 +2,36 @@ import {
 	buildWhiteboardArrowheadPath,
 	isWhiteboardArrowheadFilled,
 	resolveWhiteboardArrowGeometry,
+	WHITEBOARD_ZOOM_MAX,
+	WHITEBOARD_ZOOM_MIN,
 	type WhiteboardColor,
 	type WhiteboardElement,
 	type WhiteboardElementType,
 	type WhiteboardStrokeStyle,
-	type WhiteboardToolKindSchema
+	type WhiteboardToolKindSchema,
+	type WhiteboardView
 } from "@ahademy/domain"
+
+export function resolveFiniteWhiteboardView(
+	view: WhiteboardView | null | undefined
+): WhiteboardView {
+	if (view === undefined || view === null) {
+		return { x: 0, y: 0, zoom: 1 }
+	}
+	const safeZoom =
+		Number.isFinite(view.zoom) && view.zoom > 0
+			? Math.max(WHITEBOARD_ZOOM_MIN, Math.min(WHITEBOARD_ZOOM_MAX, view.zoom))
+			: 1
+	return {
+		x: Number.isFinite(view.x) ? view.x : 0,
+		y: Number.isFinite(view.y) ? view.y : 0,
+		zoom: safeZoom
+	}
+}
+
+export function resolveFiniteStrokeWidth(strokeWidth: number): number {
+	return Number.isFinite(strokeWidth) ? Math.max(0.5, Math.min(32, strokeWidth)) : 2
+}
 import { getStroke } from "perfect-freehand"
 import rough from "roughjs"
 
@@ -93,16 +117,17 @@ export interface WhiteboardCopy {
 function buildRoughOptions(element: WhiteboardElement) {
 	const dashed = element.strokeStyle !== "solid"
 	const roughnessMap = [0, 1, 2.2] as const
+	const safeWidth = resolveFiniteStrokeWidth(element.strokeWidth)
 	return {
 		seed: element.seed,
 		roughness: roughnessMap[element.roughness] ?? 1,
 		bowing: element.roughness === 0 ? 0 : 1,
-		strokeWidth: element.strokeWidth,
+		strokeWidth: safeWidth,
 		stroke: PLACEHOLDER_STROKE,
 		...(element.fill === "none" ? {} : { fill: PLACEHOLDER_FILL }),
 		fillStyle: element.fillStyle,
-		fillWeight: element.strokeWidth / 2,
-		hachureGap: element.strokeWidth * 4,
+		fillWeight: safeWidth / 2,
+		hachureGap: safeWidth * 4,
 		disableMultiStroke: dashed || element.roughness === 0,
 		preserveVertices: element.roughness === 0
 	}
@@ -154,13 +179,14 @@ function buildFreehandPaths(
 	if (element.points.length === 0) {
 		return []
 	}
+	const safeWidth = resolveFiniteStrokeWidth(element.strokeWidth)
 	const firstRaw = element.points[0]
 	if (element.points.length === 1 && firstRaw !== undefined) {
-		return [buildFreehandDotPath(firstRaw[0], firstRaw[1], element.strokeWidth)]
+		return [buildFreehandDotPath(firstRaw[0], firstRaw[1], safeWidth)]
 	}
 	const mutablePoints = element.points.map(([x, y, p]) => [x, y, p])
 	const outline = getStroke(mutablePoints, {
-		size: element.strokeWidth * 4.25,
+		size: safeWidth * 4.25,
 		thinning: 0.6,
 		smoothing: 0.5,
 		streamline: 0.5,
@@ -169,7 +195,7 @@ function buildFreehandPaths(
 	})
 	if (outline.length < 2) {
 		return firstRaw !== undefined
-			? [buildFreehandDotPath(firstRaw[0], firstRaw[1], element.strokeWidth)]
+			? [buildFreehandDotPath(firstRaw[0], firstRaw[1], safeWidth)]
 			: []
 	}
 	const firstPt = outline[0]
@@ -213,8 +239,9 @@ export function buildDashedFreehandCenterlinePath(
 	if (first === undefined) {
 		return []
 	}
+	const safeWidth = resolveFiniteStrokeWidth(element.strokeWidth)
 	if (element.points.length === 1) {
-		return [buildFreehandDotPath(first[0], first[1], element.strokeWidth)]
+		return [buildFreehandDotPath(first[0], first[1], safeWidth)]
 	}
 	const parts: Array<string> = [
 		`M ${roundPathCoord(first[0])} ${roundPathCoord(first[1])}`
@@ -238,7 +265,7 @@ export function buildDashedFreehandCenterlinePath(
 		{
 			role: "stroke",
 			d: parts.join(" "),
-			width: element.strokeWidth
+			width: safeWidth
 		}
 	]
 }
@@ -248,11 +275,12 @@ export function describeWhiteboardElementPaths(
 	elementsById?: ReadonlyMap<string, WhiteboardElement>,
 	isDraft = false
 ): WhiteboardShapeDescription {
+	const safeWidth = resolveFiniteStrokeWidth(element.strokeWidth)
 	const dash =
 		element.strokeStyle === "dashed"
-			? `${element.strokeWidth * 4} ${element.strokeWidth * 3 + 4}`
+			? `${safeWidth * 4} ${safeWidth * 3 + 4}`
 			: element.strokeStyle === "dotted"
-				? `${element.strokeWidth * 0.5} ${element.strokeWidth * 2.5 + 3}`
+				? `${safeWidth * 0.5} ${safeWidth * 2.5 + 3}`
 				: undefined
 	const { width, height } = element
 
@@ -353,7 +381,7 @@ export function describeWhiteboardElementPaths(
 						geo.startPoint.y,
 						geo.startAngle,
 						element.startArrowhead,
-						element.strokeWidth
+						safeWidth
 					),
 					ignoreDash: true
 				})
@@ -368,7 +396,7 @@ export function describeWhiteboardElementPaths(
 						geo.endPoint.y,
 						geo.endAngle,
 						element.endArrowhead,
-						element.strokeWidth
+						safeWidth
 					),
 					ignoreDash: true
 				})

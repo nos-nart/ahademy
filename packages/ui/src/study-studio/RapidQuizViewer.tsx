@@ -19,6 +19,7 @@ import {
 	Sparkles,
 	XCircle
 } from "lucide-react"
+import { useRef } from "react"
 import { Badge } from "../components/badge"
 import { Button } from "../components/button"
 import { UiProgress } from "../components/ui-progress"
@@ -266,6 +267,7 @@ function RapidQuizViewerBody({
 	const copy = COPY[locale]
 	const isCanvas = surface === "canvas"
 	const total = quiz.questions.length
+	const completionFiredRef = useRef(false)
 	const machine = RapidQuizMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
@@ -293,7 +295,10 @@ function RapidQuizViewerBody({
 				copy={copy}
 				surface={surface}
 				onAskAi={onAskAi}
-				onRetry={() => send(RapidQuizEvents.RestartQuiz())}
+				onRetry={() => {
+					completionFiredRef.current = false
+					send(RapidQuizEvents.RestartQuiz())
+				}}
 			/>
 		)
 	}
@@ -350,7 +355,11 @@ function RapidQuizViewerBody({
 						return
 					}
 					const optIdx = Number(nextValue)
-					if (!Number.isInteger(optIdx) || optIdx < 0) {
+					if (
+						!Number.isInteger(optIdx) ||
+						optIdx < 0 ||
+						optIdx >= currentQuestion.options.length
+					) {
 						return
 					}
 					onAnswerQuestion?.({
@@ -432,6 +441,10 @@ function RapidQuizViewerBody({
 					disabled={!answered}
 					onClick={() => {
 						if (index + 1 === total) {
+							if (completionFiredRef.current) {
+								return
+							}
+							completionFiredRef.current = true
 							const finalScore = answers.filter(
 								(ans, idx) =>
 									ans !== null && ans === quiz.questions[idx]?.correctIndex

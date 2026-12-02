@@ -661,7 +661,7 @@ function MindMapTreeViewerBody({
 				? patch.detailMarkdown.trim()
 				: (existing.detailMarkdown ?? "")
 		const nextCategory =
-			existing.category === "root"
+			existing.id === currentRoot.id || existing.category === "root"
 				? "root"
 				: (patch.category ?? existing.category)
 		if (
@@ -1359,12 +1359,16 @@ function MindMapTreeViewerBody({
 					const controller = new AbortController()
 					importAbortRef.current = controller
 					void Effect.runPromiseExit(
-						Effect.tryPromise(() => file.text())
+						Effect.tryPromise(() => file.text()),
+						{ signal: controller.signal }
 					).then((exit) => {
 						if (controller.signal.aborted) {
 							return
 						}
 						if (exit._tag === "Success") {
+							cancelAutosaveTimer()
+							pendingPatchRef.current = null
+							pendingCrossLinkPatchRef.current = null
 							onImportJsonText(exit.value)
 						}
 					})

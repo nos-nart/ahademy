@@ -71,7 +71,7 @@ function rotatePoint(
 	cy: number,
 	angleDeg: number
 ): WhiteboardPoint {
-	if (angleDeg === 0) {
+	if (angleDeg === 0 || !Number.isFinite(angleDeg)) {
 		return { x: px, y: py }
 	}
 	const rad = (angleDeg * Math.PI) / 180
@@ -171,7 +171,7 @@ export function intersectRayWithShapeOutline(
 	const dx = localToward.x - localOrigin.x
 	const dy = localToward.y - localOrigin.y
 	const dist = Math.hypot(dx, dy)
-	if (dist <= EPSILON) {
+	if (!Number.isFinite(dist) || dist <= EPSILON) {
 		return null
 	}
 	const ux = dx / dist
@@ -638,14 +638,23 @@ export function resolveWhiteboardArrowGeometry(
 	const rawStart: WhiteboardPoint =
 		startTarget !== undefined && arrow.startBinding != null
 			? resolveBoundAnchorPoint(startTarget, arrow.startBinding)
-			: { x: arrow.x + firstPt[0], y: arrow.y + firstPt[1] }
+			: {
+					x: Number.isFinite(arrow.x + firstPt[0]) ? arrow.x + firstPt[0] : 0,
+					y: Number.isFinite(arrow.y + firstPt[1]) ? arrow.y + firstPt[1] : 0
+				}
 
 	const rawEnd: WhiteboardPoint =
 		endTarget !== undefined && arrow.endBinding != null
 			? resolveBoundAnchorPoint(endTarget, arrow.endBinding)
-			: { x: arrow.x + lastPt[0], y: arrow.y + lastPt[1] }
+			: {
+					x: Number.isFinite(arrow.x + lastPt[0]) ? arrow.x + lastPt[0] : 0,
+					y: Number.isFinite(arrow.y + lastPt[1]) ? arrow.y + lastPt[1] : 0
+				}
 
-	const gap = 6 + arrow.strokeWidth / 2
+	const safeStrokeWidth = Number.isFinite(arrow.strokeWidth)
+		? Math.max(0, arrow.strokeWidth)
+		: 2
+	const gap = 6 + safeStrokeWidth / 2
 	const explicitKind = arrow.kind ?? "straight"
 
 	if (explicitKind === "elbow") {
@@ -667,14 +676,17 @@ export function resolveWhiteboardArrowGeometry(
 		arrow.bend !== undefined && Number.isFinite(arrow.bend)
 			? arrow.bend
 			: explicitKind === "arc"
-				? Math.min(48, Math.max(16, rawLen * 0.18))
+				? Math.min(
+						48,
+						Math.max(16, (Number.isFinite(rawLen) ? rawLen : 0) * 0.18)
+					)
 				: 0
 
 	const useArc =
 		(explicitKind === "arc" && Math.abs(rawBend) >= 1) ||
 		Math.abs(rawBend) >= ARROW_BEND_THRESHOLD
 
-	if (useArc && rawLen > EPSILON) {
+	if (useArc && Number.isFinite(rawLen) && rawLen > EPSILON) {
 		// Left-of-travel unit normal in screen coords (+y down): +bend curves toward (dy, -dx).
 		const normalX = rawDy / rawLen
 		const normalY = -rawDx / rawLen
@@ -693,7 +705,7 @@ export function resolveWhiteboardArrowGeometry(
 		) {
 			const hit = intersectRayWithShapeOutline(startTarget, rawStart, ctrl)
 			const dCtrl = Math.hypot(ctrl.x - rawStart.x, ctrl.y - rawStart.y)
-			if (hit !== null && dCtrl > EPSILON) {
+			if (hit !== null && Number.isFinite(dCtrl) && dCtrl > EPSILON) {
 				const ux = (ctrl.x - rawStart.x) / dCtrl
 				const uy = (ctrl.y - rawStart.y) / dCtrl
 				const maxExtra = Math.max(0, dCtrl - hit.distance - 2)
@@ -713,7 +725,7 @@ export function resolveWhiteboardArrowGeometry(
 		) {
 			const hit = intersectRayWithShapeOutline(endTarget, rawEnd, ctrl)
 			const dCtrl = Math.hypot(ctrl.x - rawEnd.x, ctrl.y - rawEnd.y)
-			if (hit !== null && dCtrl > EPSILON) {
+			if (hit !== null && Number.isFinite(dCtrl) && dCtrl > EPSILON) {
 				const ux = (ctrl.x - rawEnd.x) / dCtrl
 				const uy = (ctrl.y - rawEnd.y) / dCtrl
 				const maxExtra = Math.max(0, dCtrl - hit.distance - 2)
@@ -768,7 +780,7 @@ export function resolveWhiteboardArrowGeometry(
 	let clippedStart = rawStart
 	let clippedEnd = rawEnd
 
-	if (rawLen > EPSILON) {
+	if (Number.isFinite(rawLen) && rawLen > EPSILON) {
 		const ux = rawDx / rawLen
 		const uy = rawDy / rawLen
 
@@ -854,7 +866,14 @@ export function buildWhiteboardArrowheadPath(
 	kind: WhiteboardArrowhead,
 	strokeWidth: number
 ): string {
-	const safeStroke = Math.max(1, strokeWidth)
+	if (
+		!Number.isFinite(tipX) ||
+		!Number.isFinite(tipY) ||
+		!Number.isFinite(angleRad)
+	) {
+		return ""
+	}
+	const safeStroke = Number.isFinite(strokeWidth) ? Math.max(1, strokeWidth) : 2
 	switch (kind) {
 		case "arrow": {
 			const size = Math.max(10, safeStroke * 4.5)
@@ -893,7 +912,7 @@ export function getWhiteboardElementBounds(
 	elementsById?: ReadonlyMap<string, WhiteboardElement>
 ): WhiteboardBox {
 	const rotateBox = (box: WhiteboardBox, angleDeg: number): WhiteboardBox => {
-		if (angleDeg === 0) {
+		if (angleDeg === 0 || !Number.isFinite(angleDeg)) {
 			return box
 		}
 		const cx = box.x + box.width / 2
@@ -1100,7 +1119,10 @@ export function hitTestWhiteboardElement(
 	margin: number,
 	elementsById?: ReadonlyMap<string, WhiteboardElement>
 ): boolean {
-	const safeMargin = Math.max(0, margin)
+	if (!Number.isFinite(px) || !Number.isFinite(py)) {
+		return false
+	}
+	const safeMargin = Number.isFinite(margin) ? Math.max(0, margin) : 0
 
 	if (
 		element.type === "freedraw" ||
@@ -1204,7 +1226,15 @@ export function segmentIntersectsWhiteboardElement(
 	margin: number,
 	elementsById?: ReadonlyMap<string, WhiteboardElement>
 ): boolean {
-	const safeMargin = Math.max(0, margin)
+	if (
+		!Number.isFinite(ax) ||
+		!Number.isFinite(ay) ||
+		!Number.isFinite(bx) ||
+		!Number.isFinite(by)
+	) {
+		return false
+	}
+	const safeMargin = Number.isFinite(margin) ? Math.max(0, margin) : 0
 
 	if (
 		hitTestWhiteboardElement(element, ax, ay, safeMargin, elementsById) ||
@@ -1314,12 +1344,29 @@ export function computeWhiteboardContentBounds(
 	let maxY = Number.NEGATIVE_INFINITY
 	for (const el of elements) {
 		const b = getWhiteboardElementBounds(el, elementsById)
+		const right = b.x + b.width
+		const bottom = b.y + b.height
+		if (
+			!Number.isFinite(b.x) ||
+			!Number.isFinite(b.y) ||
+			!Number.isFinite(b.width) ||
+			!Number.isFinite(b.height) ||
+			!Number.isFinite(right) ||
+			!Number.isFinite(bottom)
+		) {
+			continue
+		}
 		if (b.x < minX) minX = b.x
 		if (b.y < minY) minY = b.y
-		if (b.x + b.width > maxX) maxX = b.x + b.width
-		if (b.y + b.height > maxY) maxY = b.y + b.height
+		if (right > maxX) maxX = right
+		if (bottom > maxY) maxY = bottom
 	}
-	if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+	if (
+		!Number.isFinite(minX) ||
+		!Number.isFinite(minY) ||
+		!Number.isFinite(maxX) ||
+		!Number.isFinite(maxY)
+	) {
 		return null
 	}
 	return {
@@ -1349,10 +1396,13 @@ export function computeWhiteboardFitView(
 	if (bounds === null) {
 		return { x: 0, y: 0, zoom: 1 }
 	}
-	const safePadding = Math.max(0, padding)
+	const safePadding = Number.isFinite(padding) ? Math.max(0, padding) : 72
 	const availWidth = Math.max(1, viewportWidth - safePadding * 2)
 	const availHeight = Math.max(1, viewportHeight - safePadding * 2)
 	const rawZoom = Math.min(availWidth / bounds.width, availHeight / bounds.height)
+	if (!Number.isFinite(rawZoom)) {
+		return { x: 0, y: 0, zoom: 1 }
+	}
 	const maxFitZoom = Math.min(1, WHITEBOARD_ZOOM_MAX)
 	const clampedZoom = Math.min(
 		maxFitZoom,
@@ -1363,5 +1413,8 @@ export function computeWhiteboardFitView(
 	const contentCenterY = bounds.y + bounds.height / 2
 	const x = normalizeZero(Math.round(viewportWidth / 2 - contentCenterX * zoom))
 	const y = normalizeZero(Math.round(viewportHeight / 2 - contentCenterY * zoom))
+	if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(zoom)) {
+		return { x: 0, y: 0, zoom: 1 }
+	}
 	return { x, y, zoom }
 }

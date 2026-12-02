@@ -1096,4 +1096,105 @@ describe("Studio Canvas Ops compiler, focused serializer, linter, and upgraded m
 				)
 			})
 	)
+
+	it("rejects non-finite coordinates/dimensions and clamps extreme finite bounds in compileWhiteboardOps", () => {
+		const initial = compileWhiteboardOps(emptyWhiteboardScene(), [
+			{ op: "add", id: "b1", kind: "rectangle", text: "One", x: 100, y: 100 },
+			{ op: "add", id: "b2", kind: "rectangle", text: "Two", x: 110, y: 110 }
+		])
+		expect(initial.results.every((r) => r.ok)).toBe(true)
+
+		const guarded = compileWhiteboardOps(initial.nextScene, [
+			{ op: "add", id: "nan-box", kind: "rectangle", x: Number.NaN, y: 50 },
+			{
+				op: "add",
+				id: "inf-box",
+				kind: "rectangle",
+				x: 20,
+				y: 20,
+				w: Number.POSITIVE_INFINITY
+			},
+			{
+				op: "connect",
+				id: "nan-conn",
+				fromId: "b1",
+				toId: "b2",
+				bend: Number.NaN
+			},
+			{
+				op: "connect",
+				id: "nan-coord-conn",
+				x1: Number.NaN,
+				y1: 0,
+				x2: 100,
+				y2: 0
+			},
+			{ op: "place", id: "b1", x: Number.POSITIVE_INFINITY },
+			{ op: "update", id: "b1", w: Number.NaN },
+			{ op: "distribute", ids: ["b1", "b2"], axis: "horizontal", gap: Number.NaN },
+			{ op: "untangle", maxDistance: Number.NaN },
+			{
+				op: "group_box",
+				id: "grp-nan",
+				ids: ["b1", "b2"],
+				padding: Number.NaN
+			},
+			{ op: "fit_view", padding: Number.NaN },
+			{
+				op: "add",
+				id: "huge-coord",
+				kind: "rectangle",
+				x: 1e20,
+				y: -1e20,
+				strokeWidth: 0
+			}
+		])
+
+		expect(guarded.results[0]?.ok).toBe(false)
+		expect(guarded.results[1]?.ok).toBe(false)
+		expect(guarded.nextScene.elements.some((e) => e.id === "nan-box")).toBe(
+			false
+		)
+		expect(guarded.nextScene.elements.some((e) => e.id === "inf-box")).toBe(
+			false
+		)
+
+		expect(guarded.results[2]?.ok).toBe(true)
+		const nanBendConn = guarded.nextScene.elements.find(
+			(e) => e.id === "nan-conn"
+		)
+		if (nanBendConn?.type === "arrow") {
+			expect(nanBendConn.bend).toBeUndefined()
+		}
+
+		expect(guarded.results[3]?.ok).toBe(false)
+		expect(guarded.results[4]?.ok).toBe(false)
+		expect(guarded.results[5]?.ok).toBe(false)
+		expect(guarded.results[6]?.ok).toBe(false)
+
+		const grpNan = guarded.nextScene.elements.find((e) => e.id === "grp-nan")
+		expect(grpNan).toBeDefined()
+		if (grpNan !== undefined) {
+			expect(Number.isFinite(grpNan.x)).toBe(true)
+			expect(Number.isFinite(grpNan.width)).toBe(true)
+		}
+
+		// Untangle with NaN maxDistance should fall back to default 320 and separate b1 & b2
+		expect(
+			guarded.lints.filter((l) => l.code === "overlapping-shapes")
+		).toEqual([])
+		expect(Number.isFinite(guarded.nextScene.view?.zoom)).toBe(true)
+		expect(Number.isFinite(guarded.nextScene.view?.x)).toBe(true)
+		expect(Number.isFinite(guarded.nextScene.view?.y)).toBe(true)
+
+		const hugeCoord = guarded.nextScene.elements.find(
+			(e) => e.id === "huge-coord"
+		)
+		expect(hugeCoord).toBeDefined()
+		if (hugeCoord !== undefined) {
+			expect(Math.abs(hugeCoord.x)).toBeLessThanOrEqual(100_000)
+			expect(Math.abs(hugeCoord.y)).toBeLessThanOrEqual(100_000)
+			expect(hugeCoord.strokeWidth).toBeGreaterThanOrEqual(0.5)
+		}
+	})
 })

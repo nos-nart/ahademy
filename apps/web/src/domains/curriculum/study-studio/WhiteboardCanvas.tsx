@@ -12,6 +12,8 @@ import {
 	COLOR_LABEL_CSS,
 	COLOR_STROKE_CSS,
 	describeWhiteboardElementPaths,
+	resolveFiniteStrokeWidth,
+	resolveFiniteWhiteboardView,
 	type WhiteboardShapeDescription
 } from "./whiteboard-paths"
 
@@ -252,9 +254,10 @@ export function WhiteboardCanvas({
 }: WhiteboardCanvasProps) {
 	const patternPrefix = toSvgSafeId("wb", useId())
 	const isCanvas = surface === "canvas"
-	const viewX = view?.x ?? 0
-	const viewY = view?.y ?? 0
-	const viewZoom = view?.zoom ?? 1
+	const safeView = resolveFiniteWhiteboardView(view)
+	const viewX = safeView.x
+	const viewY = safeView.y
+	const viewZoom = safeView.zoom
 	const elementsById = createWhiteboardElementsMap(elements)
 	const selectedIdSet =
 		selectedIds !== undefined && selectedIds.length > 0
@@ -539,7 +542,10 @@ export function WhiteboardCanvas({
 											fillOpacity={p.role === "fill" ? 0.14 : undefined}
 											stroke={pathStroke}
 											strokeOpacity={p.role === "hachure" ? 0.24 : undefined}
-											strokeWidth={p.width ?? element.strokeWidth}
+											strokeWidth={
+												p.width ??
+												resolveFiniteStrokeWidth(element.strokeWidth)
+											}
 											strokeDasharray={p.ignoreDash ? undefined : desc.dash}
 										/>
 									)

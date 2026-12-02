@@ -13,6 +13,7 @@ import {
 	encodeWhiteboardScene,
 	getWhiteboardElementBounds,
 	hitTestWhiteboardElement,
+	intersectRayWithShapeOutline,
 	pushWhiteboardHistory,
 	redoWhiteboardHistory,
 	renderWhiteboardSceneToSvgMarkup,
@@ -696,4 +697,84 @@ describe("Whiteboard geometry, bound arrows, hit-testing, camera decoupling, and
 				expect(finalSnapshot.present.elements).toHaveLength(0)
 			})
 	)
+
+	it("stays finite and safe when geometry helpers receive NaN, Infinity, or non-finite element fields", () => {
+		const validRect = makeRect("finite-1", 40, 60, 120, 80)
+		expect(
+			computeWhiteboardFitView([validRect], 1000, 600, Number.NaN)
+		).toEqual({
+			x: 400,
+			y: 200,
+			zoom: 1
+		})
+		const infPadFit = computeWhiteboardFitView(
+			[validRect],
+			1000,
+			600,
+			Number.POSITIVE_INFINITY
+		)
+		expect(Number.isFinite(infPadFit.x)).toBe(true)
+		expect(Number.isFinite(infPadFit.y)).toBe(true)
+		expect(Number.isFinite(infPadFit.zoom)).toBe(true)
+
+		const nanAngleRect = makeRect("nan-angle", 10, 20, 100, 50, {
+			angle: Number.NaN
+		})
+		const infWidthRect = makeRect("inf-width", 10, 20, Number.POSITIVE_INFINITY, 50)
+		const boundsWithPoison = computeWhiteboardContentBounds([
+			validRect,
+			nanAngleRect,
+			infWidthRect
+		])
+		// Non-finite angle degrades safely to unrotated (0 deg) while Infinity width is skipped.
+		expect(boundsWithPoison).toEqual({ x: 10, y: 20, width: 150, height: 120 })
+		expect(computeWhiteboardContentBounds([infWidthRect])).toBeNull()
+
+		expect(
+			intersectRayWithShapeOutline(
+				validRect,
+				{ x: Number.NaN, y: 100 },
+				{ x: 200, y: 100 }
+			)
+		).toBeNull()
+		expect(
+			intersectRayWithShapeOutline(
+				validRect,
+				{ x: 100, y: 100 },
+				{ x: Number.POSITIVE_INFINITY, y: 100 }
+			)
+		).toBeNull()
+
+		expect(
+			hitTestWhiteboardElement(validRect, 100, 100, Number.NaN)
+		).toBe(true)
+		expect(
+			hitTestWhiteboardElement(validRect, Number.NaN, 100, 4)
+		).toBe(false)
+		expect(
+			buildWhiteboardArrowheadPath(Number.NaN, 10, 0, "arrow", 2)
+		).toBe("")
+		const finiteHead = buildWhiteboardArrowheadPath(100, 50, 0, "arrow", Number.NaN)
+		expect(finiteHead).not.toContain("NaN")
+
+		const infArrow: Extract<WhiteboardElement, { readonly type: "arrow" }> = {
+			...baseProps("inf-arrow"),
+			type: "arrow",
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 10,
+			strokeWidth: Number.NaN,
+			points: [
+				[0, 0],
+				[Number.POSITIVE_INFINITY, 0]
+			],
+			startArrowhead: null,
+			endArrowhead: "arrow"
+		}
+		const infGeo = resolveWhiteboardArrowGeometry(infArrow)
+		expect(infGeo.pathD).not.toContain("NaN")
+		expect(Number.isFinite(infGeo.startAngle)).toBe(true)
+		expect(Number.isFinite(infGeo.endAngle)).toBe(true)
+	})
 })

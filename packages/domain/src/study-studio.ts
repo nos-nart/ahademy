@@ -1533,7 +1533,9 @@ const resolveActiveWhiteboardView = (
 		return { x: 0, y: 0, zoom: 1 }
 	}
 	const safeZoom =
-		Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1
+		Number.isFinite(view.zoom) && view.zoom > 0
+			? Math.max(WHITEBOARD_ZOOM_MIN, Math.min(WHITEBOARD_ZOOM_MAX, view.zoom))
+			: 1
 	return {
 		x: Number.isFinite(view.x) ? view.x : 0,
 		y: Number.isFinite(view.y) ? view.y : 0,
@@ -1562,20 +1564,22 @@ export function applyWhiteboardZoom(
 		Math.max(WHITEBOARD_ZOOM_MIN, rawNextZoom)
 	)
 	const nextZoom = roundToFourDecimals(clampedZoom)
-	const nextX =
+	const rawNextX =
 		input.anchorX !== undefined && Number.isFinite(input.anchorX)
 			? roundToTwoDecimals(
 					input.anchorX -
 						((input.anchorX - current.x) / current.zoom) * nextZoom
 				)
 			: current.x
-	const nextY =
+	const rawNextY =
 		input.anchorY !== undefined && Number.isFinite(input.anchorY)
 			? roundToTwoDecimals(
 					input.anchorY -
 						((input.anchorY - current.y) / current.zoom) * nextZoom
 				)
 			: current.y
+	const nextX = Number.isFinite(rawNextX) ? rawNextX : current.x
+	const nextY = Number.isFinite(rawNextY) ? rawNextY : current.y
 
 	if (
 		scene.view !== null &&
@@ -2149,8 +2153,18 @@ export function renderWhiteboardSceneToSvgMarkup(
 		contentBounds !== null
 			? Math.max(120, Math.ceil(contentBounds.height + pad * 2))
 			: 540
-	const width = options?.width ?? vbW
-	const height = options?.height ?? vbH
+	const width =
+		options?.width !== undefined &&
+		Number.isFinite(options.width) &&
+		options.width > 0
+			? options.width
+			: vbW
+	const height =
+		options?.height !== undefined &&
+		Number.isFinite(options.height) &&
+		options.height > 0
+			? options.height
+			: vbH
 
 	const wrapGroup = (
 		el: WhiteboardElement,

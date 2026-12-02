@@ -1,8 +1,25 @@
 // @vitest-environment jsdom
-import { emptyWhiteboardScene, type WhiteboardScene } from "@ahademy/domain"
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vite-plus/test"
-import { StemWhiteboard } from "../src/domains/curriculum/study-studio"
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import {
+	compileWhiteboardOps,
+	ConceptId,
+	deriveStudyStudioFromConceptPack,
+	emptyWhiteboardScene,
+	encodeQuizExportPayload,
+	type MindMapNode,
+	type RapidQuizDeck,
+	UserId,
+	type WhiteboardScene
+} from "@ahademy/domain"
+import { MindMapTreeViewer, RapidQuizViewer } from "@ahademy/ui"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import {
+	StemWhiteboard,
+	StudyStudioStage
+} from "../src/domains/curriculum/study-studio"
+import { AhademyI18nProvider } from "../src/i18n"
+import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
 
 function makePointerEvent(
 	type: "pointerdown" | "pointermove" | "pointerup",
@@ -487,5 +504,300 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-redo"]'))
 		expect(onSceneChange).toHaveBeenCalledTimes(2)
 		expect(onSceneChange.mock.calls[1]?.[0].elements).toHaveLength(2)
+	})
+})
+
+describe("Study Studio viewer and whiteboard hardening regressions", () => {
+	afterEach(() => {
+		cleanup()
+	})
+
+	it("sanitizes non-finite whiteboard camera view and strokeWidth in rendered SVG", () => {
+		const base = compileWhiteboardOps(emptyWhiteboardScene(), [
+			{
+				op: "add",
+				id: "rect-1",
+				kind: "rectangle",
+				x: 20,
+				y: 30,
+				w: 100,
+				h: 60
+			}
+		]).nextScene
+		const first = base.elements[0]
+		if (first === undefined) {
+			throw new Error("Missing seeded whiteboard element")
+		}
+		const poisonedScene: WhiteboardScene = {
+			...base,
+			view: {
+				x: Number.NaN,
+				y: Number.POSITIVE_INFINITY,
+				zoom: 0
+			},
+			elements: [{ ...first, strokeWidth: Number.NaN }]
+		}
+
+		const { container } = render(
+			<StemWhiteboard resetKey="wb-poison" initialScene={poisonedScene} />
+		)
+
+		const worldGroup = getRequiredElement(
+			container,
+			'[data-slot="whiteboard-viewport-layer"]'
+		)
+		expect(worldGroup.getAttribute("transform")).toBe("translate(0 0) scale(1)")
+		const strokedPaths = container.querySelectorAll("[stroke-width]")
+		expect(strokedPaths.length).toBeGreaterThan(0)
+		for (const node of strokedPaths) {
+			const val = Number(node.getAttribute("stroke-width"))
+			expect(Number.isFinite(val)).toBe(true)
+			expect(val).toBeGreaterThanOrEqual(0.5)
+		}
+	})
+
+	it("fires RapidQuizViewer onCompleteQuiz once on Finish double-click and resets on retry", async () => {
+		const quiz: RapidQuizDeck = {
+			conceptId: ConceptId.makeUnsafe("concept-test-1"),
+			title: "Quick Check",
+			questions: [
+				{
+					id: "q-1",
+					promptMarkdown: "What is $1 + 1$?",
+					options: ["2", "3", "4", "5"],
+					correctIndex: 0,
+					explanationMarkdown: "One plus one equals two.",
+					hintMarkdown: "Count on fingers."
+				}
+			]
+		}
+		const onCompleteQuiz = vi.fn()
+		const { container } = render(
+			<RapidQuizViewer
+				resetKey="quiz-double-finish"
+				quiz={quiz}
+				locale="en"
+				onCompleteQuiz={onCompleteQuiz}
+			/>
+		)
+
+		const opt0 = getRequiredElement(container, '[data-slot="rapid-quiz-option-0"]')
+		fireEvent.click(opt0)
+		const finishBtn = getRequiredElement(
+			container,
+			'[data-slot="rapid-quiz-next"]'
+		)
+		await waitFor(() => {
+			expect(finishBtn.hasAttribute("disabled")).toBe(false)
+		})
+		fireEvent.click(finishBtn)
+		fireEvent.click(finishBtn)
+		expect(onCompleteQuiz).toHaveBeenCalledTimes(1)
+		expect(onCompleteQuiz).toHaveBeenLastCalledWith({ score: 1, total: 1 })
+
+		const retryBtn = await waitFor(() =>
+			getRequiredElement(container, '[data-slot="rapid-quiz-retry"]')
+		)
+		fireEvent.click(retryBtn)
+		const opt0Again = await waitFor(() =>
+			getRequiredElement(container, '[data-slot="rapid-quiz-option-0"]')
+		)
+		fireEvent.click(opt0Again)
+		const finishBtnAgain = getRequiredElement(
+			container,
+			'[data-slot="rapid-quiz-next"]'
+		)
+		await waitFor(() => {
+			expect(finishBtnAgain.hasAttribute("disabled")).toBe(false)
+		})
+		fireEvent.click(finishBtnAgain)
+		expect(onCompleteQuiz).toHaveBeenCalledTimes(2)
+	})
+
+	it("cancels pending MindMapTreeViewer autosave patches when JSON import succeeds", async () => {
+		const root: MindMapNode = {
+			id: "root",
+			label: "Root Topic",
+			category: "root",
+			children: [
+				{
+					id: "child-1",
+					label: "Child One",
+					category: "formula",
+					children: []
+				}
+			]
+		}
+		const onRootChange = vi.fn()
+		const onImportJsonText = vi.fn()
+
+		const { container, unmount } = render(
+			<MindMapTreeViewer
+				resetKey="mm-import-flush"
+				root={root}
+				locale="en"
+				onRootChange={onRootChange}
+				onImportJsonText={onImportJsonText}
+			/>
+		)
+
+		fireEvent.click(
+			getRequiredElement(container, '[data-slot="mind-map-edit-node-btn"]')
+		)
+		const labelInput = getRequiredElement(
+			container,
+			'[data-slot="mind-map-edit-label-input"]'
+		)
+		fireEvent.change(labelInput, { target: { value: "Stale Pending Edit" } })
+
+		const importedPayload = JSON.stringify({
+			id: "root",
+			label: "Imported Root",
+			category: "root",
+			children: []
+		})
+		const file = new File([importedPayload], "mindmap.json", {
+			type: "application/json"
+		})
+		Object.defineProperty(file, "text", {
+			configurable: true,
+			value: () => Promise.resolve(importedPayload)
+		})
+		const fileInput = getRequiredElement(
+			container,
+			'[data-slot="mindmap-import-file-input"]'
+		)
+		fireEvent.change(fileInput, { target: { files: [file] } })
+
+		for (
+			let i = 0;
+			i < 30 && onImportJsonText.mock.calls.length === 0;
+			i++
+		) {
+			await Promise.resolve()
+		}
+		expect(onImportJsonText).toHaveBeenCalledWith(importedPayload)
+
+		unmount()
+		expect(onRootChange).not.toHaveBeenCalled()
+	})
+
+	it("preserves in-flight quiz file import across re-renders but aborts on resetKey change or unmount", async () => {
+		const pack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const studyStudio = deriveStudyStudioFromConceptPack(pack, "vi")
+		const onSetImportedQuizJson = vi.fn()
+		const makeProps = (resetKey: string, customCardFront: string) => ({
+			resetKey,
+			pack,
+			surface: "embedded" as const,
+			userId: UserId.makeUnsafe("user-test-1"),
+			activeStudioTab: "quiz" as const,
+			studyStudio,
+			customCardFront,
+			customCardBack: "",
+			customCardCategory: "formula" as const,
+			customBranchLabel: "",
+			importedQuizDeck: null,
+			onUpdateCustomCardFront: vi.fn(),
+			onUpdateCustomCardBack: vi.fn(),
+			onUpdateCustomCardCategory: vi.fn(),
+			onClearCustomCardDraft: vi.fn(),
+			onUpdateCustomBranchLabel: vi.fn(),
+			onSetImportedQuizJson
+		})
+
+		const validQuizPayload = encodeQuizExportPayload(studyStudio.quiz)
+
+		let resolveFirst!: (value: string) => void
+		const firstFile = new File(["{}"], "quiz1.json", {
+			type: "application/json"
+		})
+		Object.defineProperty(firstFile, "text", {
+			configurable: true,
+			value: () =>
+				new Promise<string>((resolve) => {
+					resolveFirst = resolve
+				})
+		})
+
+		const { container, rerender, unmount } = render(
+			<AhademyAtomRegistryProvider>
+				<AhademyI18nProvider initialLocale="vi">
+					<StudyStudioStage {...makeProps("stage-1", "")} />
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		const input1 = getRequiredElement(
+			container,
+			'[data-slot="quiz-import-file-input"]'
+		)
+		fireEvent.change(input1, { target: { files: [firstFile] } })
+
+		// Re-render on the same resetKey/concept must not abort in-flight import.
+		rerender(
+			<AhademyAtomRegistryProvider>
+				<AhademyI18nProvider initialLocale="vi">
+					<StudyStudioStage {...makeProps("stage-1", "draft-edit")} />
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+		resolveFirst(validQuizPayload)
+		await waitFor(() => {
+			expect(onSetImportedQuizJson).toHaveBeenCalledTimes(1)
+		})
+
+		// Switching resetKey must abort any in-flight import started before the switch.
+		let resolveSecond!: (value: string) => void
+		const secondFile = new File(["{}"], "quiz2.json", {
+			type: "application/json"
+		})
+		Object.defineProperty(secondFile, "text", {
+			configurable: true,
+			value: () =>
+				new Promise<string>((resolve) => {
+					resolveSecond = resolve
+				})
+		})
+		const input2 = getRequiredElement(
+			container,
+			'[data-slot="quiz-import-file-input"]'
+		)
+		fireEvent.change(input2, { target: { files: [secondFile] } })
+
+		rerender(
+			<AhademyAtomRegistryProvider>
+				<AhademyI18nProvider initialLocale="vi">
+					<StudyStudioStage {...makeProps("stage-2", "")} />
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+		resolveSecond(validQuizPayload)
+		await Promise.resolve()
+		await Promise.resolve()
+		expect(onSetImportedQuizJson).toHaveBeenCalledTimes(1)
+
+		// Unmounting must also abort an in-flight import.
+		let resolveThird!: (value: string) => void
+		const thirdFile = new File(["{}"], "quiz3.json", {
+			type: "application/json"
+		})
+		Object.defineProperty(thirdFile, "text", {
+			configurable: true,
+			value: () =>
+				new Promise<string>((resolve) => {
+					resolveThird = resolve
+				})
+		})
+		const input3 = getRequiredElement(
+			container,
+			'[data-slot="quiz-import-file-input"]'
+		)
+		fireEvent.change(input3, { target: { files: [thirdFile] } })
+		unmount()
+		resolveThird(validQuizPayload)
+		await Promise.resolve()
+		await Promise.resolve()
+		expect(onSetImportedQuizJson).toHaveBeenCalledTimes(1)
 	})
 })

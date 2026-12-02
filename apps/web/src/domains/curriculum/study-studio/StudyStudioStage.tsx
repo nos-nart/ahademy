@@ -30,7 +30,7 @@ import {
 } from "@ahademy/ui"
 import { useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
-import { type ReactNode, useMemo, useRef } from "react"
+import { type ReactNode, useCallback, useMemo, useRef } from "react"
 import { useI18n } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
 import {
@@ -185,6 +185,14 @@ export function StudyStudioStage({
 	const quizImportInputRef = useRef<HTMLInputElement | null>(null)
 	const quizImportAbortRef = useRef<AbortController | null>(null)
 	const nextCustomFlashcardSeqRef = useRef(0)
+	const nextQuizAttemptSeqRef = useRef(0)
+	const attachQuizImportInput = useCallback((node: HTMLInputElement | null) => {
+		quizImportInputRef.current = node
+		if (node === null) {
+			quizImportAbortRef.current?.abort()
+			quizImportAbortRef.current = null
+		}
+	}, [])
 	const isCanvas = surface === "canvas"
 
 	const conceptCustomFlashcards = useMemo(
@@ -500,13 +508,8 @@ export function StudyStudioStage({
 								</Button>
 							) : null}
 							<input
-								ref={(node) => {
-									quizImportInputRef.current = node
-									if (node === null) {
-										quizImportAbortRef.current?.abort()
-										quizImportAbortRef.current = null
-									}
-								}}
+								key={`${resetKey}:${pack.conceptId}`}
+								ref={attachQuizImportInput}
 								type="file"
 								accept=".json,application/json"
 								data-slot="quiz-import-file-input"
@@ -563,11 +566,12 @@ export function StudyStudioStage({
 						}}
 						onCompleteQuiz={({ score, total }) => {
 							const completedAtEpochMs = Date.now()
-							const nextAttemptIdx = conceptQuizAttempts.length + 1
+							nextQuizAttemptSeqRef.current += 1
+							const nextAttemptSeq = nextQuizAttemptSeqRef.current
 							recordStudioQuizAttemptInAtoms(
 								registry,
 								StudioQuizAttemptRecord.make({
-									attemptId: `quiz-attempt-${pack.conceptId}-${completedAtEpochMs}-${nextAttemptIdx}-${score}`,
+									attemptId: `quiz-attempt-${pack.conceptId}-${completedAtEpochMs}-${nextAttemptSeq}-${score}`,
 									userId,
 									conceptId: pack.conceptId,
 									score,

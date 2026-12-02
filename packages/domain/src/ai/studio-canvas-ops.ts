@@ -40,6 +40,11 @@ const DEFAULT_FIT_PADDING = 72
 const DEFAULT_GROUP_BOX_PADDING = 40
 const OVERLAP_MIN_AREA = 16
 export const MAX_WHITEBOARD_OPS_PER_BATCH = 80
+const MAX_WHITEBOARD_ABS_COORD = 100_000
+const MIN_WHITEBOARD_SHAPE_SIZE = 16
+const MAX_WHITEBOARD_SHAPE_SIZE = 20_000
+const MIN_WHITEBOARD_STROKE_WIDTH = 0.5
+const MAX_WHITEBOARD_STROKE_WIDTH = 32
 
 const RADIAL_ANGLES_DEG = [
 	0, 90, 180, 270, 45, 135, 225, 315, 22.5, 67.5, 112.5, 157.5, 202.5, 247.5,
@@ -51,6 +56,36 @@ const normalizeZero = (value: number): number =>
 
 const round2 = (value: number): number =>
 	normalizeZero(Math.round(value * 100) / 100)
+
+const isOptionalFinite = (value: number | undefined): boolean =>
+	value === undefined || Number.isFinite(value)
+
+const clampWhiteboardCoord = (value: number): number =>
+	round2(
+		Math.max(
+			-MAX_WHITEBOARD_ABS_COORD,
+			Math.min(MAX_WHITEBOARD_ABS_COORD, value)
+		)
+	)
+
+const clampWhiteboardDimension = (
+	value: number,
+	min = MIN_WHITEBOARD_SHAPE_SIZE
+): number =>
+	round2(Math.max(min, Math.min(MAX_WHITEBOARD_SHAPE_SIZE, value)))
+
+const clampWhiteboardStrokeWidth = (
+	value: number | undefined,
+	fallback: number
+): number => {
+	const raw = value !== undefined && Number.isFinite(value) ? value : fallback
+	return round2(
+		Math.max(
+			MIN_WHITEBOARD_STROKE_WIDTH,
+			Math.min(MAX_WHITEBOARD_STROKE_WIDTH, raw)
+		)
+	)
+}
 
 function deterministicSeed(key: string): number {
 	let hash = 2166136261
@@ -777,7 +812,10 @@ export function lintWhiteboardScene(
 			el.label !== undefined &&
 			el.label.trim().length > 0
 		) {
-			const fontSize = el.fontSize ?? DEFAULT_SHAPE_FONT_SIZE
+			const fontSize = clampWhiteboardFontSize(
+				el.fontSize,
+				DEFAULT_SHAPE_FONT_SIZE
+			)
 			const charWidth = fontSize * 0.58
 			const lineHeight = fontSize * 1.35
 			const est = estimateWhiteboardTextDimensions(el.label, fontSize, el.type)
@@ -834,7 +872,10 @@ export function lintWhiteboardScene(
 
 		if (el.label !== undefined && el.label.trim().length > 0) {
 			const geo = resolveWhiteboardArrowGeometry(el, elementsById)
-			const fontSize = el.fontSize ?? DEFAULT_ARROW_FONT_SIZE
+			const fontSize = clampWhiteboardFontSize(
+				el.fontSize,
+				DEFAULT_ARROW_FONT_SIZE
+			)
 			const lines = el.label.trim().split("\n")
 			let maxChars = 1
 			for (const line of lines) {
@@ -1378,25 +1419,79 @@ export function compileWhiteboardOps(
 					break
 				}
 				const id = allocated.id
+				if (
+					!isOptionalFinite(op.x) ||
+					!isOptionalFinite(op.y) ||
+					!isOptionalFinite(op.x2) ||
+					!isOptionalFinite(op.y2) ||
+					!isOptionalFinite(op.w) ||
+					!isOptionalFinite(op.h)
+				) {
+					usedIds.delete(id)
+					results.push({
+						index,
+						op: "add",
+						ok: false,
+						elementId: id,
+						message: "Invalid non-finite coordinate or dimension."
+					})
+					break
+				}
 				const elementsById = createWhiteboardElementsMap(elements)
 				const stroke = normalizeColor(op.color, DEFAULT_WHITEBOARD_STYLE.stroke)
 				const fill = normalizeFill(op.fill, "none")
 				const fillStyle = fill === "none" ? "hachure" : "solid"
-				const strokeWidth = op.strokeWidth ?? DEFAULT_WHITEBOARD_STYLE.strokeWidth
+				const strokeWidth = clampWhiteboardStrokeWidth(
+					op.strokeWidth,
+					DEFAULT_WHITEBOARD_STYLE.strokeWidth
+				)
 				const strokeStyle = op.strokeStyle ?? DEFAULT_WHITEBOARD_STYLE.strokeStyle
-				const angle = op.angle ?? 0
+				const angle =
+					op.angle !== undefined && Number.isFinite(op.angle)
+						? round2(op.angle)
+						: 0
 				const noteSpread =
 					op.note !== undefined && op.note.length > 0 ? { note: op.note } : {}
 
 				if (op.kind === "line") {
+					const lineWidthHint = clampWhiteboardDimension(
+						Math.abs(op.w ?? 160),
+						1
+					)
+					const lineHeightHint = clampWhiteboardDimension(
+						Math.abs(op.h ?? 4),
+						1
+					)
 					const fallbackOrigin =
 						op.x === undefined && op.y === undefined
-							? autoPlaceOnCanvas(elements, elementsById, op.w ?? 160, op.h ?? 4)
-							: { x: round2(op.x ?? 80), y: round2(op.y ?? 80) }
-					const x1 = round2(op.x ?? fallbackOrigin.x)
-					const y1 = round2(op.y ?? fallbackOrigin.y)
-					const x2 = round2(op.x2 ?? x1 + (op.w ?? 160))
-					const y2 = round2(op.y2 ?? y1 + (op.h ?? 0))
+							? autoPlaceOnCanvas(
+									elements,
+									elementsById,
+									lineWidthHint,
+									lineHeightHint
+								)
+							: {
+									x: clampWhiteboardCoord(op.x ?? 80),
+									y: clampWhiteboardCoord(op.y ?? 80)
+								}
+					const x1 = clampWhiteboardCoord(op.x ?? fallbackOrigin.x)
+					const y1 = clampWhiteboardCoord(op.y ?? fallbackOrigin.y)
+					const lineDx =
+						op.w !== undefined
+							? Math.max(
+									-MAX_WHITEBOARD_SHAPE_SIZE,
+									Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.w)
+								)
+							: 160
+					const lineDy =
+						op.h !== undefined
+							? Math.max(
+									-MAX_WHITEBOARD_SHAPE_SIZE,
+									Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.h)
+								)
+							: 0
+					const x2 = clampWhiteboardCoord(op.x2 ?? x1 + lineDx)
+					const y2 = clampWhiteboardCoord(op.y2 ?? y1 + lineDy)
 					const dx = round2(x2 - x1)
 					const dy = round2(y2 - y1)
 					elements.push({
@@ -1439,12 +1534,10 @@ export function compileWhiteboardOps(
 					fontSize,
 					op.kind
 				)
-				const width = round2(
-					op.w !== undefined ? Math.max(16, op.w) : estimated.width
-				)
-				const height = round2(
-					op.h !== undefined ? Math.max(16, op.h) : estimated.height
-				)
+				const width =
+					op.w !== undefined ? clampWhiteboardDimension(op.w) : estimated.width
+				const height =
+					op.h !== undefined ? clampWhiteboardDimension(op.h) : estimated.height
 
 				let pos: { readonly x: number; readonly y: number }
 				if (op.target !== undefined && op.relation !== undefined) {
@@ -1471,20 +1564,31 @@ export function compileWhiteboardOps(
 						})
 						break
 					}
-					pos = solvePlacement({
+					const placementGap =
+						op.gap !== undefined && Number.isFinite(op.gap)
+							? op.gap
+							: DEFAULT_PLACEMENT_GAP
+					const solved = solvePlacement({
 						elementId: id,
 						width,
 						height,
 						target: targetEl,
 						relation: op.relation,
-						gap: op.gap ?? DEFAULT_PLACEMENT_GAP,
+						gap: placementGap,
 						align: op.align ?? "center",
 						elements,
 						elementsById,
 						adjusted
 					})
+					pos = {
+						x: clampWhiteboardCoord(solved.x),
+						y: clampWhiteboardCoord(solved.y)
+					}
 				} else if (op.x !== undefined || op.y !== undefined) {
-					pos = { x: round2(op.x ?? 80), y: round2(op.y ?? 80) }
+					pos = {
+						x: clampWhiteboardCoord(op.x ?? 80),
+						y: clampWhiteboardCoord(op.y ?? 80)
+					}
 				} else {
 					pos = autoPlaceOnCanvas(elements, elementsById, width, height)
 				}
@@ -1557,6 +1661,22 @@ export function compileWhiteboardOps(
 					break
 				}
 				const id = allocated.id
+				if (
+					!isOptionalFinite(op.x1) ||
+					!isOptionalFinite(op.y1) ||
+					!isOptionalFinite(op.x2) ||
+					!isOptionalFinite(op.y2)
+				) {
+					usedIds.delete(id)
+					results.push({
+						index,
+						op: "connect",
+						ok: false,
+						elementId: id,
+						message: "Invalid non-finite endpoint coordinates."
+					})
+					break
+				}
 				const elementsById = createWhiteboardElementsMap(elements)
 
 				let fromEl: WhiteboardElement | undefined
@@ -1616,16 +1736,16 @@ export function compileWhiteboardOps(
 						? getWhiteboardElementBounds(toEl, elementsById)
 						: null
 
-				const sx = round2(
+				const sx = clampWhiteboardCoord(
 					fromBox !== null ? fromBox.x + fromBox.width / 2 : (op.x1 ?? 80)
 				)
-				const sy = round2(
+				const sy = clampWhiteboardCoord(
 					fromBox !== null ? fromBox.y + fromBox.height / 2 : (op.y1 ?? 80)
 				)
-				const ex = round2(
+				const ex = clampWhiteboardCoord(
 					toBox !== null ? toBox.x + toBox.width / 2 : (op.x2 ?? sx + 120)
 				)
-				const ey = round2(
+				const ey = clampWhiteboardCoord(
 					toBox !== null ? toBox.y + toBox.height / 2 : (op.y2 ?? sy)
 				)
 				const dx = round2(ex - sx)
@@ -1646,9 +1766,15 @@ export function compileWhiteboardOps(
 							}
 						: undefined
 
+				const safeBend =
+					op.bend !== undefined && Number.isFinite(op.bend)
+						? round2(op.bend)
+						: undefined
 				const resolvedKind =
 					op.kind ??
-					(op.bend !== undefined && Math.abs(op.bend) >= 1 ? "arc" : "straight")
+					(safeBend !== undefined && Math.abs(safeBend) >= 1
+						? "arc"
+						: "straight")
 				const startArrowhead =
 					op.startArrowhead === undefined || op.startArrowhead === "none"
 						? null
@@ -1671,7 +1797,10 @@ export function compileWhiteboardOps(
 					stroke: normalizeColor(op.color, DEFAULT_WHITEBOARD_STYLE.stroke),
 					fill: "none",
 					fillStyle: "solid",
-					strokeWidth: op.strokeWidth ?? DEFAULT_WHITEBOARD_STYLE.strokeWidth,
+					strokeWidth: clampWhiteboardStrokeWidth(
+						op.strokeWidth,
+						DEFAULT_WHITEBOARD_STYLE.strokeWidth
+					),
 					strokeStyle: op.strokeStyle ?? DEFAULT_WHITEBOARD_STYLE.strokeStyle,
 					roughness: DEFAULT_WHITEBOARD_STYLE.roughness,
 					edges: DEFAULT_WHITEBOARD_STYLE.edges,
@@ -1684,7 +1813,7 @@ export function compileWhiteboardOps(
 					startArrowhead,
 					endArrowhead,
 					kind: resolvedKind,
-					...(op.bend !== undefined ? { bend: op.bend } : {}),
+					...(safeBend !== undefined ? { bend: safeBend } : {}),
 					...(startBinding !== undefined ? { startBinding } : {}),
 					...(endBinding !== undefined ? { endBinding } : {}),
 					...(op.text !== undefined && op.text.length > 0
@@ -1702,6 +1831,16 @@ export function compileWhiteboardOps(
 			}
 
 			case "place": {
+				if (!isOptionalFinite(op.x) || !isOptionalFinite(op.y)) {
+					results.push({
+						index,
+						op: "place",
+						ok: false,
+						elementId: op.id,
+						message: "Invalid non-finite coordinates."
+					})
+					break
+				}
 				const elementsById = createWhiteboardElementsMap(elements)
 				const elIdx = elements.findIndex((item) => item.id === op.id)
 				const el = elIdx >= 0 ? elements[elIdx] : undefined
@@ -1747,17 +1886,20 @@ export function compileWhiteboardOps(
 						height: currentBounds.height,
 						target: targetEl,
 						relation: op.relation,
-						gap: op.gap ?? DEFAULT_PLACEMENT_GAP,
+						gap:
+							op.gap !== undefined && Number.isFinite(op.gap)
+								? op.gap
+								: DEFAULT_PLACEMENT_GAP,
 						align: op.align ?? "center",
 						elements,
 						elementsById,
 						adjusted
 					})
-					nextX = placed.x
-					nextY = placed.y
+					nextX = clampWhiteboardCoord(placed.x)
+					nextY = clampWhiteboardCoord(placed.y)
 				} else {
-					if (op.x !== undefined) nextX = round2(op.x)
-					if (op.y !== undefined) nextY = round2(op.y)
+					if (op.x !== undefined) nextX = clampWhiteboardCoord(op.x)
+					if (op.y !== undefined) nextY = clampWhiteboardCoord(op.y)
 				}
 
 				const dx = round2(nextX - currentBounds.x)
@@ -1771,6 +1913,21 @@ export function compileWhiteboardOps(
 			}
 
 			case "update": {
+				if (
+					!isOptionalFinite(op.x) ||
+					!isOptionalFinite(op.y) ||
+					!isOptionalFinite(op.w) ||
+					!isOptionalFinite(op.h)
+				) {
+					results.push({
+						index,
+						op: "update",
+						ok: false,
+						elementId: op.id,
+						message: "Invalid non-finite coordinate or dimension."
+					})
+					break
+				}
 				const elIdx = elements.findIndex((item) => item.id === op.id)
 				const el = elIdx >= 0 ? elements[elIdx] : undefined
 				if (el === undefined) {
@@ -1793,13 +1950,19 @@ export function compileWhiteboardOps(
 						? "solid"
 						: el.fillStyle
 				const nextBase = {
-					x: op.x !== undefined ? round2(op.x) : el.x,
-					y: op.y !== undefined ? round2(op.y) : el.y,
-					angle: op.angle !== undefined ? op.angle : el.angle,
+					x: op.x !== undefined ? clampWhiteboardCoord(op.x) : el.x,
+					y: op.y !== undefined ? clampWhiteboardCoord(op.y) : el.y,
+					angle:
+						op.angle !== undefined && Number.isFinite(op.angle)
+							? round2(op.angle)
+							: el.angle,
 					stroke: nextStroke,
 					fill: nextFill,
 					fillStyle: nextFillStyle,
-					strokeWidth: op.strokeWidth ?? el.strokeWidth,
+					strokeWidth: clampWhiteboardStrokeWidth(
+						op.strokeWidth,
+						el.strokeWidth
+					),
 					strokeStyle: op.strokeStyle ?? el.strokeStyle,
 					...(op.note !== undefined
 						? op.note.length > 0
@@ -1828,20 +1991,18 @@ export function compileWhiteboardOps(
 										el.type
 									)
 								: null
-						const nextWidth = round2(
+						const nextWidth =
 							op.w !== undefined
-								? Math.max(16, op.w)
+								? clampWhiteboardDimension(op.w)
 								: est !== null
 									? Math.max(el.width, est.width)
 									: el.width
-						)
-						const nextHeight = round2(
+						const nextHeight =
 							op.h !== undefined
-								? Math.max(16, op.h)
+								? clampWhiteboardDimension(op.h)
 								: est !== null
 									? Math.max(el.height, est.height)
 									: el.height
-						)
 						const { label: _oldLabel, fontSize: _oldFs, note: _oldNote, ...rest } = el
 						updated = {
 							...rest,
@@ -1873,12 +2034,10 @@ export function compileWhiteboardOps(
 							...nextBase,
 							text: nextText,
 							fontSize: nextFontSize,
-							width: round2(
-								op.w !== undefined ? Math.max(16, op.w) : est.width
-							),
-							height: round2(
-								op.h !== undefined ? Math.max(16, op.h) : est.height
-							)
+							width:
+								op.w !== undefined ? clampWhiteboardDimension(op.w) : est.width,
+							height:
+								op.h !== undefined ? clampWhiteboardDimension(op.h) : est.height
 						}
 						break
 					}
@@ -1892,11 +2051,16 @@ export function compileWhiteboardOps(
 									)
 								: undefined
 						const nextKind = op.kind ?? el.kind
-						const nextBend = op.bend ?? el.bend
+						const nextBend =
+							op.bend !== undefined
+								? Number.isFinite(op.bend)
+									? round2(op.bend)
+									: el.bend
+								: el.bend
 						const nextWidth =
-							op.w !== undefined ? Math.max(1, round2(op.w)) : el.width
+							op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : el.width
 						const nextHeight =
-							op.h !== undefined ? Math.max(1, round2(op.h)) : el.height
+							op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : el.height
 						const shouldRescalePoints =
 							op.w !== undefined || op.h !== undefined
 						const scaleX =
@@ -1954,9 +2118,9 @@ export function compileWhiteboardOps(
 					}
 					case "line": {
 						const nextWidth =
-							op.w !== undefined ? Math.max(1, round2(op.w)) : el.width
+							op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : el.width
 						const nextHeight =
-							op.h !== undefined ? Math.max(1, round2(op.h)) : el.height
+							op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : el.height
 						const shouldRescale = op.w !== undefined || op.h !== undefined
 						const scaleX =
 							shouldRescale && el.width > 0 ? nextWidth / el.width : 1
@@ -1984,8 +2148,10 @@ export function compileWhiteboardOps(
 						updated = {
 							...rest,
 							...nextBase,
-							width: op.w !== undefined ? Math.max(1, round2(op.w)) : el.width,
-							height: op.h !== undefined ? Math.max(1, round2(op.h)) : el.height
+							width:
+								op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : el.width,
+							height:
+								op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : el.height
 						}
 						break
 					}
@@ -2077,6 +2243,15 @@ export function compileWhiteboardOps(
 			}
 
 			case "distribute": {
+				if (!isOptionalFinite(op.gap)) {
+					results.push({
+						index,
+						op: "distribute",
+						ok: false,
+						message: "Invalid non-finite distribute gap."
+					})
+					break
+				}
 				const elementsById = createWhiteboardElementsMap(elements)
 				const seen = new Set<string>()
 				const targetEntries: Array<{
@@ -2205,7 +2380,10 @@ export function compileWhiteboardOps(
 					break
 				}
 
-				const pad = Math.max(8, op.padding ?? DEFAULT_GROUP_BOX_PADDING)
+				const pad =
+					op.padding !== undefined && Number.isFinite(op.padding)
+						? Math.max(8, Math.min(400, op.padding))
+						: DEFAULT_GROUP_BOX_PADDING
 				const fill = normalizeFill(op.fill, "none")
 				const container: WhiteboardElement = {
 					id,
@@ -2240,7 +2418,10 @@ export function compileWhiteboardOps(
 			}
 
 			case "untangle": {
-				const maxDistance = Math.min(2000, Math.max(40, op.maxDistance ?? 320))
+				const maxDistance =
+					op.maxDistance !== undefined && Number.isFinite(op.maxDistance)
+						? Math.min(2000, Math.max(40, op.maxDistance))
+						: 320
 				const explicitFilter =
 					op.ids !== undefined && op.ids.length > 0 ? new Set(op.ids) : null
 				const initialMap = createWhiteboardElementsMap(elements)
@@ -2376,11 +2557,32 @@ export function compileWhiteboardOps(
 			}
 
 			case "fit_view": {
+				const fitWidth =
+					op.viewportWidth !== undefined && Number.isFinite(op.viewportWidth)
+						? op.viewportWidth
+						: options?.viewportWidth !== undefined &&
+								Number.isFinite(options.viewportWidth)
+							? options.viewportWidth
+							: DEFAULT_FIT_VIEWPORT_WIDTH
+				const fitHeight =
+					op.viewportHeight !== undefined && Number.isFinite(op.viewportHeight)
+						? op.viewportHeight
+						: options?.viewportHeight !== undefined &&
+								Number.isFinite(options.viewportHeight)
+							? options.viewportHeight
+							: DEFAULT_FIT_VIEWPORT_HEIGHT
+				const fitPadding =
+					op.padding !== undefined && Number.isFinite(op.padding)
+						? op.padding
+						: options?.fitPadding !== undefined &&
+								Number.isFinite(options.fitPadding)
+							? options.fitPadding
+							: DEFAULT_FIT_PADDING
 				view = computeWhiteboardFitView(
 					elements,
-					op.viewportWidth ?? options?.viewportWidth ?? DEFAULT_FIT_VIEWPORT_WIDTH,
-					op.viewportHeight ?? options?.viewportHeight ?? DEFAULT_FIT_VIEWPORT_HEIGHT,
-					op.padding ?? options?.fitPadding ?? DEFAULT_FIT_PADDING
+					fitWidth,
+					fitHeight,
+					fitPadding
 				)
 				didFitView = true
 				results.push({ index, op: "fit_view", ok: true })
