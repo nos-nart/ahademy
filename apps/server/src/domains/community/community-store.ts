@@ -100,7 +100,10 @@ export class CommunityStore extends Context.Service<
 			readonly isHelpful: boolean
 			readonly reason?: LessonFeedbackReason | undefined
 			readonly commentMarkdown?: string | undefined
-		}) => Effect.Effect<LessonFeedbackSummary, UserBannedError>
+		}) => Effect.Effect<
+			LessonFeedbackSummary,
+			UserBannedError | InvalidStemBlockError
+		>
 		readonly getLessonFeedbackSummary: (
 			conceptId: ConceptId
 		) => Effect.Effect<LessonFeedbackSummary>

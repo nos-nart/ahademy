@@ -159,6 +159,29 @@ describe("@ahademy/database schema and R2 key builders", () => {
 		expect(r2KeyForAsset("9f86d081884c", "svg")).toBe(
 			"assets/9f86d081884c.svg"
 		)
+		expect(r2KeyForAsset("asset_hash-01", ".svg")).toBe(
+			"assets/asset_hash-01.svg"
+		)
+	})
+
+	it("rejects invalid or path-traversal hash and extension inputs in r2KeyForAsset", () => {
+		expect(() => r2KeyForAsset("../secret", "svg")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("a/b", "svg")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("a\\b", "svg")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("", "svg")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("hash with space", "svg")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("hash\nline", "svg")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("a".repeat(129), "svg")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("9f86d081884c", "..svg")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("9f86d081884c", "../svg")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("9f86d081884c", "sv/g")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("9f86d081884c", "sv\\g")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("9f86d081884c", "")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("9f86d081884c", ".")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("9f86d081884c", "svg\t")).toThrow(RangeError)
+		expect(() => r2KeyForAsset("9f86d081884c", "a".repeat(17))).toThrow(
+			RangeError
+		)
 	})
 
 	it.effect("upserts, filters, and deletes concept and exam index rows via CurriculumIndexRepository", () =>

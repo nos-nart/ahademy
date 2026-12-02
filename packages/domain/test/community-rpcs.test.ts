@@ -8,17 +8,21 @@ import {
 	DuplicateVoteError,
 	ForumThread,
 	HelpfulVoteResult,
+	InvalidStemBlockError,
 	MissingByokApiKeyError,
 	QuestionId,
 	ReplyId,
+	SubmitLessonFeedbackRpc,
 	ThreadId,
 	ThreadReply,
 	TopExplainerEntry,
+	UnauthorizedError,
+	UserBannedError,
 	UserId
 } from "../src/index"
 
 describe("CommunityRpcs and Phase 3 domain schemas", () => {
-	it("registers all 7 community RPC procedures in CommunityRpcs", () => {
+	it("registers all 9 community RPC procedures in CommunityRpcs", () => {
 		expect(CommunityRpcs.requests.has("ListThreads")).toBe(true)
 		expect(CommunityRpcs.requests.has("CreateThread")).toBe(true)
 		expect(CommunityRpcs.requests.has("ReplyToThread")).toBe(true)
@@ -26,6 +30,8 @@ describe("CommunityRpcs and Phase 3 domain schemas", () => {
 		expect(CommunityRpcs.requests.has("SubmitCommunityAnalogy")).toBe(true)
 		expect(CommunityRpcs.requests.has("CastHelpfulVote")).toBe(true)
 		expect(CommunityRpcs.requests.has("GetTopExplainersLeaderboard")).toBe(true)
+		expect(CommunityRpcs.requests.has("SubmitLessonFeedback")).toBe(true)
+		expect(CommunityRpcs.requests.has("GetLessonFeedbackSummary")).toBe(true)
 	})
 
 	it.effect("decodes ForumThread, ThreadReply, CommunityAnalogyRecord, HelpfulVoteResult, and TopExplainerEntry", () =>
@@ -97,6 +103,37 @@ describe("CommunityRpcs and Phase 3 domain schemas", () => {
 
 			const qId = QuestionId.makeUnsafe("q-1")
 			expect(String(qId)).toBe("q-1")
+		})
+	)
+
+	it.effect("includes InvalidStemBlockError alongside UnauthorizedError and UserBannedError in SubmitLessonFeedbackRpc error schema", () =>
+		Effect.gen(function*() {
+			const decodeError = Schema.decodeUnknownEffect(
+				SubmitLessonFeedbackRpc.errorSchema
+			)
+
+			const stemErr = yield* decodeError(
+				new InvalidStemBlockError({
+					language: "math-3d",
+					reason: "Invalid math-3d preset"
+				})
+			)
+			expect(stemErr._tag).toBe("InvalidStemBlockError")
+
+			const unauthErr = yield* decodeError(
+				new UnauthorizedError({
+					message: "Login required"
+				})
+			)
+			expect(unauthErr._tag).toBe("UnauthorizedError")
+
+			const bannedErr = yield* decodeError(
+				new UserBannedError({
+					userId: UserId.makeUnsafe("u-banned"),
+					banReason: "Spam"
+				})
+			)
+			expect(bannedErr._tag).toBe("UserBannedError")
 		})
 	)
 })

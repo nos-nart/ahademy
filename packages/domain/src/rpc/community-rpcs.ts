@@ -228,7 +228,11 @@ export const SubmitLessonFeedbackRpc = Rpc.make("SubmitLessonFeedback", {
 		commentMarkdown: Schema.optional(Schema.String)
 	},
 	success: LessonFeedbackSummary,
-	error: Schema.Union([UnauthorizedError, UserBannedError])
+	error: Schema.Union([
+		UnauthorizedError,
+		UserBannedError,
+		InvalidStemBlockError
+	])
 })
 
 export const GetLessonFeedbackSummaryRpc = Rpc.make(

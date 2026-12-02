@@ -429,4 +429,90 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 				).toBe(true)
 			})
 	)
+
+	it.effect(
+		"rejects malformed STEM fences in submitLessonFeedback commentMarkdown without mutating counts or comments, while accepting valid Markdown/STEM and blank/omitted comments",
+		() =>
+			Effect.gen(function*() {
+				const store = yield* CommunityStore
+				const conceptId = ConceptId.makeUnsafe("math-12-stem-feedback")
+				const studentA = UserId.makeUnsafe("student-stem-a")
+				const studentB = UserId.makeUnsafe("student-stem-b")
+				const studentC = UserId.makeUnsafe("student-stem-c")
+
+				const initial = yield* store.submitLessonFeedback({
+					conceptId,
+					userId: studentA,
+					isHelpful: true
+				})
+				expect(initial.helpfulCount).toBe(1)
+				expect(initial.unhelpfulCount).toBe(0)
+				expect(initial.recentComments).toHaveLength(0)
+
+				const blankComment = yield* store.submitLessonFeedback({
+					conceptId,
+					userId: studentB,
+					isHelpful: true,
+					commentMarkdown: "   \n\t  "
+				})
+				expect(blankComment.helpfulCount).toBe(2)
+				expect(blankComment.unhelpfulCount).toBe(0)
+				expect(blankComment.recentComments).toHaveLength(0)
+
+				const malformedMarkdown = [
+					"Khó hiểu ở đoạn này:",
+					"```math-3d",
+					'{"_tag":"math-3d","preset":"invalid"}',
+					"```"
+				].join("\n")
+
+				const errNewUser = yield* Effect.flip(
+					store.submitLessonFeedback({
+						conceptId,
+						userId: studentC,
+						isHelpful: false,
+						reason: "formula_or_typo",
+						commentMarkdown: malformedMarkdown
+					})
+				)
+				expect(errNewUser._tag).toBe("InvalidStemBlockError")
+
+				const errFlippingUser = yield* Effect.flip(
+					store.submitLessonFeedback({
+						conceptId,
+						userId: studentA,
+						isHelpful: false,
+						reason: "unclear_explanation",
+						commentMarkdown: malformedMarkdown
+					})
+				)
+				expect(errFlippingUser._tag).toBe("InvalidStemBlockError")
+
+				const summaryAfterErrors =
+					yield* store.getLessonFeedbackSummary(conceptId)
+				expect(summaryAfterErrors.helpfulCount).toBe(2)
+				expect(summaryAfterErrors.unhelpfulCount).toBe(0)
+				expect(summaryAfterErrors.recentComments).toHaveLength(0)
+
+				const validStemComment = [
+					"Gợi ý đồ thị:",
+					"```math-2d",
+					'{"functions":[{"expression":"x^2 - 4"}]}',
+					"```"
+				].join("\n")
+				const accepted = yield* store.submitLessonFeedback({
+					conceptId,
+					userId: studentC,
+					isHelpful: false,
+					reason: "missing_example",
+					commentMarkdown: `  ${validStemComment}  `
+				})
+				expect(accepted.helpfulCount).toBe(2)
+				expect(accepted.unhelpfulCount).toBe(1)
+				expect(accepted.recentComments).toHaveLength(1)
+				expect(accepted.recentComments[0]?.commentMarkdown).toBe(
+					validStemComment
+				)
+			}).pipe(Effect.provide(makeInMemoryCommunityStoreLayer()))
+	)
 })

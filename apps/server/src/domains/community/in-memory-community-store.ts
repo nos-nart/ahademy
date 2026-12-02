@@ -371,6 +371,10 @@ export const makeInMemoryCommunityStoreLayer = (
 			submitLessonFeedback: Effect.fn("CommunityStore.submitLessonFeedback")(
 				function*(input) {
 					yield* ensureNotBanned(input.userId)
+					const trimmedComment = input.commentMarkdown?.trim()
+					if (trimmedComment !== undefined && trimmedComment.length > 0) {
+						yield* validateMarkdownStemBlocks(trimmedComment)
+					}
 					const nowMs = yield* Clock.currentTimeMillis
 					const record: LessonFeedbackRecord = {
 						feedbackId: LessonFeedbackId.makeUnsafe(`lf-${nextSeq++}`),
@@ -378,9 +382,8 @@ export const makeInMemoryCommunityStoreLayer = (
 						userId: input.userId,
 						isHelpful: input.isHelpful,
 						...(input.reason !== undefined ? { reason: input.reason } : {}),
-						...(input.commentMarkdown !== undefined &&
-						input.commentMarkdown.trim().length > 0
-							? { commentMarkdown: input.commentMarkdown.trim() }
+						...(trimmedComment !== undefined && trimmedComment.length > 0
+							? { commentMarkdown: trimmedComment }
 							: {}),
 						createdAtEpochMs: Number(nowMs)
 					}
