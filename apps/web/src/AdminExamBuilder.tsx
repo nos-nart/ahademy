@@ -542,6 +542,8 @@ export function AdminExamBuilder({
 	)
 
 	const mountId = useId()
+	const shortExpectedId = useId()
+	const shortToleranceId = useId()
 	const importAbortRef = useRef<AbortController | null>(null)
 	const abortImportOnUnmountRef = useCallback(
 		(_node: HTMLElement | null) => () => {
@@ -2121,10 +2123,14 @@ export function AdminExamBuilder({
 														ShortResponseQuestion: () => (
 															<div className="grid gap-2.5 sm:grid-cols-2">
 																<div className="space-y-1">
-																	<label className="text-xs font-semibold text-foreground">
+																	<label
+																		htmlFor={shortExpectedId}
+																		className="text-xs font-semibold text-foreground"
+																	>
 																		{t.editor.examExpectedNumericLabel}
 																	</label>
 																	<Input
+																		id={shortExpectedId}
 																		data-slot="exam-inline-short-expected"
 																		inputMode="decimal"
 																		value={shortNumericDraft}
@@ -2134,10 +2140,14 @@ export function AdminExamBuilder({
 																	/>
 																</div>
 																<div className="space-y-1">
-																	<label className="text-xs font-semibold text-foreground">
+																	<label
+																		htmlFor={shortToleranceId}
+																		className="text-xs font-semibold text-foreground"
+																	>
 																		{t.editor.examToleranceLabel}
 																	</label>
 																	<Input
+																		id={shortToleranceId}
 																		data-slot="exam-inline-short-tolerance"
 																		inputMode="decimal"
 																		value={shortToleranceDraft}

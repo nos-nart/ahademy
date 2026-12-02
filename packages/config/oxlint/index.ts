@@ -518,7 +518,7 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx": 1,
         "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx": 8,
         "apps/web/src/domains/identity/AuthLoginScreen.tsx": 1,
-        "apps/web/src/domains/identity/UserSettingsScreen.tsx": 6,
+        "apps/web/src/domains/identity/UserSettingsScreen.tsx": 3,
       },
     },
   ],

@@ -78,6 +78,34 @@ export function getTodayLocalIsoDate(now: Date = new Date()): IsoDateString {
 	return localDateToIsoDate(now)
 }
 
+const createCalendarFormatters = (locale: AhademyLocale) => {
+	const intlLocale = INTL_LOCALE_BY_LOCALE[locale]
+	return {
+		captionFormatter: new Intl.DateTimeFormat(intlLocale, {
+			month: "long",
+			year: "numeric"
+		}),
+		monthDropdownFormatter: new Intl.DateTimeFormat(intlLocale, {
+			month: MONTH_DROPDOWN_STYLE_BY_LOCALE[locale]
+		}),
+		compactMonthDropdownFormatter: new Intl.DateTimeFormat(intlLocale, {
+			month: "short"
+		}),
+		displayDateFormatter: new Intl.DateTimeFormat(intlLocale, {
+			day: "2-digit",
+			month: "2-digit",
+			year: "numeric"
+		})
+	}
+}
+
+const CALENDAR_FORMATTERS_BY_LOCALE = {
+	vi: createCalendarFormatters("vi"),
+	en: createCalendarFormatters("en")
+} as const satisfies Readonly<
+	Record<AhademyLocale, ReturnType<typeof createCalendarFormatters>>
+>
+
 export function createLocalizedCalendarConfig(
 	locale: AhademyLocale,
 	scheduleCopy: Pick<
@@ -87,21 +115,12 @@ export function createLocalizedCalendarConfig(
 ) {
 	const intlLocale = INTL_LOCALE_BY_LOCALE[locale]
 	const dropdownLabels = CALENDAR_DROPDOWN_LABELS[locale]
-	const captionFormatter = new Intl.DateTimeFormat(intlLocale, {
-		month: "long",
-		year: "numeric"
-	})
-	const monthDropdownFormatter = new Intl.DateTimeFormat(intlLocale, {
-		month: MONTH_DROPDOWN_STYLE_BY_LOCALE[locale]
-	})
-	const compactMonthDropdownFormatter = new Intl.DateTimeFormat(intlLocale, {
-		month: "short"
-	})
-	const displayDateFormatter = new Intl.DateTimeFormat(intlLocale, {
-		day: "2-digit",
-		month: "2-digit",
-		year: "numeric"
-	})
+	const {
+		captionFormatter,
+		monthDropdownFormatter,
+		compactMonthDropdownFormatter,
+		displayDateFormatter
+	} = CALENDAR_FORMATTERS_BY_LOCALE[locale]
 
 	return {
 		intlLocale,

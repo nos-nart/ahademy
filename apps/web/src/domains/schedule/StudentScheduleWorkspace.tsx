@@ -14,6 +14,8 @@ import {
 	projectScheduleRange,
 	resolveSpecialDaysInRange,
 	SCHEDULE_CATEGORY_STYLE_TABLE,
+	type ScheduleEntry,
+	type ScheduleOverride,
 	type ScheduleSyncStatus,
 	type ScheduleViewMode,
 	selectUpcomingOccurrences,
@@ -78,6 +80,37 @@ export interface StudentScheduleWorkspaceProps {
 }
 
 const initializedAnchorMachines = new WeakSet<object>()
+const EMPTY_SCHEDULE_ENTRIES: ReadonlyArray<ScheduleEntry> = []
+const EMPTY_SCHEDULE_OVERRIDES: ReadonlyArray<ScheduleOverride> = []
+
+const createPeriodHeadingFormatters = (intlLocale: string) => ({
+	monthYear: new Intl.DateTimeFormat(intlLocale, {
+		month: "long",
+		year: "numeric"
+	}),
+	dayFull: new Intl.DateTimeFormat(intlLocale, {
+		weekday: "long",
+		day: "numeric",
+		month: "long",
+		year: "numeric"
+	}),
+	weekStart: new Intl.DateTimeFormat(intlLocale, {
+		day: "numeric",
+		month: "short"
+	}),
+	weekEnd: new Intl.DateTimeFormat(intlLocale, {
+		day: "numeric",
+		month: "short",
+		year: "numeric"
+	})
+})
+
+const PERIOD_HEADING_FORMATTERS_BY_LOCALE = {
+	vi: createPeriodHeadingFormatters(INTL_LOCALE_BY_LOCALE.vi),
+	en: createPeriodHeadingFormatters(INTL_LOCALE_BY_LOCALE.en)
+} as const satisfies Readonly<
+	Record<AhademyLocale, ReturnType<typeof createPeriodHeadingFormatters>>
+>
 
 function getLocalTodayIsoDate(): IsoDateString {
 	return localDateToIsoDate(new Date())
@@ -114,36 +147,22 @@ function formatPeriodHeading(
 	locale: AhademyLocale
 ): string {
 	const intlLocale = INTL_LOCALE_BY_LOCALE[locale]
+	const formatters = PERIOD_HEADING_FORMATTERS_BY_LOCALE[locale]
 	if (viewMode === "month") {
 		const dateObj = isoDateToLocalDate(anchorDate)
-		const formatted = new Intl.DateTimeFormat(intlLocale, {
-			month: "long",
-			year: "numeric"
-		}).format(dateObj)
+		const formatted = formatters.monthYear.format(dateObj)
 		return capitalizeFirstLetter(formatted, intlLocale)
 	}
 	if (viewMode === "day") {
 		const dateObj = isoDateToLocalDate(anchorDate)
-		return new Intl.DateTimeFormat(intlLocale, {
-			weekday: "long",
-			day: "numeric",
-			month: "long",
-			year: "numeric"
-		}).format(dateObj)
+		return formatters.dayFull.format(dateObj)
 	}
 	const monday = getMondayOfWeekIsoDate(anchorDate)
 	const endDate = addDaysIsoDate(monday, weekSpan - 1)
 	const startObj = isoDateToLocalDate(monday)
 	const endObj = isoDateToLocalDate(endDate)
-	const startFmt = new Intl.DateTimeFormat(intlLocale, {
-		day: "numeric",
-		month: "short"
-	}).format(startObj)
-	const endFmt = new Intl.DateTimeFormat(intlLocale, {
-		day: "numeric",
-		month: "short",
-		year: "numeric"
-	}).format(endObj)
+	const startFmt = formatters.weekStart.format(startObj)
+	const endFmt = formatters.weekEnd.format(endObj)
 	return `${startFmt} – ${endFmt}`
 }
 
@@ -320,8 +339,8 @@ export function StudentScheduleWorkspace({
 	useAtomMount(workspaceSyncAtom)
 	useAtomMount(keyboardShortcutAtom)
 
-	const entries = root?.entries ?? []
-	const overrides = root?.overrides ?? []
+	const entries = root?.entries ?? EMPTY_SCHEDULE_ENTRIES
+	const overrides = root?.overrides ?? EMPTY_SCHEDULE_OVERRIDES
 	const viewMode = root?.viewMode ?? "week"
 	const weekSpan = root?.weekSpan ?? 6
 	const anchorDate = root?.anchorDate ?? initialAnchorDate ?? DEFAULT_SCHEDULE_ANCHOR_DATE

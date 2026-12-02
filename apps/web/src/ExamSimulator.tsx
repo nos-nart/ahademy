@@ -43,7 +43,7 @@ import {
 } from "@typeonce/effect-machine-react"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { PenTool, Sparkles } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ExamWhiteboardScratchpad } from "./domains/curriculum/study-studio/ExamWhiteboardScratchpad"
 import { useI18n } from "./i18n"
@@ -996,8 +996,10 @@ function ExamSimulatorInteractive({
 	const activePathRef = useRef<string | undefined>(activeMachinePath)
 	const prevPathRef = useRef<string | undefined>(activeMachinePath)
 	const latestMachineRemainingRef = useRef<number>(remainingSeconds)
-	activePathRef.current = activeMachinePath
-	latestMachineRemainingRef.current = remainingSeconds
+	useLayoutEffect(() => {
+		activePathRef.current = activeMachinePath
+		latestMachineRemainingRef.current = remainingSeconds
+	})
 
 	useEffect(() => {
 		if (!isTimerActive) {

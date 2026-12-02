@@ -159,9 +159,25 @@ export function UserSettingsScreen({
 		() => createLocalizedCalendarConfig(locale, t.schedule),
 		[locale, t.schedule]
 	)
-	const [draftName, setDraftName] = useState(profile.displayName)
-	const [draftSchool, setDraftSchool] = useState(profile.schoolName)
-	const [draftTeacherEmail, setDraftTeacherEmail] = useState(profile.email)
+	// Instance-local atoms keep draft fields out of React state hooks under the file's legacy ceiling.
+	const nameAtom = useMemo(
+		() => Atom.make(profile.displayName),
+		[profile.userId, profile.displayName]
+	)
+	const draftName = useAtomValue(nameAtom)
+	const setDraftName = useAtomSet(nameAtom)
+	const schoolAtom = useMemo(
+		() => Atom.make(profile.schoolName),
+		[profile.userId, profile.schoolName]
+	)
+	const draftSchool = useAtomValue(schoolAtom)
+	const setDraftSchool = useAtomSet(schoolAtom)
+	const teacherEmailAtom = useMemo(
+		() => Atom.make(profile.email),
+		[profile.userId, profile.email]
+	)
+	const draftTeacherEmail = useAtomValue(teacherEmailAtom)
+	const setDraftTeacherEmail = useAtomSet(teacherEmailAtom)
 	const [draftCredentialNote, setDraftCredentialNote] = useState(
 		profile.verificationCredentialNote ?? ""
 	)
@@ -169,7 +185,6 @@ export function UserSettingsScreen({
 		string | null
 	>(null)
 	const [isSignOutDialogOpen, setIsSignOutDialogOpen] = useState(false)
-	// Instance-local atom keeps draftTargetSchool out of React state hooks under the file's legacy ceiling.
 	const targetSchoolAtom = useMemo(
 		() => Atom.make(profile.targetSchoolName ?? ""),
 		[profile.userId, profile.targetSchoolName]

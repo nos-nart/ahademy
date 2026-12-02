@@ -42,7 +42,7 @@ import {
 	Target,
 	ThumbsUp
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { type AhademyLocale, useI18n } from "../../i18n"
 import { LazyStemMarkdownEditor } from "../../shared/LazyStemMarkdownEditor"
 import {
@@ -664,7 +664,9 @@ export function RealWorldApplicationsView({
 	}
 
 	const packsRef = useRef(packs)
-	packsRef.current = packs
+	useLayoutEffect(() => {
+		packsRef.current = packs
+	})
 
 	useEffect(() => {
 		if (selectedArticleConceptId === undefined) {

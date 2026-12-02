@@ -33,7 +33,7 @@ import {
 import type { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { X } from "lucide-react"
-import { useCallback, useRef } from "react"
+import { useCallback, useLayoutEffect, useRef } from "react"
 import { MESSAGES } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
 import { MachineAtoms } from "../../../shared/atom-runtime"
@@ -437,65 +437,67 @@ function StemWhiteboardBody({
 		onSceneChange?.(post)
 	}
 
-	latestWheelHandlerRef.current = (event: WheelEvent) => {
-		const container = canvasContainerRef.current
-		if (container === null) {
-			return
-		}
-		if (event.ctrlKey || event.metaKey) {
-			event.preventDefault()
-			const normalizedDeltaY = normalizeWheelDelta(
-				event.deltaY,
-				event.deltaMode
-			)
-			if (normalizedDeltaY === 0) {
+	useLayoutEffect(() => {
+		latestWheelHandlerRef.current = (event: WheelEvent) => {
+			const container = canvasContainerRef.current
+			if (container === null) {
 				return
 			}
-			const clampedDeltaY = Math.max(-100, Math.min(100, normalizedDeltaY))
-			const factor = Math.exp(-clampedDeltaY * 0.008)
-			const rect = container.getBoundingClientRect()
-			handleAdjustZoom({
-				delta: 0,
-				factor,
-				anchor: {
-					x: event.clientX - rect.left,
-					y: event.clientY - rect.top
+			if (event.ctrlKey || event.metaKey) {
+				event.preventDefault()
+				const normalizedDeltaY = normalizeWheelDelta(
+					event.deltaY,
+					event.deltaMode
+				)
+				if (normalizedDeltaY === 0) {
+					return
 				}
-			})
-			return
-		}
+				const clampedDeltaY = Math.max(-100, Math.min(100, normalizedDeltaY))
+				const factor = Math.exp(-clampedDeltaY * 0.008)
+				const rect = container.getBoundingClientRect()
+				handleAdjustZoom({
+					delta: 0,
+					factor,
+					anchor: {
+						x: event.clientX - rect.left,
+						y: event.clientY - rect.top
+					}
+				})
+				return
+			}
 
-		if (!isCanvas) {
-			return
-		}
-		event.preventDefault()
-		const rawDeltaX = normalizeWheelDelta(event.deltaX, event.deltaMode)
-		const rawDeltaY = normalizeWheelDelta(event.deltaY, event.deltaMode)
-		const panDeltaX =
-			event.shiftKey && rawDeltaX === 0 ? -rawDeltaY : -rawDeltaX
-		const panDeltaY = event.shiftKey && rawDeltaX === 0 ? 0 : -rawDeltaY
+			if (!isCanvas) {
+				return
+			}
+			event.preventDefault()
+			const rawDeltaX = normalizeWheelDelta(event.deltaX, event.deltaMode)
+			const rawDeltaY = normalizeWheelDelta(event.deltaY, event.deltaMode)
+			const panDeltaX =
+				event.shiftKey && rawDeltaX === 0 ? -rawDeltaY : -rawDeltaX
+			const panDeltaY = event.shiftKey && rawDeltaX === 0 ? 0 : -rawDeltaY
 
-		const accX = wheelPanRemainderRef.current.x + panDeltaX
-		const accY = wheelPanRemainderRef.current.y + panDeltaY
-		const stepX = Math.trunc(accX)
-		const stepY = Math.trunc(accY)
-		wheelPanRemainderRef.current = {
-			x: accX - stepX,
-			y: accY - stepY
+			const accX = wheelPanRemainderRef.current.x + panDeltaX
+			const accY = wheelPanRemainderRef.current.y + panDeltaY
+			const stepX = Math.trunc(accX)
+			const stepY = Math.trunc(accY)
+			wheelPanRemainderRef.current = {
+				x: accX - stepX,
+				y: accY - stepY
+			}
+			if (stepX === 0 && stepY === 0) {
+				return
+			}
+			const livePresent = readLiveSnapshot()?.present ?? present
+			const liveView = livePresent.view ?? { x: 0, y: 0, zoom: 1 }
+			const nextViewX = liveView.x + stepX
+			const nextViewY = liveView.y + stepY
+			send(StemWhiteboardEvents.PanViewport({ x: nextViewX, y: nextViewY }))
+			const post =
+				readLiveSnapshot()?.present ??
+				panWhiteboardView(livePresent, nextViewX, nextViewY)
+			onSceneChange?.(post)
 		}
-		if (stepX === 0 && stepY === 0) {
-			return
-		}
-		const livePresent = readLiveSnapshot()?.present ?? present
-		const liveView = livePresent.view ?? { x: 0, y: 0, zoom: 1 }
-		const nextViewX = liveView.x + stepX
-		const nextViewY = liveView.y + stepY
-		send(StemWhiteboardEvents.PanViewport({ x: nextViewX, y: nextViewY }))
-		const post =
-			readLiveSnapshot()?.present ??
-			panWhiteboardView(livePresent, nextViewX, nextViewY)
-		onSceneChange?.(post)
-	}
+	})
 
 	const attachCanvasContainer = useCallback((node: HTMLDivElement | null) => {
 		wheelCleanupRef.current?.()

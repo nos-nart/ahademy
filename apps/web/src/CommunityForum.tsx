@@ -89,6 +89,10 @@ export function CommunityForum({
 		() => communityAnalogies.filter((analogy) => analogy.status === "approved"),
 		[communityAnalogies]
 	)
+	const endorsedReplyIdSet = useMemo(
+		() => new Set(endorsedReplyIds),
+		[endorsedReplyIds]
+	)
 	const mentionItems = useMemo(
 		() => [
 			...topExplainers.map((entry) => ({
@@ -393,7 +397,7 @@ export function CommunityForum({
 
 									<div className="space-y-3 border-t border-border pt-3">
 										{replies.map((reply) => {
-											const isEndorsed = endorsedReplyIds.includes(
+											const isEndorsed = endorsedReplyIdSet.has(
 												reply.replyId
 											)
 											return (
