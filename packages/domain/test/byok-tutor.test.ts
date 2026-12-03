@@ -1504,7 +1504,8 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 					0
 				)
 				expect(totalOversizedChars).toBeLessThanOrEqual(2_000)
-				expect(oversizedTrailingHistory).toHaveLength(2)
+				expect(oversizedTrailingHistory.map((m) => m.role)).toEqual(["user"])
+				expect(oversizedTrailingHistory[0]?.content).toContain("Cau hoi goc")
 
 				const longTurns: Array<TutorFollowUpTurn> = Array.from(
 					{ length: 20 },
@@ -1521,7 +1522,13 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 					maxChars: 1_500
 				})
 				expect(boundedHistory[0]?.content).toContain("Cau hoi goc")
-				expect(boundedHistory[1]?.role).toBe("user")
+				expect(boundedHistory[0]?.role).toBe("user")
+				expect(boundedHistory[1]?.role).toBe("assistant")
+				for (let i = 1; i < boundedHistory.length; i += 1) {
+					expect(boundedHistory[i]?.role).not.toBe(
+						boundedHistory[i - 1]?.role
+					)
+				}
 				expect(boundedHistory.at(-1)?.content).toContain("Turn 19:")
 				expect(boundedHistory.length).toBeLessThan(longTurns.length + 1)
 
@@ -2474,6 +2481,65 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 						}).class
 					).toBe("missing_api_key")
 				}
+
+				// Probe rejects HTML/invalid JSON 200 OK instead of marking authenticated
+				for (const provider of ["gemini", "openai", "anthropic"] as const) {
+					const htmlProbe = yield* probeByokProviderConnection({
+						provider,
+						apiKey: `sk-${provider}-html-200`,
+						httpClient: makeFetchHttpClient(async () =>
+							new Response("<html><body>Captive portal</body></html>", {
+								status: 200,
+								headers: { "Content-Type": "text/html" }
+							})
+						)
+					})
+					expect(htmlProbe.status).toBe("error")
+					expect(htmlProbe.authStatus).toBe("unknown")
+				}
+
+				// Aborting SSE stream while reader.read() resolves {done: true} throws AbortError without RUN_FINISHED
+				const abortOnCancelCtrl = new AbortController()
+				const abortOnCancelAdapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: "sk-proj-abort-cancel",
+					httpClient: makeFetchHttpClient(async () =>
+						new Response(
+							new ReadableStream({
+								start(controller) {
+									controller.enqueue(
+										new TextEncoder().encode(
+											'data: {"choices":[{"delta":{"content":"Xin"}}]}\n\n'
+										)
+									)
+								}
+							}),
+							{
+								status: 200,
+								headers: { "Content-Type": "text/event-stream" }
+							}
+						)
+					)
+				})
+				const abortedEvents: Array<string> = []
+				const cancelAbortExit = yield* Effect.exit(
+					Stream.runForEach(
+						streamByokFollowUpWithTanStackAi({
+							adapter: abortOnCancelAdapter,
+							studentQuestion: "Test abort",
+							signal: abortOnCancelCtrl.signal
+						}),
+						(chunk) =>
+							Effect.sync(() => {
+								abortedEvents.push(chunk.type)
+								if (chunk.type === "TEXT_MESSAGE_CONTENT") {
+									abortOnCancelCtrl.abort()
+								}
+							})
+					)
+				)
+				expect(cancelAbortExit._tag).toBe("Failure")
+				expect(abortedEvents).not.toContain("RUN_FINISHED")
 			})
 	)
 })

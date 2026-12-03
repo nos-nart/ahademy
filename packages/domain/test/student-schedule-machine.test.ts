@@ -4733,4 +4733,92 @@ describe("StudentScheduleMachine", () => {
 			).pipe(Effect.provide(harness.layer))
 		)
 	})
+
+	it("applies edited daysOfWeek on EditOccurrence -> only_this_date instead of silently dropping weekday changes", async () => {
+		const harness = createMockSchedulePersistenceHarness()
+		const entryId = ScheduleEntryId.makeUnsafe("rec-edit-days-single")
+
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId,
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Toán nâng cao",
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [1, 3],
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+
+					// Edit Monday 2026-11-23 occurrence: move from weekday 1 to weekday 2 & add weekday 4 while keeping date === occurrenceDate
+					yield* ref.send(
+						StudentScheduleEvents.OpenEditOccurrenceDialog({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-23"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId,
+							occurrenceDate: "2026-11-23",
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Toán bù thứ 3 & thứ 5",
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [2, 3, 4],
+							startMinute: 510,
+							endMinute: 600
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+
+					const afterEdit = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.overrides.length === 1
+					)
+					expect(afterEdit.state.value.overrides[0]).toMatchObject({
+						_tag: "RescheduledOccurrence",
+						occurrenceDate: "2026-11-23",
+						replacementDate: "2026-11-24",
+						replacementStartMinute: 510,
+						replacementEndMinute: 600,
+						patchedTitle: "Toán bù thứ 3 & thứ 5"
+					})
+					const extraOneOff = afterEdit.state.value.entries.find(
+						(e) => e.entryId !== entryId
+					)
+					expect(extraOneOff).toMatchObject({
+						_tag: "OneOffEntry",
+						date: "2026-11-26",
+						startMinute: 510,
+						endMinute: 600,
+						title: "Toán bù thứ 3 & thứ 5"
+					})
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+	})
 })

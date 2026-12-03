@@ -1030,9 +1030,14 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 						.slice(1)
 						.map((cell) => cell.trim())
 						.filter((cell) => cell.length > 0);
+					const part1LetterCount = answerCells.filter((cell) =>
+						/^[ABCD]$/i.test(cell),
+					).length;
+					const numericCellCount = answerCells.filter(
+						(cell) => parseExpectedNumericAnswer(cell) !== null,
+					).length;
 					const isPart1Table =
-						answerCells.length > 0 &&
-						answerCells.every((cell) => /^[ABCD]$/i.test(cell));
+						part1LetterCount > 0 && part1LetterCount >= numericCellCount;
 					for (let c = 1; c < firstRow.length; c += 1) {
 						const qNum = Number.parseInt(firstRow[c] ?? "", 10);
 						const ans = (secondRow[c] ?? "").trim();
@@ -1046,7 +1051,10 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 									upperAns === "D")
 							) {
 								part1AnswerKey.set(qNum, upperAns);
-							} else if (parseExpectedNumericAnswer(ans) !== null) {
+							} else if (
+								!isPart1Table &&
+								parseExpectedNumericAnswer(ans) !== null
+							) {
 								part3AnswerKey.set(qNum, ans);
 							}
 						}
@@ -1422,9 +1430,15 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 		options?.subject ??
 		detectSubjectFromHeader(joinedHeader, questionSampleText);
 	const durationMatch = joinedHeader.match(/(\d+)\s*phút/i);
-	const durationMinutes =
+	const parsedDurationMinutes =
 		durationMatch?.[1] !== undefined
 			? Number.parseInt(durationMatch[1], 10)
+			: 50;
+	const durationMinutes =
+		Number.isSafeInteger(parsedDurationMinutes) &&
+		parsedDurationMinutes > 0 &&
+		Number.isSafeInteger(parsedDurationMinutes * 60)
+			? parsedDurationMinutes
 			: 50;
 	const codeMatch = joinedHeader.match(/Mã đề[:\s]*(\d+)/i);
 	const examTitle =
@@ -1439,9 +1453,9 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 
 	const hasCompleteAnswerKey =
 		questions.length > 0 &&
-		(part1Blocks.length === 0 || part1AnswerKey.size >= part1Blocks.length) &&
-		(part2Blocks.length === 0 || part2AnswerKey.size >= part2Blocks.length) &&
-		(part3Blocks.length === 0 || part3AnswerKey.size >= part3Blocks.length);
+		part1Blocks.every((block) => part1AnswerKey.has(block.number)) &&
+		part2Blocks.every((block) => part2AnswerKey.has(block.number)) &&
+		part3Blocks.every((block) => part3AnswerKey.has(block.number));
 
 	const exam: MockExam = {
 		examId:

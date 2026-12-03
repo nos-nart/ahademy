@@ -648,6 +648,7 @@ export const validateBackwardTree = (
 
 		const visiting = new Set<BackwardNodeId>()
 		const visited = new Set<BackwardNodeId>()
+		const referencedDistractorIds = new Set<BackwardNodeId>()
 
 		const walkActiveChain = (
 			nodeId: BackwardNodeId
@@ -683,6 +684,7 @@ export const validateBackwardTree = (
 								reason: `Invalid distractor node ${distractorId}`
 							})
 						}
+						referencedDistractorIds.add(distractorId)
 					}
 					yield* walkActiveChain(node.correctRuleNodeId)
 				} else if (node._tag === "FormulaOrRuleNode") {
@@ -710,6 +712,13 @@ export const validateBackwardTree = (
 			})
 
 		yield* walkActiveChain(tree.goalNodeId)
+		for (const node of tree.nodes) {
+			if (!visited.has(node.nodeId) && !referencedDistractorIds.has(node.nodeId)) {
+				return yield* new InvalidBackwardGraphError({
+					reason: `Unreachable or orphan node ${node.nodeId} in BackwardTree`
+				})
+			}
+		}
 		return tree
 	})
 
@@ -852,6 +861,20 @@ const validateInteractiveLab = (
 					})
 				)
 			}
+			const deltaSteps =
+				Math.abs(scale.targetRightWeight - scale.initialRightWeight) /
+				scale.stepWeight
+			if (
+				!Number.isFinite(deltaSteps) ||
+				Math.abs(deltaSteps - Math.round(deltaSteps)) > 1e-6
+			) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason:
+							"BalanceScaleManipulative targetRightWeight must be reachable from initialRightWeight in integer multiples of stepWeight"
+					})
+				)
+			}
 			return Effect.void
 		},
 		ParameterSandboxManipulative: (sandbox) => {
@@ -954,11 +977,59 @@ export const validateConceptPackDeep = (
 		if (pack.interactiveLab !== undefined) {
 			yield* validateInteractiveLab(pack.interactiveLab)
 		}
+		const seenTypeIds = new Set<string>()
+		const seenMethodIds = new Set<string>()
+		const seenExerciseIds = new Set<string>()
+		const seenStepIds = new Set<string>()
 		for (const pt of pack.problemTypes ?? []) {
+			if (pt.typeId.trim().length === 0 || seenTypeIds.has(pt.typeId)) {
+				return yield* new InvalidBackwardGraphError({
+					reason: `ProblemType has invalid or duplicate typeId ${pt.typeId}`
+				})
+			}
+			seenTypeIds.add(pt.typeId)
 			for (const method of pt.methods) {
+				if (
+					method.methodId.trim().length === 0 ||
+					seenMethodIds.has(method.methodId)
+				) {
+					return yield* new InvalidBackwardGraphError({
+						reason: `SolutionMethod has invalid or duplicate methodId ${method.methodId}`
+					})
+				}
+				seenMethodIds.add(method.methodId)
 				yield* validateBackwardTree(method.backwardTree)
 			}
 			for (const exercise of pt.practiceExercises ?? []) {
+				if (
+					exercise.exerciseId.trim().length === 0 ||
+					seenExerciseIds.has(exercise.exerciseId)
+				) {
+					return yield* new InvalidBackwardGraphError({
+						reason: `PracticeExercise has invalid or duplicate exerciseId ${exercise.exerciseId}`
+					})
+				}
+				seenExerciseIds.add(exercise.exerciseId)
+				const seenExerciseMethodIds = new Set<string>()
+				for (const solMethod of exercise.solutionMethods) {
+					if (
+						solMethod.methodId.trim().length === 0 ||
+						seenExerciseMethodIds.has(solMethod.methodId)
+					) {
+						return yield* new InvalidBackwardGraphError({
+							reason: `PracticeSolutionMethod has invalid or duplicate methodId ${solMethod.methodId} in exercise ${exercise.exerciseId}`
+						})
+					}
+					seenExerciseMethodIds.add(solMethod.methodId)
+				}
+				for (const step of exercise.checkpointSteps ?? []) {
+					if (step.stepId.trim().length === 0 || seenStepIds.has(step.stepId)) {
+						return yield* new InvalidBackwardGraphError({
+							reason: `PracticeCheckpointStep has invalid or duplicate stepId ${step.stepId}`
+						})
+					}
+					seenStepIds.add(step.stepId)
+				}
 				if (exercise.question.backwardTree !== undefined) {
 					yield* validateBackwardTree(exercise.question.backwardTree)
 				}
@@ -1300,6 +1371,9 @@ export function filterAndRankConceptPacks(
 		return true
 	})
 
+	const hasExplicitSubjectOrTopic =
+		criteria.subjects.length > 0 || criteria.focusedTopicSlugs.length > 0
+
 	if (
 		exactMatches.length > 0 ||
 		normalizedQuery.length > 0 ||
@@ -1321,31 +1395,43 @@ export function filterAndRankConceptPacks(
 				: undefined
 
 	if (targetStage !== undefined) {
-		const stageAndSubjectMatches = queryAndHardFiltered.filter(
+		const stageAndExplicitMatches = queryAndHardFiltered.filter(
 			(pack) =>
 				pack.stage === targetStage &&
 				(criteria.subjects.length === 0 ||
-					criteria.subjects.includes(pack.subject))
+					criteria.subjects.includes(pack.subject)) &&
+				matchesConceptTopicFilter(pack, criteria.focusedTopicSlugs)
 		)
-		if (stageAndSubjectMatches.length > 0) {
+		if (stageAndExplicitMatches.length > 0) {
 			return {
-				packs: rankList(stageAndSubjectMatches),
+				packs: rankList(stageAndExplicitMatches),
 				matchTier: "stage_fallback",
 				exactMatchCount: 0,
 				activeFilterCount
 			}
 		}
 
-		const stageOnlyMatches = queryAndHardFiltered.filter(
-			(pack) => pack.stage === targetStage
-		)
-		if (stageOnlyMatches.length > 0) {
-			return {
-				packs: rankList(stageOnlyMatches),
-				matchTier: "stage_fallback",
-				exactMatchCount: 0,
-				activeFilterCount
+		if (!hasExplicitSubjectOrTopic) {
+			const stageOnlyMatches = queryAndHardFiltered.filter(
+				(pack) => pack.stage === targetStage
+			)
+			if (stageOnlyMatches.length > 0) {
+				return {
+					packs: rankList(stageOnlyMatches),
+					matchTier: "stage_fallback",
+					exactMatchCount: 0,
+					activeFilterCount
+				}
 			}
+		}
+	}
+
+	if (hasExplicitSubjectOrTopic) {
+		return {
+			packs: [],
+			matchTier: "exact",
+			exactMatchCount: 0,
+			activeFilterCount
 		}
 	}
 

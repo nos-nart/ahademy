@@ -1454,42 +1454,113 @@ export function compileWhiteboardOps(
 					op.note !== undefined && op.note.length > 0 ? { note: op.note } : {}
 
 				if (op.kind === "line") {
-					const lineWidthHint = clampWhiteboardDimension(
-						Math.abs(op.w ?? 160),
-						1
-					)
-					const lineHeightHint = clampWhiteboardDimension(
-						Math.abs(op.h ?? 4),
-						1
-					)
-					const fallbackOrigin =
-						op.x === undefined && op.y === undefined
-							? autoPlaceOnCanvas(
-									elements,
-									elementsById,
-									lineWidthHint,
-									lineHeightHint
-								)
-							: {
-									x: clampWhiteboardCoord(op.x ?? 80),
-									y: clampWhiteboardCoord(op.y ?? 80)
-								}
-					const x1 = clampWhiteboardCoord(op.x ?? fallbackOrigin.x)
-					const y1 = clampWhiteboardCoord(op.y ?? fallbackOrigin.y)
+					if ((op.target !== undefined) !== (op.relation !== undefined)) {
+						usedIds.delete(id)
+						results.push({
+							index,
+							op: "add",
+							ok: false,
+							elementId: id,
+							message: "Relative placement requires both target and relation."
+						})
+						break
+					}
 					const lineDx =
 						op.w !== undefined
 							? Math.max(
 									-MAX_WHITEBOARD_SHAPE_SIZE,
 									Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.w)
 								)
-							: 160
+							: op.x2 !== undefined && op.x !== undefined
+								? Math.max(
+										-MAX_WHITEBOARD_SHAPE_SIZE,
+										Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.x2 - op.x)
+									)
+								: 160
 					const lineDy =
 						op.h !== undefined
 							? Math.max(
 									-MAX_WHITEBOARD_SHAPE_SIZE,
 									Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.h)
 								)
-							: 0
+							: op.y2 !== undefined && op.y !== undefined
+								? Math.max(
+										-MAX_WHITEBOARD_SHAPE_SIZE,
+										Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.y2 - op.y)
+									)
+								: 0
+					const lineWidthHint = clampWhiteboardDimension(
+						Math.abs(lineDx),
+						1
+					)
+					const lineHeightHint = clampWhiteboardDimension(
+						Math.abs(lineDy),
+						1
+					)
+					let lineOrigin: { readonly x: number; readonly y: number }
+					if (op.target !== undefined && op.relation !== undefined) {
+						if (op.target === id) {
+							usedIds.delete(id)
+							results.push({
+								index,
+								op: "add",
+								ok: false,
+								elementId: id,
+								message: `Cannot place element "${id}" relative to itself.`
+							})
+							break
+						}
+						const targetEl = elementsById.get(op.target)
+						if (targetEl === undefined) {
+							usedIds.delete(id)
+							results.push({
+								index,
+								op: "add",
+								ok: false,
+								elementId: id,
+								message: `Target shape "${op.target}" not found.`
+							})
+							break
+						}
+						const placementGap =
+							op.gap !== undefined && Number.isFinite(op.gap)
+								? op.gap
+								: DEFAULT_PLACEMENT_GAP
+						const solved = solvePlacement({
+							elementId: id,
+							width: lineWidthHint,
+							height: lineHeightHint,
+							target: targetEl,
+							relation: op.relation,
+							gap: placementGap,
+							align: op.align ?? "center",
+							elements,
+							elementsById,
+							adjusted
+						})
+						lineOrigin = {
+							x: clampWhiteboardCoord(
+								lineDx < 0 ? solved.x + Math.abs(lineDx) : solved.x
+							),
+							y: clampWhiteboardCoord(
+								lineDy < 0 ? solved.y + Math.abs(lineDy) : solved.y
+							)
+						}
+					} else if (op.x === undefined && op.y === undefined) {
+						lineOrigin = autoPlaceOnCanvas(
+							elements,
+							elementsById,
+							lineWidthHint,
+							lineHeightHint
+						)
+					} else {
+						lineOrigin = {
+							x: clampWhiteboardCoord(op.x ?? 80),
+							y: clampWhiteboardCoord(op.y ?? 80)
+						}
+					}
+					const x1 = clampWhiteboardCoord(op.x ?? lineOrigin.x)
+					const y1 = clampWhiteboardCoord(op.y ?? lineOrigin.y)
 					const x2 = clampWhiteboardCoord(op.x2 ?? x1 + lineDx)
 					const y2 = clampWhiteboardCoord(op.y2 ?? y1 + lineDy)
 					const dx = round2(x2 - x1)
@@ -2057,26 +2128,85 @@ export function compileWhiteboardOps(
 									? round2(op.bend)
 									: el.bend
 								: el.bend
+						const explicitMoveDetaches =
+							op.x !== undefined || op.y !== undefined
+						const hadBindings =
+							el.startBinding != null || el.endBinding != null
+						const bakedGeometry =
+							explicitMoveDetaches && hadBindings
+								? resolveWhiteboardArrowGeometry(
+										el,
+										createWhiteboardElementsMap(elements)
+									)
+								: null
+						const basePoints =
+							bakedGeometry !== null
+								? ([
+										[0, 0],
+										[
+											round2(
+												bakedGeometry.endPoint.x - bakedGeometry.startPoint.x
+											),
+											round2(
+												bakedGeometry.endPoint.y - bakedGeometry.startPoint.y
+											)
+										]
+									] as const)
+								: el.points
+						const baseWidth =
+							bakedGeometry !== null
+								? Math.max(
+										1,
+										round2(
+											Math.abs(
+												bakedGeometry.endPoint.x - bakedGeometry.startPoint.x
+											)
+										)
+									)
+								: el.width
+						const baseHeight =
+							bakedGeometry !== null
+								? Math.max(
+										1,
+										round2(
+											Math.abs(
+												bakedGeometry.endPoint.y - bakedGeometry.startPoint.y
+											)
+										)
+									)
+								: el.height
 						const nextWidth =
-							op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : el.width
+							op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : baseWidth
 						const nextHeight =
-							op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : el.height
+							op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : baseHeight
 						const shouldRescalePoints =
 							op.w !== undefined || op.h !== undefined
 						const scaleX =
-							shouldRescalePoints && el.width > 0 ? nextWidth / el.width : 1
+							shouldRescalePoints && baseWidth > 0 ? nextWidth / baseWidth : 1
 						const scaleY =
-							shouldRescalePoints && el.height > 0 ? nextHeight / el.height : 1
+							shouldRescalePoints && baseHeight > 0
+								? nextHeight / baseHeight
+								: 1
 						const nextPoints = shouldRescalePoints
-							? el.points.map(
+							? basePoints.map(
 									([px, py]): readonly [number, number] => [
 										round2(px * scaleX),
 										round2(py * scaleY)
 									]
 								)
-							: el.points
-						const explicitMoveDetaches =
-							op.x !== undefined || op.y !== undefined
+							: [...basePoints]
+						const arrowBaseX =
+							op.x !== undefined
+								? clampWhiteboardCoord(op.x)
+								: bakedGeometry !== null
+									? clampWhiteboardCoord(round2(bakedGeometry.startPoint.x))
+									: nextBase.x
+						const arrowBaseY =
+							op.y !== undefined
+								? clampWhiteboardCoord(op.y)
+								: bakedGeometry !== null
+									? clampWhiteboardCoord(round2(bakedGeometry.startPoint.y))
+									: nextBase.y
 						const {
 							label: _oldLabel,
 							fontSize: _oldFs,
@@ -2090,6 +2220,8 @@ export function compileWhiteboardOps(
 						updated = {
 							...rest,
 							...nextBase,
+							x: arrowBaseX,
+							y: arrowBaseY,
 							points: nextPoints,
 							width: nextWidth,
 							height: nextHeight,

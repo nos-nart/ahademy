@@ -168,7 +168,10 @@ export const BanUserAccountRpc = Rpc.make("BanUserAccount", {
 		actorUserId: UserId,
 		targetUserId: UserId,
 		banReason: Schema.NonEmptyString,
-		hideUserContributions: Schema.Boolean
+		hideUserContributions: Schema.Boolean,
+		banExpiresInSeconds: Schema.optional(
+			Schema.Finite.check(Schema.isGreaterThan(0))
+		)
 	},
 	success: BanUserResult,
 	error: AdminAuthError

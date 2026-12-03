@@ -1182,7 +1182,8 @@ describe("Learning Loop Domain Model", () => {
 			[SAMPLE_PACK],
 			1_700_000_100_000
 		)
-		expect(state.summary.averageScore).toBe(5)
+		expect(state.summary.completedExamCount).toBe(1)
+		expect(state.summary.averageScore).toBe(10)
 		expect(
 			state.xpCounters?.completedMockExamScores.find(
 				(e) => e.examId === singleMcqExam.examId
@@ -1193,6 +1194,30 @@ describe("Learning Loop Domain Model", () => {
 				(b) => b.badgeId === "mock-exam-finisher"
 			)?.unlocked
 		).toBe(true)
+
+		// Retaking the same examId again at 10/10 does not inflate completedExamCount or double-award examXp
+		const examXpBeforeSecondRetake = computeStudentGamificationState(
+			state,
+			"vi"
+		).examXp
+		state = recordMockExamAttemptOutcome(
+			state,
+			singleMcqExam,
+			[
+				MultipleChoiceAnswer.makeUnsafe({
+					_tag: "MultipleChoiceAnswer",
+					questionId: QuestionId.makeUnsafe("q-retake-1"),
+					selectedOptionIndex: 0
+				})
+			],
+			[SAMPLE_PACK],
+			1_700_000_200_000
+		)
+		expect(state.summary.completedExamCount).toBe(1)
+		expect(state.summary.averageScore).toBe(10)
+		expect(computeStudentGamificationState(state, "vi").examXp).toBe(
+			examXpBeforeSecondRetake
+		)
 
 		let stepperState = createEmptyLearningLoopState(
 			UserId.makeUnsafe("student-stepper")
@@ -1463,5 +1488,52 @@ describe("Learning Loop Domain Model", () => {
 		expect(gamification.totalXp).toBe(40)
 		expect(gamification.xpProgressPercent).toBeGreaterThanOrEqual(0)
 		expect(gamification.xpProgressPercent).toBeLessThanOrEqual(100)
+	})
+
+	it("awards passedMethodRecognitionConceptIds only on first-try pass, not after a prior failed attempt", () => {
+		let retryState = createEmptyLearningLoopState(
+			UserId.makeUnsafe("student-method-retry")
+		)
+		retryState = recordConceptAttemptOutcome(retryState, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			problemTypeId: "type-kc-ice",
+			source: "checkpoint_step",
+			isCorrect: false,
+			isMethodRecognitionPass: false,
+			promptSummary: "Nhận diện dạng Kc",
+			repairHintMarkdown: "Xem lại hằng số cân bằng"
+		})
+		retryState = recordConceptAttemptOutcome(retryState, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			problemTypeId: "type-kc-ice",
+			source: "checkpoint_step",
+			isCorrect: true,
+			isMethodRecognitionPass: true,
+			promptSummary: "Nhận diện dạng Kc",
+			repairHintMarkdown: "Xem lại hằng số cân bằng"
+		})
+		expect(retryState.xpCounters?.passedMethodRecognitionConceptIds).toEqual([])
+
+		let firstTryState = createEmptyLearningLoopState(
+			UserId.makeUnsafe("student-method-first")
+		)
+		firstTryState = recordConceptAttemptOutcome(firstTryState, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			problemTypeId: "type-kc-ice",
+			source: "checkpoint_step",
+			isCorrect: true,
+			isMethodRecognitionPass: true,
+			promptSummary: "Nhận diện dạng Kc",
+			repairHintMarkdown: "Xem lại hằng số cân bằng"
+		})
+		expect(firstTryState.xpCounters?.passedMethodRecognitionConceptIds).toEqual([
+			`${SAMPLE_PACK.conceptId}:type-kc-ice`
+		])
 	})
 })

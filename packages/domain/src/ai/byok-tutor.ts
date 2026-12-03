@@ -3428,6 +3428,9 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 							}
 							const { done, value } = await reader.read()
 							if (done) {
+								if (isSignalAborted(signal)) {
+									throw new DOMException("The operation was aborted.", "AbortError")
+								}
 								break
 							}
 							for (const event of drainSseBuffer(
@@ -3453,6 +3456,9 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 							yield event
 						}
 					}
+				}
+				if (isSignalAborted(signal)) {
+					throw new DOMException("The operation was aborted.", "AbortError")
 				}
 
 				const trailingText = decoder.decode()
@@ -4047,11 +4053,16 @@ export const probeByokProviderConnection = Effect.fn("ByokTutor.probeByokProvide
 					? normalizeByokModelSlug(request.model, request.provider)
 					: BYOK_PROVIDER_CATALOG[request.provider].defaultModel
 
+			const hasParsedJsonObject =
+				parsedPayload !== null && typeof parsedPayload === "object"
+
 			let authStatus: ByokProviderAuthStatus = isByokLocalProvider(request.provider)
 				? "unknown"
 				: request.provider === "openrouter"
 					? "unknown"
-					: "authenticated"
+					: hasParsedJsonObject
+						? "authenticated"
+						: "unknown"
 
 			if (request.provider === "openrouter") {
 				const authResponse = yield* executeProbeGet(`${baseUrl}/auth/key`)
@@ -4549,7 +4560,43 @@ export const buildTutorFollowUpHistoryMessages = (
 		suffixStartIdx = idx
 	}
 
+	const coalesceTurns = (
+		turns: ReadonlyArray<{
+			readonly role: "user" | "assistant"
+			readonly content: string
+		}>
+	): ReadonlyArray<{
+		readonly role: "user" | "assistant"
+		readonly content: string
+	}> => {
+		const merged: Array<{
+			readonly role: "user" | "assistant"
+			readonly content: string
+		}> = []
+		let totalChars = 0
+		for (const turn of turns) {
+			const prev = merged[merged.length - 1]
+			if (prev !== undefined && prev.role === turn.role) {
+				const available = Math.max(0, budgetChars - totalChars - 2)
+				if (available > 0) {
+					const appended = turn.content.slice(0, available)
+					merged[merged.length - 1] = {
+						role: prev.role,
+						content: `${prev.content}\n\n${appended}`
+					}
+					totalChars += 2 + appended.length
+				}
+			} else {
+				merged.push(turn)
+				totalChars += turn.content.length
+			}
+		}
+		return merged
+	}
+
+	const canStartWithAssistant = anchoredHead.at(-1)?.role === "user"
 	while (
+		!canStartWithAssistant &&
 		suffixStartIdx < effectiveFollowUps.length &&
 		effectiveFollowUps[suffixStartIdx]?.role === "assistant"
 	) {
@@ -4560,13 +4607,13 @@ export const buildTutorFollowUpHistoryMessages = (
 		for (let idx = effectiveFollowUps.length - 1; idx >= 0; idx -= 1) {
 			const candidate = effectiveFollowUps[idx]
 			if (candidate?.role === "user") {
-				return [
+				return coalesceTurns([
 					...anchoredHead,
 					{
 						role: "user",
 						content: candidate.content.slice(0, remainingBudget)
 					}
-				]
+				])
 			}
 		}
 	}
@@ -4576,7 +4623,7 @@ export const buildTutorFollowUpHistoryMessages = (
 		content: turn.content
 	}))
 
-	return [...anchoredHead, ...tail]
+	return coalesceTurns([...anchoredHead, ...tail])
 }
 
 export interface StreamingStemMarkdownSplit {

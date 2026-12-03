@@ -1667,4 +1667,181 @@ describe("Study Studio deterministic derivations and Whiteboard schemas", () => 
 				expect(svgSafeDims).toContain('height="540"')
 			})
 	)
+
+	it.effect("enforces whiteboard/mindmap decoder bounds, duplicate ID rejection, tree-based ToggleBranch, line relative placement, and bound arrow rebaking", () =>
+		Effect.gen(function*() {
+			const baseRect = {
+				id: "r1",
+				type: "rectangle" as const,
+				x: 10,
+				y: 20,
+				width: 100,
+				height: 50,
+				angle: 0,
+				stroke: "ink" as const,
+				fill: "none" as const,
+				fillStyle: "solid" as const,
+				strokeWidth: 2,
+				strokeStyle: "solid" as const,
+				roughness: 1,
+				edges: "round" as const,
+				opacity: 100,
+				seed: 1
+			}
+
+			// Invalid strokeWidth / fontSize / width / height rejected by decoders
+			for (const badPatch of [
+				{ strokeWidth: 0 },
+				{ strokeWidth: -2 },
+				{ fontSize: 0 },
+				{ fontSize: -8 },
+				{ width: -10 },
+				{ height: -5 }
+			]) {
+				const badImport = decodeWhiteboardImportPayload(
+					JSON.stringify({
+						format: "ahademy.whiteboard.v1",
+						scene: {
+							version: 1,
+							background: "dots",
+							view: null,
+							elements: [{ ...baseRect, ...badPatch }]
+						}
+					})
+				)
+				expect(badImport.ok).toBe(false)
+			}
+
+			// Duplicate element IDs rejected on import & deduplicated in decodeWhiteboardScene
+			const dupSceneObj = {
+				version: 1,
+				background: "dots",
+				view: null,
+				elements: [baseRect, { ...baseRect, x: 200 }]
+			}
+			const dupWbJson = JSON.stringify({
+				format: "ahademy.whiteboard.v1",
+				scene: dupSceneObj
+			})
+			expect(decodeWhiteboardImportPayload(dupWbJson)).toEqual({
+				ok: false,
+				reason: "invalid_scene"
+			})
+			const dedupedScene = decodeWhiteboardScene(JSON.stringify(dupSceneObj))
+			expect(dedupedScene.elements).toHaveLength(1)
+			expect(dedupedScene.elements[0]?.x).toBe(10)
+
+			// SVG renderer clamps unsafe numeric fields on direct scene input
+			const clampedSvg = renderWhiteboardSceneToSvgMarkup({
+				...emptyWhiteboardScene(),
+				elements: [
+					{
+						...baseRect,
+						width: -20,
+						height: -10,
+						strokeWidth: -3,
+						fontSize: -4,
+						label: "Safe"
+					}
+				]
+			})
+			expect(clampedSvg).toContain('stroke-width="1"')
+			expect(clampedSvg).toContain('font-size="14"')
+
+			// Duplicate mindmap node IDs rejected & empty label ignored
+			const studio = deriveStudyStudioFromConceptPack(SAMPLE_STUDIO_PACK, "vi")
+			const emptyLabelRoot = addCustomChildToMindMap(
+				studio.mindMap,
+				studio.mindMap.id,
+				{ id: "empty-child", label: "   " }
+			)
+			expect(emptyLabelRoot).toBe(studio.mindMap)
+
+			const dupMindMap = decodeMindMapImportPayload(
+				JSON.stringify({
+					format: "ahademy.mindmap.v1",
+					root: {
+						id: "root",
+						label: "Root",
+						category: "root",
+						children: [
+							{ id: "dup", label: "A", category: "step", children: [] },
+							{ id: "dup", label: "B", category: "step", children: [] }
+						]
+					}
+				})
+			)
+			expect(dupMindMap).toEqual({ ok: false, reason: "invalid_mindmap" })
+
+			// ToggleBranch collapses only actual tree descendants, not prefix-matching IDs
+			const prefixCollisionTree = {
+				id: "0",
+				label: "Root",
+				category: "root" as const,
+				children: [
+					{
+						id: "branch",
+						label: "Branch",
+						category: "formula" as const,
+						children: [
+							{ id: "child-a", label: "Child A", category: "step" as const, children: [] }
+						]
+					},
+					{
+						id: "branch.unrelated",
+						label: "Unrelated",
+						category: "formula" as const,
+						children: [
+							{ id: "child-b", label: "Child B", category: "step" as const, children: [] }
+						]
+					}
+				]
+			}
+			const toggleTrace = yield* MachineTest.run(MindMapViewerMachine, {
+				input: prefixCollisionTree,
+				events: [
+					{
+						_tag: "ExpandAll",
+						allBranchIds: ["0", "branch", "child-a", "branch.unrelated", "child-b"]
+					},
+					{ _tag: "ToggleBranch", nodeId: "branch" }
+				]
+			})
+			const expandedAfterToggle = toggleTrace.steps[1]?.after.value.expandedIds ?? []
+			expect(expandedAfterToggle).not.toContain("branch")
+			expect(expandedAfterToggle).not.toContain("child-a")
+			expect(expandedAfterToggle).toContain("branch.unrelated")
+			expect(expandedAfterToggle).toContain("child-b")
+
+			// compileWhiteboardOps line placement & bound arrow rebake on update x/y
+			const lineAndArrowCompiled = compileWhiteboardOps(emptyWhiteboardScene(), [
+				{ op: "add", id: "b1", kind: "rectangle", x: 100, y: 100, w: 120, h: 60 },
+				{ op: "add", id: "b2", kind: "rectangle", x: 350, y: 100, w: 120, h: 60 },
+				{ op: "add", id: "line-rel", kind: "line", target: "b1", relation: "below", gap: 20, w: 80, h: 0 },
+				{ op: "add", id: "line-missing", kind: "line", target: "nope", relation: "below" },
+				{ op: "connect", id: "arr-bound", fromId: "b1", toId: "b2" },
+				{ op: "update", id: "b2", x: 500, y: 260 },
+				{ op: "update", id: "arr-bound", x: 50, y: 50 }
+			])
+			expect(
+				lineAndArrowCompiled.results.find((r) => r.elementId === "line-missing")?.ok
+			).toBe(false)
+			const lineRel = lineAndArrowCompiled.nextScene.elements.find(
+				(e) => e.id === "line-rel"
+			)
+			expect(lineRel?.y).toBe(180)
+			const arrRebaked = lineAndArrowCompiled.nextScene.elements.find(
+				(e) => e.id === "arr-bound"
+			)
+			if (arrRebaked?.type === "arrow") {
+				expect(arrRebaked.startBinding).toBeNull()
+				expect(arrRebaked.endBinding).toBeNull()
+				// Rebaked vector reflects b2's moved position (500, 260), not stale (350, 100)
+				expect(arrRebaked.points[1]?.[0]).toBeGreaterThan(200)
+				expect(arrRebaked.points[1]?.[1]).toBeGreaterThan(100)
+			} else {
+				expect.unreachable("arr-bound should exist as an arrow")
+			}
+		})
+	)
 })

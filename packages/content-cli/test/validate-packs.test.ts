@@ -57,6 +57,9 @@ describe("Offline content-cli seed pack validator", () => {
 			).toEqual(["basic", "intermediate", "advanced"])
 
 			expect(validatedEn.length).toBe(10)
+			for (const pack of validatedEn) {
+				expect(pack.locale).toBe("en")
+			}
 			expect(validatedEn[0]?.title).toContain("Calculating Substance Mass")
 			const chemEqEn = validatedEn.find(
 				(p) => p.conceptId === "chem-11-chemical-equilibrium"

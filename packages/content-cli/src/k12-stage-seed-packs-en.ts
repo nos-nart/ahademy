@@ -10,6 +10,7 @@ const RAW_PRIMARY_AND_MIDDLE_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("math-5-sum-ratio-bar-model"),
 		version: 1,
+		locale: "en",
 		stage: "primary",
 		gradeOrTrack: "grade_5",
 		subject: "math",
@@ -372,6 +373,7 @@ const RAW_PRIMARY_AND_MIDDLE_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("sci-5-circuit-conductors"),
 		version: 1,
+		locale: "en",
 		stage: "primary",
 		gradeOrTrack: "grade_5",
 		subject: "natural_science",
@@ -721,6 +723,7 @@ const RAW_PRIMARY_AND_MIDDLE_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("khtn-8-archimedes-buoyancy"),
 		version: 1,
+		locale: "en",
 		stage: "middle",
 		gradeOrTrack: "grade_8",
 		subject: "natural_science",
@@ -1041,6 +1044,7 @@ const RAW_PRIMARY_AND_MIDDLE_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("math-9-vieta-entrance10"),
 		version: 1,
+		locale: "en",
 		stage: "middle",
 		gradeOrTrack: "grade_9",
 		subject: "math",

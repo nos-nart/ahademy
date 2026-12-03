@@ -1,10 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Schema } from "effect"
+import { Effect, Exit, Schema } from "effect"
 import {
 	AdminRpcs,
+	BanUserAccountRpc,
 	ExamId,
 	MockExam,
-	QuestionId
+	QuestionId,
+	UserId
 } from "../src/index"
 
 describe("AdminRpcs and MockExam schemas", () => {
@@ -57,6 +59,54 @@ describe("AdminRpcs and MockExam schemas", () => {
 			expect(AdminRpcs.requests.has("UpdateCommunityPost")).toBe(true)
 			expect(AdminRpcs.requests.has("BanUserAccount")).toBe(true)
 			expect(AdminRpcs.requests.has("UnbanUserAccount")).toBe(true)
+		})
+	)
+
+	it.effect("validates BanUserAccountRpc banExpiresInSeconds and non-empty UserId", () =>
+		Effect.gen(function*() {
+			const decodePayload = Schema.decodeUnknownEffect(
+				BanUserAccountRpc.payloadSchema
+			)
+
+			const validWithoutExpiry = yield* decodePayload({
+				actorUserId: UserId.makeUnsafe("admin-1"),
+				targetUserId: UserId.makeUnsafe("student-1"),
+				banReason: "Spam",
+				hideUserContributions: true
+			})
+			expect(validWithoutExpiry.banExpiresInSeconds).toBeUndefined()
+
+			const validWithExpiry = yield* decodePayload({
+				actorUserId: UserId.makeUnsafe("admin-1"),
+				targetUserId: UserId.makeUnsafe("student-1"),
+				banReason: "Temporary suspension",
+				hideUserContributions: false,
+				banExpiresInSeconds: 3600
+			})
+			expect(validWithExpiry.banExpiresInSeconds).toBe(3600)
+
+			for (const badExpiry of [0, -60, Number.NaN, Number.POSITIVE_INFINITY]) {
+				const exit = yield* Effect.exit(
+					decodePayload({
+						actorUserId: UserId.makeUnsafe("admin-1"),
+						targetUserId: UserId.makeUnsafe("student-1"),
+						banReason: "Bad expiry",
+						hideUserContributions: false,
+						banExpiresInSeconds: badExpiry
+					})
+				)
+				expect(Exit.isFailure(exit)).toBe(true)
+			}
+
+			const emptyUserExit = yield* Effect.exit(
+				decodePayload({
+					actorUserId: "",
+					targetUserId: "student-1",
+					banReason: "Spam",
+					hideUserContributions: false
+				})
+			)
+			expect(Exit.isFailure(emptyUserExit)).toBe(true)
 		})
 	)
 })

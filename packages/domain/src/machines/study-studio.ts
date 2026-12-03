@@ -669,11 +669,7 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								event.nodeId
 							)
 							for (const openId of root.expandedIds) {
-								if (
-									subtreeIds.has(openId) ||
-									openId === event.nodeId ||
-									openId.startsWith(`${event.nodeId}.`)
-								) {
+								if (subtreeIds.has(openId) || openId === event.nodeId) {
 									next.delete(openId)
 								}
 							}

@@ -135,6 +135,13 @@ export function recordConceptAttemptOutcome(
 				: [...state.mastery, updatedMasteryRecord]
 
 	const mistakeId = buildMistakeId(event)
+	const hadPriorMistakeForTarget = state.mistakeQueue.some(
+		(item) =>
+			item.mistakeId === mistakeId ||
+			(event.exerciseId !== undefined &&
+				item.conceptId === event.conceptId &&
+				item.exerciseId === event.exerciseId)
+	)
 	let nextMistakeQueue: ReadonlyArray<StudentMistakeItem>
 	let newlyRepairedIds: ReadonlyArray<string> = []
 
@@ -219,7 +226,7 @@ export function recordConceptAttemptOutcome(
 				)
 			}
 		}
-		if (event.isMethodRecognitionPass === true) {
+		if (event.isMethodRecognitionPass === true && !hadPriorMistakeForTarget) {
 			nextCounters = {
 				...nextCounters,
 				passedMethodRecognitionConceptIds: addUniqueString(
@@ -292,15 +299,9 @@ export function recordMockExamAttemptOutcome(
 		? Math.min(10, Math.max(0, rawScoreOutOf10))
 		: 0
 	const prevExamCount = Math.max(0, state.summary.completedExamCount)
-	const nextExamCount = prevExamCount + 1
 	const prevAverageScore = Number.isFinite(state.summary.averageScore)
 		? Math.max(0, state.summary.averageScore)
 		: 0
-	const totalScorePoints =
-		prevAverageScore * prevExamCount + normalizedScoreOutOf10
-	const nextAverageScore = Number(
-		(totalScorePoints / nextExamCount).toFixed(2)
-	)
 
 	const answersById = new Map(answers.map((a) => [a.questionId, a]))
 	const answeredCount = exam.questions.filter((question) => {
@@ -319,31 +320,65 @@ export function recordMockExamAttemptOutcome(
 	const answeredRatio = answeredCount / totalQuestions
 
 	const prevCounters = ensureXpCounters(state)
-	const alreadyScoredExam = prevCounters.completedMockExamScores.some(
+	const existingExamScore = prevCounters.completedMockExamScores.find(
 		(entry) => entry.examId === exam.examId
 	)
-	const nextMockExamScores =
-		answeredRatio >= 0.5
-			? alreadyScoredExam
-				? prevCounters.completedMockExamScores.map((entry) =>
-						entry.examId === exam.examId
-							? {
-									...entry,
-									scoreOutOf10: Math.max(
-										entry.scoreOutOf10,
-										normalizedScoreOutOf10
-									)
-								}
-							: entry
-					)
-				: [
-						...prevCounters.completedMockExamScores,
-						{
-							examId: exam.examId,
-							scoreOutOf10: normalizedScoreOutOf10
-						}
-					]
-			: prevCounters.completedMockExamScores
+	const alreadyScoredExam = existingExamScore !== undefined
+	const isQualifyingAttempt = answeredRatio >= 0.5
+	const nextMockExamScores = isQualifyingAttempt
+		? alreadyScoredExam
+			? prevCounters.completedMockExamScores.map((entry) =>
+					entry.examId === exam.examId
+						? {
+								...entry,
+								scoreOutOf10: Math.max(
+									entry.scoreOutOf10,
+									normalizedScoreOutOf10
+								)
+							}
+						: entry
+				)
+			: [
+					...prevCounters.completedMockExamScores,
+					{
+						examId: exam.examId,
+						scoreOutOf10: normalizedScoreOutOf10
+					}
+				]
+		: prevCounters.completedMockExamScores
+
+	const nextExamCount = isQualifyingAttempt
+		? alreadyScoredExam
+			? Math.max(prevExamCount, nextMockExamScores.length)
+			: prevExamCount + 1
+		: prevExamCount
+
+	let nextAverageScore = prevAverageScore
+	if (isQualifyingAttempt) {
+		if (alreadyScoredExam) {
+			const updatedScore = Math.max(
+				existingExamScore.scoreOutOf10,
+				normalizedScoreOutOf10
+			)
+			const totalScorePoints = Math.max(
+				0,
+				prevAverageScore * prevExamCount -
+					existingExamScore.scoreOutOf10 +
+					updatedScore
+			)
+			nextAverageScore =
+				nextExamCount > 0
+					? Number((totalScorePoints / nextExamCount).toFixed(2))
+					: 0
+		} else {
+			const totalScorePoints =
+				prevAverageScore * prevExamCount + normalizedScoreOutOf10
+			nextAverageScore =
+				nextExamCount > 0
+					? Number((totalScorePoints / nextExamCount).toFixed(2))
+					: 0
+		}
+	}
 
 	let nextState: StudentLearningLoopState = {
 		...state,

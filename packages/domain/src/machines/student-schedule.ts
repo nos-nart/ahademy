@@ -1034,6 +1034,88 @@ const planResolveRecurringScope = (
 					parent.linkedConceptId ||
 				(pending.linkedExamId ?? parent.linkedExamId) !== parent.linkedExamId)
 
+		const resolveOnlyThisDateTarget = (): {
+			readonly targetDate: IsoDateString
+			readonly extraDays: ReadonlyArray<IsoDateString>
+		} => {
+			if (pending._tag !== "EditOccurrence") {
+				return { targetDate: pending.occurrenceDate, extraDays: [] }
+			}
+			if (
+				pending.date !== pending.occurrenceDate ||
+				pending.recurrenceKind !== "RecurringWeeklyEntry" ||
+				pending.daysOfWeek === undefined ||
+				parent._tag !== "RecurringWeeklyEntry"
+			) {
+				return { targetDate: pending.date, extraDays: [] }
+			}
+			const origWeekday = getIsoWeekdayForDate(pending.occurrenceDate)
+			const targetWeekday = pending.daysOfWeek.includes(origWeekday)
+				? origWeekday
+				: (pending.daysOfWeek.find((day) => !parent.daysOfWeek.includes(day)) ??
+					pending.daysOfWeek[0])
+			const targetDate =
+				targetWeekday === origWeekday
+					? pending.date
+					: addDaysIsoDate(pending.occurrenceDate, targetWeekday - origWeekday)
+			const resolvedTargetWeekday = getIsoWeekdayForDate(targetDate)
+			const extraDays = pending.daysOfWeek
+				.filter(
+					(day) =>
+						day !== resolvedTargetWeekday && !parent.daysOfWeek.includes(day)
+				)
+				.map((day) => addDaysIsoDate(pending.occurrenceDate, day - origWeekday))
+			return { targetDate, extraDays }
+		}
+
+		const resolvedSingleEdit = resolveOnlyThisDateTarget()
+
+		const allocateExtraDayEntries = (
+			startSeq: number
+		): {
+			readonly extraEntries: ReadonlyArray<ScheduleEntry>
+			readonly nextSeq: number
+		} => {
+			if (
+				pending._tag !== "EditOccurrence" ||
+				resolvedSingleEdit.extraDays.length === 0
+			) {
+				return { extraEntries: [], nextSeq: startSeq }
+			}
+			const extraEntries: Array<ScheduleEntry> = []
+			let cursorSeq = startSeq
+			for (const extraDate of resolvedSingleEdit.extraDays) {
+				const alloc = allocateNextEntryId(
+					[...root.entries, ...extraEntries],
+					root.clientInstanceId,
+					cursorSeq
+				)
+				cursorSeq = alloc.nextSeq
+				extraEntries.push(
+					buildScheduleEntryFromSubmission({
+						entryId: alloc.entryId,
+						recurrenceKind: "OneOffEntry",
+						title: pending.title,
+						category: pending.category,
+						subject: pending.subject,
+						teacherOrHost: pending.teacherOrHost,
+						locationOrLink: pending.locationOrLink,
+						notes: pending.notes,
+						date: extraDate,
+						daysOfWeek: undefined,
+						effectiveFrom: undefined,
+						effectiveUntil: undefined,
+						startMinute: pending.startMinute,
+						endMinute: pending.endMinute,
+						linkedConceptId: pending.linkedConceptId ?? parent.linkedConceptId,
+						linkedExamId: pending.linkedExamId ?? parent.linkedExamId,
+						updatedAtEpochMs: timestamp
+					})
+				)
+			}
+			return { extraEntries, nextSeq: cursorSeq }
+		}
+
 		if (
 			pending._tag === "EditOccurrence" &&
 			(pending.recurrenceKind === "OneOffEntry" || hasEntryOnlyFieldEdit)
@@ -1060,7 +1142,7 @@ const planResolveRecurringScope = (
 				teacherOrHost: pending.teacherOrHost,
 				locationOrLink: pending.locationOrLink,
 				notes: pending.notes,
-				date: pending.date,
+				date: resolvedSingleEdit.targetDate,
 				daysOfWeek: pending.daysOfWeek,
 				effectiveFrom: pending.effectiveFrom,
 				effectiveUntil: pending.effectiveUntil,
@@ -1070,7 +1152,9 @@ const planResolveRecurringScope = (
 				linkedExamId: pending.linkedExamId ?? parent.linkedExamId,
 				updatedAtEpochMs: timestamp
 			})
-			const nextEntries = [...root.entries, oneOffEntry]
+			const extraAllocated = allocateExtraDayEntries(allocatedEntry.nextSeq)
+			const addedEntries = [oneOffEntry, ...extraAllocated.extraEntries]
+			const nextEntries = [...root.entries, ...addedEntries]
 			const opsToQueue =
 				root.activeUserId !== null
 					? finalizeSignedInOps(root, [
@@ -1079,11 +1163,11 @@ const planResolveRecurringScope = (
 								userId: root.activeUserId,
 								override: cancelled
 							},
-							{
-								_tag: "UpsertEntry",
-								userId: root.activeUserId,
-								entry: oneOffEntry
-							}
+							...addedEntries.map((entry) => ({
+								_tag: "UpsertEntry" as const,
+								userId: root.activeUserId!,
+								entry
+							}))
 						])
 					: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 			return {
@@ -1094,7 +1178,7 @@ const planResolveRecurringScope = (
 					pendingRecurringScope: null,
 					undoStack: pushUndoSnapshot(root.undoStack, takeSnapshot(root)),
 					redoStack: [],
-					nextSeq: allocatedEntry.nextSeq,
+					nextSeq: extraAllocated.nextSeq,
 					...makeSyncFields(root, true)
 				},
 				opsToQueue
@@ -1175,7 +1259,7 @@ const planResolveRecurringScope = (
 					overrideId: resolvedOverrideId,
 					entryId: pending.entryId,
 					occurrenceDate: pending.occurrenceDate,
-					replacementDate: pending.date,
+					replacementDate: resolvedSingleEdit.targetDate,
 					replacementStartMinute: pending.startMinute,
 					replacementEndMinute: pending.endMinute,
 					patchedTitle: pending.title,
@@ -1194,6 +1278,11 @@ const planResolveRecurringScope = (
 		}
 
 		const nextOverrides = upsertOverrideInList(root.overrides, rescheduled)
+		const extraAllocated = allocateExtraDayEntries(allocatedOverride.nextSeq)
+		const nextEntries =
+			extraAllocated.extraEntries.length > 0
+				? [...root.entries, ...extraAllocated.extraEntries]
+				: root.entries
 		const opsToQueue =
 			root.activeUserId !== null
 				? finalizeSignedInOps(root, [
@@ -1201,17 +1290,23 @@ const planResolveRecurringScope = (
 							_tag: "UpsertOverride",
 							userId: root.activeUserId,
 							override: rescheduled
-						}
+						},
+						...extraAllocated.extraEntries.map((entry) => ({
+							_tag: "UpsertEntry" as const,
+							userId: root.activeUserId!,
+							entry
+						}))
 					])
 				: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 		return {
 			nextRoot: {
 				...root,
+				entries: nextEntries,
 				overrides: nextOverrides,
 				pendingRecurringScope: null,
 				undoStack: pushUndoSnapshot(root.undoStack, takeSnapshot(root)),
 				redoStack: [],
-				nextSeq: allocatedOverride.nextSeq,
+				nextSeq: extraAllocated.nextSeq,
 				...makeSyncFields(root, true)
 			},
 			opsToQueue

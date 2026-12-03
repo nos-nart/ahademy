@@ -6,6 +6,8 @@ import {
 	collectConceptPackMarkdownFields,
 	ConceptId,
 	ConceptPack,
+	DEFAULT_CONCEPT_SEARCH_CRITERIA,
+	filterAndRankConceptPacks,
 	inferEducationStageFromGradeLabel,
 	QuestionId,
 	resolveExerciseCounterfactualTwist,
@@ -484,6 +486,215 @@ describe("Curriculum domain schemas and BackwardTree validation", () => {
 				})
 			)
 			expect(nodeTags).toEqual(["F", "F = m a", "m = 2 kg"])
+
+			const orphanNodeExit = yield* Effect.exit(
+				validateBackwardTree({
+					...basePack.backwardTree,
+					nodes: [
+						...basePack.backwardTree.nodes,
+						{
+							_tag: "GivenFactNode",
+							nodeId: BackwardNodeId.makeUnsafe("orphan-fact"),
+							factLabel: "Unused",
+							valueText: "0"
+						}
+					]
+				})
+			)
+			expect(Exit.isFailure(orphanNodeExit)).toBe(true)
+
+			const unreachableScaleExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					interactiveLab: {
+						_tag: "BalanceScaleManipulative",
+						title: "Unreachable Scale",
+						instructionMarkdown: "Add",
+						prediction: {
+							questionMarkdown: "How much?",
+							options: ["1", "2", "3"],
+							correctOptionIndex: 0,
+							explanationMarkdown: "1"
+						},
+						leftPanLabel: "Left",
+						rightPanLabel: "Right",
+						initialRightWeight: 0,
+						targetRightWeight: 5,
+						stepWeight: 2,
+						unitLabel: "kg",
+						deductionTakeawayMarkdown: "Done"
+					}
+				})
+			)
+			expect(Exit.isFailure(unreachableScaleExit)).toBe(true)
+
+			const duplicateTypeIdExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					interactiveLab: undefined,
+					problemTypes: [
+						basePack.problemTypes![0]!,
+						basePack.problemTypes![0]!
+					]
+				})
+			)
+			expect(Exit.isFailure(duplicateTypeIdExit)).toBe(true)
+
+			const duplicateMethodIdExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					interactiveLab: undefined,
+					problemTypes: [
+						{
+							...basePack.problemTypes![0]!,
+							methods: [
+								{
+									methodId: "m-dup",
+									label: "Method 1",
+									whenToUse: "Now",
+									comparisonNote: "Fast",
+									backwardTree: basePack.backwardTree,
+									forwardExecution: basePack.forwardExecution
+								},
+								{
+									methodId: "m-dup",
+									label: "Method 2",
+									whenToUse: "Later",
+									comparisonNote: "Slow",
+									backwardTree: basePack.backwardTree,
+									forwardExecution: basePack.forwardExecution
+								}
+							]
+						}
+					]
+				})
+			)
+			expect(Exit.isFailure(duplicateMethodIdExit)).toBe(true)
+
+			const sampleExercise = (
+				exerciseId: string,
+				stepIds: ReadonlyArray<string> = ["step-1"]
+			) => ({
+				exerciseId,
+				difficulty: "basic" as const,
+				title: "Exercise",
+				question: {
+					_tag: "MultipleChoiceQuestion" as const,
+					questionId: QuestionId.makeUnsafe(`q-${exerciseId}`),
+					promptMarkdown: "Prompt",
+					options: ["A", "B", "C", "D"] as const,
+					correctOptionIndex: 0 as const,
+					explanationMarkdown: "Exp"
+				},
+				checkpointSteps: stepIds.map((stepId) => ({
+					stepId,
+					promptMarkdown: "Step",
+					options: ["1", "2", "3", "4"] as const,
+					correctOptionIndex: 0 as const,
+					explanationMarkdown: "Exp"
+				})),
+				solutionMethods: []
+			})
+
+			const duplicateExerciseIdExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					interactiveLab: undefined,
+					problemTypes: [
+						{
+							...basePack.problemTypes![0]!,
+							practiceExercises: [
+								sampleExercise("ex-dup", ["s1"]),
+								sampleExercise("ex-dup", ["s2"])
+							]
+						}
+					]
+				})
+			)
+			expect(Exit.isFailure(duplicateExerciseIdExit)).toBe(true)
+
+			const duplicateStepIdExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					interactiveLab: undefined,
+					problemTypes: [
+						{
+							...basePack.problemTypes![0]!,
+							practiceExercises: [
+								sampleExercise("ex-1", ["step-dup", "step-dup"])
+							]
+						}
+					]
+				})
+			)
+			expect(Exit.isFailure(duplicateStepIdExit)).toBe(true)
 		})
 	)
+
+	it("does not fall back to unrelated catalog packs when explicit subjects or focusedTopicSlugs have zero matches", () => {
+		const physicsPack = ConceptPack.makeUnsafe({
+			conceptId: ConceptId.makeUnsafe("phys-10-motion"),
+			version: 1,
+			stage: "high_school",
+			gradeOrTrack: "grade_10",
+			subject: "physics",
+			topicSlug: "kinematics",
+			title: "Kinematics",
+			realWorldHook: {
+				phenomenonQuestion: "Why?",
+				explanationMarkdown: "Because."
+			},
+			analogyBlock: {
+				title: "Analogy",
+				bodyMarkdown: "Body."
+			},
+			backwardTree: {
+				goalNodeId: BackwardNodeId.makeUnsafe("goal-v"),
+				nodes: [
+					{
+						_tag: "GoalNode",
+						nodeId: BackwardNodeId.makeUnsafe("goal-v"),
+						targetSymbol: "v",
+						promptQuestion: "Find v?",
+						correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-v"),
+						distractorRuleNodeIds: []
+					},
+					{
+						_tag: "FormulaOrRuleNode",
+						nodeId: BackwardNodeId.makeUnsafe("rule-v"),
+						formulaLatex: "v = s / t",
+						explanation: "Speed",
+						requiredNodeIds: [BackwardNodeId.makeUnsafe("given-s")],
+						distractorHint: undefined
+					},
+					{
+						_tag: "GivenFactNode",
+						nodeId: BackwardNodeId.makeUnsafe("given-s"),
+						factLabel: "s = 10 m",
+						valueText: "10 m"
+					}
+				]
+			},
+			forwardExecution: {
+				steps: [{ stepNumber: 1, description: "Step 1", latexExpression: "v=10/t" }],
+				finalAnswerText: "5 m/s"
+			}
+		})
+
+		const noSubjectMatch = filterAndRankConceptPacks([physicsPack], {
+			...DEFAULT_CONCEPT_SEARCH_CRITERIA,
+			stage: "high_school",
+			subjects: ["chemistry"]
+		})
+		expect(noSubjectMatch.packs).toEqual([])
+		expect(noSubjectMatch.matchTier).toBe("exact")
+
+		const noTopicMatch = filterAndRankConceptPacks([physicsPack], {
+			...DEFAULT_CONCEPT_SEARCH_CRITERIA,
+			stage: "high_school",
+			focusedTopicSlugs: ["non-existent-topic"]
+		})
+		expect(noTopicMatch.packs).toEqual([])
+		expect(noTopicMatch.matchTier).toBe("exact")
+	})
 })

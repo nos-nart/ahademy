@@ -636,6 +636,39 @@ describe("parseDocxMockExam", () => {
 				expect(bombErr._tag).toBe("ExamParseError");
 				expect(bombErr.reason).toBe("DECOMPRESSION_FAILED");
 				expect(streamOpenedCount).toBe(2);
+
+				// 4. Mismatched key set (e.g. Q1+Q3 keys for Q1+Q2 questions), 0 phút header, and trailing malformed Part I cell
+				const edgeDocxXml =
+					'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+					"<w:p><w:r><w:t>Thời gian làm bài: 0 phút</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>PHẦN I</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>Câu 1. Q1</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>A. A1  B. B1  C. C1  D. D1</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>Câu 2. Q2</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>A. A2  B. B2  C. C2  D. D2</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>ĐÁP ÁN THAM KHẢO</w:t></w:r></w:p>" +
+					"<w:tbl>" +
+					"<w:tr><w:tc><w:p><w:r><w:t>Câu</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>3</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>2</w:t></w:r></w:p></w:tc></w:tr>" +
+					"<w:tr><w:tc><w:p><w:r><w:t>Đáp án</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>C</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>?</w:t></w:r></w:p></w:tc></w:tr>" +
+					"</w:tbl>" +
+					"</w:body></w:document>";
+				const edgeZip = buildZip([
+					{
+						name: "word/document.xml",
+						method: 0,
+						payload: new TextEncoder().encode(edgeDocxXml),
+					},
+				]);
+				const edgeParsed = yield* parseDocxMockExam(edgeZip, { subject: "math" });
+				expect(edgeParsed.exam.durationSeconds).toBe(3000);
+				// Q1 retains its parsed key 'C' even though trailing Q2 cell '?' was malformed
+				const edgeQ1 = edgeParsed.exam.questions[0];
+				expect(edgeQ1?._tag).toBe("MultipleChoiceQuestion");
+				if (edgeQ1?._tag === "MultipleChoiceQuestion") {
+					expect(edgeQ1.correctOptionIndex).toBe(2);
+				}
+				// Missing key for Q2 means key is NOT complete even though 2 keys (1 and 3) >= 2 questions
+				expect(edgeParsed.hasCompleteAnswerKey).toBe(false);
 			}),
 	);
 });

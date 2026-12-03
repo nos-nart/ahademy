@@ -11,6 +11,7 @@ const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("chem-10-mol-mass"),
 		version: 1,
+		locale: "en",
 		stage: "high_school",
 		gradeOrTrack: "grade_10",
 		subject: "chemistry",
@@ -499,6 +500,7 @@ const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("phys-10-free-fall"),
 		version: 1,
+		locale: "en",
 		stage: "high_school",
 		gradeOrTrack: "grade_10",
 		subject: "physics",
@@ -814,6 +816,7 @@ const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("math-12-cubic-extrema"),
 		version: 1,
+		locale: "en",
 		stage: "high_school",
 		gradeOrTrack: "grade_12",
 		subject: "math",
@@ -1061,6 +1064,7 @@ const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("bio-12-mendel-pedigree"),
 		version: 1,
+		locale: "en",
 		stage: "high_school",
 		gradeOrTrack: "grade_12",
 		subject: "biology",
@@ -1268,6 +1272,7 @@ const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("info-11-shortest-path-dp"),
 		version: 1,
+		locale: "en",
 		stage: "high_school",
 		gradeOrTrack: "grade_11",
 		subject: "informatics",
@@ -1472,6 +1477,7 @@ const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("chem-11-chemical-equilibrium"),
 		version: 1,
+		locale: "en",
 		stage: "high_school",
 		gradeOrTrack: "grade_11",
 		subject: "chemistry",
