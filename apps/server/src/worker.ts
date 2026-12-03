@@ -12,12 +12,14 @@ import {
 	parseTrustedOrigins,
 	resolveAuthSessionFromHeaders,
 	resolveSocialProviders,
-	resolveWebOrigin
+	resolveWebOrigin,
+	type SendMailOptions
 } from "@ahademy/auth"
 import {
 	type AhademyDrizzleDatabase,
 	DatabaseClient,
-	DrizzleScheduleRepositoryLive
+	DrizzleScheduleRepositoryLive,
+	makeDatabaseClientLayer
 } from "@ahademy/database"
 import {
 	AhademyRpcs,
@@ -29,7 +31,13 @@ import {
 	type ThreadId,
 	type UserId
 } from "@ahademy/domain"
-import { ServerEnv, ServerEnvLive } from "@ahademy/env/server"
+import {
+	normalizeOptionalNonEmptyString,
+	parseOptionalEnvBoolean,
+	parseOptionalEnvInt,
+	ServerEnv,
+	ServerEnvLive
+} from "@ahademy/env/server"
 import { Effect, Exit, Layer, Option, Result, Schema, Scope } from "effect"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
@@ -51,7 +59,7 @@ import { ProgressRpcHandlersLive } from "./domains/progress/progress-store"
 import { BackedScheduleStoreLive } from "./domains/schedule/backed-schedule-store"
 import { makeInMemoryScheduleStoreLayer } from "./domains/schedule/in-memory-schedule-store"
 import { ScheduleRpcHandlersLive } from "./domains/schedule/schedule-store"
-import type { R2BucketLike } from "./domains/storage/r2-pack-reader"
+import type { R2BucketLike, R2ObjectBodyLike } from "./domains/storage/r2-pack-reader"
 import { paraglideMiddleware } from "./paraglide/server"
 
 export interface AhademyRpcPersistenceOptions {
@@ -62,6 +70,7 @@ export interface AhademyRpcPersistenceOptions {
 export interface AhademyWorkerOptions extends AhademyRpcPersistenceOptions {
 	readonly authConfig?: AuthConfig | undefined
 	readonly databaseUrl?: string | undefined
+	readonly databaseMaxConnections?: number | undefined
 	readonly mailConfig?: MailTransportConfig | undefined
 	readonly mailLayer?: Layer.Layer<MailService> | undefined
 	readonly resolveSessionActor?:
@@ -317,16 +326,12 @@ const applyCorsHeaders = (target: Headers, matchedOrigin: string): void => {
 	target.set("Vary", mergeVaryOriginHeader(target.get("vary")))
 }
 
-const toMailMessage = (mailOptions: {
-	readonly to: string
-	readonly subject: string
-	readonly html: string
-	readonly from?: string | undefined
-}) => {
+const toMailMessage = (mailOptions: SendMailOptions) => {
 	const baseMessage = {
 		to: mailOptions.to,
 		subject: mailOptions.subject,
-		html: mailOptions.html
+		html: mailOptions.html,
+		...(mailOptions.text !== undefined ? { text: mailOptions.text } : {})
 	}
 	return mailOptions.from !== undefined ? { ...baseMessage, from: mailOptions.from } : baseMessage
 }
@@ -347,32 +352,62 @@ const attachCorsHeaders = (response: Response, matchedOrigin: string | undefined
 const isApiAuthPath = (pathname: string): boolean =>
 	pathname === "/api/auth" || pathname.startsWith("/api/auth/")
 
-const parseServerRequestUrl = (rawUrl: string, publicOrigin: string): URL => {
-	const safeUrl = new URL(publicOrigin)
+const parseUrlOption = (input: string, base?: string | undefined): Option.Option<URL> =>
+	Effect.runSync(
+		Effect.try(() => (base !== undefined ? new URL(input, base) : new URL(input))).pipe(
+			Effect.option
+		)
+	)
+
+const hasHostSpoofPrefix = (rawUrl: string): boolean => {
+	if (rawUrl.startsWith("//") || rawUrl.startsWith("/\\")) {
+		return true
+	}
+	if (!/^https?:\/\//i.test(rawUrl)) {
+		return false
+	}
+	const parsedOpt = parseUrlOption(rawUrl)
+	if (Option.isNone(parsedOpt)) {
+		return false
+	}
+	const rawPathname = parsedOpt.value.pathname
+	return rawPathname.startsWith("//") || rawPathname.startsWith("/\\")
+}
+
+const parseServerRequestUrl = (rawUrl: string, publicOrigin: string): Option.Option<URL> => {
+	const safeBaseOpt = parseUrlOption(publicOrigin)
+	if (Option.isNone(safeBaseOpt)) {
+		return Option.none()
+	}
+	const safeUrl = new URL(safeBaseOpt.value.origin)
 	if (/^https?:\/\//i.test(rawUrl)) {
-		const parsed = new URL(rawUrl)
+		const parsedOpt = parseUrlOption(rawUrl)
+		if (Option.isNone(parsedOpt)) {
+			return Option.none()
+		}
+		const parsed = parsedOpt.value
 		const collapsedPathname = parsed.pathname.startsWith("//")
 			? `/${parsed.pathname.replace(/^\/+/, "")}`
 			: parsed.pathname
 		safeUrl.pathname = collapsedPathname
 		safeUrl.search = parsed.search
 		safeUrl.hash = parsed.hash
-		return safeUrl
+		return Option.some(safeUrl)
 	}
 	const normalizedInput = rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`
 	if (normalizedInput.startsWith("//") || normalizedInput.startsWith("/\\")) {
 		const collapsed = `/${normalizedInput.replace(/^[/\\]+/, "")}`
-		const parsed = new URL(collapsed, publicOrigin)
-		if (parsed.origin !== safeUrl.origin) {
-			return safeUrl
+		const parsedOpt = parseUrlOption(collapsed, safeUrl.origin)
+		if (Option.isNone(parsedOpt)) {
+			return Option.none()
 		}
-		return parsed
+		return Option.some(parsedOpt.value.origin === safeUrl.origin ? parsedOpt.value : safeUrl)
 	}
-	const parsed = new URL(normalizedInput, publicOrigin)
-	if (parsed.origin !== safeUrl.origin) {
-		return safeUrl
+	const parsedOpt = parseUrlOption(normalizedInput, safeUrl.origin)
+	if (Option.isNone(parsedOpt)) {
+		return Option.none()
 	}
-	return parsed
+	return Option.some(parsedOpt.value.origin === safeUrl.origin ? parsedOpt.value : safeUrl)
 }
 
 const buildCorsPreflightResponse = (matchedOrigin: string | undefined): Response => {
@@ -544,7 +579,15 @@ export const makeAhademyWorkerHandler = (
 	let drizzleDb = baseAuthConfig.drizzleDb
 	if (drizzleDb === undefined && isNonEmptyString(options.databaseUrl)) {
 		const dbServices = Effect.runSync(
-			Layer.buildWithScope(makeAuthPgDatabaseLayer(options.databaseUrl), workerScope)
+			Layer.buildWithScope(
+				makeAuthPgDatabaseLayer(
+					options.databaseUrl,
+					options.databaseMaxConnections !== undefined
+						? { max: options.databaseMaxConnections }
+						: undefined
+				),
+				workerScope
+			)
 		)
 		drizzleDb = Effect.runSync(
 			Effect.gen(function* () {
@@ -605,9 +648,25 @@ export const makeAhademyWorkerHandler = (
 				return buildCorsPreflightResponse(matchedOrigin)
 			}
 
-			const url = new URL(request.url)
+			if (hasHostSpoofPrefix(request.url)) {
+				return attachCorsHeaders(
+					jsonTextResponse(encodeAuthRouteErrorJson({ error: "Invalid request URL" }), 400),
+					matchedOrigin
+				)
+			}
 
-			if (request.method === "GET" && url.pathname === "/api/auth/providers") {
+			const parsedUrlOpt = parseServerRequestUrl(request.url, betterAuthOrigin)
+			if (Option.isNone(parsedUrlOpt)) {
+				return attachCorsHeaders(
+					jsonTextResponse(encodeAuthRouteErrorJson({ error: "Invalid request URL" }), 400),
+					matchedOrigin
+				)
+			}
+			const url = parsedUrlOpt.value
+			const normalizedRequest =
+				url.toString() === request.url ? request : new Request(url.toString(), request)
+
+			if (normalizedRequest.method === "GET" && url.pathname === "/api/auth/providers") {
 				return buildAuthProvidersResponse(
 					socialProviders?.google !== undefined,
 					isDevelopment,
@@ -615,7 +674,7 @@ export const makeAhademyWorkerHandler = (
 				)
 			}
 
-			if (request.method === "GET" && url.pathname === "/api/auth/dev/magic-link-preview") {
+			if (normalizedRequest.method === "GET" && url.pathname === "/api/auth/dev/magic-link-preview") {
 				return handleDevMagicLinkPreviewRequest(
 					url,
 					matchedOrigin,
@@ -625,11 +684,11 @@ export const makeAhademyWorkerHandler = (
 			}
 
 			if (isApiAuthPath(url.pathname)) {
-				const authResponse = await auth.handler(request)
+				const authResponse = await auth.handler(normalizedRequest)
 				return attachCorsHeaders(rewriteAuthRedirectResponse(authResponse), matchedOrigin)
 			}
 
-			const rpcResponse = await rpcWebHandler.handler(request)
+			const rpcResponse = await rpcWebHandler.handler(normalizedRequest)
 			return attachCorsHeaders(rpcResponse, matchedOrigin)
 		},
 		dispose: async () => {
@@ -697,10 +756,9 @@ const applyCorsToServerResponse = (
 
 const toWebRequestFromServerRequest = (
 	serverRequest: HttpServerRequest.HttpServerRequest,
-	publicOrigin: string
+	targetUrl: string
 ) =>
 	Effect.gen(function* () {
-		const targetUrl = parseServerRequestUrl(serverRequest.url, publicOrigin).toString()
 		const headers = new Headers()
 		for (const [key, value] of Object.entries(serverRequest.headers)) {
 			if (value !== undefined) {
@@ -800,15 +858,7 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 				return HttpServerResponse.fromWeb(buildCorsPreflightResponse(matchedOrigin))
 			}
 
-			const hasHostSpoofPrefix =
-				serverRequest.url.startsWith("//") ||
-				serverRequest.url.startsWith("/\\") ||
-				(/^https?:\/\//i.test(serverRequest.url) &&
-					(() => {
-						const rawPathname = new URL(serverRequest.url).pathname
-						return rawPathname.startsWith("//") || rawPathname.startsWith("/\\")
-					})())
-			if (hasHostSpoofPrefix) {
+			if (hasHostSpoofPrefix(serverRequest.url)) {
 				return HttpServerResponse.fromWeb(
 					attachCorsHeaders(
 						jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404),
@@ -817,7 +867,19 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 				)
 			}
 
-			const parsedUrl = parseServerRequestUrl(serverRequest.url, publicOrigin)
+			const parsedUrlOpt = parseServerRequestUrl(serverRequest.url, publicOrigin)
+			if (Option.isNone(parsedUrlOpt)) {
+				return HttpServerResponse.fromWeb(
+					attachCorsHeaders(
+						jsonTextResponse(
+							encodeAuthRouteErrorJson({ error: "Invalid request URL" }),
+							400
+						),
+						matchedOrigin
+					)
+				)
+			}
+			const parsedUrl = parsedUrlOpt.value
 			if (serverRequest.method === "GET" && parsedUrl.pathname === "/api/auth/providers") {
 				return HttpServerResponse.fromWeb(
 					buildAuthProvidersResponse(
@@ -840,7 +902,10 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 			}
 
 			if (isApiAuthPath(parsedUrl.pathname)) {
-				const webRequest = yield* toWebRequestFromServerRequest(serverRequest, publicOrigin)
+				const webRequest = yield* toWebRequestFromServerRequest(
+					serverRequest,
+					parsedUrl.toString()
+				)
 				const databaseUrl = yield* options.getDatabaseUrl
 				const authResponse = yield* withEdgeRequestAuth(databaseUrl, authConfig, sendMail, (auth) =>
 					Effect.promise(() => auth.handler(webRequest))
@@ -871,8 +936,26 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 	})
 }
 
+export interface HyperdriveBindingLike {
+	readonly connectionString: string
+}
+
+export interface WorkerR2ObjectSummary {
+	readonly key: string
+}
+
+export interface WorkerR2BucketBinding {
+	readonly get: (key: string) => Promise<R2ObjectBodyLike | null>
+	readonly put?:
+		| ((key: string, value: string) => Promise<WorkerR2ObjectSummary | null | void>)
+		| undefined
+	readonly delete?: ((key: string) => Promise<void>) | undefined
+}
+
 export interface AhademyWorkerEnv {
 	readonly DATABASE_URL?: string | undefined
+	readonly HYPERDRIVE?: HyperdriveBindingLike | undefined
+	readonly R2_BUCKET?: WorkerR2BucketBinding | undefined
 	readonly BETTER_AUTH_URL?: string | undefined
 	readonly BETTER_AUTH_SECRET?: string | undefined
 	readonly CORS_ORIGIN?: string | undefined
@@ -928,37 +1011,8 @@ export const resolveWorkerOptionsFromEnv = (
 			? (source?.NODE_ENV ?? "production")
 			: (source?.NODE_ENV ?? DEFAULT_WORKER_AUTH_CONFIG.NODE_ENV)
 	assertProductionAuthSecret(nodeEnv, source?.BETTER_AUTH_SECRET)
-const parseOptionalWorkerPort = (raw: number | string | undefined): number | undefined => {
-	if (raw === undefined || String(raw).trim().length === 0) {
-		return undefined
-	}
-	const parsed = Number(raw)
-	return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined
-}
 
-const parseOptionalWorkerBoolean = (raw: boolean | string | undefined): boolean | undefined => {
-	if (raw === undefined) {
-		return undefined
-	}
-	const normalized = String(raw).trim().toLowerCase()
-	if (normalized === "true" || normalized === "1") {
-		return true
-	}
-	if (normalized === "false" || normalized === "0") {
-		return false
-	}
-	return undefined
-}
-
-const normalizeOptionalNonEmpty = (raw: string | undefined): string | undefined => {
-	if (raw === undefined) {
-		return undefined
-	}
-	const trimmed = raw.trim()
-	return trimmed.length > 0 ? trimmed : undefined
-}
-
-	const normalizedEmailFrom = normalizeOptionalNonEmpty(source?.EMAIL_FROM)
+	const normalizedEmailFrom = normalizeOptionalNonEmptyString(source?.EMAIL_FROM)
 	const authConfig: AuthConfig = {
 		BETTER_AUTH_URL: isNonEmptyString(source?.BETTER_AUTH_URL)
 			? source.BETTER_AUTH_URL
@@ -971,22 +1025,22 @@ const normalizeOptionalNonEmpty = (raw: string | undefined): string | undefined 
 			? source.CORS_ORIGIN
 			: DEFAULT_WORKER_AUTH_CONFIG.CORS_ORIGIN,
 		NODE_ENV: nodeEnv,
-		WEB_ORIGIN: normalizeOptionalNonEmpty(source?.WEB_ORIGIN),
-		GOOGLE_CLIENT_ID: normalizeOptionalNonEmpty(source?.GOOGLE_CLIENT_ID),
-		GOOGLE_CLIENT_SECRET: normalizeOptionalNonEmpty(source?.GOOGLE_CLIENT_SECRET),
-		FACEBOOK_CLIENT_ID: normalizeOptionalNonEmpty(source?.FACEBOOK_CLIENT_ID),
-		FACEBOOK_CLIENT_SECRET: normalizeOptionalNonEmpty(source?.FACEBOOK_CLIENT_SECRET),
+		WEB_ORIGIN: normalizeOptionalNonEmptyString(source?.WEB_ORIGIN),
+		GOOGLE_CLIENT_ID: normalizeOptionalNonEmptyString(source?.GOOGLE_CLIENT_ID),
+		GOOGLE_CLIENT_SECRET: normalizeOptionalNonEmptyString(source?.GOOGLE_CLIENT_SECRET),
+		FACEBOOK_CLIENT_ID: normalizeOptionalNonEmptyString(source?.FACEBOOK_CLIENT_ID),
+		FACEBOOK_CLIENT_SECRET: normalizeOptionalNonEmptyString(source?.FACEBOOK_CLIENT_SECRET),
 		EMAIL_FROM: normalizedEmailFrom
 	}
 
 	const mailConfig: MailTransportConfig = {
 		NODE_ENV: nodeEnv,
 		EMAIL_FROM: normalizedEmailFrom,
-		SMTP_HOST: normalizeOptionalNonEmpty(source?.SMTP_HOST),
-		SMTP_PORT: parseOptionalWorkerPort(source?.SMTP_PORT),
-		SMTP_USER: normalizeOptionalNonEmpty(source?.SMTP_USER),
-		SMTP_PASS: normalizeOptionalNonEmpty(source?.SMTP_PASS),
-		SMTP_SECURE: parseOptionalWorkerBoolean(source?.SMTP_SECURE)
+		SMTP_HOST: normalizeOptionalNonEmptyString(source?.SMTP_HOST),
+		SMTP_PORT: parseOptionalEnvInt(source?.SMTP_PORT, { min: 1, max: 65535 }),
+		SMTP_USER: normalizeOptionalNonEmptyString(source?.SMTP_USER),
+		SMTP_PASS: normalizeOptionalNonEmptyString(source?.SMTP_PASS),
+		SMTP_SECURE: parseOptionalEnvBoolean(source?.SMTP_SECURE)
 	}
 
 	const rawDatabaseUrl = source?.DATABASE_URL
@@ -1000,12 +1054,160 @@ const normalizeOptionalNonEmpty = (raw: string | undefined): string | undefined 
 	}
 }
 
-let defaultWorkerHandler: AhademyWorkerHandler | undefined
-let defaultWorkerConfigKey: string | undefined
+const adaptWorkerR2Bucket = (bucket: WorkerR2BucketBinding): R2BucketLike => ({
+	get: (key) => bucket.get(key),
+	...(bucket.put !== undefined
+		? {
+				put: async (key, value) => {
+					await bucket.put?.(key, value)
+				}
+			}
+		: {}),
+	...(bucket.delete !== undefined
+		? {
+				delete: async (key) => {
+					await bucket.delete?.(key)
+				}
+			}
+		: {})
+})
+
+interface ActiveDefaultWorkerState {
+	readonly configKey: string
+	readonly r2BucketBinding: WorkerR2BucketBinding | undefined
+	readonly handler: AhademyWorkerHandler
+	readonly inFlight: Set<Promise<Response>>
+}
+
+let activeDefaultWorker: ActiveDefaultWorkerState | undefined
+let defaultWorkerTransition: Promise<ActiveDefaultWorkerState> | undefined
+
+const createDefaultWorkerState = async (
+	configKey: string,
+	resolved: ResolvedWorkerOptions,
+	hyperdriveUrl: string | undefined,
+	r2BucketBinding: WorkerR2BucketBinding | undefined
+): Promise<ActiveDefaultWorkerState> => {
+	const persistenceScope =
+		hyperdriveUrl !== undefined ? Effect.runSync(Scope.make()) : undefined
+	const buildStateEffect = Effect.gen(function* () {
+		const databaseClient =
+			hyperdriveUrl !== undefined && persistenceScope !== undefined
+				? yield* Effect.gen(function* () {
+						const dbServices = yield* Layer.buildWithScope(
+							makeDatabaseClientLayer(hyperdriveUrl, { prepare: false }),
+							persistenceScope
+						)
+						return yield* Effect.gen(function* () {
+							return yield* DatabaseClient
+						}).pipe(Effect.provide(dbServices))
+					})
+				: undefined
+		const r2Bucket =
+			r2BucketBinding !== undefined ? adaptWorkerR2Bucket(r2BucketBinding) : undefined
+		const innerHandler = yield* Effect.sync(() =>
+			makeAhademyWorkerHandler({
+				authConfig: resolved.authConfig,
+				mailConfig: resolved.mailConfig,
+				databaseUrl: hyperdriveUrl ?? resolved.databaseUrl,
+				...(hyperdriveUrl !== undefined ? { databaseMaxConnections: 1 } : {}),
+				...(databaseClient !== undefined ? { databaseClient } : {}),
+				...(r2Bucket !== undefined ? { r2Bucket } : {})
+			})
+		)
+		const handler: AhademyWorkerHandler = {
+			fetch: innerHandler.fetch,
+			dispose: async () => {
+				await innerHandler.dispose()
+				if (persistenceScope !== undefined) {
+					await Effect.runPromise(Scope.close(persistenceScope, Exit.void))
+				}
+			}
+		}
+		return {
+			configKey,
+			r2BucketBinding,
+			handler,
+			inFlight: new Set<Promise<Response>>()
+		}
+	}).pipe(
+		Effect.onError(() =>
+			persistenceScope !== undefined
+				? Scope.close(persistenceScope, Exit.void)
+				: Effect.void
+		)
+	)
+	return Effect.runPromise(buildStateEffect)
+}
+
+const resolveActiveDefaultWorkerState = (
+	configKey: string,
+	resolved: ResolvedWorkerOptions,
+	hyperdriveUrl: string | undefined,
+	r2BucketBinding: WorkerR2BucketBinding | undefined
+): Promise<ActiveDefaultWorkerState> => {
+	if (
+		defaultWorkerTransition === undefined &&
+		activeDefaultWorker !== undefined &&
+		activeDefaultWorker.configKey === configKey &&
+		activeDefaultWorker.r2BucketBinding === r2BucketBinding
+	) {
+		return Promise.resolve(activeDefaultWorker)
+	}
+
+	const previousTransition =
+		defaultWorkerTransition !== undefined
+			? defaultWorkerTransition.then(
+					() => undefined,
+					() => undefined
+				)
+			: Promise.resolve()
+
+	const nextTransition = previousTransition.then(async () => {
+		if (
+			activeDefaultWorker !== undefined &&
+			activeDefaultWorker.configKey === configKey &&
+			activeDefaultWorker.r2BucketBinding === r2BucketBinding
+		) {
+			return activeDefaultWorker
+		}
+		const previousState = activeDefaultWorker
+		activeDefaultWorker = undefined
+		if (previousState !== undefined) {
+			await Promise.allSettled([...previousState.inFlight])
+			await previousState.handler.dispose()
+		}
+		const nextState = await createDefaultWorkerState(
+			configKey,
+			resolved,
+			hyperdriveUrl,
+			r2BucketBinding
+		)
+		activeDefaultWorker = nextState
+		return nextState
+	})
+
+	defaultWorkerTransition = nextTransition
+	void nextTransition.then(
+		() => {
+			if (defaultWorkerTransition === nextTransition) {
+				defaultWorkerTransition = undefined
+			}
+		},
+		() => {
+			if (defaultWorkerTransition === nextTransition) {
+				defaultWorkerTransition = undefined
+			}
+		}
+	)
+	return nextTransition
+}
 
 export default {
-	fetch(req: Request, env?: AhademyWorkerEnv): Promise<Response> {
+	async fetch(req: Request, env?: AhademyWorkerEnv): Promise<Response> {
 		const resolved = resolveWorkerOptionsFromEnv(env)
+		const hyperdriveUrl = normalizeOptionalNonEmptyString(env?.HYPERDRIVE?.connectionString)
+		const r2BucketBinding = env?.R2_BUCKET
 		const configKey = [
 			resolved.authConfig.BETTER_AUTH_URL,
 			resolved.authConfig.CORS_ORIGIN,
@@ -1022,20 +1224,19 @@ export default {
 			resolved.mailConfig.SMTP_USER ?? "",
 			resolved.mailConfig.SMTP_PASS ?? "",
 			resolved.mailConfig.SMTP_SECURE !== undefined ? String(resolved.mailConfig.SMTP_SECURE) : "",
-			resolved.databaseUrl ?? ""
+			hyperdriveUrl ?? resolved.databaseUrl ?? ""
 		].join("|")
-		if (defaultWorkerHandler === undefined || defaultWorkerConfigKey !== configKey) {
-			if (defaultWorkerHandler !== undefined) {
-				void defaultWorkerHandler.dispose()
-			}
-			defaultWorkerHandler = makeAhademyWorkerHandler({
-				authConfig: resolved.authConfig,
-				mailConfig: resolved.mailConfig,
-				databaseUrl: resolved.databaseUrl
-			})
-			defaultWorkerConfigKey = configKey
-		}
-		const activeHandler = defaultWorkerHandler
-		return paraglideMiddleware(req, () => activeHandler.fetch(req))
+
+		const activeState = await resolveActiveDefaultWorkerState(
+			configKey,
+			resolved,
+			hyperdriveUrl,
+			r2BucketBinding
+		)
+		const responsePromise = paraglideMiddleware(req, () => activeState.handler.fetch(req))
+		activeState.inFlight.add(responsePromise)
+		return responsePromise.finally(() => {
+			activeState.inFlight.delete(responsePromise)
+		})
 	}
 }

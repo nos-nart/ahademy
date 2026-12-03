@@ -76,35 +76,31 @@ export const readOptionalRedactedConfig = (name: string) =>
 		)
 	)
 
-// Secrets.DotEnv preserves empty KEY= lines as "", which causes Config.Int and
-// Config.Boolean to fail decoding unless blank strings are filtered first.
-export const readOptionalIntConfig = (name: string) =>
+const readOptionalParsedConfig = <A>(
+	name: string,
+	makeConfig: (key: string) => Config.Config<A>,
+	normalizeRaw: (raw: string) => string = (raw) => raw
+) =>
 	readOptionalTrimmedConfig(name).pipe(
 		Effect.flatMap((raw) =>
 			raw === undefined
 				? Effect.succeed(undefined)
-				: Config.Int(name).pipe(
+				: makeConfig(name).pipe(
 						Effect.provideService(
 							ConfigProvider.ConfigProvider,
-							ConfigProvider.fromEnv({ env: { [name]: raw } })
+							ConfigProvider.fromEnv({ env: { [name]: normalizeRaw(raw) } })
 						)
 					)
 		)
 	)
 
+// Secrets.DotEnv preserves empty KEY= lines as "", which causes Config.Int and
+// Config.Boolean to fail decoding unless blank strings are filtered first.
+export const readOptionalIntConfig = (name: string) =>
+	readOptionalParsedConfig(name, Config.Int)
+
 export const readOptionalBooleanConfig = (name: string) =>
-	readOptionalTrimmedConfig(name).pipe(
-		Effect.flatMap((raw) =>
-			raw === undefined
-				? Effect.succeed(undefined)
-				: Config.Boolean(name).pipe(
-						Effect.provideService(
-							ConfigProvider.ConfigProvider,
-							ConfigProvider.fromEnv({ env: { [name]: raw.toLowerCase() } })
-						)
-					)
-		)
-	)
+	readOptionalParsedConfig(name, Config.Boolean, (raw) => raw.toLowerCase())
 
 export const AhademyDeploymentConfig = Effect.gen(function* () {
 	const { stage } = yield* Alchemy.Stack

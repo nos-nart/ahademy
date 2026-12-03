@@ -76,6 +76,10 @@ describe("@ahademy/auth", () => {
 			token: "tok_456"
 		})
 
+		const expectedDefaultRawUrl =
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_123&callbackURL=https%3A%2F%2Fapp.ahademy.vn%2F"
+		const expectedRelativeRawUrl =
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_456&callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Fonboarding"
 		const expectedDefaultUrl =
 			"https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_123&amp;callbackURL=https%3A%2F%2Fapp.ahademy.vn%2F"
 		const expectedRelativeUrl =
@@ -86,12 +90,14 @@ describe("@ahademy/auth", () => {
 				to: "student@ahademy.vn",
 				subject: "Sign in to Ahademy",
 				html: `<p>Click the link to sign in: <a href="${expectedDefaultUrl}">${expectedDefaultUrl}</a></p>`,
+				text: `Click the link to sign in: ${expectedDefaultRawUrl}`,
 				from: "noreply@ahademy.vn"
 			},
 			{
 				to: "student@ahademy.vn",
 				subject: "Sign in to Ahademy",
 				html: `<p>Click the link to sign in: <a href="${expectedRelativeUrl}">${expectedRelativeUrl}</a></p>`,
+				text: `Click the link to sign in: ${expectedRelativeRawUrl}`,
 				from: "noreply@ahademy.vn"
 			}
 		])
@@ -321,6 +327,12 @@ describe("@ahademy/auth", () => {
 				defaultValue: false,
 				input: true
 			})
+			expect(AHADEMY_USER_ADDITIONAL_FIELDS.focusSubjectsJson).toMatchObject({
+				type: "json",
+				required: false,
+				input: true
+			})
+			expect(AHADEMY_USER_ADDITIONAL_FIELDS.focusSubjectsJson.defaultValue()).toEqual([])
 			expect(
 				resolveWebOrigin({
 					BETTER_AUTH_URL: "https://api.ahademy.vn",
@@ -376,13 +388,35 @@ describe("@ahademy/auth", () => {
 
 	it("rejects origin-prefix spoofing in resolveAuthActionUrl", () => {
 		const spoofedCallback =
-			"https://api.ahademy.vn/api/auth/magic-link/verify?token=t1&callbackURL=https%3A%2F%2Fapi.ahademy.vn.evil.com%2Fpwn"
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=t1&callbackURL=https%3A%2F%2Fapi.ahademy.vn.evil.com%2Fpwn&newUserCallbackURL=https%3A%2F%2Fevil.example%2Fsteal&errorCallbackURL=https%3A%2F%2Fapp.ahademy.vn.evil.com%2Ferr"
 		const rewrittenCallback = resolveAuthActionUrl(
 			spoofedCallback,
 			"https://api.ahademy.vn",
 			"https://app.ahademy.vn"
 		)
-		expect(rewrittenCallback).not.toContain("app.ahademy.vn.evil.com")
+		const parsedSpoofed = new URL(rewrittenCallback)
+		expect(parsedSpoofed.searchParams.get("callbackURL")).toBe(
+			"https://app.ahademy.vn/"
+		)
+		expect(parsedSpoofed.searchParams.get("newUserCallbackURL")).toBe(
+			"https://app.ahademy.vn/"
+		)
+		expect(parsedSpoofed.searchParams.get("errorCallbackURL")).toBe(
+			"https://app.ahademy.vn/"
+		)
+
+		const allowedTargetCallback =
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=t1&callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Fonboarding"
+		const rewrittenAllowed = new URL(
+			resolveAuthActionUrl(
+				allowedTargetCallback,
+				"https://api.ahademy.vn",
+				"https://app.ahademy.vn"
+			)
+		)
+		expect(rewrittenAllowed.searchParams.get("callbackURL")).toBe(
+			"https://app.ahademy.vn/onboarding"
+		)
 
 		const spoofedDirect = "https://api.ahademy.vn.evil.com/pwn"
 		const rewrittenDirect = resolveAuthActionUrl(
@@ -471,7 +505,8 @@ describe("@ahademy/auth", () => {
 						user: {
 							id: "user-1",
 							email: "student@ahademy.vn",
-							role: "user"
+							role: "user",
+							focusSubjectsJson: ["math", "physics"]
 						}
 					}),
 					{
@@ -488,12 +523,19 @@ describe("@ahademy/auth", () => {
 			})
 		}
 		const headers = new Headers({ cookie: "better-auth.session_token=abc" })
-		await Effect.runPromise(
+		const resolvedSession = await Effect.runPromise(
 			resolveAuthSessionFromHeaders(fakeAuth, headers, "https://api.ahademy.vn")
 		)
 		expect(requestedUrls[0]).toBe(
 			"https://api.ahademy.vn/api/auth/get-session?disableCookieCache=true"
 		)
+		expect(Option.isSome(resolvedSession)).toBe(true)
+		if (Option.isSome(resolvedSession)) {
+			expect(resolvedSession.value.user.focusSubjectsJson).toEqual([
+				"math",
+				"physics"
+			])
+		}
 	})
 
 	it("rejects non-HTTP(S) origins, lookalike localhost hosts, unsafe callback schemes/control chars, blank EMAIL_FROM, and invalid session baseUrl", async () => {

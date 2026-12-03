@@ -23,6 +23,7 @@ export interface SendMailOptions {
 	readonly to: string
 	readonly subject: string
 	readonly html: string
+	readonly text?: string | undefined
 	readonly from?: string | undefined
 }
 
@@ -59,6 +60,7 @@ export interface AuthUserActor {
 	readonly schoolName?: string | null | undefined
 	readonly targetSchoolName?: string | null | undefined
 	readonly onboardingCompleted?: boolean | null | undefined
+	readonly focusSubjectsJson?: ReadonlyArray<string> | null | undefined
 	readonly teacherVerificationStatus?: string | null | undefined
 	readonly banned?: boolean | null | undefined
 	readonly banReason?: string | null | undefined
@@ -102,6 +104,12 @@ export const AHADEMY_USER_ADDITIONAL_FIELDS = {
 		type: "boolean",
 		required: false,
 		defaultValue: false,
+		input: true
+	},
+	focusSubjectsJson: {
+		type: "json",
+		required: false,
+		defaultValue: (): Array<string> => [],
 		input: true
 	},
 	teacherVerificationStatus: {
@@ -313,29 +321,46 @@ const rewriteAuthCallbackParam = (
 		return
 	}
 	const parsedCallbackOpt = parseUrlOption(trimmedCallback)
-	if (Option.isSome(parsedCallbackOpt)) {
-		const cb = parsedCallbackOpt.value
-		if (
-			(cb.protocol !== "http:" && cb.protocol !== "https:") ||
-			cb.origin === "null"
-		) {
-			parsedRaw.searchParams.set(
-				paramName,
-				`${targetWebOrigin}${defaultCallbackPath}`
-			)
-			return
-		}
-		if (cb.origin === baseOrigin) {
-			const suffix = `${cb.pathname}${cb.search}${cb.hash}`
-			const normalizedSuffix =
-				suffix.length > 0 && suffix !== "/" ? suffix : defaultCallbackPath
-			if (!isApiAuthPathOrQuery(normalizedSuffix)) {
-				parsedRaw.searchParams.set(
-					paramName,
-					`${targetWebOrigin}${normalizedSuffix}`
-				)
-			}
-		}
+	if (Option.isNone(parsedCallbackOpt)) {
+		parsedRaw.searchParams.set(
+			paramName,
+			`${targetWebOrigin}${defaultCallbackPath}`
+		)
+		return
+	}
+	const cb = parsedCallbackOpt.value
+	if (
+		(cb.protocol !== "http:" && cb.protocol !== "https:") ||
+		cb.origin === "null"
+	) {
+		parsedRaw.searchParams.set(
+			paramName,
+			`${targetWebOrigin}${defaultCallbackPath}`
+		)
+		return
+	}
+	if (cb.origin === baseOrigin) {
+		const suffix = `${cb.pathname}${cb.search}${cb.hash}`
+		const normalizedSuffix =
+			suffix.length > 0 && suffix !== "/" ? suffix : defaultCallbackPath
+		const nextSuffix = isApiAuthPathOrQuery(normalizedSuffix)
+			? defaultCallbackPath
+			: normalizedSuffix
+		parsedRaw.searchParams.set(paramName, `${targetWebOrigin}${nextSuffix}`)
+		return
+	}
+	if (cb.origin !== targetWebOrigin) {
+		parsedRaw.searchParams.set(
+			paramName,
+			`${targetWebOrigin}${defaultCallbackPath}`
+		)
+		return
+	}
+	if (isApiAuthPathOrQuery(`${cb.pathname}${cb.search}${cb.hash}`)) {
+		parsedRaw.searchParams.set(
+			paramName,
+			`${targetWebOrigin}${defaultCallbackPath}`
+		)
 	}
 }
 
@@ -415,12 +440,14 @@ const dispatchConfiguredEmail = async (
 	emailFrom: string | undefined,
 	to: string,
 	subject: string,
-	html: string
+	html: string,
+	text?: string | undefined
 ): Promise<void> => {
-	const baseMail = {
+	const baseMail: SendMailOptions = {
 		to,
 		subject,
-		html
+		html,
+		...(text !== undefined ? { text } : {})
 	}
 	const trimmedFrom = emailFrom?.trim()
 	const mailPayload: SendMailOptions =
@@ -464,7 +491,8 @@ export const createAhademyAuthPlugins = (
 						config.EMAIL_FROM,
 						email,
 						"Sign in to Ahademy",
-						`<p>Click the link to sign in: <a href="${safeMagicLinkUrl}">${safeMagicLinkUrl}</a></p>`
+						`<p>Click the link to sign in: <a href="${safeMagicLinkUrl}">${safeMagicLinkUrl}</a></p>`,
+						`Click the link to sign in: ${magicLinkUrl}`
 					)
 				}
 			}
@@ -590,7 +618,8 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 					config.EMAIL_FROM,
 					user.email,
 					"Reset your Ahademy password",
-					`<p>Click the link to reset your password: <a href="${safeResetUrl}">${safeResetUrl}</a></p>`
+					`<p>Click the link to reset your password: <a href="${safeResetUrl}">${safeResetUrl}</a></p>`,
+					`Click the link to reset your password: ${resetUrl}`
 				)
 			}
 		}
@@ -608,7 +637,8 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 					config.EMAIL_FROM,
 					user.email,
 					"Verify your Ahademy email",
-					`<p>Click the link to verify your email address: <a href="${safeVerifyUrl}">${safeVerifyUrl}</a></p>`
+					`<p>Click the link to verify your email address: <a href="${safeVerifyUrl}">${safeVerifyUrl}</a></p>`,
+					`Click the link to verify your email address: ${verifyUrl}`
 				)
 			}
 		}
@@ -636,6 +666,9 @@ const RawAuthSessionResponseSchema = Schema.Struct({
 		schoolName: Schema.optional(Schema.NullOr(Schema.String)),
 		targetSchoolName: Schema.optional(Schema.NullOr(Schema.String)),
 		onboardingCompleted: Schema.optional(Schema.NullOr(Schema.Boolean)),
+		focusSubjectsJson: Schema.optional(
+			Schema.NullOr(Schema.Array(Schema.String))
+		),
 		teacherVerificationStatus: Schema.optional(Schema.NullOr(Schema.String)),
 		banned: Schema.optional(Schema.NullOr(Schema.Boolean)),
 		banReason: Schema.optional(Schema.NullOr(Schema.String)),
@@ -727,6 +760,7 @@ export const resolveAuthSessionFromHeaders = (
 			schoolName: user.schoolName,
 			targetSchoolName: user.targetSchoolName,
 			onboardingCompleted: user.onboardingCompleted,
+			focusSubjectsJson: user.focusSubjectsJson,
 			teacherVerificationStatus: user.teacherVerificationStatus,
 			banned: user.banned,
 			banReason: user.banReason,
@@ -795,7 +829,8 @@ export const AuthServiceManagedLive: Layer.Layer<
 				const baseMail = {
 					to: options.to,
 					subject: options.subject,
-					html: options.html
+					html: options.html,
+					...(options.text !== undefined ? { text: options.text } : {})
 				}
 				const message =
 					options.from !== undefined

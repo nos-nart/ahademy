@@ -4,6 +4,9 @@ import { ENV } from "varlock/env"
 import {
 	decodeServerEnv,
 	decodeWebEnv,
+	normalizeOptionalNonEmptyString,
+	parseOptionalEnvBoolean,
+	parseOptionalEnvInt,
 	readOptionalVarlockKey,
 	readRawServerEnvFromVarlockProxy,
 	ServerEnv,
@@ -234,4 +237,28 @@ describe("@ahademy/env with Varlock", () => {
 				expect(blankWebUrlErr._tag).toBe("InvalidEnvConfigError")
 			})
 	)
+
+	it("normalizes optional env strings, bounded integers, and booleans", () => {
+		expect(normalizeOptionalNonEmptyString(undefined)).toBeUndefined()
+		expect(normalizeOptionalNonEmptyString(null)).toBeUndefined()
+		expect(normalizeOptionalNonEmptyString("   ")).toBeUndefined()
+		expect(normalizeOptionalNonEmptyString("  hello  ")).toBe("hello")
+
+		expect(parseOptionalEnvInt(undefined, { min: 1, max: 65535 })).toBeUndefined()
+		expect(parseOptionalEnvInt("   ", { min: 1, max: 65535 })).toBeUndefined()
+		expect(parseOptionalEnvInt("0", { min: 1, max: 65535 })).toBeUndefined()
+		expect(parseOptionalEnvInt("65536", { min: 1, max: 65535 })).toBeUndefined()
+		expect(parseOptionalEnvInt("587.5", { min: 1, max: 65535 })).toBeUndefined()
+		expect(parseOptionalEnvInt(" 587 ", { min: 1, max: 65535 })).toBe(587)
+		expect(parseOptionalEnvInt(465, { min: 1, max: 65535 })).toBe(465)
+
+		expect(parseOptionalEnvBoolean(undefined)).toBeUndefined()
+		expect(parseOptionalEnvBoolean("   ")).toBeUndefined()
+		expect(parseOptionalEnvBoolean("maybe")).toBeUndefined()
+		expect(parseOptionalEnvBoolean(" TRUE ")).toBe(true)
+		expect(parseOptionalEnvBoolean("1")).toBe(true)
+		expect(parseOptionalEnvBoolean("false")).toBe(false)
+		expect(parseOptionalEnvBoolean("0")).toBe(false)
+		expect(parseOptionalEnvBoolean(true)).toBe(true)
+	})
 })

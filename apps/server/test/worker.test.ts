@@ -5,6 +5,7 @@ import { Effect, Layer, Option } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { CommunityStore } from "../src/domains/community/community-store"
 import { makeInMemoryCommunityStoreLayer } from "../src/domains/community/in-memory-community-store"
+import { makeInMemoryR2Bucket } from "../src/domains/storage/r2-pack-reader"
 import workerDefault, {
 	createAhademyEdgeFetchEffect,
 	makeAhademyWorkerHandler,
@@ -434,8 +435,78 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 					expect(unknownRouteRes.headers.get("access-control-allow-origin")).toBe(
 						"https://ahademy.example.workers.dev"
 					)
+
+					const malformedEdgeRes = yield* fetchEffect.pipe(
+						Effect.provideService(
+							HttpServerRequest.HttpServerRequest,
+							HttpServerRequest.fromWeb(
+								new Request("https://ahademy.example.workers.dev/health")
+							).modify({ url: "https://[invalid" })
+						),
+						Effect.map((response) => HttpServerResponse.toWeb(response))
+					)
+					expect(malformedEdgeRes.status).toBe(400)
 				})
 			)
+	)
+
+	it.effect(
+		"returns 400 on host-spoofed and malformed URLs in makeAhademyWorkerHandler.fetch",
+		() =>
+			Effect.gen(function* () {
+				const worker = makeAhademyWorkerHandler()
+				yield* Effect.gen(function* () {
+					const spoofedDoubleSlash = yield* Effect.promise(() =>
+						worker.fetch(new Request("http://localhost:3000//evil.com/api/auth/providers"))
+					)
+					expect(spoofedDoubleSlash.status).toBe(400)
+
+					const spoofedBackslash = yield* Effect.promise(() =>
+						worker.fetch(new Request("http://localhost:3000/\\evil.com/health"))
+					)
+					expect(spoofedBackslash.status).toBe(400)
+
+					const malformedUrlRequest = new Request("http://localhost:3000/health")
+					vi.spyOn(malformedUrlRequest, "url", "get").mockReturnValue("https://[invalid")
+					const malformedRes = yield* Effect.promise(() =>
+						worker.fetch(malformedUrlRequest)
+					)
+					expect(malformedRes.status).toBe(400)
+				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
+			})
+	)
+
+	it.effect(
+		"sequences default worker handler disposal on config changes and accepts HYPERDRIVE and R2_BUCKET bindings",
+		() =>
+			Effect.gen(function* () {
+				const bucketA = makeInMemoryR2Bucket()
+				const bucketB = makeInMemoryR2Bucket()
+
+				const [resA, resB] = yield* Effect.promise(() =>
+					Promise.all([
+						workerDefault.fetch(new Request("https://api.ahademy.edu.vn/health"), {
+							BETTER_AUTH_URL: "https://api.ahademy.edu.vn",
+							BETTER_AUTH_SECRET: "production-worker-secret-with-at-least-32-chars",
+							CORS_ORIGIN: "https://ahademy.edu.vn",
+							NODE_ENV: "production",
+							HYPERDRIVE: {
+								connectionString: "postgresql://postgres:postgres@localhost:5432/ahademy"
+							},
+							R2_BUCKET: bucketA
+						}),
+						workerDefault.fetch(new Request("https://api.ahademy.edu.vn/api/auth/providers"), {
+							BETTER_AUTH_URL: "https://api.ahademy.edu.vn",
+							BETTER_AUTH_SECRET: "production-worker-secret-with-at-least-32-chars-v2",
+							CORS_ORIGIN: "https://ahademy.edu.vn",
+							NODE_ENV: "production",
+							R2_BUCKET: bucketB
+						})
+					])
+				)
+				expect(resA.status).toBe(200)
+				expect(resB.status).toBe(200)
+			})
 	)
 
 	it("does not rewrite backslash, protocol-relative, or control-character auth redirect paths onto webOrigin", () => {

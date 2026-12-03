@@ -80,6 +80,58 @@ export class InvalidEnvConfigError extends Schema.TaggedError<InvalidEnvConfigEr
 	}
 ) {}
 
+export const normalizeOptionalNonEmptyString = (
+	rawValue: string | null | undefined
+): string | undefined => {
+	if (rawValue === undefined || rawValue === null) {
+		return undefined
+	}
+	const trimmed = rawValue.trim()
+	return trimmed.length > 0 ? trimmed : undefined
+}
+
+export const parseOptionalEnvInt = (
+	rawValue: number | string | null | undefined,
+	options?: { readonly min?: number | undefined; readonly max?: number | undefined }
+): number | undefined => {
+	if (rawValue === undefined || rawValue === null) {
+		return undefined
+	}
+	if (typeof rawValue === "string" && rawValue.trim().length === 0) {
+		return undefined
+	}
+	const parsed = typeof rawValue === "number" ? rawValue : Number(rawValue)
+	if (!Number.isSafeInteger(parsed)) {
+		return undefined
+	}
+	if (options?.min !== undefined && parsed < options.min) {
+		return undefined
+	}
+	if (options?.max !== undefined && parsed > options.max) {
+		return undefined
+	}
+	return parsed
+}
+
+export const parseOptionalEnvBoolean = (
+	rawValue: boolean | string | null | undefined
+): boolean | undefined => {
+	if (rawValue === undefined || rawValue === null) {
+		return undefined
+	}
+	if (typeof rawValue === "boolean") {
+		return rawValue
+	}
+	const trimmed = rawValue.trim().toLowerCase()
+	if (trimmed === "true" || trimmed === "1") {
+		return true
+	}
+	if (trimmed === "false" || trimmed === "0") {
+		return false
+	}
+	return undefined
+}
+
 const normalizePort = (rawPort: unknown): unknown => {
 	if (typeof rawPort === "number") {
 		return rawPort
@@ -98,8 +150,7 @@ const normalizeOptionalEnvString = (rawValue: unknown): unknown => {
 		return undefined
 	}
 	if (typeof rawValue === "string") {
-		const trimmed = rawValue.trim()
-		return trimmed.length > 0 ? trimmed : undefined
+		return normalizeOptionalNonEmptyString(rawValue)
 	}
 	return rawValue
 }
@@ -120,15 +171,12 @@ const normalizeOptionalBoolean = (rawValue: unknown): unknown => {
 		return rawValue
 	}
 	if (typeof rawValue === "string") {
-		const trimmed = rawValue.trim().toLowerCase()
-		if (trimmed.length === 0) {
+		if (rawValue.trim().length === 0) {
 			return undefined
 		}
-		if (trimmed === "true" || trimmed === "1") {
-			return true
-		}
-		if (trimmed === "false" || trimmed === "0") {
-			return false
+		const parsed = parseOptionalEnvBoolean(rawValue)
+		if (parsed !== undefined) {
+			return parsed
 		}
 	}
 	return rawValue
