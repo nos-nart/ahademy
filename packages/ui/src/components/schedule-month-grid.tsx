@@ -119,6 +119,19 @@ export function ScheduleMonthGrid({
 	const rowsClass = resolveGridRowsClass(dates.length)
 	const rowCount = weekRows.length
 	const hasSelectedInGrid = dates.includes(selectedDate)
+	const cellRefs = React.useRef<Map<IsoDateString, HTMLDivElement>>(new Map())
+	const [rovingDate, setRovingDate] = React.useState<IsoDateString | null>(null)
+
+	React.useEffect(() => {
+		setRovingDate(null)
+	}, [selectedDate])
+
+	const activeRovingDate: IsoDateString | null =
+		rovingDate !== null && dates.includes(rovingDate)
+			? rovingDate
+			: hasSelectedInGrid
+				? selectedDate
+				: (dates[0] ?? null)
 
 	return (
 		<div
@@ -187,19 +200,26 @@ export function ScheduleMonthGrid({
 							return (
 								<div
 									key={date}
+									ref={(node) => {
+										if (node !== null) {
+											cellRefs.current.set(date, node)
+										} else {
+											cellRefs.current.delete(date)
+										}
+									}}
 									role="gridcell"
-									tabIndex={
-										isSelected ||
-										(!hasSelectedInGrid && rowIndex === 0 && colIndex === 0)
-											? 0
-											: -1
-									}
+									tabIndex={date === activeRovingDate ? 0 : -1}
 									aria-selected={isSelected ? true : undefined}
 									data-slot="schedule-month-cell"
 									data-date={date}
 									data-outside-month={isOutside ? "true" : undefined}
 									data-today={isToday ? "true" : undefined}
 									data-selected={isSelected ? "true" : undefined}
+									onFocus={(event) => {
+										if (event.target === event.currentTarget) {
+											setRovingDate(date)
+										}
+									}}
 									onClick={() => onCreateOnDate(date)}
 									onKeyDown={(event) => {
 										if (event.target !== event.currentTarget) {
@@ -208,6 +228,35 @@ export function ScheduleMonthGrid({
 										if (event.key === "Enter" || event.key === " ") {
 											event.preventDefault()
 											onCreateOnDate(date)
+											return
+										}
+										const flatIndex = rowIndex * 7 + colIndex
+										let targetIndex: number | null = null
+										if (event.key === "ArrowRight") {
+											targetIndex = Math.min(dates.length - 1, flatIndex + 1)
+										} else if (event.key === "ArrowLeft") {
+											targetIndex = Math.max(0, flatIndex - 1)
+										} else if (event.key === "ArrowDown") {
+											targetIndex =
+												flatIndex + 7 < dates.length ? flatIndex + 7 : flatIndex
+										} else if (event.key === "ArrowUp") {
+											targetIndex = flatIndex - 7 >= 0 ? flatIndex - 7 : flatIndex
+										} else if (event.key === "Home") {
+											targetIndex =
+												event.ctrlKey || event.metaKey ? 0 : rowIndex * 7
+										} else if (event.key === "End") {
+											targetIndex =
+												event.ctrlKey || event.metaKey
+													? dates.length - 1
+													: Math.min(dates.length - 1, rowIndex * 7 + 6)
+										}
+										if (targetIndex !== null) {
+											event.preventDefault()
+											const nextDate = dates[targetIndex]
+											if (nextDate !== undefined && nextDate !== date) {
+												setRovingDate(nextDate)
+												cellRefs.current.get(nextDate)?.focus()
+											}
 										}
 									}}
 									className={cn(

@@ -60,6 +60,8 @@ import {
 	type CarouselApi,
 	CarouselContent,
 	CarouselItem,
+	ClipboardText,
+	CopyButton,
 	Dialog,
 	Empty,
 	Field,
@@ -1933,6 +1935,97 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			await React.act(async () => {
 				root.unmount()
 			})
+		})
+	})
+
+	it("cancels prior copy-reset timeout on rapid re-clicks and clears timers on unmount in CopyButton and Empty", async () => {
+		await withJsdom(async (dom) => {
+			vi.useFakeTimers()
+			const writeText = vi.fn().mockResolvedValue(undefined)
+			Object.defineProperty(dom.window.navigator, "clipboard", {
+				configurable: true,
+				value: { writeText }
+			})
+			Object.defineProperty(globalThis.navigator, "clipboard", {
+				configurable: true,
+				value: { writeText }
+			})
+
+			const container = dom.window.document.createElement("div")
+			dom.window.document.body.appendChild(container)
+			const root = createRoot(container)
+			const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+
+			try {
+				await React.act(async () => {
+					root.render(
+						<div>
+							<CopyButton value="alpha" timeout={1000} />
+							<ClipboardText value="beta" />
+							<Empty title="Empty" commandLine="pnpm lint" />
+						</div>
+					)
+				})
+
+				const copyBtn = container.querySelector<HTMLButtonElement>(
+					'[data-slot="copy-button"]'
+				)!
+				const emptyCopyBtn = container.querySelector<HTMLButtonElement>(
+					'[data-slot="empty-copy-button"]'
+				)!
+
+				await React.act(async () => {
+					copyBtn.click()
+					await Promise.resolve()
+				})
+				expect(copyBtn.getAttribute("aria-label")).toBe("Copied")
+
+				// Advance 700ms (< 1000ms), then re-click rapidly
+				vi.advanceTimersByTime(700)
+				await React.act(async () => {
+					copyBtn.click()
+					await Promise.resolve()
+				})
+
+				// At +500ms after 2nd click (1200ms after 1st), it MUST still be "Copied"
+				await React.act(async () => {
+					vi.advanceTimersByTime(500)
+				})
+				expect(copyBtn.getAttribute("aria-label")).toBe("Copied")
+
+				// At +500ms more (1000ms after 2nd click), it resets
+				await React.act(async () => {
+					vi.advanceTimersByTime(500)
+				})
+				expect(copyBtn.getAttribute("aria-label")).toBe("Copy to clipboard")
+
+				// Empty rapid re-clicks & unmount cleanup
+				await React.act(async () => {
+					emptyCopyBtn.click()
+					await Promise.resolve()
+				})
+				expect(emptyCopyBtn.getAttribute("aria-label")).toBe("Copied")
+				vi.advanceTimersByTime(1500)
+				await React.act(async () => {
+					emptyCopyBtn.click()
+					await Promise.resolve()
+				})
+				await React.act(async () => {
+					vi.advanceTimersByTime(1000)
+				})
+				expect(emptyCopyBtn.getAttribute("aria-label")).toBe("Copied")
+
+				await React.act(async () => {
+					root.unmount()
+				})
+				await React.act(async () => {
+					vi.advanceTimersByTime(5000)
+				})
+				expect(errorSpy).not.toHaveBeenCalled()
+			} finally {
+				errorSpy.mockRestore()
+				vi.useRealTimers()
+			}
 		})
 	})
 })

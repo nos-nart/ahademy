@@ -698,6 +698,8 @@ function syncMindMapInspectorInputs(
 	}
 }
 
+const MAX_MIND_MAP_IMPORT_BYTES = 2 * 1024 * 1024
+
 function exportMindMapJsonFile(
 	liveRoot: MindMapNode,
 	onExportJson?: () => void
@@ -719,7 +721,9 @@ function exportMindMapJsonFile(
 	anchor.href = url
 	anchor.download = "mindmap.ahademy.json"
 	anchor.click()
-	URL.revokeObjectURL(url)
+	setTimeout(() => {
+		URL.revokeObjectURL(url)
+	}, 1000)
 }
 
 function handleMindMapImportChange(
@@ -734,22 +738,40 @@ function handleMindMapImportChange(
 		return
 	}
 	importAbortRef.current?.abort()
+	if (file.size > MAX_MIND_MAP_IMPORT_BYTES) {
+		importAbortRef.current = null
+		return
+	}
 	const controller = new AbortController()
 	importAbortRef.current = controller
 	void Effect.runPromiseExit(
-		Effect.tryPromise(() => file.text()),
+		Effect.tryPromise(() => file.text()).pipe(
+			Effect.flatMap((rawJson) => {
+				if (controller.signal.aborted) {
+					return Effect.void
+				}
+				if (
+					new TextEncoder().encode(rawJson).byteLength >
+					MAX_MIND_MAP_IMPORT_BYTES
+				) {
+					return Effect.fail(
+						new Error("Mind map import file exceeds 2MB size limit")
+					)
+				}
+				return Effect.try({
+					try: () => {
+						onBeforeImport()
+						onImportJsonText(rawJson)
+					},
+					catch: (cause) => cause
+				})
+			})
+		),
 		{ signal: controller.signal }
+	).then(
+		() => undefined,
+		() => undefined
 	)
-		.then((exit) => {
-			if (controller.signal.aborted) {
-				return
-			}
-			if (exit._tag === "Success") {
-				onBeforeImport()
-				onImportJsonText(exit.value)
-			}
-		})
-		.catch(() => undefined)
 }
 
 function handleMindMapShortcutKeyDown(
@@ -815,12 +837,14 @@ function handleMindMapShortcutKeyDown(
 function useMindMapPendingPatches({
 	liveRootRef,
 	onRootChangeRef,
+	inspectorTitleInputRef,
 	send
 }: {
 	readonly liveRootRef: RefObject<MindMapNode>
 	readonly onRootChangeRef: RefObject<
 		((nextRoot: MindMapNode) => void) | undefined
 	>
+	readonly inspectorTitleInputRef: RefObject<HTMLInputElement | null>
 	readonly send: MindMapMachineSend
 }) {
 	const pendingPatchRef = useRef<PendingNodePatch | null>(null)
@@ -843,6 +867,18 @@ function useMindMapPendingPatches({
 	const applyNodePatch = (patch: PendingNodePatch): boolean => {
 		const update = buildUpdatedNodePatch(liveRootRef.current, patch)
 		if (update === null) {
+			if (
+				patch.label !== undefined &&
+				inspectorTitleInputRef.current !== null &&
+				(globalThis.document === undefined ||
+					globalThis.document.activeElement !== inspectorTitleInputRef.current)
+			) {
+				const trail = resolveMindMapNodePath(liveRootRef.current, patch.nodeId)
+				const existing = trail[trail.length - 1]
+				if (existing !== undefined && existing.id === patch.nodeId) {
+					inspectorTitleInputRef.current.value = existing.label
+				}
+			}
 			return false
 		}
 		send(MindMapViewerEvents.PatchNodeContent(update.payload))
@@ -1661,6 +1697,7 @@ function MindMapTreeViewerBody({
 	const patches = useMindMapPendingPatches({
 		liveRootRef,
 		onRootChangeRef,
+		inspectorTitleInputRef,
 		send
 	})
 	const mutations = useMindMapTreeMutations({

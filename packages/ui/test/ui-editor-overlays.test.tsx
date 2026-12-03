@@ -293,6 +293,8 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 		const searchbox = screen.getByRole("searchbox", {
 			name: "Tìm công thức toán học"
 		})
+		expect(searchbox.getAttribute("data-slot")).toBe("input")
+		expect(searchbox.className).toContain("placeholder:text-muted-foreground")
 		fireEvent.change(searchbox, { target: { value: "tich phan" } })
 		expect(screen.getByText("Tích phân")).toBeTruthy()
 		expect(screen.queryByText("Phân số")).toBeNull()

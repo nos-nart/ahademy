@@ -119,6 +119,9 @@ export interface NodeFlowCanvasProps {
 export interface NodeFlowPrimitiveOptions {
 	readonly positions?: Record<string, MovePoint> | undefined
 	readonly defaultPositions?: Record<string, MovePoint> | undefined
+	readonly onPositionsChange?:
+		| ((positions: Record<string, MovePoint>) => void)
+		| undefined
 	readonly canConnectPort: (fromPortKey: string, toPortKey: string) => boolean
 	readonly getSubtreeIds: (nodeId: string) => string[]
 	readonly labelForNode: (nodeId: string) => string
@@ -225,6 +228,7 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 	options: {
 		positions: "value",
 		defaultPositions: "value",
+		onPositionsChange: "callback",
 		canConnectPort: "callback",
 		getSubtreeIds: "callback",
 		labelForNode: "callback",
@@ -251,6 +255,31 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 		let surfaceElement: HTMLElement | null = null
 		let shiftGroupActive = false
 		let activeDraggedNodeId: string | null = null
+		let cleanupMoveListeners: (() => void) | null = null
+
+		const clearMoveContext = (): void => {
+			activeDraggedNodeId = null
+			shiftGroupActive = false
+			cleanupMoveListeners?.()
+			cleanupMoveListeners = null
+		}
+
+		const armMoveContextCleanup = (doc: Document | null): void => {
+			cleanupMoveListeners?.()
+			cleanupMoveListeners = null
+			if (doc === null) {
+				return
+			}
+			const onDone = (): void => {
+				clearMoveContext()
+			}
+			doc.addEventListener("pointerup", onDone)
+			doc.addEventListener("pointercancel", onDone)
+			cleanupMoveListeners = () => {
+				doc.removeEventListener("pointerup", onDone)
+				doc.removeEventListener("pointercancel", onDone)
+			}
+		}
 
 		const resolveGridDelta = (
 			prevCoord: number,
@@ -287,6 +316,10 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 			disabled: (key) => context.options().isEditingNode(key),
 			label: (key) => context.options().labelForNode(key),
 			set: (nextPositions, details) => {
+				const currentDraggedNodeId = activeDraggedNodeId
+				const currentShiftGroupActive = shiftGroupActive
+				activeDraggedNodeId = null
+				shiftGroupActive = false
 				const prevPositions = context.store.get().positions
 				const movedKeys: Array<string> = []
 				for (const [nodeId, nextPt] of Object.entries(nextPositions)) {
@@ -299,8 +332,7 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 						movedKeys.push(nodeId)
 					}
 				}
-				const primaryId = activeDraggedNodeId ?? movedKeys[0]
-				activeDraggedNodeId = null
+				const primaryId = currentDraggedNodeId ?? movedKeys[0]
 				if (primaryId === undefined) {
 					return false
 				}
@@ -324,18 +356,21 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 						readonly y: number
 					}>
 				): boolean => {
-					context.options().onMoveNodes(moves)
 					const updated: Record<string, MovePoint> = { ...prevPositions }
 					for (const item of moves) {
 						updated[item.nodeId] = { x: item.x, y: item.y }
 					}
-					return change("positions", updated, {
+					const didChange = change("positions", updated, {
 						reason: details.reason,
 						...(details.event !== undefined ? { event: details.event } : {})
 					})
+					if (didChange) {
+						context.options().onMoveNodes(moves)
+					}
+					return didChange
 				}
 
-				if (!shiftGroupActive) {
+				if (!currentShiftGroupActive) {
 					return commitMoves([
 						{ nodeId: primaryId, x: primaryTarget.x, y: primaryTarget.y }
 					])
@@ -437,9 +472,13 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 				surfaceElement = el
 			},
 			beginMoveContext: (nodeId: string, shiftActive: boolean) => {
+				cleanupMoveListeners?.()
+				cleanupMoveListeners = null
 				activeDraggedNodeId = nodeId
 				shiftGroupActive = shiftActive
-			}
+			},
+			armMoveContextCleanup,
+			clearMoveContext
 		}
 	},
 	agent: {
@@ -447,10 +486,12 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 	},
 	slots: (slot) => ({
 		surface: slot({
+			role: "region",
 			attrs: () => ({}),
 			bind: (el, { api }) => {
 				api.setSurface(el)
 				return () => {
+					api.clearMoveContext()
 					api.setSurface(null)
 				}
 			},
@@ -501,6 +542,7 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 					event.stopPropagation()
 					api.beginMoveContext(key, event.shiftKey)
 					api.move.pointerdown(event, key, el)
+					api.armMoveContextCleanup(el.ownerDocument)
 				},
 				keydown: (event, { api, key }) => {
 					if (api.connect.active()) {
@@ -511,7 +553,9 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 					}
 					if (event.altKey) {
 						api.beginMoveContext(key, event.shiftKey)
-						if (api.move.keydown(event, key)) {
+						const handled = api.move.keydown(event, key)
+						api.clearMoveContext()
+						if (handled) {
 							event.stopPropagation()
 						}
 						return
@@ -736,7 +780,7 @@ function NodeFlowCardFace({
 			{...mergeUiSdkPartProps(nodeProps, {
 				"aria-roledescription": copy.nodeRoleDescription,
 				"aria-label": copy.nodeAriaLabel(readableLabel, connectionCount),
-				"aria-keyshortcuts": "Alt+ArrowRight C F2",
+				"aria-keyshortcuts": "Alt+ArrowRight C F2 Delete Backspace Tab Enter",
 				"aria-pressed": isSelected,
 				"data-flow-interactive": "true",
 				"data-mind-map-node-card": "true",
@@ -1755,25 +1799,55 @@ export function NodeFlowCanvas({
 
 	const hasAutoFittedRef = React.useRef(false)
 	const stageContainerRef = React.useRef<HTMLDivElement | null>(null)
+	const layoutBoundsRef = React.useRef({
+		left: layout.minX,
+		top: layout.minY,
+		right: layout.minX + layout.width,
+		bottom: layout.minY + layout.height
+	})
+	useIsomorphicLayoutEffect(() => {
+		layoutBoundsRef.current = {
+			left: layout.minX,
+			top: layout.minY,
+			right: layout.minX + layout.width,
+			bottom: layout.minY + layout.height
+		}
+	})
 
 	React.useEffect(() => {
 		if (hasAutoFittedRef.current) {
 			return
 		}
 		const el = stageContainerRef.current
-		if (el === null || el.clientWidth <= 0 || el.clientHeight <= 0) {
+		if (el === null) {
 			return
 		}
-		hasAutoFittedRef.current = true
-		handle.api.viewport.fit(
-			{
-				left: layout.minX,
-				top: layout.minY,
-				right: layout.minX + layout.width,
-				bottom: layout.minY + layout.height
-			},
-			{ padding: 48, maxZoom: 1 }
-		)
+		const tryFit = (): boolean => {
+			if (hasAutoFittedRef.current) {
+				return true
+			}
+			if (el.clientWidth <= 0 || el.clientHeight <= 0) {
+				return false
+			}
+			hasAutoFittedRef.current = true
+			handle.api.viewport.fit(layoutBoundsRef.current, {
+				padding: 48,
+				maxZoom: 1
+			})
+			return true
+		}
+		if (tryFit() || typeof ResizeObserver === "undefined") {
+			return
+		}
+		const observer = new ResizeObserver(() => {
+			if (tryFit()) {
+				observer.disconnect()
+			}
+		})
+		observer.observe(el)
+		return () => {
+			observer.disconnect()
+		}
 	}, [handle.api.viewport, layout.height, layout.minX, layout.minY, layout.width])
 
 	const handleFitToScreen = () => {
@@ -1814,6 +1888,7 @@ export function NodeFlowCanvas({
 	return (
 		<div
 			{...mergeUiSdkPartProps(surfaceRestProps, {
+				role: "region",
 				"data-slot": "mind-map-canvas-viewport",
 				"aria-label": formattedLabels.get(root.id) ?? root.label,
 				"data-connect-active":

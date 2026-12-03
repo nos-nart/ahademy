@@ -65,7 +65,11 @@ import {
 	tokenizeLatexSource,
 	tokenizePlainMathRun
 } from "../src/index"
-import { sanitizeComarkDocumentSync } from "../src/stem/ComarkMarkdownRenderer"
+import {
+	ComarkReadingTimeBadge,
+	parseComarkMarkdownSync,
+	sanitizeComarkDocumentSync
+} from "../src/stem/ComarkMarkdownRenderer"
 
 beforeAll(() => {
 	if (
@@ -2955,5 +2959,115 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		}
 		expect(onChangeReadOnly).not.toHaveBeenCalled()
 		cleanup()
+	})
+
+	it("strips absolute/inset/z-50/z-[...] layout-hijack classes, handles non-string ComarkMathComponent children, upgrades comarkDocCache to LRU, renders Clock icon, and localizes STEM block cards in English", () => {
+		const sanitizedLayout = sanitizeComarkDocumentSync({
+			nodes: [
+				[
+					"div",
+					{
+						class:
+							"absolute inset-0 inset-x-4 -inset-2 md:!inset-0 z-50 z-[999] !z-[100] [position:absolute] [z-index:999] text-sm"
+					},
+					"Body"
+				]
+			],
+			frontmatter: {},
+			meta: {}
+		})
+		expect(sanitizedLayout.nodes).toEqual([
+			["div", { class: "text-sm" }, "Body"]
+		])
+
+		const nonStringMathHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer
+				markdown={"<math><span>a^2 + b^2</span></math>"}
+				locale="en"
+			/>
+		)
+		expect(nonStringMathHtml).toContain('data-math-inline="a^2 + b^2"')
+
+		const doc0Md = "LRU cache probe document 0"
+		const doc1Md = "LRU cache probe document 1"
+		const doc0Ref = parseComarkMarkdownSync(doc0Md)
+		const doc1Ref = parseComarkMarkdownSync(doc1Md)
+		for (let i = 2; i < 256; i += 1) {
+			parseComarkMarkdownSync(`LRU cache probe document ${i}`)
+		}
+		expect(parseComarkMarkdownSync(doc0Md)).toBe(doc0Ref)
+		parseComarkMarkdownSync("LRU cache eviction trigger document 256")
+		expect(parseComarkMarkdownSync(doc0Md)).toBe(doc0Ref)
+		expect(parseComarkMarkdownSync(doc1Md)).not.toBe(doc1Ref)
+
+		const readingTimeHtml = renderToStaticMarkup(
+			<ComarkReadingTimeBadge
+				readingTime={{ words: 120, minutes: 2, mathCount: 1 }}
+				locale="en"
+			/>
+		)
+		expect(readingTimeHtml).toContain("lucide-clock")
+		expect(readingTimeHtml).not.toContain('points="12 6 12 12 16 14"')
+		expect(readingTimeHtml).toContain("2 min read")
+
+		const enStemMd = [
+			"```math-3d",
+			JSON.stringify({ _tag: "math-3d", preset: "pyramid_sabcd" }),
+			"```",
+			"",
+			"```math-2d",
+			JSON.stringify({
+				_tag: "math-2d",
+				functions: [{ id: "f1", expression: "x^2" }]
+			}),
+			"```",
+			"",
+			"```chem-2d",
+			JSON.stringify({ _tag: "chem-2d", smiles: "CCO", caption: "Ethanol" }),
+			"```",
+			"",
+			"```bio-diagram",
+			JSON.stringify({
+				_tag: "bio-diagram",
+				diagramKind: "dna_strand",
+				sequenceTemplate: "ATCG"
+			}),
+			"```",
+			"",
+			"```cs-graph",
+			JSON.stringify({
+				_tag: "cs-graph",
+				nodes: [{ id: "A", label: "A", x: 50, y: 50 }],
+				edges: [],
+				visitedOrder: ["A"]
+			}),
+			"```",
+			"",
+			"```math-2d",
+			"{invalid json",
+			"```"
+		].join("\n")
+
+		const enHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown={enStemMd} locale="en" />
+		)
+		expect(enHtml).toContain("3D Geometry (pyramid_sabcd)")
+		expect(enHtml).toContain("Rotate 3D")
+		expect(enHtml).toContain('aria-label="3D figure pyramid_sabcd"')
+		expect(enHtml).toContain("2D Graph &amp; Vectors")
+		expect(enHtml).toContain("Drag to pan · +/- to zoom")
+		expect(enHtml).toContain("Chemical Molecular Structure")
+		expect(enHtml).toContain('aria-label="Molecular structure Ethanol"')
+		expect(enHtml).toContain("Biology (dna_strand)")
+		expect(enHtml).toContain("Computer Science (Graphs &amp; Trees)")
+		expect(enHtml).toContain("Traversal order: A")
+		expect(enHtml).toContain("Invalid syntax in math-2d diagram block")
+		expect(enHtml).not.toContain("Hình không gian")
+		expect(enHtml).not.toContain("Cấu trúc phân tử")
+		expect(enHtml).not.toContain("Đồ thị và véc-tơ 2D")
+		expect(enHtml).not.toContain("Sinh học")
+		expect(enHtml).not.toContain("Tin học")
+		expect(enHtml).not.toContain("Thứ tự duyệt")
+		expect(enHtml).not.toContain("Lỗi cú pháp")
 	})
 })

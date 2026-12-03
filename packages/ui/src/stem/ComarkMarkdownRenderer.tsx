@@ -14,6 +14,7 @@ import linkify from "comark/plugins/linkify"
 import math from "comark/plugins/math"
 import taskList from "comark/plugins/task-list"
 import toc, { type Toc, type TocLink } from "comark/plugins/toc"
+import { Clock } from "lucide-react"
 import {
 	Children,
 	type ComponentPropsWithoutRef,
@@ -348,7 +349,7 @@ const ALLOWED_COMARK_PROPS_BY_TAG: Readonly<
 }
 
 const VIEWPORT_HIJACK_CLASS_TOKEN_REGEX =
-	/^(?:.*:)?!?(?:fixed|sticky|\[position:_*(?:fixed|sticky)_*\])!?$/i
+	/^(?:.*:)?!?(?:fixed|sticky|absolute|\[position:_*(?:fixed|sticky|absolute)_*\]|-?inset-(?:\[[^\]]+\]|[^\s]+)|z-(?:50|\[[^\]]+\])|\[z-index:[^\]]+\])!?$/i
 
 function sanitizeComarkClassValue(rawValue: unknown): string | null {
 	const rawTokens =
@@ -576,6 +577,8 @@ const mathPluginInstance = math({ brackets: true })
 export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 	const cached = comarkDocCache.get(markdown)
 	if (cached !== undefined) {
+		comarkDocCache.delete(markdown)
+		comarkDocCache.set(markdown, cached)
 		return cached
 	}
 
@@ -677,11 +680,9 @@ function ComarkMathComponent(props: {
 	readonly children?: ReactNode | undefined
 }) {
 	const formula = (
-		typeof props.content === "string"
+		typeof props.content === "string" && props.content.length > 0
 			? props.content
-			: typeof props.children === "string"
-				? props.children
-				: ""
+			: extractCodeText(props.children)
 	).trim()
 	const isBlock = (props.className ?? "").includes("block")
 
@@ -711,6 +712,9 @@ function ComarkMathComponent(props: {
 function extractCodeText(children: ReactNode): string {
 	if (typeof children === "string") {
 		return children
+	}
+	if (typeof children === "number") {
+		return String(children)
 	}
 	if (Array.isArray(children)) {
 		return children.map(extractCodeText).join("")
@@ -851,19 +855,7 @@ export function ComarkReadingTimeBadge({
 			data-slot="comark-reading-time"
 			className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground"
 		>
-			<svg
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="2"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				className="size-3.5 text-accent-ink"
-				aria-hidden="true"
-			>
-				<circle cx="12" cy="12" r="10" />
-				<polyline points="12 6 12 12 16 14" />
-			</svg>
+			<Clock className="size-3.5 text-accent-ink" aria-hidden="true" />
 			<span>{copy.formatReadingTime(readingTime)}</span>
 		</span>
 	)

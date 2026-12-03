@@ -11,6 +11,7 @@ import {
 	usePortalContainer
 } from "../lib/portal-provider"
 import { cn } from "../lib/utils"
+import { Input } from "./input"
 import { Kbd } from "./kbd"
 import {
 	mergeUiSdkPartProps,
@@ -1085,17 +1086,19 @@ function UiMathPaletteSearchBar({
 				aria-hidden="true"
 				className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
 			/>
-			<input
+			<Input
 				ref={searchInputRef}
 				type="search"
 				role="searchbox"
-				data-slot={searchDataSlot}
+				{...(searchDataSlot !== undefined
+					? { "data-slot": searchDataSlot }
+					: {})}
 				value={query}
 				onChange={(event) => onQueryChange(event.target.value)}
 				onKeyDown={onKeyDown}
 				placeholder={searchPlaceholder}
 				aria-label={searchAriaLabel}
-				className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+				className="h-auto w-full rounded-none border-0 bg-transparent px-0 py-0 text-xs shadow-none focus:border-transparent focus:shadow-none"
 			/>
 		</div>
 	)

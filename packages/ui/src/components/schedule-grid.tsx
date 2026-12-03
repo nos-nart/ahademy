@@ -104,7 +104,7 @@ export interface ScheduleGridPrimitiveOptions {
 	readonly onDrawCommit: (span: InternalScheduleSpan) => void
 	readonly onMoveCommit: (span: InternalScheduleSpan) => void
 	readonly onResizeCommit: (span: InternalScheduleSpan) => void
-	readonly onDeleteCommit: (spanId: string) => void
+	readonly onDeleteCommit?: ((spanId: string) => void) | undefined
 	readonly onSelectSpan?: ((spanId: string) => void) | undefined
 }
 
@@ -237,6 +237,9 @@ const internalScheduleGridPrimitive = definePrimitive({
 						return false
 					}
 					if (details.action === "delete") {
+						if (opts.onDeleteCommit === undefined) {
+							return false
+						}
 						opts.onDeleteCommit(details.id)
 						if (opts.spans === undefined) {
 							return commitChange()
@@ -1027,7 +1030,8 @@ export function ScheduleGrid({
 		onDrawCommit: handleDrawCommit,
 		onMoveCommit: handleMoveCommit,
 		onResizeCommit: handleResizeCommit,
-		onDeleteCommit: handleDeleteCommit,
+		onDeleteCommit:
+			onDeleteOccurrence !== undefined ? handleDeleteCommit : undefined,
 		onSelectSpan: handleSelectSpan
 	})
 

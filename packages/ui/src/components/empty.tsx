@@ -15,15 +15,35 @@ export interface EmptyProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "
 export const Empty = React.forwardRef<HTMLDivElement, EmptyProps>(
 	({ className, icon, title, description, commandLine, actions, children, ...props }, ref) => {
 		const [copied, setCopied] = React.useState(false);
+		const resetTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+		const isMountedRef = React.useRef(true);
 		const resolvedIcon = icon === undefined ? <Inbox aria-hidden="true" /> : icon;
+
+		React.useEffect(() => {
+			isMountedRef.current = true;
+			return () => {
+				isMountedRef.current = false;
+				if (resetTimerRef.current !== null) {
+					clearTimeout(resetTimerRef.current);
+					resetTimerRef.current = null;
+				}
+			};
+		}, []);
 
 		const handleCopy = React.useCallback(async () => {
 			if (!commandLine) return;
 			try {
 				if (navigator?.clipboard?.writeText) {
 					await navigator.clipboard.writeText(commandLine);
+					if (!isMountedRef.current) return;
 					setCopied(true);
-					setTimeout(() => setCopied(false), 2000);
+					if (resetTimerRef.current !== null) {
+						clearTimeout(resetTimerRef.current);
+					}
+					resetTimerRef.current = setTimeout(() => {
+						resetTimerRef.current = null;
+						setCopied(false);
+					}, 2000);
 				}
 			} catch {
 				// clipboard fallback

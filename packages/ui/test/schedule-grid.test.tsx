@@ -701,4 +701,68 @@ describe("ScheduleGrid", () => {
 		)
 		expect(englishTeachersPill?.textContent).toBe("Vietnamese Teachers' Day")
 	})
+
+	it("does not mutate createSpans state or emit delete announcements on Delete/Backspace when onDeleteOccurrence is undefined", async () => {
+		const occ = makeOccurrence({
+			occurrenceKey: "oneoff:no-delete",
+			title: "Văn học",
+			date: "2026-11-23",
+			startMinute: 480,
+			endMinute: 540
+		})
+
+		render(
+			<ScheduleGrid
+				days={DAYS}
+				occurrences={[occ]}
+				viewMode="week"
+				copy={COPY}
+				onCreateRange={vi.fn()}
+				onMoveOccurrence={vi.fn()}
+				onResizeOccurrence={vi.fn()}
+				onSelectOccurrence={vi.fn()}
+			/>
+		)
+
+		const span = screen.getByRole("button", {
+			name: "Văn học, Monday 23 Nov 08:00–09:00"
+		})
+		fireEvent.keyDown(span, { key: "Delete" })
+		fireEvent.keyDown(span, { key: "Backspace" })
+		expect(
+			screen.getByRole("button", {
+				name: "Văn học, Monday 23 Nov 08:00–09:00"
+			})
+		).toBeTruthy()
+
+		const primView = mount(
+			scheduleGridPrimitive,
+			{
+				defaultSpans: [
+					{
+						id: "oneoff:no-delete",
+						track: "2026-11-23",
+						start: 480,
+						end: 540
+					}
+				],
+				tracks: ["2026-11-23"],
+				minMinute: 360,
+				maxMinute: 1320,
+				labelForSpan: () => "Văn học",
+				eventRoleDescription: "schedule block",
+				onDrawCommit: () => {},
+				onMoveCommit: () => {},
+				onResizeCommit: () => {}
+			},
+			`<root><track value="2026-11-23"><span value="oneoff:no-delete">Văn học</span></track></root>`
+		)
+		try {
+			await primView.keys("Tab", "Delete", "Backspace")
+			expect(primView.state.spans).toHaveLength(1)
+			expect(primView.announced).toHaveLength(0)
+		} finally {
+			primView.unmount()
+		}
+	})
 })

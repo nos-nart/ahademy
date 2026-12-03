@@ -879,4 +879,328 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		expect(uiSdkWarnings).toEqual([])
 		expect(warnSpy).not.toHaveBeenCalled()
 	})
+
+	it("clears shiftGroupActive/activeDraggedNodeId on sub-threshold pointerup and pointercancel, calls change('positions') before onMoveNodes, uses ResizeObserver fallback for 0x0 mount, sets role='region' and complete aria-keyshortcuts", async () => {
+		const expandedIds = new Set(["0", "0.0"])
+		const layout = layoutMindMapTree(SAMPLE_ROOT, expandedIds)
+		const formattedLabels = new Map<string, string>([
+			["0", "Harmonic Oscillator"],
+			["0.0", "Intuition"],
+			["0.0.0", "Car Shock Absorber"],
+			["0.0.1", "Park Swing"],
+			["0.1", "Angular Frequency"]
+		])
+		const onMoveNodes = vi.fn()
+
+		// 1. ResizeObserver fallback when mounted at 0x0
+		let roCallback: ResizeObserverCallback | null = null
+		const roDisconnect = vi.fn()
+		const originalRo = globalThis.ResizeObserver
+		class MockResizeObserver {
+			constructor(cb: ResizeObserverCallback) {
+				roCallback = cb
+			}
+			observe(): void {}
+			unobserve(): void {}
+			disconnect(): void {
+				roDisconnect()
+			}
+		}
+		Object.defineProperty(globalThis, "ResizeObserver", {
+			configurable: true,
+			writable: true,
+			value: MockResizeObserver
+		})
+
+		try {
+			const { container, unmount } = render(
+				<NodeFlowCanvas
+					root={SAMPLE_ROOT}
+					layout={layout}
+					expandedIds={expandedIds}
+					selectedNodeId="0.0"
+					selectedCrossLinkId={null}
+					editingDraft={null}
+					surface="canvas"
+					hasManualPositions
+					formattedLabels={formattedLabels}
+					copy={{
+						...MIND_MAP_COPY.en,
+						expandBranch: MIND_MAP_COPY.en.expandAll,
+						collapseBranch: MIND_MAP_COPY.en.collapseAll
+					}}
+					onSelectNode={() => {}}
+					onSelectCrossLink={() => {}}
+					onToggleBranch={() => {}}
+					onMoveNodes={onMoveNodes}
+					onTidyLayout={() => {}}
+					onAddCrossLink={() => {}}
+					onStartEditNode={() => {}}
+					onUpdateEditingDraftLabel={() => {}}
+					onCommitEditingDraft={() => {}}
+					onCancelEditingDraft={() => {}}
+					onCommitAndAddChild={() => {}}
+					onAddChildBlock={() => {}}
+					onDeleteNode={() => {}}
+				/>
+			)
+
+			const surface = container.querySelector(
+				'[data-slot="mind-map-canvas-viewport"]'
+			) as HTMLElement
+			expect(surface.getAttribute("role")).toBe("region")
+			expect(surface.getAttribute("aria-label")).toBe("Harmonic Oscillator")
+
+			const node00 = container.querySelector(
+				'[data-slot="mind-map-node-0.0"]'
+			) as HTMLElement
+			const shortcuts = node00.getAttribute("aria-keyshortcuts") ?? ""
+			expect(shortcuts).toContain("Delete")
+			expect(shortcuts).toContain("Backspace")
+			expect(shortcuts).toContain("Tab")
+			expect(shortcuts).toContain("Enter")
+
+			const zoomPercentBefore = container.querySelector(
+				'[data-slot="mind-map-zoom-percent"]'
+			)?.textContent
+			expect(zoomPercentBefore).toBe("100%")
+
+			Object.defineProperty(surface, "clientWidth", {
+				configurable: true,
+				value: 400
+			})
+			Object.defineProperty(surface, "clientHeight", {
+				configurable: true,
+				value: 300
+			})
+			vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(
+				makeRect(0, 0, 400, 300)
+			)
+			expect(roCallback).not.toBeNull()
+			act(() => {
+				roCallback?.([], {} as ResizeObserver)
+			})
+			expect(roDisconnect).toHaveBeenCalledTimes(1)
+
+			// 2. Sub-threshold Shift+click followed by Alt+ArrowRight must NOT move subtree
+			act(() => {
+				node00.dispatchEvent(
+					makePointerEvent("pointerdown", {
+						clientX: 250,
+						clientY: 100,
+						shiftKey: true
+					})
+				)
+				document.dispatchEvent(
+					makePointerEvent("pointerup", {
+						clientX: 250,
+						clientY: 100,
+						buttons: 0,
+						shiftKey: true
+					})
+				)
+			})
+			fireEvent.keyDown(node00, { key: "ArrowRight", altKey: true })
+			expect(onMoveNodes).toHaveBeenCalledTimes(1)
+			expect(onMoveNodes).toHaveBeenLastCalledWith([
+				{ nodeId: "0.0", x: 248, y: 80 }
+			])
+
+			// 3. pointercancel during Shift+drag also clears shiftGroupActive/activeDraggedNodeId
+			const node01 = container.querySelector(
+				'[data-slot="mind-map-node-0.1"]'
+			) as HTMLElement
+			act(() => {
+				node00.dispatchEvent(
+					makePointerEvent("pointerdown", {
+						clientX: 250,
+						clientY: 100,
+						shiftKey: true
+					})
+				)
+				document.dispatchEvent(
+					makePointerEvent("pointermove", {
+						clientX: 280,
+						clientY: 120,
+						shiftKey: true
+					})
+				)
+				document.dispatchEvent(
+					makePointerEvent("pointercancel", {
+						clientX: 280,
+						clientY: 120,
+						buttons: 0,
+						shiftKey: true
+					})
+				)
+			})
+			fireEvent.keyDown(node01, { key: "ArrowRight", altKey: true })
+			expect(onMoveNodes).toHaveBeenCalledTimes(2)
+			expect(onMoveNodes).toHaveBeenLastCalledWith([
+				{ nodeId: "0.1", x: 248, y: 240 }
+			])
+			unmount()
+		} finally {
+			Object.defineProperty(globalThis, "ResizeObserver", {
+				configurable: true,
+				writable: true,
+				value: originalRo
+			})
+		}
+
+		// 4. change("positions") executes before onMoveNodes
+		const callOrder: Array<string> = []
+		const primView = mount(
+			nodeFlowCanvasPrimitive,
+			{
+				positions: { "0": { x: 24, y: 24 } },
+				onPositionsChange: () => {
+					callOrder.push("change:positions")
+				},
+				canConnectPort: () => true,
+				getSubtreeIds: (id: string) => [id],
+				labelForNode: (id: string) => id,
+				labelForPort: (portKey: string) => portKey,
+				formatConnectAnnouncement: () => "",
+				onMoveNodes: () => {
+					callOrder.push("onMoveNodes")
+				},
+				onAddCrossLink: () => {},
+				onSelectNode: () => {},
+				isEditingNode: () => false
+			},
+			`<surface><world><node value="0">Root</node></world></surface>`
+		)
+		try {
+			await primView.keys("Tab", "Alt+ArrowRight")
+			expect(callOrder).toEqual(["change:positions", "onMoveNodes"])
+		} finally {
+			primView.unmount()
+		}
+	})
+
+	it("defers URL.revokeObjectURL on MindMap export, restores blank title input on blur, bounds JSON import to <=2MB with safe error handling, and uses category aria-label", async () => {
+		const revokeSpy = vi.fn()
+		const createUrlSpy = vi.fn(() => "blob:mindmap-export-url")
+		const origCreateObjectURL = URL.createObjectURL
+		const origRevokeObjectURL = URL.revokeObjectURL
+		URL.createObjectURL = createUrlSpy
+		URL.revokeObjectURL = revokeSpy
+		const anchorClickSpy = vi
+			.spyOn(HTMLAnchorElement.prototype, "click")
+			.mockImplementation(() => {})
+
+		const onImportJsonText = vi.fn()
+
+		try {
+			vi.useFakeTimers()
+			const { container, unmount } = render(
+				<MindMapTreeViewer
+					resetKey="mindmap-fixes-regression"
+					root={SAMPLE_ROOT}
+					locale="en"
+					surface="canvas"
+					onImportJsonText={onImportJsonText}
+				/>
+			)
+
+			// Select non-root node so category ButtonGroup is rendered
+			const childCard = container.querySelector(
+				'[data-slot="mind-map-node-0.0"]'
+			) as HTMLElement
+			fireEvent.click(childCard)
+
+			// Category ButtonGroup aria-label should be category label, not labelPlaceholder
+			const categoryGroup = container.querySelector(
+				'[data-slot="mind-map-category-group"]'
+			) as HTMLElement
+			expect(categoryGroup).not.toBeNull()
+			expect(categoryGroup.getAttribute("aria-label")).toBe(
+				MIND_MAP_COPY.en.categoryGroupAriaLabel
+			)
+			expect(categoryGroup.getAttribute("aria-label")).not.toBe(
+				MIND_MAP_COPY.en.labelPlaceholder
+			)
+
+			// Export defers URL.revokeObjectURL by 1000ms
+			const exportBtn = container.querySelector(
+				'[data-slot="mindmap-export-json-btn"]'
+			) as HTMLButtonElement
+			fireEvent.click(exportBtn)
+			expect(anchorClickSpy).toHaveBeenCalledTimes(1)
+			expect(createUrlSpy).toHaveBeenCalledTimes(1)
+			expect(revokeSpy).not.toHaveBeenCalled()
+			vi.advanceTimersByTime(999)
+			expect(revokeSpy).not.toHaveBeenCalled()
+			vi.advanceTimersByTime(1)
+			expect(revokeSpy).toHaveBeenCalledWith("blob:mindmap-export-url")
+
+			// Empty mind-map-edit-label-input restores activeNode.label on blur
+			const labelInput = container.querySelector(
+				'[data-slot="mind-map-edit-label-input"]'
+			) as HTMLInputElement
+			expect(labelInput.value).toBe("Intuition")
+			fireEvent.change(labelInput, { target: { value: "   " } })
+			expect(labelInput.value).toBe("   ")
+			fireEvent.blur(labelInput)
+			expect(labelInput.value).toBe("Intuition")
+
+			vi.useRealTimers()
+
+			// Import > 2MB file is rejected without calling onImportJsonText
+			const fileInput = container.querySelector(
+				'[data-slot="mindmap-import-file-input"]'
+			) as HTMLInputElement
+			const oversizedFile = new File(["{}"], "too-big.json", {
+				type: "application/json"
+			})
+			Object.defineProperty(oversizedFile, "size", {
+				configurable: true,
+				value: 2 * 1024 * 1024 + 1
+			})
+			const oversizedTextSpy = vi.fn(() => Promise.resolve("{}"))
+			Object.defineProperty(oversizedFile, "text", {
+				configurable: true,
+				value: oversizedTextSpy
+			})
+			fireEvent.change(fileInput, { target: { files: [oversizedFile] } })
+			await Promise.resolve()
+			expect(oversizedTextSpy).not.toHaveBeenCalled()
+			expect(onImportJsonText).not.toHaveBeenCalled()
+
+			// Import throwing inside onImportJsonText or rejecting file.text() is handled safely
+			const failingReadFile = new File(["{}"], "bad-read.json", {
+				type: "application/json"
+			})
+			Object.defineProperty(failingReadFile, "text", {
+				configurable: true,
+				value: () => Promise.reject(new Error("read failed"))
+			})
+			fireEvent.change(fileInput, { target: { files: [failingReadFile] } })
+			await Promise.resolve()
+			await Promise.resolve()
+			expect(onImportJsonText).not.toHaveBeenCalled()
+
+			onImportJsonText.mockImplementationOnce(() => {
+				throw new Error("invalid schema")
+			})
+			const validSizedFile = new File(['{"id":"0"}'], "valid.json", {
+				type: "application/json"
+			})
+			Object.defineProperty(validSizedFile, "text", {
+				configurable: true,
+				value: () => Promise.resolve('{"id":"0"}')
+			})
+			fireEvent.change(fileInput, { target: { files: [validSizedFile] } })
+			await waitFor(() => {
+				expect(onImportJsonText).toHaveBeenCalledWith('{"id":"0"}')
+			})
+
+			unmount()
+		} finally {
+			vi.useRealTimers()
+			URL.createObjectURL = origCreateObjectURL
+			URL.revokeObjectURL = origRevokeObjectURL
+		}
+	})
 })

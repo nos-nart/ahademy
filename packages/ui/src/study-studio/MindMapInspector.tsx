@@ -106,6 +106,7 @@ export const MIND_MAP_COPY = {
 		redo: "Làm lại (Ctrl/Cmd+Shift+Z)",
 		newBlockDefault: "Khối mới",
 		labelPlaceholder: "Tên khối / ý chính...",
+		categoryGroupAriaLabel: "Phân loại khối",
 		detailPlaceholder:
 			"Viết ghi chú Markdown, công thức $n = \\frac{m}{M}$ hoặc bấm nút chèn nhanh bên trên...",
 		inspectorAriaLabel: "Ghi chú và thuộc tính khối sơ đồ tư duy",
@@ -181,6 +182,7 @@ export const MIND_MAP_COPY = {
 		redo: "Redo (Ctrl/Cmd+Shift+Z)",
 		newBlockDefault: "New block",
 		labelPlaceholder: "Block title...",
+		categoryGroupAriaLabel: "Block category",
 		detailPlaceholder:
 			"Write Markdown notes, formulas like $n = \\frac{m}{M}$, or use quick-insert above...",
 		inspectorAriaLabel: "Mind map block notes and properties",
@@ -472,11 +474,19 @@ function MindMapNodeHeader({
 				aria-label={copy.labelPlaceholder}
 				className="-mx-1.5 w-[calc(100%+0.75rem)] rounded border border-transparent bg-transparent px-1.5 py-0.5 font-serif text-lg leading-snug font-bold tracking-tight text-foreground transition-[background-color,border-color] duration-150 ease-out placeholder:text-muted-foreground/60 hover:bg-muted/45 focus:border-primary-border/70 focus:bg-background focus:outline-none"
 				onChange={(event) => onPatchTitle(activeNode.id, event.target.value)}
-				onBlur={onFlushEdits}
+				onBlur={(event) => {
+					onFlushEdits()
+					if (event.currentTarget.value.trim().length === 0) {
+						event.currentTarget.value = activeNode.label
+					}
+				}}
 				onKeyDown={(event) => {
 					if (event.key === "Enter") {
 						event.preventDefault()
 						onFlushEdits()
+						if (event.currentTarget.value.trim().length === 0) {
+							event.currentTarget.value = activeNode.label
+						}
 						event.currentTarget.blur()
 					}
 				}}
@@ -486,7 +496,7 @@ function MindMapNodeHeader({
 				<div className="overflow-x-auto pb-0.5">
 					<ButtonGroup
 						role="group"
-						aria-label={copy.labelPlaceholder}
+						aria-label={copy.categoryGroupAriaLabel}
 						data-slot="mind-map-category-group"
 						className="shrink-0"
 					>
@@ -686,7 +696,10 @@ function MindMapNodeNotesBody({
 					}
 				>
 					{hasDetailMarkdown && activeNode.detailMarkdown !== undefined ? (
-						<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
+						<StemMarkdownRenderer
+							markdown={activeNode.detailMarkdown}
+							locale={locale}
+						/>
 					) : (
 						<p className="text-xs leading-relaxed text-muted-foreground">
 							{copy.emptyDetailHint}

@@ -54,6 +54,100 @@ import {
 	tokenizePlainMathRun
 } from "./stem-math-tokens"
 
+const STEM_RENDERER_COPY: Readonly<
+	Record<
+		"vi" | "en",
+		{
+			readonly imageAltFallback: string
+			readonly math2dBadge: string
+			readonly math2dToolbarAria: string
+			readonly math2dZoomOutTitle: string
+			readonly math2dZoomOutAria: string
+			readonly math2dZoomInTitle: string
+			readonly math2dZoomInAria: string
+			readonly math2dFitLabel: string
+			readonly math2dResetLabel: string
+			readonly math2dPanTitle: string
+			readonly math2dPanAria: string
+			readonly math2dSvgAria: (
+				xMin: string,
+				xMax: string,
+				yMin: string,
+				yMax: string
+			) => string
+			readonly math2dCaptionHint: string
+			readonly math3dBadgePrefix: string
+			readonly math3dResetAngle: string
+			readonly math3dView2d: string
+			readonly math3dRotate3d: string
+			readonly math3dSvgAriaPrefix: string
+			readonly chem2dBadge: string
+			readonly chem2dSvgAriaPrefix: string
+			readonly bioBadgePrefix: string
+			readonly csGraphBadge: string
+			readonly csGraphVisitedOrder: string
+			readonly invalidSyntaxPrefix: (language: string, reason: string) => string
+		}
+	>
+> = {
+	vi: {
+		imageAltFallback: "Hình minh họa",
+		math2dBadge: "Đồ thị và véc-tơ 2D",
+		math2dToolbarAria: "Điều khiển vùng nhìn đồ thị 2D",
+		math2dZoomOutTitle: "Thu nhỏ vùng nhìn (mở rộng trục)",
+		math2dZoomOutAria: "Thu nhỏ vùng nhìn đồ thị",
+		math2dZoomInTitle: "Phóng to vùng nhìn",
+		math2dZoomInAria: "Phóng to vùng nhìn đồ thị",
+		math2dFitLabel: "Tự căn vừa đồ thị",
+		math2dResetLabel: "Đặt lại vùng nhìn ban đầu",
+		math2dPanTitle: "Bật/tắt kéo chạm trên thiết bị di động",
+		math2dPanAria: "Bật/tắt kéo chạm đồ thị",
+		math2dSvgAria: (xMin, xMax, yMin, yMax) =>
+			`Đồ thị tọa độ 2D trên miền x từ ${xMin} đến ${xMax}, y từ ${yMin} đến ${yMax}`,
+		math2dCaptionHint: "Kéo để di chuyển · +/- thu phóng",
+		math3dBadgePrefix: "Hình không gian 3D",
+		math3dResetAngle: "Đặt lại góc",
+		math3dView2d: "Hình biểu diễn 2D",
+		math3dRotate3d: "Xoay 3D",
+		math3dSvgAriaPrefix: "Hình không gian",
+		chem2dBadge: "Cấu trúc phân tử Hóa học",
+		chem2dSvgAriaPrefix: "Cấu trúc phân tử",
+		bioBadgePrefix: "Sinh học",
+		csGraphBadge: "Tin học (Đồ thị và Cây)",
+		csGraphVisitedOrder: "Thứ tự duyệt",
+		invalidSyntaxPrefix: (language, reason) =>
+			`Lỗi cú pháp khối hình ${language}: ${reason}`
+	},
+	en: {
+		imageAltFallback: "Illustration",
+		math2dBadge: "2D Graph & Vectors",
+		math2dToolbarAria: "2D graph viewport controls",
+		math2dZoomOutTitle: "Zoom out (expand axes)",
+		math2dZoomOutAria: "Zoom out graph",
+		math2dZoomInTitle: "Zoom in",
+		math2dZoomInAria: "Zoom in graph",
+		math2dFitLabel: "Auto-fit graph",
+		math2dResetLabel: "Reset to initial view",
+		math2dPanTitle: "Toggle touch pan on mobile",
+		math2dPanAria: "Toggle graph touch pan",
+		math2dSvgAria: (xMin, xMax, yMin, yMax) =>
+			`2D coordinate graph over x from ${xMin} to ${xMax}, y from ${yMin} to ${yMax}`,
+		math2dCaptionHint: "Drag to pan · +/- to zoom",
+		math3dBadgePrefix: "3D Geometry",
+		math3dResetAngle: "Reset angle",
+		math3dView2d: "2D projection",
+		math3dRotate3d: "Rotate 3D",
+		math3dSvgAriaPrefix: "3D figure",
+		chem2dBadge: "Chemical Molecular Structure",
+		chem2dSvgAriaPrefix: "Molecular structure",
+		bioBadgePrefix: "Biology",
+		csGraphBadge: "Computer Science (Graphs & Trees)",
+		csGraphVisitedOrder: "Traversal order",
+		invalidSyntaxPrefix: (language, reason) =>
+			`Invalid syntax in ${language} diagram block: ${reason}`
+	}
+}
+
 const FENCE_SPLIT_REGEX = new RegExp(
 	`\`\`\`(${STEM_FENCE_LANGUAGES.join("|")})\\s*\\n([\\s\\S]*?)\`\`\``,
 	"g"
@@ -1244,8 +1338,10 @@ function renderProseSegmentWithInlineMath(
 
 function renderProseWithMathAndImages(
 	text: string,
-	prefix: string
+	prefix: string,
+	locale: "vi" | "en" = "vi"
 ): Array<ReactNode> {
+	const copy = STEM_RENDERER_COPY[locale]
 	const elements: Array<ReactNode> = []
 	let lastIndex = 0
 	const counter = { value: 0 }
@@ -1278,7 +1374,7 @@ function renderProseWithMathAndImages(
 					>
 						<img
 							src={safeSrc}
-							alt={imgAlt ?? "Hình minh họa"}
+							alt={imgAlt ?? copy.imageAltFallback}
 							loading="lazy"
 							referrerPolicy="no-referrer"
 							className="max-h-72 max-w-full rounded border border-border bg-card p-2 object-contain"
@@ -2224,6 +2320,7 @@ function computeMath2DShadedPolygonPoints(
 
 function Math2DChartHeader({
 	spec,
+	locale,
 	isAtInitial,
 	touchPanActive,
 	onZoomOut,
@@ -2233,6 +2330,7 @@ function Math2DChartHeader({
 	onToggleTouchPan
 }: {
 	readonly spec: Math2DBlockSpec
+	readonly locale: "vi" | "en"
 	readonly isAtInitial: boolean
 	readonly touchPanActive: boolean
 	readonly onZoomOut: () => void
@@ -2241,10 +2339,11 @@ function Math2DChartHeader({
 	readonly onReset: () => void
 	readonly onToggleTouchPan: () => void
 }) {
+	const copy = STEM_RENDERER_COPY[locale]
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2">
 			<div className="flex flex-wrap items-center gap-1.5">
-				<Badge variant="outline">Đồ thị và véc-tơ 2D</Badge>
+				<Badge variant="outline">{copy.math2dBadge}</Badge>
 				{spec.functions.map((fn, fnIndex) => {
 					const seriesColor =
 						MATH2D_SERIES_STROKE_VARS[
@@ -2273,14 +2372,14 @@ function Math2DChartHeader({
 			</div>
 			<UiToolbar.Root
 				orientation="horizontal"
-				aria-label="Điều khiển vùng nhìn đồ thị 2D"
+				aria-label={copy.math2dToolbarAria}
 				dataSlot="math2d-viewport-toolbar"
 				className="inline-flex items-center gap-0.5 rounded-sm border border-border/80 bg-muted/25 p-0.5"
 			>
 				<UiToolbar.Button
 					dataSlot="math2d-zoom-out"
-					title="Thu nhỏ vùng nhìn (mở rộng trục)"
-					aria-label="Thu nhỏ vùng nhìn đồ thị"
+					title={copy.math2dZoomOutTitle}
+					aria-label={copy.math2dZoomOutAria}
 					onClick={onZoomOut}
 					className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 				>
@@ -2288,8 +2387,8 @@ function Math2DChartHeader({
 				</UiToolbar.Button>
 				<UiToolbar.Button
 					dataSlot="math2d-zoom-in"
-					title="Phóng to vùng nhìn"
-					aria-label="Phóng to vùng nhìn đồ thị"
+					title={copy.math2dZoomInTitle}
+					aria-label={copy.math2dZoomInAria}
 					onClick={onZoomIn}
 					className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 				>
@@ -2297,8 +2396,8 @@ function Math2DChartHeader({
 				</UiToolbar.Button>
 				<UiToolbar.Button
 					dataSlot="math2d-fit"
-					title="Tự căn vừa đồ thị"
-					aria-label="Tự căn vừa đồ thị"
+					title={copy.math2dFitLabel}
+					aria-label={copy.math2dFitLabel}
 					onClick={onAutoFit}
 					className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 				>
@@ -2306,8 +2405,8 @@ function Math2DChartHeader({
 				</UiToolbar.Button>
 				<UiToolbar.Button
 					dataSlot="math2d-reset"
-					title="Đặt lại vùng nhìn ban đầu"
-					aria-label="Đặt lại vùng nhìn ban đầu"
+					title={copy.math2dResetLabel}
+					aria-label={copy.math2dResetLabel}
 					disabled={isAtInitial}
 					onClick={onReset}
 					className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border aria-disabled:opacity-40 data-[disabled]:opacity-40"
@@ -2317,8 +2416,8 @@ function Math2DChartHeader({
 				<UiToolbar.Button
 					dataSlot="math2d-pan-toggle"
 					aria-pressed={touchPanActive}
-					title="Bật/tắt kéo chạm trên thiết bị di động"
-					aria-label="Bật/tắt kéo chạm đồ thị"
+					title={copy.math2dPanTitle}
+					aria-label={copy.math2dPanAria}
 					onClick={onToggleTouchPan}
 					className={`inline-flex size-6 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${touchPanActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}
 				>
@@ -2815,7 +2914,14 @@ function Math2DPlotContent({
 	)
 }
 
-function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
+function Math2DChartCard({
+	spec,
+	locale = "vi"
+}: {
+	readonly spec: Math2DBlockSpec
+	readonly locale?: "vi" | "en" | undefined
+}) {
+	const copy = STEM_RENDERER_COPY[locale]
 	const rawSvgId = useId()
 	const plotClipId = toSvgSafeId("math2d-plot", rawSvgId)
 	const initialViewport = computeInitialMath2DViewport({
@@ -2903,6 +3009,7 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 		>
 			<Math2DChartHeader
 				spec={spec}
+				locale={locale}
 				isAtInitial={isAtInitial}
 				touchPanActive={touchPanActive}
 				onZoomOut={() => setViewport((vp) => zoomMath2DViewport(vp, 2))}
@@ -2930,7 +3037,12 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 				onPointerCancel={endDrag}
 				className={`mt-2.5 h-56 w-full select-none ${touchPanActive ? "touch-none" : "touch-pan-y"} ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
 				role="img"
-				aria-label={`Đồ thị tọa độ 2D trên miền x từ ${formatAxisTickNumber(xMin)} đến ${formatAxisTickNumber(xMax)}, y từ ${formatAxisTickNumber(yMin)} đến ${formatAxisTickNumber(yMax)}`}
+				aria-label={copy.math2dSvgAria(
+					formatAxisTickNumber(xMin),
+					formatAxisTickNumber(xMax),
+					formatAxisTickNumber(yMin),
+					formatAxisTickNumber(yMax)
+				)}
 			>
 				<defs>
 					<clipPath id={plotClipId}>
@@ -2958,7 +3070,7 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 					x ∈ [{formatAxisTickNumber(xMin)}, {formatAxisTickNumber(xMax)}] · y ∈ [
 					{formatAxisTickNumber(yMin)}, {formatAxisTickNumber(yMax)}]
 				</span>
-				<span className="hidden sm:inline">Kéo để di chuyển · +/- thu phóng</span>
+				<span className="hidden sm:inline">{copy.math2dCaptionHint}</span>
 			</figcaption>
 		</figure>
 	)
@@ -2967,12 +3079,15 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 function Math3DBlockCard({
 	spec,
 	code,
-	cache
+	cache,
+	locale = "vi"
 }: {
 	readonly spec: Extract<StemBlockSpec, { readonly _tag: "math-3d" }>
 	readonly code: string
 	readonly cache: StemRenderCache
+	readonly locale?: "vi" | "en" | undefined
 }) {
+	const copy = STEM_RENDERER_COPY[locale]
 	const [interactive3D, setInteractive3D] = useState(false)
 	const [cameraOffset, setCameraOffset] = useState<{
 		readonly dAz: number
@@ -3031,7 +3146,7 @@ function Math3DBlockCard({
 		>
 			<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-2">
-					<Badge variant="outline">Hình không gian 3D ({spec.preset})</Badge>
+					<Badge variant="outline">{`${copy.math3dBadgePrefix} (${spec.preset})`}</Badge>
 					{spec.surfaceExpression !== undefined && (
 						<span
 							data-math3d-surface-legend={spec.surfaceExpression}
@@ -3049,7 +3164,7 @@ function Math3DBlockCard({
 							variant="outline"
 							onClick={() => setCameraOffset({ dAz: 0, dEl: 0 })}
 						>
-							Đặt lại góc
+							{copy.math3dResetAngle}
 						</Button>
 					)}
 					<Button
@@ -3058,14 +3173,14 @@ function Math3DBlockCard({
 						variant="secondary"
 						onClick={() => setInteractive3D((prev) => !prev)}
 					>
-						{interactive3D ? "Hình biểu diễn 2D" : "Xoay 3D"}
+						{interactive3D ? copy.math3dView2d : copy.math3dRotate3d}
 					</Button>
 				</div>
 			</div>
 			<svg
 				viewBox={projection.viewBox}
 				className={`h-56 w-full select-none ${interactive3D ? "cursor-grab touch-none" : ""}`}
-				aria-label={`Hình không gian ${spec.preset}`}
+				aria-label={`${copy.math3dSvgAriaPrefix} ${spec.preset}`}
 				onPointerDown={(event) => {
 					if (!interactive3D || event.button !== 0) {
 						return
@@ -3323,11 +3438,14 @@ function Chem2DAtomElement({
 
 function Chem2DBlockCard({
 	spec,
-	cache
+	cache,
+	locale = "vi"
 }: {
 	readonly spec: Chem2DSpec
 	readonly cache: StemRenderCache
+	readonly locale?: "vi" | "en" | undefined
 }) {
+	const copy = STEM_RENDERER_COPY[locale]
 	const chemLayout = cache.getOrCompute(`chem-layout:${spec.smiles}`, () =>
 		layoutChem2D(spec.smiles)
 	)
@@ -3342,7 +3460,7 @@ function Chem2DBlockCard({
 			className="my-3 rounded border border-border bg-card p-3"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<Badge variant="outline">Cấu trúc phân tử Hóa học</Badge>
+				<Badge variant="outline">{copy.chem2dBadge}</Badge>
 				<span
 					data-slot="chem-2d-formula"
 					className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 font-sans text-xs font-semibold text-foreground"
@@ -3355,7 +3473,7 @@ function Chem2DBlockCard({
 					data-slot="chem-2d-svg"
 					viewBox={chemLayout.viewBox}
 					role="img"
-					aria-label={`Cấu trúc phân tử ${captionText ?? chemLayout.resolved.displayFormula}`}
+					aria-label={`${copy.chem2dSvgAriaPrefix} ${captionText ?? chemLayout.resolved.displayFormula}`}
 					className="mt-2.5 h-36 w-full select-none"
 				>
 					{chemLayout.bonds.map((bond) => (
@@ -3693,7 +3811,14 @@ function BioPedigreeSvg({ spec }: { readonly spec: BioDiagramSpec }) {
 	)
 }
 
-function BioDiagramBlockCard({ spec }: { readonly spec: BioDiagramSpec }) {
+function BioDiagramBlockCard({
+	spec,
+	locale = "vi"
+}: {
+	readonly spec: BioDiagramSpec
+	readonly locale?: "vi" | "en" | undefined
+}) {
+	const copy = STEM_RENDERER_COPY[locale]
 	const dnaBases =
 		spec.diagramKind === "dna_strand" && spec.sequenceTemplate
 			? spec.sequenceTemplate
@@ -3708,7 +3833,7 @@ function BioDiagramBlockCard({ spec }: { readonly spec: BioDiagramSpec }) {
 			data-stem-block="bio-diagram"
 			className="my-3 rounded border bg-card p-3"
 		>
-			<Badge variant="outline">Sinh học ({spec.diagramKind})</Badge>
+			<Badge variant="outline">{`${copy.bioBadgePrefix} (${spec.diagramKind})`}</Badge>
 			{spec.diagramKind === "dna_strand" && dnaBases.length > 0 ? (
 				<BioDnaStrandSvg dnaBases={dnaBases} />
 			) : spec.diagramKind === "punnett_square" && spec.punnett ? (
@@ -3762,7 +3887,14 @@ function computeCsGraphEdgeGeometry(
 	return { x1, y1, x2, y2, arrowPts, midX, midY }
 }
 
-function CsGraphBlockCard({ spec }: { readonly spec: CsGraphSpec }) {
+function CsGraphBlockCard({
+	spec,
+	locale = "vi"
+}: {
+	readonly spec: CsGraphSpec
+	readonly locale?: "vi" | "en" | undefined
+}) {
+	const copy = STEM_RENDERER_COPY[locale]
 	const csNodeMap = new Map(spec.nodes.map((node) => [node.id, node]))
 	const highlightedSet = new Set(spec.highlightedPath ?? [])
 	const edgeLabelLookup = new Map(
@@ -3775,7 +3907,7 @@ function CsGraphBlockCard({ spec }: { readonly spec: CsGraphSpec }) {
 			data-stem-block="cs-graph"
 			className="my-3 rounded border bg-card p-3"
 		>
-			<Badge variant="outline">Tin học (Đồ thị và Cây)</Badge>
+			<Badge variant="outline">{copy.csGraphBadge}</Badge>
 			<svg viewBox="0 0 320 160" className="mt-2 h-36 w-full">
 				{spec.edges.map((edge) => {
 					const fromNode = csNodeMap.get(edge.from)
@@ -3869,7 +4001,7 @@ function CsGraphBlockCard({ spec }: { readonly spec: CsGraphSpec }) {
 			</svg>
 			{spec.visitedOrder !== undefined && spec.visitedOrder.length > 0 && (
 				<p className="mt-1 font-mono text-[11px] text-muted-foreground">
-					Thứ tự duyệt: {spec.visitedOrder.join(" → ")}
+					{`${copy.csGraphVisitedOrder}: ${spec.visitedOrder.join(" → ")}`}
 				</p>
 			)}
 		</figure>
@@ -3902,13 +4034,17 @@ export const MemoizedStemFenceBlock = memo(
 		)
 
 		if (decodedOrError._tag === "Left") {
+			const copy = STEM_RENDERER_COPY[locale]
 			return (
 				<div
 					role="alert"
 					data-stem-block="invalid"
 					className="rounded border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
 				>
-					Lỗi cú pháp khối hình {language}: {String(decodedOrError.left.reason)}
+					{copy.invalidSyntaxPrefix(
+						language,
+						String(decodedOrError.left.reason)
+					)}
 				</div>
 			)
 		}
@@ -3939,14 +4075,21 @@ export const MemoizedStemFenceBlock = memo(
 					spec={math3dSpec}
 					code={code}
 					cache={cache}
+					locale={locale}
 				/>
 			),
-			"math-2d": (math2dSpec) => <Math2DChartCard key={code} spec={math2dSpec} />,
-			"chem-2d": (chem2dSpec) => (
-				<Chem2DBlockCard spec={chem2dSpec} cache={cache} />
+			"math-2d": (math2dSpec) => (
+				<Math2DChartCard key={code} spec={math2dSpec} locale={locale} />
 			),
-			"bio-diagram": (bioSpec) => <BioDiagramBlockCard spec={bioSpec} />,
-			"cs-graph": (csSpec) => <CsGraphBlockCard spec={csSpec} />
+			"chem-2d": (chem2dSpec) => (
+				<Chem2DBlockCard spec={chem2dSpec} cache={cache} locale={locale} />
+			),
+			"bio-diagram": (bioSpec) => (
+				<BioDiagramBlockCard spec={bioSpec} locale={locale} />
+			),
+			"cs-graph": (csSpec) => (
+				<CsGraphBlockCard spec={csSpec} locale={locale} />
+			)
 		})
 	},
 	(prev, next) =>
@@ -4039,7 +4182,7 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 							key={segKey}
 							className="min-w-0 max-w-full space-y-2 leading-relaxed break-words whitespace-pre-wrap"
 						>
-							{renderProseWithMathAndImages(segment.text, segKey)}
+							{renderProseWithMathAndImages(segment.text, segKey, locale)}
 						</div>
 					)
 				}

@@ -13,6 +13,19 @@ export interface CopyButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
 export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
 	({ value, onCopy, timeout = 2000, className, children, onClick, ...props }, ref) => {
 		const [copied, setCopied] = React.useState(false);
+		const resetTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+		const isMountedRef = React.useRef(true);
+
+		React.useEffect(() => {
+			isMountedRef.current = true;
+			return () => {
+				isMountedRef.current = false;
+				if (resetTimerRef.current !== null) {
+					clearTimeout(resetTimerRef.current);
+					resetTimerRef.current = null;
+				}
+			};
+		}, []);
 
 		const handleCopy = React.useCallback(
 			async (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -21,9 +34,16 @@ export const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
 				try {
 					if (navigator?.clipboard?.writeText) {
 						await navigator.clipboard.writeText(value);
+						if (!isMountedRef.current) return;
 						setCopied(true);
 						onCopy?.();
-						setTimeout(() => setCopied(false), timeout);
+						if (resetTimerRef.current !== null) {
+							clearTimeout(resetTimerRef.current);
+						}
+						resetTimerRef.current = setTimeout(() => {
+							resetTimerRef.current = null;
+							setCopied(false);
+						}, timeout);
 					}
 				} catch {
 					// clipboard fallback

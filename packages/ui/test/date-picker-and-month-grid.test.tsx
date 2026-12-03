@@ -485,4 +485,70 @@ describe("ScheduleMonthGrid", () => {
 		expect(popup).not.toBeNull()
 		expect(popup?.querySelector("select")).toBeNull()
 	})
+
+	it("supports arrow-key, Home, and End roving tabIndex navigation across ScheduleMonthGrid gridcells", () => {
+		const monthRange = getMonthGridRange("2026-11-18", true)
+		const onSelectDate = vi.fn()
+		const onCreateOnDate = vi.fn()
+
+		render(
+			<ScheduleMonthGrid
+				monthYear={monthRange.monthYear}
+				monthIndex={monthRange.monthIndex}
+				dates={monthRange.dates}
+				weekdayHeaders={WEEKDAY_HEADERS_VI}
+				occurrences={[]}
+				todayIsoDate="2026-11-20"
+				selectedDate="2026-11-18"
+				locale="vi"
+				copy={MONTH_COPY}
+				onSelectDate={onSelectDate}
+				onCreateOnDate={onCreateOnDate}
+				onSelectOccurrence={vi.fn()}
+			/>
+		)
+
+		const cell = (date: string) =>
+			document.querySelector<HTMLElement>(
+				`[data-slot="schedule-month-cell"][data-date="${date}"]`
+			)!
+
+		const nov18 = cell("2026-11-18")
+		expect(nov18.getAttribute("tabindex")).toBe("0")
+		nov18.focus()
+
+		fireEvent.keyDown(nov18, { key: "ArrowRight" })
+		const nov19 = cell("2026-11-19")
+		expect(document.activeElement).toBe(nov19)
+		expect(nov19.getAttribute("tabindex")).toBe("0")
+		expect(nov18.getAttribute("tabindex")).toBe("-1")
+
+		fireEvent.keyDown(nov19, { key: "ArrowDown" })
+		const nov26 = cell("2026-11-26")
+		expect(document.activeElement).toBe(nov26)
+		expect(nov26.getAttribute("tabindex")).toBe("0")
+
+		fireEvent.keyDown(nov26, { key: "ArrowLeft" })
+		const nov25 = cell("2026-11-25")
+		expect(document.activeElement).toBe(nov25)
+		expect(nov25.getAttribute("tabindex")).toBe("0")
+
+		fireEvent.keyDown(nov25, { key: "ArrowUp" })
+		expect(document.activeElement).toBe(nov18)
+		expect(nov18.getAttribute("tabindex")).toBe("0")
+
+		fireEvent.keyDown(nov18, { key: "Home" })
+		const nov16 = cell("2026-11-16")
+		expect(document.activeElement).toBe(nov16)
+
+		fireEvent.keyDown(nov16, { key: "End" })
+		const nov22 = cell("2026-11-22")
+		expect(document.activeElement).toBe(nov22)
+
+		expect(onSelectDate).not.toHaveBeenCalled()
+		expect(onCreateOnDate).not.toHaveBeenCalled()
+
+		fireEvent.keyDown(nov22, { key: "Enter" })
+		expect(onCreateOnDate).toHaveBeenCalledWith("2026-11-22")
+	})
 })
