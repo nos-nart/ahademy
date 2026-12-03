@@ -97,14 +97,6 @@ export const USER_SCOPED_IDB_STORES: ReadonlyArray<{
     }
 ];
 
-export const clearUserScopedConceptCanvasStorage = (): void => {
-    removeLocalStorageKeysByPrefix([
-        "ahademy:mindmap:concept:",
-        "ahademy:whiteboard:concept:",
-        "ahademy:whiteboard:exam:"
-    ]);
-};
-
 export const clearUserScopedIdbStores = (): void => {
     if (!isBrowserIndexedDbAvailable()) {
         return;

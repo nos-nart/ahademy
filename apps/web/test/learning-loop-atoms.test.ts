@@ -575,6 +575,9 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 		const dispatchSpy = vi
 			.spyOn(rpcClient, "dispatchAhademyRpc")
 			.mockImplementation(() => {})
+		const callSpy = vi
+			.spyOn(rpcClient, "callAhademyRpc")
+			.mockResolvedValue(null)
 		try {
 			expect(loadCommunityStateFromStorage()).toEqual(EMPTY_COMMUNITY_VIEW_DATA)
 
@@ -649,12 +652,12 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 			).toBe(1)
 
 			// Admin moderation action passes active signed-in admin actorUserId
-			banUserAccountInAtoms(registry, {
+			void banUserAccountInAtoms(registry, {
 				userId: "peer-author-2",
 				banReason: "Spam",
 				hideUserContributions: true
 			})
-			expect(dispatchSpy).toHaveBeenCalledWith(
+			expect(callSpy).toHaveBeenCalledWith(
 				"BanUserAccount",
 				expect.objectContaining({
 					actorUserId: UserId.makeUnsafe("user-admin-real-ahademy-vn"),
@@ -662,6 +665,7 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 				})
 			)
 		} finally {
+			callSpy.mockRestore()
 			dispatchSpy.mockRestore()
 			getSpy.mockRestore()
 			setSpy.mockRestore()
