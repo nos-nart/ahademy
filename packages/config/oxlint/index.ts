@@ -256,7 +256,7 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
     scope: "repo-wide",
     severity: "error",
     description:
-      "Avoid React state and effect hooks; model component behavior with @typeonce/effect-machine or effect/reactivity atoms.",
+      "Avoid React state and effect hooks and Atom.family keyed by useId(); model component behavior with @typeonce/effect-machine or component-scoped effect/reactivity atoms.",
   },
   {
     name: "no-banned-type-assertions",
@@ -443,6 +443,23 @@ export const AHADEMY_OXLINT_RULES = {
         "shadow-lg",
       ],
       legacyMaxClassTokenViolations: {},
+      svgIconPathMarkers: [
+        "/apps/web/src/",
+        "/packages/ui/src/stem/",
+        "/packages/ui/src/components/",
+      ],
+      excludedSvgIconFiles: [
+        "packages/ui/src/components/ai-provider-icon.tsx",
+        "packages/ui/src/components/ahademy-brand-mark.tsx",
+      ],
+      legacyMaxSvgIconViolations: {
+        "packages/ui/src/components/breadcrumb.tsx": 2,
+        "packages/ui/src/components/combobox.tsx": 4,
+        "packages/ui/src/components/date-picker.tsx": 2,
+        "packages/ui/src/components/link.tsx": 1,
+        "packages/ui/src/components/pagination.tsx": 3,
+        "packages/ui/src/components/sidebar.tsx": 1,
+      },
       linkModule: "@tanstack/react-router",
     },
   ],
@@ -458,7 +475,7 @@ export const AHADEMY_OXLINT_RULES = {
     {
       applicationPathMarkers: ["/apps/web/src/", "/packages/ui/src/"],
       allowedJsxAttributes: ["variant"],
-      forbidVietnameseLiteralsInFiles: ["apps/web/src/"],
+      forbidVietnameseLiteralsInFiles: ["apps/web/src/", "packages/ui/src/stem/"],
       legacyMaxViolations: {
         "apps/web/src/AhademyAppShellCore.tsx": 3,
         "apps/web/src/BackwardStepperDrill.tsx": 3,
@@ -490,6 +507,15 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/domains/identity/atoms.ts": 5,
         "apps/web/src/domains/identity/onboarding-model.ts": 6,
         "apps/web/src/shared/calendar-locale.ts": 2,
+        "packages/ui/src/stem/ComarkMarkdownRenderer.tsx": 15,
+        "packages/ui/src/stem/StemExtendedBlockRenderers.tsx": 13,
+        "packages/ui/src/stem/StemMarkdownEditor.tsx": 31,
+        "packages/ui/src/stem/StemMarkdownRenderer.tsx": 26,
+        "packages/ui/src/stem/chem-2d-layout.ts": 1,
+        "packages/ui/src/stem/code-highlight.ts": 10,
+        "packages/ui/src/stem/stem-live-preview.ts": 20,
+        "packages/ui/src/stem/stem-math-catalog.ts": 262,
+        "packages/ui/src/stem/stem-math-context.ts": 14,
       },
     },
   ],

@@ -7,6 +7,9 @@ interface Options {
   readonly legacyMaxRoleViolations?: Readonly<Record<string, number>>;
   readonly bannedClassTokens?: ReadonlyArray<string>;
   readonly legacyMaxClassTokenViolations?: Readonly<Record<string, number>>;
+  readonly svgIconPathMarkers?: ReadonlyArray<string>;
+  readonly excludedSvgIconFiles?: ReadonlyArray<string>;
+  readonly legacyMaxSvgIconViolations?: Readonly<Record<string, number>>;
   readonly linkModule?: string;
 }
 
@@ -140,6 +143,18 @@ const rule: Rule = {
             type: "object",
             additionalProperties: { type: "number" },
           },
+          svgIconPathMarkers: {
+            type: "array",
+            items: { type: "string" },
+          },
+          excludedSvgIconFiles: {
+            type: "array",
+            items: { type: "string" },
+          },
+          legacyMaxSvgIconViolations: {
+            type: "object",
+            additionalProperties: { type: "number" },
+          },
           linkModule: { type: "string" },
         },
         additionalProperties: false,
@@ -163,6 +178,23 @@ const rule: Rule = {
     ).find(([suffix]) => filename.endsWith(suffix));
     const maxClassTokenViolations = matchedClassTokenEntry?.[1] ?? 0;
     let classTokenViolationCount = 0;
+    const svgIconPathMarkers = options.svgIconPathMarkers ?? [
+      "/apps/web/src/",
+      "/packages/ui/src/stem/",
+      "/packages/ui/src/components/",
+    ];
+    const excludedSvgIconFiles = options.excludedSvgIconFiles ?? [
+      "packages/ui/src/components/ai-provider-icon.tsx",
+      "packages/ui/src/components/ahademy-brand-mark.tsx",
+    ];
+    const matchedSvgIconEntry = Object.entries(options.legacyMaxSvgIconViolations ?? {}).find(
+      ([suffix]) => filename.endsWith(suffix),
+    );
+    const maxSvgIconViolations = matchedSvgIconEntry?.[1] ?? 0;
+    let svgIconViolationCount = 0;
+    const checksSvgIcons =
+      svgIconPathMarkers.some((marker) => filename.includes(marker)) &&
+      !excludedSvgIconFiles.some((suffix) => filename.endsWith(suffix));
     const linkModule = options.linkModule ?? "next/link";
 
     if (
@@ -231,11 +263,7 @@ const rule: Rule = {
 
         const isIntrinsicElement =
           node.name.name.length > 0 && node.name.name[0] === node.name.name[0]?.toLowerCase();
-        if (
-          node.name.name === "svg" &&
-          filename.includes("/apps/web/src/") &&
-          Array.isArray(node.attributes)
-        ) {
+        if (node.name.name === "svg" && checksSvgIcons && Array.isArray(node.attributes)) {
           let has24x24ViewBox = false;
           let hasCurrentColorStroke = false;
           for (const attr of node.attributes) {
@@ -264,11 +292,14 @@ const rule: Rule = {
             }
           }
           if (has24x24ViewBox && hasCurrentColorStroke) {
-            context.report({
-              node: node.name,
-              message:
-                "Use an icon from lucide-react instead of pasting raw 24x24 currentColor <svg> markup in apps/web/src/.",
-            });
+            svgIconViolationCount += 1;
+            if (svgIconViolationCount > maxSvgIconViolations) {
+              context.report({
+                node: node.name,
+                message:
+                  "Use an icon from lucide-react instead of pasting raw 24x24 currentColor <svg> markup in app or UI components.",
+              });
+            }
           }
         }
         if (isIntrinsicElement && Array.isArray(node.attributes)) {
@@ -377,6 +408,12 @@ const rule: Rule = {
           context.report({
             node,
             message: `${matchedClassTokenEntry[0]} has ${classTokenViolationCount} banned class token violations, below legacy ceiling ${matchedClassTokenEntry[1]}; tighten legacyMaxClassTokenViolations.`,
+          });
+        }
+        if (matchedSvgIconEntry !== undefined && svgIconViolationCount < matchedSvgIconEntry[1]) {
+          context.report({
+            node,
+            message: `${matchedSvgIconEntry[0]} has ${svgIconViolationCount} raw 24x24 currentColor <svg> violations, below legacy ceiling ${matchedSvgIconEntry[1]}; tighten legacyMaxSvgIconViolations.`,
           });
         }
       },

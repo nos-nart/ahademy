@@ -340,6 +340,7 @@ export interface OxlintVisitorObject {
   readonly TryStatement?: ((node: OxlintTryStatementNode) => void) | undefined;
   readonly TSAsExpression?: ((node: OxlintTSAsExpressionNode) => void) | undefined;
   readonly TSTypeAssertion?: ((node: OxlintTSTypeAssertionNode) => void) | undefined;
+  readonly VariableDeclarator?: ((node: OxlintVariableDeclaratorNode) => void) | undefined;
 }
 
 export interface OxlintRuleMeta {
