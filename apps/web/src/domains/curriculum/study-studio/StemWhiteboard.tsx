@@ -26,16 +26,16 @@ import {
 	type WhiteboardStrokeStyle
 } from "@ahademy/domain"
 import { Button, hasRenderableMath, Input, StemMarkdownRenderer } from "@ahademy/ui"
-import { useAtomSet } from "@effect/atom-react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Machine } from "@typeonce/effect-machine"
 import {
 	createMachineContext,
 	useMachineResult
 } from "@typeonce/effect-machine-react"
 import type { AtomMachine } from "@typeonce/effect-machine/reactivity"
-import { AsyncResult } from "effect/reactivity"
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { X } from "lucide-react"
-import { useCallback, useLayoutEffect, useRef } from "react"
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import { MESSAGES } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
 import { MachineAtoms } from "../../../shared/atom-runtime"
@@ -252,15 +252,19 @@ interface WhiteboardViewModel {
 	}
 }
 
+const createCanvasViewportSizeAtom = () =>
+	Atom.make<{ readonly width: number; readonly height: number }>({
+		width: 960,
+		height: 640
+	})
+
 interface WhiteboardContainerAttachRefs {
 	readonly wheelCleanupRef: React.MutableRefObject<(() => void) | null>
 	readonly mathCaretRafRef: React.MutableRefObject<number | null>
 	readonly canvasContainerRef: React.MutableRefObject<HTMLDivElement | null>
 	readonly importAbortRef: React.MutableRefObject<AbortController | null>
-	readonly canvasViewportSizeRef: React.MutableRefObject<{
-		width: number
-		height: number
-	}>
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly canvasViewportSizeAtom: ReturnType<typeof createCanvasViewportSizeAtom>
 	readonly latestWheelHandlerRef: React.MutableRefObject<
 		((event: WheelEvent) => void) | null
 	>
@@ -270,7 +274,6 @@ interface WhiteboardController {
 	readonly resetKey: string
 	readonly isCanvas: boolean
 	readonly vm: WhiteboardViewModel
-	readonly isComposingNewText: boolean
 	readonly nextSeqRef: React.MutableRefObject<number>
 	readonly importAbortRef: React.MutableRefObject<AbortController | null>
 	readonly whiteboardRootRef: React.RefObject<HTMLDivElement | null>
@@ -291,9 +294,19 @@ interface WhiteboardController {
 	readonly moveTargetRef: React.MutableRefObject<MoveTargetState | null>
 	readonly eraseGestureRef: React.MutableRefObject<EraseGestureState | null>
 	readonly readLiveSnapshot: () => WhiteboardMachineSnapshotValue | undefined
+	readonly readLiveVm: () => WhiteboardViewModel
 	readonly send: WhiteboardMachineSend
 	readonly onSceneChange?: ((scene: WhiteboardScene) => void) | undefined
 }
+
+const isMovingExistingDraftElement = (vm: WhiteboardViewModel): boolean =>
+	vm.draftElement !== null &&
+	vm.present.elements.some((el) => el.id === vm.draftElement?.id)
+
+const isComposingNewTextDraft = (vm: WhiteboardViewModel): boolean =>
+	vm.draftElement !== null &&
+	vm.draftElement.type === "text" &&
+	!isMovingExistingDraftElement(vm)
 
 const deriveWhiteboardViewModel = (
 	rootSnapshot: WhiteboardMachineSnapshotValue | undefined,
@@ -474,17 +487,15 @@ const triggerWhiteboardFileDownload = (
 
 const bakeBoundArrowElement = (
 	arrow: Extract<WhiteboardElement, { readonly type: "arrow" }>,
-	elementsById: ReadonlyMap<string, WhiteboardElement>,
-	offsetX = 0,
-	offsetY = 0
+	elementsById: ReadonlyMap<string, WhiteboardElement>
 ): Extract<WhiteboardElement, { readonly type: "arrow" }> => {
 	const geo = resolveWhiteboardArrowGeometry(arrow, elementsById)
 	const bakedDx = Math.round((geo.endPoint.x - geo.startPoint.x) * 100) / 100
 	const bakedDy = Math.round((geo.endPoint.y - geo.startPoint.y) * 100) / 100
 	return {
 		...arrow,
-		x: Math.round((geo.startPoint.x + offsetX) * 100) / 100,
-		y: Math.round((geo.startPoint.y + offsetY) * 100) / 100,
+		x: Math.round(geo.startPoint.x * 100) / 100,
+		y: Math.round(geo.startPoint.y * 100) / 100,
 		width: Math.max(1, Math.round(Math.abs(bakedDx) * 100) / 100),
 		height: Math.max(1, Math.round(Math.abs(bakedDy) * 100) / 100),
 		points: [
@@ -660,29 +671,31 @@ const commitWhiteboardScene = (
 	nextScene: WhiteboardScene
 ): void => {
 	ctrl.send(StemWhiteboardEvents.PushScene({ scene: nextScene }))
-	ctrl.onSceneChange?.(nextScene)
+	ctrl.onSceneChange?.(ctrl.readLiveSnapshot()?.present ?? nextScene)
 }
 
 const selectWhiteboardStrokeStyle = (
 	ctrl: WhiteboardController,
 	nextStyle: WhiteboardStrokeStyle
 ): void => {
+	const liveVm = ctrl.readLiveVm()
 	const applied = applyWhiteboardStrokeStyleToElements(
-		ctrl.vm.present,
-		ctrl.vm.selectedIds,
+		liveVm.present,
+		liveVm.selectedIds,
 		nextStyle
 	)
 	ctrl.send(StemWhiteboardEvents.SelectStrokeStyle({ strokeStyle: nextStyle }))
 	if (applied.changed) {
-		ctrl.onSceneChange?.(applied.scene)
+		ctrl.onSceneChange?.(ctrl.readLiveSnapshot()?.present ?? applied.scene)
 	}
 }
 
 const cycleWhiteboardSceneBackground = (ctrl: WhiteboardController): void => {
-	const nextBackground = cycleWhiteboardBackground(ctrl.vm.present.background)
-	const nextScene = setWhiteboardBackground(ctrl.vm.present, nextBackground)
+	const livePresent = ctrl.readLiveVm().present
+	const nextBackground = cycleWhiteboardBackground(livePresent.background)
+	const nextScene = setWhiteboardBackground(livePresent, nextBackground)
 	ctrl.send(StemWhiteboardEvents.SetBackground({ background: nextBackground }))
-	ctrl.onSceneChange?.(nextScene)
+	ctrl.onSceneChange?.(ctrl.readLiveSnapshot()?.present ?? nextScene)
 }
 
 const getContainerCenterAnchor = (
@@ -740,16 +753,17 @@ const resetWhiteboardCamera = (ctrl: WhiteboardController): void => {
 }
 
 const commitWhiteboardTextDraft = (ctrl: WhiteboardController): void => {
-	const draft = ctrl.vm.draftElement
+	const liveVm = ctrl.readLiveVm()
+	const draft = liveVm.draftElement
 	if (draft === null || draft.type !== "text") {
 		return
 	}
 	const trimmed = draft.text.trim()
 	if (trimmed.length > 0) {
 		commitWhiteboardScene(ctrl, {
-			...ctrl.vm.present,
+			...liveVm.present,
 			elements: [
-				...ctrl.vm.present.elements,
+				...liveVm.present.elements,
 				{
 					...draft,
 					text: trimmed,
@@ -814,13 +828,14 @@ const stepWhiteboardHistory = (
 
 const clearWhiteboardCanvas = (ctrl: WhiteboardController): void => {
 	clearWhiteboardGestureState(ctrl)
+	const livePresent = ctrl.readLiveVm().present
 	const cleared: WhiteboardScene = {
 		...emptyWhiteboardScene(),
-		background: ctrl.vm.present.background,
-		view: ctrl.vm.present.view
+		background: livePresent.background,
+		view: livePresent.view
 	}
 	ctrl.send(StemWhiteboardEvents.ClearScene())
-	ctrl.onSceneChange?.(cleared)
+	ctrl.onSceneChange?.(ctrl.readLiveSnapshot()?.present ?? cleared)
 }
 
 const importWhiteboardFile = (
@@ -848,18 +863,19 @@ const importWhiteboardFile = (
 }
 
 const insertWhiteboardMathLabel = (ctrl: WhiteboardController): void => {
+	const liveVm = ctrl.readLiveVm()
 	const center = getContainerCenterAnchor(ctrl.canvasContainerRef) ?? {
 		x: 240,
 		y: 160
 	}
-	const zoom = ctrl.vm.activeView.zoom || 1
+	const zoom = liveVm.activeView.zoom || 1
 	const sceneX =
-		Math.round(((center.x - ctrl.vm.activeView.x) / zoom) * 100) / 100
+		Math.round(((center.x - liveVm.activeView.x) / zoom) * 100) / 100
 	const sceneY =
-		Math.round(((center.y - ctrl.vm.activeView.y) / zoom) * 100) / 100
+		Math.round(((center.y - liveVm.activeView.y) / zoom) * 100) / 100
 	ctrl.moveTargetRef.current = null
 	const { id: allocatedId, seq: allocatedSeq } = allocateWhiteboardElementId(
-		ctrl.vm.present.elements,
+		liveVm.present.elements,
 		ctrl.resetKey,
 		ctrl.nextSeqRef
 	)
@@ -871,8 +887,8 @@ const insertWhiteboardMathLabel = (ctrl: WhiteboardController): void => {
 				seed: allocatedSeq * 17,
 				x: sceneX,
 				y: sceneY,
-				strokeColor: ctrl.vm.strokeColor,
-				strokeWidth: ctrl.vm.strokeWidth,
+				strokeColor: liveVm.strokeColor,
+				strokeWidth: liveVm.strokeWidth,
 				text: "$x^2$"
 			})
 		})
@@ -894,9 +910,10 @@ const selectWhiteboardTool = (
 	ctrl: WhiteboardController,
 	tool: WhiteboardToolKind
 ): void => {
-	if (ctrl.vm.draftElement !== null && ctrl.vm.draftElement.type === "text") {
+	const liveDraft = ctrl.readLiveVm().draftElement
+	if (liveDraft !== null && liveDraft.type === "text") {
 		commitWhiteboardTextDraft(ctrl)
-	} else if (ctrl.vm.draftElement !== null) {
+	} else if (liveDraft !== null) {
 		ctrl.send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
 	}
 	clearWhiteboardGestureState(ctrl)
@@ -922,9 +939,12 @@ const attachWhiteboardCanvasNode = (
 	const updateSize = () => {
 		const rect = node.getBoundingClientRect()
 		if (rect.width > 0 && rect.height > 0) {
-			refs.canvasViewportSizeRef.current = {
-				width: rect.width,
-				height: rect.height
+			const current = refs.registry.get(refs.canvasViewportSizeAtom)
+			if (current.width !== rect.width || current.height !== rect.height) {
+				refs.registry.set(refs.canvasViewportSizeAtom, {
+					width: rect.width,
+					height: rect.height
+				})
 			}
 		}
 	}
@@ -1008,6 +1028,7 @@ const handleWhiteboardEscapeKey = (
 	ctrl: WhiteboardController,
 	event: React.KeyboardEvent<HTMLDivElement>
 ): void => {
+	const liveVm = ctrl.readLiveVm()
 	if (ctrl.eraseGestureRef.current !== null) {
 		event.preventDefault()
 		clearEraseVisuals(
@@ -1028,11 +1049,11 @@ const handleWhiteboardEscapeKey = (
 			ctrl.mathOverlayLayerRef.current,
 			orig.startViewX,
 			orig.startViewY,
-			ctrl.vm.activeView.zoom || 1
+			liveVm.activeView.zoom || 1
 		)
 		return
 	}
-	if (ctrl.vm.draftElement !== null) {
+	if (liveVm.draftElement !== null) {
 		event.preventDefault()
 		ctrl.dragOriginRef.current = null
 		ctrl.moveTargetRef.current = null
@@ -1047,17 +1068,18 @@ const handleWhiteboardKeyDownEvent = (
 	if (isEditableEventTarget(event.target)) {
 		return
 	}
+	const liveVm = ctrl.readLiveVm()
 	if (
 		!event.metaKey &&
 		!event.ctrlKey &&
 		!event.altKey &&
 		event.key.toLowerCase() === "d" &&
-		!ctrl.isComposingNewText
+		!isComposingNewTextDraft(liveVm)
 	) {
 		event.preventDefault()
 		selectWhiteboardStrokeStyle(
 			ctrl,
-			ctrl.vm.displayedStrokeStyle === "dashed" ? "solid" : "dashed"
+			liveVm.displayedStrokeStyle === "dashed" ? "solid" : "dashed"
 		)
 		return
 	}
@@ -1085,17 +1107,18 @@ const handleWhiteboardKeyDownEvent = (
 
 const handleWhiteboardSelectPointerDown = (
 	ctrl: WhiteboardController,
+	liveVm: WhiteboardViewModel,
 	pt: { readonly x: number; readonly y: number },
 	hitMargin: number,
 	elementsById: ReadonlyMap<string, WhiteboardElement>
 ): void => {
-	const hit = [...ctrl.vm.present.elements]
+	const hit = [...liveVm.present.elements]
 		.reverse()
 		.find((el) =>
 			hitTestWhiteboardElement(el, pt.x, pt.y, hitMargin, elementsById)
 		)
 	if (hit === undefined) {
-		if (ctrl.vm.selectedIds.length > 0) {
+		if (liveVm.selectedIds.length > 0) {
 			ctrl.send(StemWhiteboardEvents.SelectElements({ ids: [] }))
 		}
 		return
@@ -1131,39 +1154,41 @@ const handleWhiteboardPointerDownEvent = (
 	ctrl.activePointerIdRef.current = event.pointerId
 	capturePointerSafely(event.currentTarget, event.pointerId)
 
+	const liveVm = ctrl.readLiveVm()
+
 	if (
-		ctrl.vm.activeTool === "hand" ||
+		liveVm.activeTool === "hand" ||
 		ctrl.isSpacePressedRef.current ||
 		event.button === 1
 	) {
 		ctrl.panGestureRef.current = {
 			startClientX: event.clientX,
 			startClientY: event.clientY,
-			startViewX: ctrl.vm.activeView.x,
-			startViewY: ctrl.vm.activeView.y,
-			latestViewX: ctrl.vm.activeView.x,
-			latestViewY: ctrl.vm.activeView.y
+			startViewX: liveVm.activeView.x,
+			startViewY: liveVm.activeView.y,
+			latestViewX: liveVm.activeView.x,
+			latestViewY: liveVm.activeView.y
 		}
 		return
 	}
 
-	const pt = toScenePoint(event, ctrl.vm.activeView)
+	const pt = toScenePoint(event, liveVm.activeView)
 	const { id, seq } = allocateWhiteboardElementId(
-		ctrl.vm.present.elements,
+		liveVm.present.elements,
 		ctrl.resetKey,
 		ctrl.nextSeqRef
 	)
-	const elementsById = createWhiteboardElementsMap(ctrl.vm.present.elements)
-	const hitMargin = 12 / (ctrl.vm.activeView.zoom || 1)
+	const elementsById = createWhiteboardElementsMap(liveVm.present.elements)
+	const hitMargin = 12 / (liveVm.activeView.zoom || 1)
 
-	if (ctrl.vm.activeTool === "select") {
-		handleWhiteboardSelectPointerDown(ctrl, pt, hitMargin, elementsById)
+	if (liveVm.activeTool === "select") {
+		handleWhiteboardSelectPointerDown(ctrl, liveVm, pt, hitMargin, elementsById)
 		return
 	}
 
-	if (ctrl.vm.activeTool === "eraser") {
+	if (liveVm.activeTool === "eraser") {
 		const hitIds = new Set<string>()
-		for (const el of ctrl.vm.present.elements) {
+		for (const el of liveVm.present.elements) {
 			if (hitTestWhiteboardElement(el, pt.x, pt.y, hitMargin, elementsById)) {
 				hitIds.add(el.id)
 				setElementDimmed(
@@ -1184,8 +1209,8 @@ const handleWhiteboardPointerDownEvent = (
 		return
 	}
 
-	if (ctrl.vm.activeTool === "text") {
-		if (ctrl.vm.draftElement !== null && ctrl.vm.draftElement.type === "text") {
+	if (liveVm.activeTool === "text") {
+		if (liveVm.draftElement !== null && liveVm.draftElement.type === "text") {
 			commitWhiteboardTextDraft(ctrl)
 		}
 		ctrl.activePointerIdRef.current = null
@@ -1198,8 +1223,8 @@ const handleWhiteboardPointerDownEvent = (
 					seed: seq,
 					x: pt.x,
 					y: pt.y,
-					strokeColor: ctrl.vm.strokeColor,
-					strokeWidth: ctrl.vm.strokeWidth,
+					strokeColor: liveVm.strokeColor,
+					strokeWidth: liveVm.strokeWidth,
 					text: ""
 				})
 			})
@@ -1207,7 +1232,7 @@ const handleWhiteboardPointerDownEvent = (
 		return
 	}
 
-	if (ctrl.vm.activeTool === "freedraw") {
+	if (liveVm.activeTool === "freedraw") {
 		const isRealStylus =
 			(event.pointerType === "pen" && event.pressure > 0) ||
 			(event.pressure > 0 && event.pressure !== 0.5 && event.pressure < 1)
@@ -1223,11 +1248,11 @@ const handleWhiteboardPointerDownEvent = (
 					width: 4,
 					height: 4,
 					angle: 0,
-					stroke: ctrl.vm.strokeColor,
+					stroke: liveVm.strokeColor,
 					fill: "none",
 					fillStyle: "solid",
-					strokeWidth: ctrl.vm.strokeWidth,
-					strokeStyle: ctrl.vm.strokeStyle,
+					strokeWidth: liveVm.strokeWidth,
+					strokeStyle: liveVm.strokeStyle,
 					roughness: 1,
 					edges: "round",
 					opacity: 100,
@@ -1244,13 +1269,13 @@ const handleWhiteboardPointerDownEvent = (
 	ctrl.send(
 		StemWhiteboardEvents.UpdateDraft({
 			draft: createShapeOrLineDraft({
-				activeTool: ctrl.vm.activeTool,
+				activeTool: liveVm.activeTool,
 				id,
 				seq,
 				pt,
-				strokeColor: ctrl.vm.strokeColor,
-				strokeWidth: ctrl.vm.strokeWidth,
-				strokeStyle: ctrl.vm.strokeStyle
+				strokeColor: liveVm.strokeColor,
+				strokeWidth: liveVm.strokeWidth,
+				strokeStyle: liveVm.strokeStyle
 			})
 		})
 	)
@@ -1258,12 +1283,13 @@ const handleWhiteboardPointerDownEvent = (
 
 const handleWhiteboardEraseMove = (
 	ctrl: WhiteboardController,
+	liveVm: WhiteboardViewModel,
 	eraseGesture: EraseGestureState,
 	pt: { readonly x: number; readonly y: number }
 ): void => {
-	const elementsById = createWhiteboardElementsMap(ctrl.vm.present.elements)
-	const hitMargin = 12 / (ctrl.vm.activeView.zoom || 1)
-	for (const el of ctrl.vm.present.elements) {
+	const elementsById = createWhiteboardElementsMap(liveVm.present.elements)
+	const hitMargin = 12 / (liveVm.activeView.zoom || 1)
+	for (const el of liveVm.present.elements) {
 		if (eraseGesture.hitIds.has(el.id)) {
 			continue
 		}
@@ -1309,6 +1335,7 @@ const handleWhiteboardPointerMoveEvent = (
 	) {
 		return
 	}
+	const liveVm = ctrl.readLiveVm()
 	const panGesture = ctrl.panGestureRef.current
 	if (panGesture !== null) {
 		const nextViewX = Math.round(
@@ -1327,7 +1354,7 @@ const handleWhiteboardPointerMoveEvent = (
 			ctrl.mathOverlayLayerRef.current,
 			nextViewX,
 			nextViewY,
-			ctrl.vm.activeView.zoom || 1
+			liveVm.activeView.zoom || 1
 		)
 		return
 	}
@@ -1336,19 +1363,20 @@ const handleWhiteboardPointerMoveEvent = (
 	if (eraseGesture !== null) {
 		handleWhiteboardEraseMove(
 			ctrl,
+			liveVm,
 			eraseGesture,
-			toScenePoint(event, ctrl.vm.activeView)
+			toScenePoint(event, liveVm.activeView)
 		)
 		return
 	}
 
 	const moveTarget = ctrl.moveTargetRef.current
-	if (moveTarget !== null && ctrl.vm.draftElement !== null) {
-		const pt = toScenePoint(event, ctrl.vm.activeView)
+	if (moveTarget !== null && liveVm.draftElement !== null) {
+		const pt = toScenePoint(event, liveVm.activeView)
 		ctrl.send(
 			StemWhiteboardEvents.UpdateDraft({
 				draft: {
-					...ctrl.vm.draftElement,
+					...liveVm.draftElement,
 					x:
 						Math.round(
 							(moveTarget.origX + (pt.x - moveTarget.startSceneX)) * 100
@@ -1364,13 +1392,13 @@ const handleWhiteboardPointerMoveEvent = (
 	}
 
 	const dragOrigin = ctrl.dragOriginRef.current
-	if (ctrl.vm.draftElement === null || dragOrigin === null) {
+	if (liveVm.draftElement === null || dragOrigin === null) {
 		return
 	}
 	const updatedDraft = computeDragMoveDraft(
-		ctrl.vm.draftElement,
+		liveVm.draftElement,
 		dragOrigin,
-		toScenePoint(event, ctrl.vm.activeView),
+		toScenePoint(event, liveVm.activeView),
 		event.pressure
 	)
 	if (updatedDraft !== null) {
@@ -1391,6 +1419,7 @@ const handleWhiteboardPointerUpEvent = (
 	ctrl.activePointerIdRef.current = null
 	releasePointerSafely(event.currentTarget, event.pointerId)
 
+	const liveVm = ctrl.readLiveVm()
 	const panGesture = ctrl.panGestureRef.current
 	if (panGesture !== null) {
 		ctrl.panGestureRef.current = null
@@ -1399,7 +1428,7 @@ const handleWhiteboardPointerUpEvent = (
 			panGesture.latestViewY !== panGesture.startViewY
 		) {
 			const nextScene = panWhiteboardView(
-				ctrl.vm.present,
+				liveVm.present,
 				panGesture.latestViewX,
 				panGesture.latestViewY
 			)
@@ -1409,7 +1438,7 @@ const handleWhiteboardPointerUpEvent = (
 					y: panGesture.latestViewY
 				})
 			)
-			ctrl.onSceneChange?.(nextScene)
+			ctrl.onSceneChange?.(ctrl.readLiveSnapshot()?.present ?? nextScene)
 		}
 		return
 	}
@@ -1425,43 +1454,29 @@ const handleWhiteboardPointerUpEvent = (
 		)
 		if (eraseGesture.hitIds.size > 0) {
 			const { elements: remaining } = removeWhiteboardElementsWithBindingBake(
-				ctrl.vm.present.elements,
+				liveVm.present.elements,
 				eraseGesture.hitIds
 			)
-			commitWhiteboardScene(ctrl, { ...ctrl.vm.present, elements: remaining })
+			commitWhiteboardScene(ctrl, { ...liveVm.present, elements: remaining })
 		}
 		return
 	}
 
 	const moveTarget = ctrl.moveTargetRef.current
-	if (moveTarget !== null && ctrl.vm.draftElement !== null) {
+	const liveDraft = liveVm.draftElement
+	if (moveTarget !== null && liveDraft !== null) {
 		ctrl.moveTargetRef.current = null
 		ctrl.send(
 			StemWhiteboardEvents.SelectElements({ ids: [moveTarget.elementId] })
 		)
 		if (
-			ctrl.vm.draftElement.x !== moveTarget.origX ||
-			ctrl.vm.draftElement.y !== moveTarget.origY
+			liveDraft.x !== moveTarget.origX ||
+			liveDraft.y !== moveTarget.origY
 		) {
-			const committedElement =
-				ctrl.vm.draftElement.type === "arrow" &&
-				(ctrl.vm.draftElement.startBinding != null ||
-					ctrl.vm.draftElement.endBinding != null)
-					? bakeBoundArrowElement(
-							{
-								...ctrl.vm.draftElement,
-								x: moveTarget.origX,
-								y: moveTarget.origY
-							},
-							createWhiteboardElementsMap(ctrl.vm.present.elements),
-							ctrl.vm.draftElement.x - moveTarget.origX,
-							ctrl.vm.draftElement.y - moveTarget.origY
-						)
-					: ctrl.vm.draftElement
 			commitWhiteboardScene(ctrl, {
-				...ctrl.vm.present,
-				elements: ctrl.vm.present.elements.map((el) =>
-					el.id === moveTarget.elementId ? committedElement : el
+				...liveVm.present,
+				elements: liveVm.present.elements.map((el) =>
+					el.id === moveTarget.elementId ? liveDraft : el
 				)
 			})
 		} else {
@@ -1470,14 +1485,14 @@ const handleWhiteboardPointerUpEvent = (
 		return
 	}
 
-	if (ctrl.vm.draftElement !== null && ctrl.vm.draftElement.type === "text") {
+	if (liveDraft !== null && liveDraft.type === "text") {
 		return
 	}
 
-	if (ctrl.vm.draftElement !== null) {
+	if (liveDraft !== null) {
 		commitWhiteboardScene(ctrl, {
-			...ctrl.vm.present,
-			elements: [...ctrl.vm.present.elements, ctrl.vm.draftElement]
+			...liveVm.present,
+			elements: [...liveVm.present.elements, liveDraft]
 		})
 		ctrl.dragOriginRef.current = null
 	}
@@ -1504,7 +1519,7 @@ const handleWhiteboardPointerCancelEvent = (
 			ctrl.mathOverlayLayerRef.current,
 			orig.startViewX,
 			orig.startViewY,
-			ctrl.vm.activeView.zoom || 1
+			ctrl.readLiveVm().activeView.zoom || 1
 		)
 	}
 
@@ -1649,7 +1664,7 @@ function StemWhiteboardSurface({
 	activeDraftId,
 	importFileInputRef,
 	attachCanvasContainer,
-	canvasViewportSizeRef
+	canvasViewportSize
 }: {
 	readonly surface: StudyStudioSurface
 	readonly studioAriaLabel: string
@@ -1659,15 +1674,15 @@ function StemWhiteboardSurface({
 	readonly activeDraftId: string | null
 	readonly importFileInputRef: React.RefObject<HTMLInputElement | null>
 	readonly attachCanvasContainer: (node: HTMLDivElement | null) => void
-	readonly canvasViewportSizeRef: React.RefObject<{
+	readonly canvasViewportSize: {
 		readonly width: number
 		readonly height: number
-	}>
+	}
 }) {
 	const isCanvas = surface === "canvas"
 	const { vm } = ctrl
 	const textComposerElement =
-		ctrl.isComposingNewText &&
+		isComposingNewTextDraft(vm) &&
 		vm.draftElement !== null &&
 		vm.draftElement.type === "text" ? (
 			<WhiteboardTextComposer
@@ -1679,17 +1694,18 @@ function StemWhiteboardSurface({
 						? resolveWhiteboardTextOverlayPosition(
 								vm.draftElement,
 								vm.present.view,
-								canvasViewportSizeRef.current
+								canvasViewportSize
 							)
 						: undefined
 				}
 				textInputRef={ctrl.textInputRef}
 				mathCaretRafRef={ctrl.mathCaretRafRef}
 				onUpdateDraftText={(nextText) => {
-					if (vm.draftElement !== null && vm.draftElement.type === "text") {
+					const liveDraft = ctrl.readLiveVm().draftElement
+					if (liveDraft !== null && liveDraft.type === "text") {
 						ctrl.send(
 							StemWhiteboardEvents.UpdateDraft({
-								draft: { ...vm.draftElement, text: nextText }
+								draft: { ...liveDraft, text: nextText }
 							})
 						)
 					}
@@ -1744,14 +1760,14 @@ function StemWhiteboardSurface({
 			onExportJson={() =>
 				triggerWhiteboardFileDownload(
 					"whiteboard-drawing.ahademy.json",
-					encodeWhiteboardExportPayload({ scene: vm.present }),
+					encodeWhiteboardExportPayload({ scene: ctrl.readLiveVm().present }),
 					"application/json"
 				)
 			}
 			onExportSvg={() =>
 				triggerWhiteboardFileDownload(
 					"whiteboard-drawing.svg",
-					renderWhiteboardSceneToSvgMarkup(vm.present),
+					renderWhiteboardSceneToSvgMarkup(ctrl.readLiveVm().present),
 					"image/svg+xml"
 				)
 			}
@@ -1860,10 +1876,11 @@ function StemWhiteboardBody({
 	const importFileInputRef = useRef<HTMLInputElement | null>(null)
 	const textInputRef = useRef<HTMLInputElement | null>(null)
 	const canvasContainerRef = useRef<HTMLDivElement | null>(null)
-	const canvasViewportSizeRef = useRef<{ width: number; height: number }>({
-		width: 960,
-		height: 640
-	})
+	const canvasViewportSizeAtom = useMemo(
+		() => createCanvasViewportSizeAtom(),
+		[]
+	)
+	const canvasViewportSize = useAtomValue(canvasViewportSizeAtom)
 	const wheelCleanupRef = useRef<(() => void) | null>(null)
 	const latestWheelHandlerRef = useRef<((event: WheelEvent) => void) | null>(
 		null
@@ -1887,16 +1904,13 @@ function StemWhiteboardBody({
 		return AsyncResult.isSuccess(res) ? res.value.value : rootSnapshot
 	}
 
-	const isComposingNewText =
-		vm.draftElement !== null &&
-		vm.draftElement.type === "text" &&
-		moveTargetRef.current === null
+	const readLiveVm = (): WhiteboardViewModel =>
+		deriveWhiteboardViewModel(readLiveSnapshot(), initialScene)
 
 	const ctrl: WhiteboardController = {
 		resetKey,
 		isCanvas,
 		vm,
-		isComposingNewText,
 		nextSeqRef,
 		importAbortRef,
 		whiteboardRootRef,
@@ -1914,6 +1928,7 @@ function StemWhiteboardBody({
 		moveTargetRef,
 		eraseGestureRef,
 		readLiveSnapshot,
+		readLiveVm,
 		send,
 		onSceneChange
 	}
@@ -1931,17 +1946,18 @@ function StemWhiteboardBody({
 					mathCaretRafRef,
 					canvasContainerRef,
 					importAbortRef,
-					canvasViewportSizeRef,
+					registry,
+					canvasViewportSizeAtom,
 					latestWheelHandlerRef
 				},
 				node
 			),
-		[]
+		[registry, canvasViewportSizeAtom]
 	)
 
 	const movingElementId =
-		moveTargetRef.current !== null && vm.draftElement !== null
-			? moveTargetRef.current.elementId
+		isMovingExistingDraftElement(vm) && vm.draftElement !== null
+			? vm.draftElement.id
 			: null
 	const { allElements, activeDraftId } = resolveVisibleWhiteboardElements(
 		vm.present,
@@ -1959,7 +1975,7 @@ function StemWhiteboardBody({
 			activeDraftId={activeDraftId}
 			importFileInputRef={importFileInputRef}
 			attachCanvasContainer={attachCanvasContainer}
-			canvasViewportSizeRef={canvasViewportSizeRef}
+			canvasViewportSize={canvasViewportSize}
 		/>
 	)
 }

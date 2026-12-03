@@ -308,7 +308,6 @@ const isConceptPackVisible = (
 const shouldUseFetchedConceptPack = (
 	fetched: ConceptPack | undefined,
 	basePack: ConceptPack,
-	locale: AhademyLocale,
 	isAdmin: boolean
 ): fetched is ConceptPack => {
 	if (fetched === undefined) {
@@ -318,10 +317,8 @@ const shouldUseFetchedConceptPack = (
 		return false
 	}
 	if (
-		locale === "en" &&
 		(basePack.locale ?? "vi") === "en" &&
-		(fetched.locale ?? "vi") !== "en" &&
-		fetched.version <= basePack.version
+		(fetched.locale ?? "vi") !== "en"
 	) {
 		return false
 	}
@@ -613,7 +610,6 @@ function mergeFetchedConceptPackState(input: {
 			!shouldUseFetchedConceptPack(
 				input.resolved,
 				input.fallbackPack,
-				input.locale,
 				input.isAdmin
 			))
 
@@ -627,7 +623,10 @@ function mergeFetchedConceptPackState(input: {
 	}
 
 	const existing = baseById[input.resolved.conceptId]
-	if (existing !== undefined && existing.version > input.resolved.version) {
+	if (
+		existing !== undefined &&
+		!shouldUseFetchedConceptPack(input.resolved, existing, input.isAdmin)
+	) {
 		return sameScope
 			? input.prev
 			: { locale: input.locale, isAdmin: input.isAdmin, byId: baseById }
@@ -668,14 +667,13 @@ function computeToggledReactionsMap(
 function resolveHydratedApplicationEntries(
 	packs: ReadonlyArray<ConceptPack>,
 	fetchedPacksById: Record<string, ConceptPack>,
-	locale: AhademyLocale,
 	isAdmin: boolean
 ): ReadonlyArray<ApplicationEntry> {
 	return packs
 		.map((pack, index) => {
 			const fetched = fetchedPacksById[pack.conceptId]
 			return {
-				pack: shouldUseFetchedConceptPack(fetched, pack, locale, isAdmin)
+				pack: shouldUseFetchedConceptPack(fetched, pack, isAdmin)
 					? fetched
 					: pack,
 				index
@@ -725,7 +723,6 @@ function resolveActiveApplicationArticleEntry(input: {
 	readonly selectedArticleConceptId: string | undefined
 	readonly packs: ReadonlyArray<ConceptPack>
 	readonly fetchedPacksById: Record<string, ConceptPack>
-	readonly locale: AhademyLocale
 	readonly isAdmin: boolean
 }): ApplicationEntry | undefined {
 	if (input.selectedArticleConceptId === undefined) {
@@ -748,7 +745,6 @@ function resolveActiveApplicationArticleEntry(input: {
 	const resolvedPack = shouldUseFetchedConceptPack(
 		safeStandaloneFetched,
 		basePack,
-		input.locale,
 		input.isAdmin
 	)
 		? safeStandaloneFetched
@@ -2248,7 +2244,6 @@ export function RealWorldApplicationsView({
 	const hydratedEntries = resolveHydratedApplicationEntries(
 		packs,
 		fetchedPacksById,
-		locale,
 		isAdmin
 	)
 	const subjectCounts = countApplicationSubjects(hydratedEntries)
@@ -2262,7 +2257,6 @@ export function RealWorldApplicationsView({
 		selectedArticleConceptId,
 		packs,
 		fetchedPacksById,
-		locale,
 		isAdmin
 	})
 

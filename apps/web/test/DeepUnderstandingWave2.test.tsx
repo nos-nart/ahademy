@@ -7,7 +7,10 @@ import {
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
-import { BackwardStepperDrill } from "../src/BackwardStepperDrill"
+import {
+	BackwardStepperDrill,
+	type BackwardRuleSelectionOutcome
+} from "../src/BackwardStepperDrill"
 import { ConceptReader } from "../src/ConceptReader"
 import { InteractiveLabDrill } from "../src/InteractiveLabDrill"
 
@@ -53,7 +56,13 @@ describe("Wave 2 Deep Understanding Loop interactions", () => {
 		const rules = pack.backwardTree.nodes.filter(
 			(node) => node._tag === "FormulaOrRuleNode"
 		)
-		const wrongIdx = rules.findIndex(
+		const rootCandidateRules = rules.filter(
+			(rule) =>
+				rule.nodeId === rootGoal.correctRuleNodeId ||
+				rootGoal.distractorRuleNodeIds.includes(rule.nodeId)
+		)
+		expect(ruleButtons.length).toBe(rootCandidateRules.length)
+		const wrongIdx = rootCandidateRules.findIndex(
 			(rule) => rule.nodeId !== rootGoal.correctRuleNodeId
 		)
 		if (wrongIdx >= 0 && ruleButtons[wrongIdx] !== undefined) {
@@ -99,7 +108,13 @@ describe("Wave 2 Deep Understanding Loop interactions", () => {
 			if (candidateGoal?._tag !== "GoalNode") {
 				break
 			}
-			const correctIdx = rules.findIndex(
+			const hopCandidateRules = rules.filter(
+				(r) =>
+					r.nodeId === candidateGoal.correctRuleNodeId ||
+					candidateGoal.distractorRuleNodeIds.includes(r.nodeId)
+			)
+			expect(buttons.length).toBe(hopCandidateRules.length)
+			const correctIdx = hopCandidateRules.findIndex(
 				(r) => r.nodeId === candidateGoal.correctRuleNodeId
 			)
 			if (correctIdx >= 0 && buttons[correctIdx] !== undefined) {
@@ -318,12 +333,12 @@ describe("Wave 2 Deep Understanding Loop interactions", () => {
 				}
 			]
 		}
-		const outcomes: Array<boolean> = []
+		const outcomes: Array<BackwardRuleSelectionOutcome> = []
 		const stepperView = render(
 			<BackwardStepperDrill
 				resetKey="multi-hop-credit"
 				tree={multiHopTree}
-				onSelectRuleOutcome={(o) => outcomes.push(o.isTreeComplete)}
+				onSelectRuleOutcome={(o) => outcomes.push(o)}
 			/>
 		)
 		fireEvent.click(
@@ -332,13 +347,20 @@ describe("Wave 2 Deep Understanding Loop interactions", () => {
 		const hop1Btns = stepperView.container.querySelectorAll<HTMLButtonElement>(
 			'[data-slot="backward-candidate-rule-btn"]'
 		)
+		expect(hop1Btns).toHaveLength(1)
 		fireEvent.click(hop1Btns[0]!)
-		expect(outcomes).toEqual([false])
+		expect(outcomes.map((o) => [o.ruleNodeId, o.isCorrect, o.isTreeComplete])).toEqual([
+			["r-top", true, false]
+		])
 
 		const hop2Btns = stepperView.container.querySelectorAll<HTMLButtonElement>(
 			'[data-slot="backward-candidate-rule-btn"]'
 		)
-		fireEvent.click(hop2Btns[1]!)
-		expect(outcomes).toEqual([false, true])
+		expect(hop2Btns).toHaveLength(1)
+		fireEvent.click(hop2Btns[0]!)
+		expect(outcomes.map((o) => [o.ruleNodeId, o.isCorrect, o.isTreeComplete])).toEqual([
+			["r-top", true, false],
+			["r-sub", true, true]
+		])
 	})
 })

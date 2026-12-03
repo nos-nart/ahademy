@@ -6,8 +6,7 @@ import {
 	type BackwardTree,
 	type FormulaOrRuleNode,
 	type ForwardExecution,
-	type GoalNode,
-	stepRuleSelection
+	type GoalNode
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -27,6 +26,7 @@ import {
 import { AsyncResult } from "effect/reactivity"
 import { ArrowDown, RotateCcw, Sparkles } from "lucide-react"
 import { type I18nMessages, useI18n } from "./i18n"
+import { useAhademyAtomRegistry } from "./shared/atom-registry"
 import { MachineAtoms } from "./shared/atom-runtime"
 
 const StepperContext = createMachineContext(
@@ -207,31 +207,21 @@ function formatRepresentationModeLabel(
 }
 
 function SelectingPrerequisiteStep({
-	tree,
 	ruleNodes,
 	activeGoal,
 	activeTargetId,
-	resolvedNodeIds,
-	pendingTargetIds,
 	locale,
 	stepperCopy,
-	onSelectRuleOutcome,
 	onAskAiAboutStep,
 	onSelectCandidateRule
 }: {
-	readonly tree: BackwardTree
 	readonly ruleNodes: ReadonlyArray<FormulaOrRuleNode>
 	readonly activeGoal: GoalNode | undefined
 	readonly activeTargetId: BackwardNodeId
-	readonly resolvedNodeIds: ReadonlyArray<BackwardNodeId>
-	readonly pendingTargetIds: ReadonlyArray<BackwardNodeId>
 	readonly locale: "vi" | "en"
 	readonly stepperCopy: I18nMessages["stepper"]
-	readonly onSelectRuleOutcome?:
-		| ((outcome: BackwardRuleSelectionOutcome) => void)
-		| undefined
 	readonly onAskAiAboutStep?: ((summary: string) => void) | undefined
-	readonly onSelectCandidateRule: (ruleNodeId: BackwardNodeId) => void
+	readonly onSelectCandidateRule: (rule: FormulaOrRuleNode) => void
 }) {
 	return (
 		<div className="space-y-3">
@@ -282,34 +272,7 @@ function SelectingPrerequisiteStep({
 							variant="secondary"
 							data-slot="backward-candidate-rule-btn"
 							className="h-auto min-h-9 w-full justify-start py-2 text-left whitespace-normal"
-							onClick={() => {
-								if (activeGoal !== undefined) {
-									const outcome = stepRuleSelection(
-										tree,
-										resolvedNodeIds,
-										pendingTargetIds,
-										activeGoal.nodeId,
-										rule.nodeId,
-										locale
-									)
-									const isCorrect = outcome.kind === "correct"
-									const isTreeComplete =
-										outcome.kind === "correct" &&
-										outcome.pendingTargetIds.length === 0
-									const hintMessage =
-										outcome.kind === "wrong"
-											? outcome.hintMessage
-											: (rule.distractorHint ?? rule.explanation)
-									onSelectRuleOutcome?.({
-										ruleNodeId: activeGoal.nodeId,
-										isCorrect,
-										isTreeComplete,
-										promptSummary: `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`,
-										hintMessage
-									})
-								}
-								onSelectCandidateRule(rule.nodeId)
-							}}
+							onClick={() => onSelectCandidateRule(rule)}
 						>
 							<StemMarkdownRenderer
 								markdown={`$${rule.formulaLatex}$ — ${rule.explanation}`}
@@ -473,6 +436,7 @@ function BackwardStepperDrillBody({
 	readonly onAskAiAboutStep?: ((summary: string) => void) | undefined
 }) {
 	const { locale, t } = useI18n()
+	const registry = useAhademyAtomRegistry()
 	const machine = StepperContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
@@ -553,30 +517,72 @@ function BackwardStepperDrillBody({
 						path="SelectingPrerequisite"
 						inactive={null}
 					>
-						{({ value }) => (
-							<SelectingPrerequisiteStep
-								tree={tree}
-								ruleNodes={ruleNodes}
-								activeGoal={goalNodesById.get(value.activeTargetId)}
-								activeTargetId={value.activeTargetId}
-								resolvedNodeIds={rootSnapshot?.resolvedNodeIds ?? []}
-								pendingTargetIds={
-									rootSnapshot?.pendingTargetIds ?? [tree.goalNodeId]
-								}
-								locale={locale}
-								stepperCopy={t.stepper}
-								onSelectRuleOutcome={onSelectRuleOutcome}
-								onAskAiAboutStep={onAskAiAboutStep}
-								onSelectCandidateRule={(ruleNodeId) =>
-									send(
-										BackwardStepperEvents.SelectCandidateRule({
-											ruleNodeId,
-											locale
-										})
-									)
-								}
-							/>
-						)}
+						{({ value }) => {
+							const activeGoal = goalNodesById.get(value.activeTargetId)
+							const activeCandidateIds =
+								activeGoal !== undefined
+									? new Set<BackwardNodeId>([
+											activeGoal.correctRuleNodeId,
+											...activeGoal.distractorRuleNodeIds
+										])
+									: undefined
+							const filteredRules =
+								activeCandidateIds !== undefined
+									? ruleNodes.filter((rule) =>
+											activeCandidateIds.has(rule.nodeId)
+										)
+									: ruleNodes
+							const visibleRuleNodes =
+								filteredRules.length > 0 ? filteredRules : ruleNodes
+							return (
+								<SelectingPrerequisiteStep
+									ruleNodes={visibleRuleNodes}
+									activeGoal={activeGoal}
+									activeTargetId={value.activeTargetId}
+									locale={locale}
+									stepperCopy={t.stepper}
+									onAskAiAboutStep={onAskAiAboutStep}
+									onSelectCandidateRule={(rule) => {
+										send(
+											BackwardStepperEvents.SelectCandidateRule({
+												ruleNodeId: rule.nodeId,
+												locale
+											})
+										)
+										if (
+											activeGoal !== undefined &&
+											onSelectRuleOutcome !== undefined
+										) {
+											const postResult = registry.get(machine.result)
+											if (AsyncResult.isSuccess(postResult)) {
+												const nextState = postResult.value.state
+												if (nextState.path === "RevealingHint") {
+													onSelectRuleOutcome({
+														ruleNodeId: rule.nodeId,
+														isCorrect: false,
+														isTreeComplete: false,
+														promptSummary: `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`,
+														hintMessage: nextState.value.hintMessage
+													})
+												} else if (
+													nextState.path === "SelectingPrerequisite" ||
+													nextState.path === "BackwardComplete"
+												) {
+													onSelectRuleOutcome({
+														ruleNodeId: rule.nodeId,
+														isCorrect: true,
+														isTreeComplete:
+															nextState.path === "BackwardComplete",
+														promptSummary: `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`,
+														hintMessage: rule.distractorHint ?? rule.explanation
+													})
+												}
+											}
+										}
+									}}
+								/>
+							)
+						}}
 					</MachineState>
 
 					<MachineState machine={machine} path="RevealingHint" inactive={null}>

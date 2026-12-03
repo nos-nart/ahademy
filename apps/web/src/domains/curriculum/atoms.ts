@@ -26,6 +26,50 @@ const decodeConceptPackArray = Schema.decodeUnknownOption(
 	Schema.Array(ConceptPack)
 )
 const decodeSingleConceptPack = Schema.decodeUnknownOption(ConceptPack)
+const decodeStoredSessionActorJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(
+		Schema.Struct({
+			profile: Schema.optional(
+				Schema.Struct({
+					userId: Schema.String,
+					authStatus: Schema.optional(Schema.String)
+				})
+			)
+		})
+	)
+)
+
+const STUDENT_PROGRESS_STORAGE_KEY = "ahademy:student-progress:v1"
+
+export interface ConceptPackMutationOptions extends AhademyRpcCallOptions {
+	readonly actorUserId?: string | undefined
+}
+
+function resolveActiveSessionActorUserId(
+	explicitActorUserId?: string | undefined
+): string | undefined {
+	if (
+		explicitActorUserId !== undefined &&
+		explicitActorUserId.trim().length > 0 &&
+		explicitActorUserId !== "guest"
+	) {
+		return explicitActorUserId.trim()
+	}
+	const raw = storageServiceImplementation.getItem(STUDENT_PROGRESS_STORAGE_KEY)
+	if (raw === null || raw.trim().length === 0) {
+		return undefined
+	}
+	const decoded = decodeStoredSessionActorJson(raw)
+	if (decoded._tag === "None") {
+		return undefined
+	}
+	const profile = decoded.value.profile
+	if (profile === undefined || profile.authStatus !== "authenticated") {
+		return undefined
+	}
+	const userId = profile.userId.trim()
+	return userId.length > 0 && userId !== "guest" ? userId : undefined
+}
 
 export async function fetchConceptPackByIdFromRpc(
 	conceptId: string,
@@ -83,6 +127,9 @@ export function mergeConceptCatalogWithSeeds(
 	const merged: Array<ConceptPack> = seedPacks.map((seed) => {
 		const custom = customById.get(seed.conceptId)
 		if (custom === undefined) {
+			return seed
+		}
+		if ((seed.locale ?? "vi") === "en" && (custom.locale ?? "vi") !== "en") {
 			return seed
 		}
 		if (preferNewerVersion && seed.version > custom.version) {
@@ -224,7 +271,7 @@ export async function hydrateConceptCatalogFromRpc(
 export function upsertConceptPackInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	pack: ConceptPack,
-	options?: AhademyRpcCallOptions | undefined
+	options?: ConceptPackMutationOptions | undefined
 ): void {
 	bumpConceptCatalogHydrationSeq(registry)
 	const currentStored = loadStoredCustomConceptPacks()
@@ -248,10 +295,11 @@ export function upsertConceptPackInAtoms(
 		: [...currentCatalog, pack]
 
 	registry.set(conceptCatalogAtom, AsyncResult.success(nextCatalog))
+	const actorUserId = resolveActiveSessionActorUserId(options?.actorUserId)
 	dispatchAhademyRpc(
 		"UpsertConceptPack",
 		{
-			actorUserId: "user-admin-1",
+			...(actorUserId !== undefined ? { actorUserId } : {}),
 			pack
 		},
 		options
@@ -261,7 +309,7 @@ export function upsertConceptPackInAtoms(
 export function deleteConceptPackFromAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	conceptId: string,
-	options?: AhademyRpcCallOptions | undefined
+	options?: ConceptPackMutationOptions | undefined
 ): void {
 	bumpConceptCatalogHydrationSeq(registry)
 	const currentStored = loadStoredCustomConceptPacks()
@@ -285,10 +333,11 @@ export function deleteConceptPackFromAtoms(
 			: currentCatalog.filter((item) => item.conceptId !== conceptId)
 
 	registry.set(conceptCatalogAtom, AsyncResult.success(nextCatalog))
+	const actorUserId = resolveActiveSessionActorUserId(options?.actorUserId)
 	dispatchAhademyRpc(
 		"DeleteConceptPack",
 		{
-			actorUserId: "user-admin-1",
+			...(actorUserId !== undefined ? { actorUserId } : {}),
 			conceptId
 		},
 		options

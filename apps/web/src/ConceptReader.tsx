@@ -27,6 +27,7 @@ import {
 	SUBJECT_METHODOLOGY_LABELS_EN,
 	scoreExamQuestion,
 	TrueFalseClusterAnswer,
+	type UserId,
 	validateThptPart3GridInput
 } from "@ahademy/domain"
 import {
@@ -96,6 +97,7 @@ const DIFFICULTY_LABELS_EN: Readonly<Record<PracticeDifficulty, string>> = {
 export interface ConceptReaderProps {
 	readonly resetKey: string
 	readonly pack: ConceptPack
+	readonly userId?: UserId | undefined
 	readonly relatedExams?: ReadonlyArray<MockExam> | undefined
 	readonly defaultContributeModalOpen?: boolean | undefined
 	readonly defaultOpenCheckpoints?: boolean | undefined
@@ -2910,6 +2912,7 @@ function getFocusSectionVisibility(focusSection: LessonFocusSection) {
 interface ConceptReaderSectionsProps {
 	readonly resetKey: string
 	readonly pack: ConceptPack
+	readonly studioUserId?: UserId | undefined
 	readonly relatedExams?: ReadonlyArray<MockExam> | undefined
 	readonly locale: "vi" | "en"
 	readonly messages: I18nMessages
@@ -3156,6 +3159,7 @@ function ConceptReaderSections(props: ConceptReaderSectionsProps) {
 				<ConceptStudyStudioSection
 					resetKey={props.resetKey}
 					pack={pack}
+					userId={props.studioUserId}
 					defaultStudioTab={props.defaultStudioTab}
 					onAskAiAboutExercise={props.onAskAiAboutExercise}
 				/>
@@ -3188,11 +3192,11 @@ function ConceptReaderSections(props: ConceptReaderSectionsProps) {
 type StateSetter<T> = (value: T | ((prev: T) => T)) => void
 
 function createConceptReaderHandlers({
+	resetKey,
 	pack,
 	derived,
 	registry,
 	exerciseAnswers,
-	footerUiState,
 	setSelectedTypeIndex,
 	setSelectedMethodIndex,
 	setSelectedDifficultyFilter,
@@ -3210,11 +3214,11 @@ function createConceptReaderHandlers({
 	setActiveExerciseMethodIdx,
 	setFooterUiState
 }: {
+	readonly resetKey: string
 	readonly pack: ConceptPack
 	readonly derived: ReturnType<typeof deriveConceptReaderContext>
 	readonly registry: AtomRegistry
 	readonly exerciseAnswers: Readonly<Record<string, ExamQuestionAnswer>>
-	readonly footerUiState: ConceptReaderSectionsProps["footerUiState"]
 	readonly setSelectedTypeIndex: StateSetter<number>
 	readonly setSelectedMethodIndex: StateSetter<number>
 	readonly setSelectedDifficultyFilter: StateSetter<"all" | PracticeDifficulty>
@@ -3400,36 +3404,56 @@ function createConceptReaderHandlers({
 					[exerciseId]: optionIndex
 				})),
 			onVoteHelpful: () => {
-				setFooterUiState((prev) => ({
-					...prev,
+				const footerAtom = lessonFooterUiAtomFamily(resetKey)
+				const current = registry.get(footerAtom)
+				if (current.voteState === "helpful" && current.submitted) {
+					return
+				}
+				registry.set(footerAtom, {
+					...current,
 					voteState: "helpful",
 					submitted: true
-				}))
+				})
 				submitLessonFeedbackInAtoms(registry, {
 					conceptId: pack.conceptId,
 					isHelpful: true
 				})
 			},
-			onVoteUnhelpful: () =>
-				setFooterUiState((prev) => ({
-					...prev,
+			onVoteUnhelpful: () => {
+				const footerAtom = lessonFooterUiAtomFamily(resetKey)
+				const current = registry.get(footerAtom)
+				if (current.voteState === "unhelpful") {
+					return
+				}
+				registry.set(footerAtom, {
+					...current,
 					voteState: "unhelpful",
 					submitted: false
-				})),
+				})
+			},
 			onSelectFeedbackReason: (selectedReason: LessonFeedbackReason) =>
 				setFooterUiState((prev) => ({ ...prev, selectedReason })),
 			onChangeFeedbackComment: (comment: string) =>
 				setFooterUiState((prev) => ({ ...prev, comment })),
 			onSubmitFeedback: () => {
+				const footerAtom = lessonFooterUiAtomFamily(resetKey)
+				const current = registry.get(footerAtom)
+				if (current.voteState === "unhelpful" && current.submitted) {
+					return
+				}
+				registry.set(footerAtom, {
+					...current,
+					voteState: "unhelpful",
+					submitted: true
+				})
 				submitLessonFeedbackInAtoms(registry, {
 					conceptId: pack.conceptId,
 					isHelpful: false,
-					reason: footerUiState.selectedReason,
-					...(footerUiState.comment.trim().length > 0
-						? { commentMarkdown: footerUiState.comment.trim() }
+					reason: current.selectedReason,
+					...(current.comment.trim().length > 0
+						? { commentMarkdown: current.comment.trim() }
 						: {})
 				})
-				setFooterUiState((prev) => ({ ...prev, submitted: true }))
 			}
 		}
 	}
@@ -3438,6 +3462,7 @@ function createConceptReaderHandlers({
 function ConceptReaderBody({
 	resetKey,
 	pack,
+	userId,
 	relatedExams,
 	defaultContributeModalOpen = false,
 	defaultOpenCheckpoints = false,
@@ -3486,7 +3511,9 @@ function ConceptReaderBody({
 	const [draftWhenToUse, setDraftWhenToUse] = useState("")
 	const [draftSolutionSteps, setDraftSolutionSteps] = useState("")
 	const [submittedContributionLabel, setSubmittedContributionLabel] = useState<string | null>(null)
-	const [footerUiState, setFooterUiState] = useAtom(lessonFooterUiAtomFamily(resetKey))
+	const [_footerUiState, setFooterUiState] = useAtom(lessonFooterUiAtomFamily(resetKey))
+	const footerUiState = _footerUiState
+	const studioUserId = userId ?? studentProgress.profile?.userId
 
 	const derived = deriveConceptReaderContext({
 		pack,
@@ -3500,11 +3527,11 @@ function ConceptReaderBody({
 	})
 
 	const { recordTopicAttempt, handlers } = createConceptReaderHandlers({
+		resetKey,
 		pack,
 		derived,
 		registry,
 		exerciseAnswers,
-		footerUiState,
 		setSelectedTypeIndex,
 		setSelectedMethodIndex,
 		setSelectedDifficultyFilter,
@@ -3574,6 +3601,7 @@ function ConceptReaderBody({
 		<ConceptReaderSections
 			resetKey={resetKey}
 			pack={pack}
+			studioUserId={studioUserId}
 			relatedExams={relatedExams}
 			locale={locale}
 			messages={t}
