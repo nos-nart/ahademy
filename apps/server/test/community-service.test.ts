@@ -343,6 +343,26 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 					})
 				)
 				expect(voteBannedExit._tag).toBe("Failure")
+				const voteBannedErr = yield* Effect.flip(
+					store.castHelpfulVote({
+						voterId: voterUser,
+						targetType: "thread_reply",
+						targetId: "reply-banned"
+					})
+				)
+				expect(voteBannedErr._tag).toBe("ReplyNotFoundError")
+
+				const voteMissingReplyErr = yield* Effect.flip(
+					store.castHelpfulVote({
+						voterId: voterUser,
+						targetType: "thread_reply",
+						targetId: "reply-missing-999"
+					})
+				)
+				expect(voteMissingReplyErr._tag).toBe("ReplyNotFoundError")
+				if (voteMissingReplyErr._tag === "ReplyNotFoundError") {
+					expect(voteMissingReplyErr.replyId).toBe("reply-missing-999")
+				}
 
 				const voteHiddenExit = yield* Effect.exit(
 					store.castHelpfulVote({
@@ -352,6 +372,17 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 					})
 				)
 				expect(voteHiddenExit._tag).toBe("Failure")
+				const voteHiddenErr = yield* Effect.flip(
+					store.castHelpfulVote({
+						voterId: voterUser,
+						targetType: "thread_reply",
+						targetId: "reply-on-hidden"
+					})
+				)
+				expect(voteHiddenErr._tag).toBe("ThreadNotFoundError")
+				if (voteHiddenErr._tag === "ThreadNotFoundError") {
+					expect(voteHiddenErr.threadId).toBe(hiddenThreadId)
+				}
 
 				const voteBannedAnalogyExit = yield* Effect.exit(
 					store.castHelpfulVote({

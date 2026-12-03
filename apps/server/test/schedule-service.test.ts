@@ -599,6 +599,25 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 					expect(errForeignResched.entryId).toBe(foreignEntryId)
 				}
 
+				const oneOffOwn = makeOneOffEntry({
+					entryId: ScheduleEntryId.makeUnsafe("own-oneoff-parent")
+				})
+				yield* store.upsertScheduleEntry({ userId: userA, entry: oneOffOwn })
+				const errOneOffParent = yield* Effect.flip(
+					store.upsertScheduleOverride({
+						userId: userA,
+						override: makeCancelledOverride({
+							overrideId: ScheduleOverrideId.makeUnsafe("ovr-own-oneoff"),
+							entryId: oneOffOwn.entryId
+						})
+					})
+				)
+				expect(errOneOffParent._tag).toBe("ScheduleEntryNotFoundError")
+				yield* store.deleteScheduleEntry({
+					userId: userA,
+					entryId: oneOffOwn.entryId
+				})
+
 				expect((yield* store.getStudentSchedule(userA)).overrides).toEqual([])
 				expect((yield* store.getStudentSchedule(userB)).overrides).toEqual([])
 			}).pipe(Effect.provide(makeInMemoryScheduleStoreLayer()))
@@ -778,9 +797,11 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 				})
 				yield* store.upsertScheduleEntry({ userId: userB, entry: foreignEntry })
 
-				const guestNew = makeOneOffEntry({
+				const guestNew = makeRecurringEntry({
 					entryId: ScheduleEntryId.makeUnsafe("guest-new"),
 					title: "Guest Fresh",
+					startMinute: 480,
+					endMinute: 570,
 					updatedAtEpochMs: 700
 				})
 				const ovrGuestWins = makeRescheduledOverride({
@@ -792,6 +813,12 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 				const ovrForGuestNew = makeCancelledOverride({
 					overrideId: ScheduleOverrideId.makeUnsafe("guest-ovr-for-new"),
 					entryId: guestNew.entryId,
+					occurrenceDate: "2026-11-24",
+					updatedAtEpochMs: 750
+				})
+				const ovrForOneOff = makeCancelledOverride({
+					overrideId: ScheduleOverrideId.makeUnsafe("guest-ovr-oneoff"),
+					entryId: cloudOnly.entryId,
 					occurrenceDate: "2026-11-24",
 					updatedAtEpochMs: 750
 				})
@@ -810,6 +837,7 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 						}),
 						ovrGuestWins,
 						ovrForGuestNew,
+						ovrForOneOff,
 						makeCancelledOverride({
 							overrideId: ScheduleOverrideId.makeUnsafe("ovr-orphan"),
 							entryId: ScheduleEntryId.makeUnsafe("non-existent-parent"),

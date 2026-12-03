@@ -19,6 +19,8 @@ import {
 import {
 	CurriculumStore,
 	isConceptPublished,
+	matchesConceptPackSearch,
+	matchesConceptSearchFields,
 	toConceptSummary
 } from "./curriculum-store"
 
@@ -186,20 +188,23 @@ const makeBackedCurriculumStoreService = (options: {
 				rows,
 				(row) =>
 					Effect.gen(function*() {
-						const indexedHaystack = normalizeConceptSearchToken(
-							[
-								row.title,
-								row.topicSlug,
-								row.subject,
-								row.gradeOrTrack,
-								row.phenomenonQuestion ?? "",
-								row.realWorldMarkdown ?? "",
-								row.analogyTitle ?? "",
-								row.analogyMarkdown ?? "",
-								row.articleMarkdown ?? ""
-							].join(" ")
-						)
-						if (indexedHaystack.includes(normalized)) {
+						if (
+							matchesConceptSearchFields(
+								{
+									conceptId: row.conceptId,
+									title: row.title,
+									topicSlug: row.topicSlug,
+									subject: row.subject,
+									gradeOrTrack: row.gradeOrTrack,
+									phenomenonQuestion: row.phenomenonQuestion,
+									realWorldMarkdown: row.realWorldMarkdown,
+									analogyTitle: row.analogyTitle,
+									analogyMarkdown: row.analogyMarkdown,
+									articleMarkdown: row.articleMarkdown
+								},
+								normalized
+							)
+						) {
 							return Option.some(toConceptSummary(row))
 						}
 						if (
@@ -212,9 +217,7 @@ const makeBackedCurriculumStoreService = (options: {
 						if (
 							Option.isSome(packOpt) &&
 							isConceptPublished(packOpt.value.status) &&
-							normalizeConceptSearchToken(
-								packOpt.value.realWorldHook.phenomenonQuestion
-							).includes(normalized)
+							matchesConceptPackSearch(packOpt.value, query, normalized)
 						) {
 							return Option.some(toConceptSummary(packOpt.value))
 						}

@@ -7,6 +7,9 @@ import {
 	CurriculumRpcs,
 	type EducationStage,
 	matchesConceptPackQuery,
+	normalizeConceptSearchToken,
+	SUBJECT_EN_LABELS,
+	SUBJECT_VI_LABELS,
 	type Subject
 } from "@ahademy/domain"
 import { Context, Effect, Option } from "effect"
@@ -74,6 +77,62 @@ export const toConceptSummary = (pack: ConceptSummary): ConceptSummary => ({
 export const isConceptPublished = (
 	status?: ConceptPack["status"] | undefined
 ): boolean => status === undefined || status === "published"
+
+export const matchesConceptSearchFields = (
+	fields: {
+		readonly conceptId: string
+		readonly title: string
+		readonly topicSlug: string
+		readonly subject: Subject
+		readonly gradeOrTrack: string
+		readonly phenomenonQuestion?: string | undefined
+		readonly realWorldMarkdown?: string | undefined
+		readonly analogyTitle?: string | undefined
+		readonly analogyMarkdown?: string | undefined
+		readonly articleMarkdown?: string | undefined
+	},
+	normalizedQuery: string
+): boolean => {
+	const haystack = normalizeConceptSearchToken(
+		[
+			fields.conceptId,
+			fields.title,
+			fields.topicSlug,
+			fields.subject,
+			SUBJECT_VI_LABELS[fields.subject],
+			SUBJECT_EN_LABELS[fields.subject],
+			fields.gradeOrTrack,
+			fields.phenomenonQuestion ?? "",
+			fields.realWorldMarkdown ?? "",
+			fields.analogyTitle ?? "",
+			fields.analogyMarkdown ?? "",
+			fields.articleMarkdown ?? ""
+		].join(" ")
+	)
+	return haystack.includes(normalizedQuery)
+}
+
+export const matchesConceptPackSearch = (
+	pack: ConceptPack,
+	query: string,
+	normalizedQuery: string
+): boolean =>
+	matchesConceptPackQuery(pack, query) ||
+	matchesConceptSearchFields(
+		{
+			conceptId: pack.conceptId,
+			title: pack.title,
+			topicSlug: pack.topicSlug,
+			subject: pack.subject,
+			gradeOrTrack: pack.gradeOrTrack,
+			phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
+			realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
+			analogyTitle: pack.analogyBlock.title,
+			analogyMarkdown: pack.analogyBlock.bodyMarkdown,
+			articleMarkdown: pack.realWorldHook.articleMarkdown
+		},
+		normalizedQuery
+	)
 
 export const filterConceptPacks = (
 	packs: Iterable<ConceptPack>,

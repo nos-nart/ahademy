@@ -1,18 +1,11 @@
 import {
-	ConceptId,
-	ExamId,
-	IsoDateString,
-	IsoWeekday,
-	ScheduleBlockCategory,
-	type ScheduleEntry,
+	type IsoDateString,
+	ScheduleEntry,
 	ScheduleEntryId,
 	ScheduleEntryNotFoundError,
-	ScheduleMinute,
-	ScheduleNonEmptyTrimmedString,
-	type ScheduleOverride,
+	ScheduleOverride,
 	ScheduleOverrideId,
 	type StudentScheduleSnapshot,
-	Subject,
 	type UserId
 } from "@ahademy/domain"
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm"
@@ -67,14 +60,8 @@ type ScheduleEntryDbInsert = typeof scheduleEntries.$inferInsert
 type ScheduleOverrideDbRow = typeof scheduleOverrides.$inferSelect
 type ScheduleOverrideDbInsert = typeof scheduleOverrides.$inferInsert
 
-const decodeTitle = Schema.decodeUnknownSync(ScheduleNonEmptyTrimmedString)
-const decodeCategory = Schema.decodeUnknownSync(ScheduleBlockCategory)
-const decodeSubject = Schema.decodeUnknownSync(Subject)
-const decodeIsoDate = Schema.decodeUnknownSync(IsoDateString)
-const decodeDaysOfWeek = Schema.decodeUnknownSync(
-	Schema.NonEmptyArray(IsoWeekday)
-)
-const decodeMinute = Schema.decodeUnknownSync(ScheduleMinute)
+const decodeScheduleEntry = Schema.decodeUnknownEffect(ScheduleEntry)
+const decodeScheduleOverride = Schema.decodeUnknownEffect(ScheduleOverride)
 
 const overrideCompositeKey = (
 	entryId: ScheduleEntryId,
@@ -151,12 +138,14 @@ const dedupeOverrides = (
 	return Array.from(byComposite.values())
 }
 
-const rowToScheduleEntry = (row: ScheduleEntryDbRow): ScheduleEntry => {
+const rowToScheduleEntry = (
+	row: ScheduleEntryDbRow
+): Effect.Effect<ScheduleEntry> => {
 	const shared = {
-		entryId: ScheduleEntryId.makeUnsafe(row.entryId),
-		title: decodeTitle(row.title),
-		category: decodeCategory(row.category),
-		...(row.subject !== null ? { subject: decodeSubject(row.subject) } : {}),
+		entryId: row.entryId,
+		title: row.title,
+		category: row.category,
+		...(row.subject !== null ? { subject: row.subject } : {}),
 		...(row.teacherOrHost !== null
 			? { teacherOrHost: row.teacherOrHost }
 			: {}),
@@ -164,36 +153,45 @@ const rowToScheduleEntry = (row: ScheduleEntryDbRow): ScheduleEntry => {
 			? { locationOrLink: row.locationOrLink }
 			: {}),
 		...(row.notes !== null ? { notes: row.notes } : {}),
-		startMinute: decodeMinute(row.startMinute),
-		endMinute: decodeMinute(row.endMinute),
+		startMinute: row.startMinute,
+		endMinute: row.endMinute,
 		...(row.linkedConceptId !== null
-			? { linkedConceptId: ConceptId.makeUnsafe(row.linkedConceptId) }
+			? { linkedConceptId: row.linkedConceptId }
 			: {}),
 		...(row.linkedExamId !== null
-			? { linkedExamId: ExamId.makeUnsafe(row.linkedExamId) }
+			? { linkedExamId: row.linkedExamId }
 			: {}),
 		updatedAtEpochMs: row.updatedAt.getTime()
 	}
 
-	if (row.recurrenceKind === "recurring_weekly") {
-		return {
-			_tag: "RecurringWeeklyEntry",
-			...shared,
-			daysOfWeek: decodeDaysOfWeek(row.daysOfWeekJson),
-			...(row.effectiveFrom !== null
-				? { effectiveFrom: decodeIsoDate(row.effectiveFrom) }
-				: {}),
-			...(row.effectiveUntil !== null
-				? { effectiveUntil: decodeIsoDate(row.effectiveUntil) }
-				: {})
-		}
-	}
+	const candidate =
+		row.recurrenceKind === "recurring_weekly"
+			? {
+					_tag: "RecurringWeeklyEntry",
+					...shared,
+					daysOfWeek: row.daysOfWeekJson,
+					...(row.effectiveFrom !== null
+						? { effectiveFrom: row.effectiveFrom }
+						: {}),
+					...(row.effectiveUntil !== null
+						? { effectiveUntil: row.effectiveUntil }
+						: {})
+				}
+			: row.recurrenceKind === "one_off"
+				? {
+						_tag: "OneOffEntry",
+						...shared,
+						date: row.oneOffDate
+					}
+				: { _tag: row.recurrenceKind, ...shared }
 
-	return {
-		_tag: "OneOffEntry",
-		...shared,
-		date: decodeIsoDate(row.oneOffDate)
-	}
+	return decodeScheduleEntry(candidate).pipe(
+		Effect.mapError(
+			(err) =>
+				new Error(`Corrupted schedule entry row ${row.entryId}: ${String(err)}`)
+		),
+		Effect.orDie
+	)
 }
 
 const entryToInsertValues = (
@@ -239,34 +237,53 @@ const entryToInsertValues = (
 	}
 }
 
-const rowToScheduleOverride = (row: ScheduleOverrideDbRow): ScheduleOverride => {
-	if (row.overrideKind === "cancelled") {
-		return {
-			_tag: "CancelledOccurrence",
-			overrideId: ScheduleOverrideId.makeUnsafe(row.overrideId),
-			entryId: ScheduleEntryId.makeUnsafe(row.entryId),
-			occurrenceDate: decodeIsoDate(row.occurrenceDate),
-			updatedAtEpochMs: row.updatedAt.getTime()
-		}
-	}
+const rowToScheduleOverride = (
+	row: ScheduleOverrideDbRow
+): Effect.Effect<ScheduleOverride> => {
+	const candidate =
+		row.overrideKind === "cancelled"
+			? {
+					_tag: "CancelledOccurrence",
+					overrideId: row.overrideId,
+					entryId: row.entryId,
+					occurrenceDate: row.occurrenceDate,
+					updatedAtEpochMs: row.updatedAt.getTime()
+				}
+			: row.overrideKind === "rescheduled"
+				? {
+						_tag: "RescheduledOccurrence",
+						overrideId: row.overrideId,
+						entryId: row.entryId,
+						occurrenceDate: row.occurrenceDate,
+						replacementDate: row.replacementDate,
+						replacementStartMinute: row.replacementStartMinute,
+						replacementEndMinute: row.replacementEndMinute,
+						...(row.patchedTitle !== null
+							? { patchedTitle: row.patchedTitle }
+							: {}),
+						...(row.patchedLocationOrLink !== null
+							? { patchedLocationOrLink: row.patchedLocationOrLink }
+							: {}),
+						...(row.patchedNotes !== null
+							? { patchedNotes: row.patchedNotes }
+							: {}),
+						updatedAtEpochMs: row.updatedAt.getTime()
+					}
+				: {
+						_tag: row.overrideKind,
+						overrideId: row.overrideId,
+						entryId: row.entryId
+					}
 
-	return {
-		_tag: "RescheduledOccurrence",
-		overrideId: ScheduleOverrideId.makeUnsafe(row.overrideId),
-		entryId: ScheduleEntryId.makeUnsafe(row.entryId),
-		occurrenceDate: decodeIsoDate(row.occurrenceDate),
-		replacementDate: decodeIsoDate(row.replacementDate),
-		replacementStartMinute: decodeMinute(row.replacementStartMinute),
-		replacementEndMinute: decodeMinute(row.replacementEndMinute),
-		...(row.patchedTitle !== null
-			? { patchedTitle: decodeTitle(row.patchedTitle) }
-			: {}),
-		...(row.patchedLocationOrLink !== null
-			? { patchedLocationOrLink: row.patchedLocationOrLink }
-			: {}),
-		...(row.patchedNotes !== null ? { patchedNotes: row.patchedNotes } : {}),
-		updatedAtEpochMs: row.updatedAt.getTime()
-	}
+	return decodeScheduleOverride(candidate).pipe(
+		Effect.mapError(
+			(err) =>
+				new Error(
+					`Corrupted schedule override row ${row.overrideId}: ${String(err)}`
+				)
+		),
+		Effect.orDie
+	)
 }
 
 const overrideToInsertValues = (
@@ -326,9 +343,15 @@ const readStudentScheduleInDb = (
 				asc(scheduleOverrides.overrideId)
 			)
 
+		const entries = yield* Effect.forEach(entryRows, rowToScheduleEntry)
+		const overrides = yield* Effect.forEach(
+			overrideRows,
+			rowToScheduleOverride
+		)
+
 		return {
-			entries: entryRows.map(rowToScheduleEntry),
-			overrides: overrideRows.map(rowToScheduleOverride)
+			entries,
+			overrides
 		} satisfies StudentScheduleSnapshot
 	})
 
@@ -405,6 +428,32 @@ const upsertOverrideInTx = (
 		const overrideUpdatedAt = new Date(override.updatedAtEpochMs)
 		const values = overrideToInsertValues(userId, override)
 
+		const parentRows = yield* tx
+			.select({
+				entryId: scheduleEntries.entryId,
+				recurrenceKind: scheduleEntries.recurrenceKind
+			})
+			.from(scheduleEntries)
+			.where(
+				and(
+					eq(scheduleEntries.entryId, override.entryId),
+					eq(scheduleEntries.userId, userId)
+				)
+			)
+			.for("share")
+		const parentRow = parentRows[0]
+		if (
+			parentRow === undefined ||
+			parentRow.recurrenceKind !== "recurring_weekly"
+		) {
+			if (onForeignOverrideId === "skip") {
+				return undefined
+			}
+			return yield* new ScheduleEntryNotFoundError({
+				entryId: override.entryId
+			})
+		}
+
 		const existingByIdRows = yield* tx
 			.select({
 				userId: scheduleOverrides.userId,
@@ -433,6 +482,30 @@ const upsertOverrideInTx = (
 			priorById.updatedAt.getTime() > override.updatedAtEpochMs
 		) {
 			return undefined
+		}
+
+		if (enforceLww) {
+			const existingByCompositeRows = yield* tx
+				.select({
+					overrideId: scheduleOverrides.overrideId,
+					updatedAt: scheduleOverrides.updatedAt
+				})
+				.from(scheduleOverrides)
+				.where(
+					and(
+						eq(scheduleOverrides.userId, userId),
+						eq(scheduleOverrides.entryId, override.entryId),
+						eq(scheduleOverrides.occurrenceDate, override.occurrenceDate)
+					)
+				)
+				.for("update")
+			const priorByComposite = existingByCompositeRows[0]
+			if (
+				priorByComposite !== undefined &&
+				priorByComposite.updatedAt.getTime() > override.updatedAtEpochMs
+			) {
+				return undefined
+			}
 		}
 
 		if (
@@ -489,7 +562,7 @@ const upsertOverrideInTx = (
 				new Error(`Failed to upsert schedule override ${override.overrideId}.`)
 			)
 		}
-		return rowToScheduleOverride(row)
+		return yield* rowToScheduleOverride(row)
 	})
 
 export const makeDrizzleScheduleRepository = (
@@ -521,6 +594,29 @@ export const makeDrizzleScheduleRepository = (
 					.transaction((tx) =>
 						Effect.gen(function*() {
 							yield* acquireUserScheduleAdvisoryLock(tx, userId)
+							const existingRows = yield* tx
+								.select({ userId: scheduleEntries.userId })
+								.from(scheduleEntries)
+								.where(eq(scheduleEntries.entryId, entry.entryId))
+								.for("share")
+							const existing = existingRows[0]
+							if (existing !== undefined && existing.userId !== userId) {
+								return yield* Effect.die(
+									new Error(
+										`Schedule entry ${entry.entryId} belongs to another user.`
+									)
+								)
+							}
+							if (entry._tag === "OneOffEntry") {
+								yield* tx
+									.delete(scheduleOverrides)
+									.where(
+										and(
+											eq(scheduleOverrides.userId, userId),
+											eq(scheduleOverrides.entryId, entry.entryId)
+										)
+									)
+							}
 							const rows = yield* tx
 								.insert(scheduleEntries)
 								.values(values)
@@ -538,7 +634,7 @@ export const makeDrizzleScheduleRepository = (
 									)
 								)
 							}
-							return rowToScheduleEntry(saved)
+							return yield* rowToScheduleEntry(saved)
 						})
 					)
 					.pipe(Effect.orDie)
@@ -573,7 +669,10 @@ export const makeDrizzleScheduleRepository = (
 					Effect.gen(function*() {
 						yield* acquireUserScheduleAdvisoryLock(tx, userId)
 						const parentRows = yield* tx
-							.select({ entryId: scheduleEntries.entryId })
+							.select({
+								entryId: scheduleEntries.entryId,
+								recurrenceKind: scheduleEntries.recurrenceKind
+							})
 							.from(scheduleEntries)
 							.where(
 								and(
@@ -582,7 +681,11 @@ export const makeDrizzleScheduleRepository = (
 								)
 							)
 							.for("share")
-						if (parentRows.length === 0) {
+						const parentRow = parentRows[0]
+						if (
+							parentRow === undefined ||
+							parentRow.recurrenceKind !== "recurring_weekly"
+						) {
 							return yield* new ScheduleEntryNotFoundError({
 								entryId: override.entryId
 							})
@@ -663,15 +766,14 @@ export const makeDrizzleScheduleRepository = (
 								.where(eq(scheduleEntries.userId, userId))
 								.orderBy(asc(scheduleEntries.entryId))
 								.for("update")
+							const existingEntries = yield* Effect.forEach(
+								existingEntryRows,
+								rowToScheduleEntry
+							)
 							const ownedEntriesById = new Map<
 								ScheduleEntryId,
 								ScheduleEntry
-							>(
-								existingEntryRows.map((row) => {
-									const entry = rowToScheduleEntry(row)
-									return [entry.entryId, entry]
-								})
-							)
+							>(existingEntries.map((entry) => [entry.entryId, entry]))
 
 							const dedupedEntries = [...dedupeEntriesById(payload.entries)].sort((a, b) =>
 								a.entryId < b.entryId ? -1 : a.entryId > b.entryId ? 1 : 0
@@ -708,8 +810,18 @@ export const makeDrizzleScheduleRepository = (
 									.returning()
 								const savedRow = upserted[0]
 								if (savedRow !== undefined) {
-									const savedEntry = rowToScheduleEntry(savedRow)
+									const savedEntry = yield* rowToScheduleEntry(savedRow)
 									ownedEntriesById.set(savedEntry.entryId, savedEntry)
+									if (savedEntry._tag === "OneOffEntry") {
+										yield* tx
+											.delete(scheduleOverrides)
+											.where(
+												and(
+													eq(scheduleOverrides.userId, userId),
+													eq(scheduleOverrides.entryId, savedEntry.entryId)
+												)
+											)
+									}
 								} else if (!ownedEntriesById.has(entry.entryId)) {
 									const concurrentOwnerRows = yield* tx
 										.select()
@@ -723,7 +835,9 @@ export const makeDrizzleScheduleRepository = (
 										.for("share")
 									const concurrentRow = concurrentOwnerRows[0]
 									if (concurrentRow !== undefined) {
-										const concurrentEntry = rowToScheduleEntry(concurrentRow)
+										const concurrentEntry = yield* rowToScheduleEntry(
+											concurrentRow
+										)
 										ownedEntriesById.set(
 											concurrentEntry.entryId,
 											concurrentEntry
@@ -738,6 +852,10 @@ export const makeDrizzleScheduleRepository = (
 								.where(eq(scheduleOverrides.userId, userId))
 								.orderBy(asc(scheduleOverrides.overrideId))
 								.for("update")
+							const existingOverrides = yield* Effect.forEach(
+								existingOverrideRows,
+								rowToScheduleOverride
+							)
 							const existingOverridesById = new Map<
 								ScheduleOverrideId,
 								ScheduleOverride
@@ -746,8 +864,7 @@ export const makeDrizzleScheduleRepository = (
 								string,
 								ScheduleOverride
 							>()
-							for (const row of existingOverrideRows) {
-								const override = rowToScheduleOverride(row)
+							for (const override of existingOverrides) {
 								existingOverridesById.set(override.overrideId, override)
 								existingOverridesByKey.set(
 									overrideCompositeKey(
@@ -793,7 +910,11 @@ export const makeDrizzleScheduleRepository = (
 							}
 
 							for (const override of dedupedOverrides) {
-								if (!ownedEntriesById.has(override.entryId)) {
+								const parentEntry = ownedEntriesById.get(override.entryId)
+								if (
+									parentEntry === undefined ||
+									parentEntry._tag !== "RecurringWeeklyEntry"
+								) {
 									continue
 								}
 								if (foreignOverrideIds.has(override.overrideId)) {
@@ -824,6 +945,9 @@ export const makeDrizzleScheduleRepository = (
 									enforceLww: true,
 									onForeignOverrideId: "skip"
 								}).pipe(
+									Effect.catchTag("ScheduleEntryNotFoundError", () =>
+										Effect.succeed(undefined)
+									),
 									Effect.catchTag("EffectDrizzleQueryError", (err) => {
 										if (
 											isDrizzlePgError(
@@ -870,14 +994,73 @@ export const makeDrizzleScheduleRepository = (
 				.transaction((tx) =>
 					Effect.gen(function*() {
 						yield* acquireUserScheduleAdvisoryLock(tx, userId)
-						yield* tx
-							.delete(scheduleEntries)
-							.where(eq(scheduleEntries.userId, userId))
+						const dedupedEntries = dedupeEntriesById(payload.entries)
+						const validEntryIds = new Set(
+							dedupedEntries
+								.filter((entry) => entry._tag === "RecurringWeeklyEntry")
+								.map((entry) => entry.entryId)
+						)
+						const validOverrides = dedupeOverrides(payload.overrides).filter(
+							(override) => validEntryIds.has(override.entryId)
+						)
+
+						if (dedupedEntries.length > 0) {
+							const candidateEntryIds = dedupedEntries.map(
+								(entry) => entry.entryId
+							)
+							const existingEntryOwners = yield* tx
+								.select({
+									entryId: scheduleEntries.entryId,
+									userId: scheduleEntries.userId
+								})
+								.from(scheduleEntries)
+								.where(inArray(scheduleEntries.entryId, candidateEntryIds))
+								.for("share")
+							const conflictEntry = existingEntryOwners.find(
+								(row) => row.userId !== userId
+							)
+							if (conflictEntry !== undefined) {
+								return yield* Effect.die(
+									new Error(
+										`Schedule entry ${conflictEntry.entryId} belongs to another user.`
+									)
+								)
+							}
+						}
+
+						if (validOverrides.length > 0) {
+							const candidateOverrideIds = validOverrides.map(
+								(override) => override.overrideId
+							)
+							const existingOverrideOwners = yield* tx
+								.select({
+									overrideId: scheduleOverrides.overrideId,
+									userId: scheduleOverrides.userId
+								})
+								.from(scheduleOverrides)
+								.where(
+									inArray(scheduleOverrides.overrideId, candidateOverrideIds)
+								)
+								.for("share")
+							const conflictOverride = existingOverrideOwners.find(
+								(row) => row.userId !== userId
+							)
+							if (conflictOverride !== undefined) {
+								return yield* Effect.die(
+									new Error(
+										`Schedule override ${conflictOverride.overrideId} belongs to another user.`
+									)
+								)
+							}
+						}
+
 						yield* tx
 							.delete(scheduleOverrides)
 							.where(eq(scheduleOverrides.userId, userId))
+						yield* tx
+							.delete(scheduleEntries)
+							.where(eq(scheduleEntries.userId, userId))
 
-						const dedupedEntries = dedupeEntriesById(payload.entries)
 						if (dedupedEntries.length > 0) {
 							yield* tx
 								.insert(scheduleEntries)
@@ -886,15 +1069,8 @@ export const makeDrizzleScheduleRepository = (
 										entryToInsertValues(userId, entry)
 									)
 								)
-								.pipe(Effect.orDie)
 						}
 
-						const validEntryIds = new Set(
-							dedupedEntries.map((entry) => entry.entryId)
-						)
-						const validOverrides = dedupeOverrides(payload.overrides).filter(
-							(override) => validEntryIds.has(override.entryId)
-						)
 						if (validOverrides.length > 0) {
 							yield* tx
 								.insert(scheduleOverrides)
@@ -903,12 +1079,9 @@ export const makeDrizzleScheduleRepository = (
 										overrideToInsertValues(userId, override)
 									)
 								)
-								.pipe(Effect.orDie)
 						}
 
-						return yield* readStudentScheduleInDb(tx, userId).pipe(
-							Effect.orDie
-						)
+						return yield* readStudentScheduleInDb(tx, userId)
 					})
 				)
 				.pipe(Effect.orDie)
@@ -968,6 +1141,17 @@ export const makeInMemoryScheduleRepository = (seed?: {
 			.sort(compareScheduleOverrides)
 	})
 
+	const deleteOverridesForEntryInMemory = (
+		userId: UserId,
+		entryId: ScheduleEntryId
+	): void => {
+		for (const [overrideId, record] of overridesById.entries()) {
+			if (record.userId === userId && record.override.entryId === entryId) {
+				overridesById.delete(overrideId)
+			}
+		}
+	}
+
 	const upsertEntryInMemory = (
 		userId: UserId,
 		entry: ScheduleEntry
@@ -978,6 +1162,9 @@ export const makeInMemoryScheduleRepository = (seed?: {
 				return yield* Effect.die(
 					new Error(`Schedule entry ${entry.entryId} belongs to another user.`)
 				)
+			}
+			if (entry._tag === "OneOffEntry") {
+				deleteOverridesForEntryInMemory(userId, entry.entryId)
 			}
 			entriesById.set(entry.entryId, { userId, entry })
 			return entry
@@ -1046,7 +1233,11 @@ export const makeInMemoryScheduleRepository = (seed?: {
 			"ScheduleRepository.upsertScheduleOverride"
 		)(function*(userId, override) {
 			const parent = entriesById.get(override.entryId)
-			if (parent === undefined || parent.userId !== userId) {
+			if (
+				parent === undefined ||
+				parent.userId !== userId ||
+				parent.entry._tag !== "RecurringWeeklyEntry"
+			) {
 				return yield* new ScheduleEntryNotFoundError({
 					entryId: override.entryId
 				})
@@ -1067,10 +1258,10 @@ export const makeInMemoryScheduleRepository = (seed?: {
 		}),
 		syncGuestSchedule: Effect.fn("ScheduleRepository.syncGuestSchedule")(
 			function*(userId, payload) {
-				const ownedEntryIds = new Set<ScheduleEntryId>()
+				const ownedEntriesById = new Map<ScheduleEntryId, ScheduleEntry>()
 				for (const record of entriesById.values()) {
 					if (record.userId === userId) {
-						ownedEntryIds.add(record.entry.entryId)
+						ownedEntriesById.set(record.entry.entryId, record.entry)
 					}
 				}
 
@@ -1083,11 +1274,14 @@ export const makeInMemoryScheduleRepository = (seed?: {
 						existing !== undefined &&
 						existing.entry.updatedAtEpochMs > entry.updatedAtEpochMs
 					) {
-						ownedEntryIds.add(existing.entry.entryId)
+						ownedEntriesById.set(existing.entry.entryId, existing.entry)
 						continue
 					}
+					if (entry._tag === "OneOffEntry") {
+						deleteOverridesForEntryInMemory(userId, entry.entryId)
+					}
 					entriesById.set(entry.entryId, { userId, entry })
-					ownedEntryIds.add(entry.entryId)
+					ownedEntriesById.set(entry.entryId, entry)
 				}
 
 				const existingOverridesById = new Map<
@@ -1112,7 +1306,11 @@ export const makeInMemoryScheduleRepository = (seed?: {
 				}
 
 				for (const override of dedupeOverrides(payload.overrides)) {
-					if (!ownedEntryIds.has(override.entryId)) {
+					const parentEntry = ownedEntriesById.get(override.entryId)
+					if (
+						parentEntry === undefined ||
+						parentEntry._tag !== "RecurringWeeklyEntry"
+					) {
 						continue
 					}
 					const maybeForeign = overridesById.get(override.overrideId)
@@ -1161,7 +1359,9 @@ export const makeInMemoryScheduleRepository = (seed?: {
 		)(function*(userId, payload) {
 			const dedupedEntries = dedupeEntriesById(payload.entries)
 			const validEntryIds = new Set(
-				dedupedEntries.map((entry) => entry.entryId)
+				dedupedEntries
+					.filter((entry) => entry._tag === "RecurringWeeklyEntry")
+					.map((entry) => entry.entryId)
 			)
 			const validOverrides = dedupeOverrides(payload.overrides).filter(
 				(override) => validEntryIds.has(override.entryId)

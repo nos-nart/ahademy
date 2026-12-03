@@ -14,12 +14,13 @@ import {
 	type MockExam,
 	type TeacherVerificationRequestRecord,
 	type ThreadId,
+	ThreadNotFoundError,
 	UserBannedError,
 	type UserId,
 	validateConceptPackDeep,
 	validateMarkdownStemBlocks
 } from "@ahademy/domain"
-import { Effect, Layer, Option } from "effect"
+import { Clock, Effect, Layer, Option } from "effect"
 import { toConceptSummary } from "../curriculum/curriculum-store"
 import { type AdminSeedState, AdminStore } from "./admin-store"
 import { CurrentAuthActor } from "./current-auth-actor"
@@ -263,12 +264,18 @@ export const makeInMemoryAdminStoreLayer = (
 					yield* validateMarkdownStemBlocks(input.bodyMarkdown)
 					const existing = postsById.get(input.threadId)
 					const existingShared = seed.sharedThreadsMap?.get(input.threadId)
+					const resolvedAuthorId =
+						existing !== undefined
+							? existing.authorId
+							: existingShared !== undefined
+								? existingShared.authorId
+								: undefined
+					if (resolvedAuthorId === undefined) {
+						return yield* new ThreadNotFoundError({ threadId: input.threadId })
+					}
 					const updated: CommunityPostRecord = {
 						threadId: input.threadId,
-						authorId:
-							existing?.authorId ??
-							existingShared?.authorId ??
-							input.actorUserId,
+						authorId: resolvedAuthorId,
 						title: input.title,
 						bodyMarkdown: input.bodyMarkdown,
 						isHidden: input.isHidden
@@ -289,13 +296,24 @@ export const makeInMemoryAdminStoreLayer = (
 				yield* verifyAdmin(input.actorUserId)
 				const target = usersById.get(input.targetUserId)
 				const { banExpires: _omittedBanExpires, ...restTarget } = target ?? {}
+				const banExpiresInSeconds = input.banExpiresInSeconds
+				let banExpires: Date | undefined
+				if (
+					banExpiresInSeconds !== undefined &&
+					Number.isFinite(banExpiresInSeconds) &&
+					banExpiresInSeconds > 0
+				) {
+					const nowMs = yield* Clock.currentTimeMillis
+					banExpires = new Date(nowMs + banExpiresInSeconds * 1000)
+				}
 				usersById.set(input.targetUserId, {
 					...restTarget,
 					id: input.targetUserId,
 					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
 					role: target?.role ?? "user",
 					banned: true,
-					banReason: input.banReason
+					banReason: input.banReason,
+					...(banExpires !== undefined ? { banExpires } : {})
 				})
 				const hiddenThreadIds = new Set<ThreadId>()
 				if (input.hideUserContributions) {

@@ -8,9 +8,13 @@ import {
 	ScheduleOverrideId,
 	UserId
 } from "@ahademy/domain"
+import * as PgClient from "@effect/sql-pg/PgClient"
 import { describe, expect, it } from "@effect/vitest"
 import { eq } from "drizzle-orm"
-import { Cause, Effect, Exit } from "effect"
+import * as PgDrizzle from "drizzle-orm/effect-postgres"
+import { Cause, Effect, Exit, Stream } from "effect"
+import { Reactivity } from "effect/reactivity"
+import { SqlClient } from "effect/sql"
 import {
 	DatabaseClient,
 	makeDatabaseClientLayer,
@@ -478,6 +482,334 @@ describe("ScheduleRepository", () => {
 				if (Exit.isFailure(directCollisionExit)) {
 					expect(Cause.hasDies(directCollisionExit.cause)).toBe(true)
 				}
+			})
+	)
+
+	it.effect(
+		"rejects attaching overrides to OneOffEntry parents, cleans up overrides on RecurringWeeklyEntry -> OneOffEntry conversion, and preserves rows on cross-user conflicts",
+		() =>
+			Effect.gen(function*() {
+				const repo = makeInMemoryScheduleRepository()
+				const oneOff = makeOneOff("oneoff-parent", "2026-11-24", 450, 540, 100)
+				const recurring = makeRecurring("rec-parent", 600, 690, 100)
+				const foreignEntry = makeRecurring("foreign-entry-id", 450, 540, 100)
+				yield* repo.upsertScheduleEntry(userA, oneOff)
+				yield* repo.upsertScheduleEntry(userA, recurring)
+				yield* repo.upsertScheduleEntry(userB, foreignEntry)
+
+				const err = yield* Effect.flip(
+					repo.upsertScheduleOverride(userA, {
+						_tag: "CancelledOccurrence",
+						overrideId: ScheduleOverrideId.makeUnsafe("ovr-on-oneoff"),
+						entryId: oneOff.entryId,
+						occurrenceDate: "2026-11-24",
+						updatedAtEpochMs: 200
+					})
+				)
+				expect(err._tag).toBe("ScheduleEntryNotFoundError")
+
+				yield* repo.upsertScheduleOverride(userA, {
+					_tag: "CancelledOccurrence",
+					overrideId: ScheduleOverrideId.makeUnsafe("ovr-on-rec"),
+					entryId: recurring.entryId,
+					occurrenceDate: "2026-11-23",
+					updatedAtEpochMs: 200
+				})
+				expect((yield* repo.getStudentSchedule(userA)).overrides).toHaveLength(1)
+
+				// Converting recurring -> one-off cleans up stale overrides
+				yield* repo.upsertScheduleEntry(
+					userA,
+					makeOneOff(recurring.entryId, "2026-11-23", 600, 690, 300)
+				)
+				expect((yield* repo.getStudentSchedule(userA)).overrides).toHaveLength(0)
+
+				// Cross-user entryId collision in replaceStudentSchedule & upsertScheduleEntry preserves userA rows
+				const replaceConflictExit = yield* Effect.exit(
+					repo.replaceStudentSchedule(userA, {
+						entries: [makeRecurring(foreignEntry.entryId, 450, 540, 400)],
+						overrides: []
+					})
+				)
+				expect(Exit.isFailure(replaceConflictExit)).toBe(true)
+				expect(
+					(yield* repo.getStudentSchedule(userA)).entries.map((e) => e.entryId)
+				).toEqual([oneOff.entryId, recurring.entryId])
+
+				const upsertConflictExit = yield* Effect.exit(
+					repo.upsertScheduleEntry(
+						userA,
+						makeOneOff(foreignEntry.entryId, "2026-11-24", 450, 540, 400)
+					)
+				)
+				expect(Exit.isFailure(upsertConflictExit)).toBe(true)
+				expect(
+					(yield* repo.getStudentSchedule(userB)).entries[0]?.title
+				).toBe(foreignEntry.title)
+			})
+	)
+
+	it.effect(
+		"makeDrizzleScheduleRepository decodes safely with Schema.decodeUnknownEffect, checks LWW before deleting priorById, rejects OneOffEntry overrides, and checks cross-user conflicts before deleting",
+		() =>
+			Effect.gen(function*() {
+				type RecordedQuery = {
+					readonly sql: string
+					readonly params: ReadonlyArray<unknown>
+				}
+				const makeMockDrizzle = (
+					handler: (
+						sqlText: string,
+						params: ReadonlyArray<unknown>
+					) => ReadonlyArray<Record<string, unknown>>
+				) =>
+					Effect.gen(function*() {
+						const executed: Array<RecordedQuery> = []
+						const toColumnValues = (
+							sqlText: string,
+							rows: ReadonlyArray<Record<string, unknown>>
+						): ReadonlyArray<ReadonlyArray<unknown>> => {
+							const returningMatch = /\breturning\s+(.+)$/i.exec(sqlText)
+							const selectMatch = /^select\s+(.+?)\s+from\s+/i.exec(sqlText)
+							const rawCols = returningMatch?.[1] ?? selectMatch?.[1]
+							if (rawCols === undefined) {
+								return []
+							}
+							const cols = rawCols
+								.split(",")
+								.map((part) => part.trim().replace(/^"|"$/g, ""))
+							return rows.map((row) => cols.map((col) => row[col]))
+						}
+						const connection = {
+							execute: (
+								sqlText: string,
+								params: ReadonlyArray<unknown>
+							) =>
+								Effect.sync(() => {
+									executed.push({ sql: sqlText, params })
+									return handler(sqlText, params)
+								}),
+							executeRaw: (sqlText: string, params: ReadonlyArray<unknown>) =>
+								Effect.sync(() => {
+									executed.push({ sql: sqlText, params })
+									return handler(sqlText, params)
+								}),
+							executeStream: () => Stream.empty,
+							executeValues: (
+								sqlText: string,
+								params: ReadonlyArray<unknown>
+							) =>
+								Effect.sync(() => {
+									executed.push({ sql: sqlText, params })
+									return toColumnValues(sqlText, handler(sqlText, params))
+								}),
+							executeValuesUnprepared: (
+								sqlText: string,
+								params: ReadonlyArray<unknown>
+							) =>
+								Effect.sync(() => {
+									executed.push({ sql: sqlText, params })
+									return toColumnValues(sqlText, handler(sqlText, params))
+								}),
+							executeUnprepared: (
+								sqlText: string,
+								params: ReadonlyArray<unknown>
+							) =>
+								Effect.sync(() => {
+									executed.push({ sql: sqlText, params })
+									return handler(sqlText, params)
+								})
+						}
+						const sqlClient = yield* SqlClient.make({
+							acquirer: Effect.succeed(connection),
+							compiler: PgClient.makeCompiler(),
+							driver: "mock-pg",
+							spanAttributes: [],
+							beginTransaction: "BEGIN",
+							commit: "COMMIT",
+							rollback: "ROLLBACK",
+							savepoint: (name) => `SAVEPOINT ${name}`,
+							releaseSavepoint: (name) => `RELEASE SAVEPOINT ${name}`,
+							rollbackSavepoint: (name) => `ROLLBACK TO SAVEPOINT ${name}`
+						}).pipe(Effect.provide(Reactivity.layer))
+						const pgClient: PgClient.PgClient = {
+							...sqlClient,
+							[PgClient.TypeId]: PgClient.TypeId,
+							config: {},
+							json: (value) => sqlClient`${String(value)}`,
+							listen: () => Effect.die(new Error("listen not implemented in mock")),
+							notify: () => Effect.void,
+							poolStats: Effect.succeed({
+								idle: 0,
+								used: 1,
+								pending: 0,
+								min: 1,
+								max: 1
+							}),
+							get safe(): PgClient.PgClient {
+								return pgClient
+							}
+						}
+						const db = yield* PgDrizzle.makeWithDefaults().pipe(
+							Effect.provideService(PgClient.PgClient, pgClient)
+						)
+						return {
+							repo: makeDrizzleScheduleRepository(db),
+							executed
+						}
+					})
+
+				// 1. Corrupted DB row fails via Schema.decodeUnknownEffect as an Effect defect (no raw throw outside Effect)
+				const corruptedDb = yield* makeMockDrizzle((sqlText) => {
+					if (sqlText.includes('from "schedule_entries"')) {
+						return [
+							{
+								entry_id: "bad-row-1",
+								user_id: userA,
+								recurrence_kind: "one_off",
+								title: "   ",
+								category: "study_block",
+								subject: null,
+								teacher_or_host: null,
+								location_or_link: null,
+								notes: null,
+								days_of_week_json: null,
+								one_off_date: "2026-11-24",
+								effective_from: null,
+								effective_until: null,
+								start_minute: 600,
+								end_minute: 500,
+								linked_concept_id: null,
+								linked_exam_id: null,
+								created_at: new Date(1_700_000_000_000),
+								updated_at: new Date(1_700_000_000_000)
+							}
+						]
+					}
+					return []
+				})
+				const corruptedExit = yield* Effect.exit(
+					corruptedDb.repo.getStudentSchedule(userA)
+				)
+				expect(Exit.isFailure(corruptedExit)).toBe(true)
+				if (Exit.isFailure(corruptedExit)) {
+					expect(Cause.hasDies(corruptedExit.cause)).toBe(true)
+				}
+
+				// 2. upsertOverrideInTx (via syncGuestSchedule) checks priorByComposite LWW BEFORE deleting priorById
+				const parentRow = {
+					entry_id: "rec-1",
+					user_id: userA,
+					recurrence_kind: "recurring_weekly",
+					title: "Toan",
+					category: "school_class",
+					subject: "math",
+					teacher_or_host: null,
+					location_or_link: null,
+					notes: null,
+					days_of_week_json: [1, 3],
+					one_off_date: null,
+					effective_from: null,
+					effective_until: null,
+					start_minute: 450,
+					end_minute: 540,
+					linked_concept_id: null,
+					linked_exam_id: null,
+					created_at: new Date(100),
+					updated_at: new Date(100)
+				}
+				const lwwMock = yield* makeMockDrizzle((sqlText) => {
+					if (
+						sqlText.includes('from "schedule_entries"') &&
+						sqlText.includes('where "schedule_entries"."user_id"')
+					) {
+						return [parentRow]
+					}
+					if (
+						sqlText.includes('from "schedule_entries"') &&
+						sqlText.includes('"schedule_entries"."entry_id"')
+					) {
+						return [{ entry_id: "rec-1", recurrence_kind: "recurring_weekly" }]
+					}
+					if (
+						sqlText.includes('from "schedule_overrides"') &&
+						sqlText.includes('"schedule_overrides"."override_id" = $1')
+					) {
+						// priorById exists on a different occurrenceDate with older updatedAt (100 < 200)
+						return [
+							{
+								user_id: userA,
+								entry_id: "rec-1",
+								occurrence_date: "2026-11-23",
+								updated_at: new Date(100)
+							}
+						]
+					}
+					if (
+						sqlText.includes('from "schedule_overrides"') &&
+						sqlText.includes('"schedule_overrides"."occurrence_date" = $3')
+					) {
+						// priorByComposite exists on target date with NEWER updatedAt (500 > 200)
+						return [{ override_id: "ovr-existing-winner", updated_at: new Date(500) }]
+					}
+					return []
+				})
+				yield* lwwMock.repo.syncGuestSchedule(userA, {
+					entries: [],
+					overrides: [
+						{
+							_tag: "CancelledOccurrence",
+							overrideId: ScheduleOverrideId.makeUnsafe("ovr-reused"),
+							entryId: ScheduleEntryId.makeUnsafe("rec-1"),
+							occurrenceDate: "2026-11-25",
+							updatedAtEpochMs: 200
+						}
+					]
+				})
+				expect(
+					lwwMock.executed.some((q) =>
+						q.sql.includes('delete from "schedule_overrides"')
+					)
+				).toBe(false)
+
+				// 3. upsertScheduleOverride rejects OneOffEntry parent cleanly
+				const oneOffMock = yield* makeMockDrizzle((sqlText) => {
+					if (sqlText.includes('from "schedule_entries"')) {
+						return [{ entry_id: "oneoff-1", recurrence_kind: "one_off" }]
+					}
+					return []
+				})
+				const oneOffErr = yield* Effect.flip(
+					oneOffMock.repo.upsertScheduleOverride(userA, {
+						_tag: "CancelledOccurrence",
+						overrideId: ScheduleOverrideId.makeUnsafe("ovr-oneoff"),
+						entryId: ScheduleEntryId.makeUnsafe("oneoff-1"),
+						occurrenceDate: "2026-11-24",
+						updatedAtEpochMs: 200
+					})
+				)
+				expect(oneOffErr._tag).toBe("ScheduleEntryNotFoundError")
+
+				// 4. replaceStudentSchedule checks cross-user entryId conflict BEFORE issuing DELETE
+				const replaceMock = yield* makeMockDrizzle((sqlText) => {
+					if (
+						sqlText.includes('from "schedule_entries"') &&
+						sqlText.includes("in ($1)")
+					) {
+						return [{ entry_id: "foreign-entry", user_id: userB }]
+					}
+					return []
+				})
+				const replaceExit = yield* Effect.exit(
+					replaceMock.repo.replaceStudentSchedule(userA, {
+						entries: [makeRecurring("foreign-entry", 450, 540, 200)],
+						overrides: []
+					})
+				)
+				expect(Exit.isFailure(replaceExit)).toBe(true)
+				expect(
+					replaceMock.executed.some((q) => q.sql.includes("delete from"))
+				).toBe(false)
 			})
 	)
 

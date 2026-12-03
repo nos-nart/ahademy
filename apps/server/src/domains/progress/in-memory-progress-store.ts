@@ -36,16 +36,24 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 					if (summary === undefined) {
 						return acc
 					}
-					const scoreOutOf10 =
-						summary.maxScore > 0
-							? Number(((summary.totalScore / summary.maxScore) * 10).toFixed(2))
-							: summary.totalScore
-					return acc + scoreOutOf10
+					const rawScoreOutOf10 =
+						Number.isFinite(summary.maxScore) && summary.maxScore > 0
+							? Number.isFinite(summary.totalScore)
+								? (summary.totalScore / summary.maxScore) * 10
+								: 0
+							: Number.isFinite(summary.totalScore)
+								? summary.totalScore
+								: 0
+					const clampedScoreOutOf10 = Math.min(10, Math.max(0, rawScoreOutOf10))
+					return acc + Number(clampedScoreOutOf10.toFixed(2))
 				}, 0)
-				const averageScore =
-					completedExamCount > 0
-						? Number((totalScoreSum / completedExamCount).toFixed(2))
+				const rawAverageScore =
+					completedExamCount > 0 && Number.isFinite(totalScoreSum)
+						? totalScoreSum / completedExamCount
 						: 0
+				const averageScore = Number(
+					Math.min(10, Math.max(0, rawAverageScore)).toFixed(2)
+				)
 
 				const masteryRecords = Array.from(state.masteryByKey.values()).filter(
 					(record) => record.userId === userId
@@ -54,10 +62,10 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 				const needsReviewConceptIds: Array<ConceptId> = []
 
 				for (const record of masteryRecords) {
-					const accuracy =
-						record.attemptsCount > 0
-							? record.correctCount / record.attemptsCount
-							: 0
+					if (record.attemptsCount <= 0) {
+						continue
+					}
+					const accuracy = record.correctCount / record.attemptsCount
 					if (record.correctCount > 0 && accuracy >= 0.7) {
 						masteredConceptCount += 1
 					} else {
@@ -172,14 +180,20 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 				state.studioQuizAttemptsById.set(attemptKey, record)
 				const masteryKey = conceptMasteryKey(record.userId, record.conceptId)
 				const existingMastery = state.masteryByKey.get(masteryKey)
-				const isFullScore =
-					record.totalQuestions > 0 && record.score === record.totalQuestions
+				const hasValidQuestions =
+					Number.isFinite(record.totalQuestions) && record.totalQuestions > 0
+				const isPassingScore =
+					hasValidQuestions &&
+					Number.isFinite(record.score) &&
+					record.score > 0 &&
+					record.score / record.totalQuestions >= 0.7
 				state.masteryByKey.set(masteryKey, {
 					userId: record.userId,
 					conceptId: record.conceptId,
-					attemptsCount: (existingMastery?.attemptsCount ?? 0) + 1,
+					attemptsCount:
+						(existingMastery?.attemptsCount ?? 0) + (hasValidQuestions ? 1 : 0),
 					correctCount:
-						(existingMastery?.correctCount ?? 0) + (isFullScore ? 1 : 0),
+						(existingMastery?.correctCount ?? 0) + (isPassingScore ? 1 : 0),
 					lastFailedNodeId: existingMastery?.lastFailedNodeId,
 					updatedAtEpochMs: record.completedAtEpochMs
 				})

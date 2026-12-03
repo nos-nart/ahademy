@@ -18,7 +18,11 @@ import {
 	validateMarkdownStemBlocks
 } from "@ahademy/domain"
 import { Clock, Effect, Layer } from "effect"
-import { type CommunitySeedState, CommunityStore } from "./community-store"
+import {
+	type CommunitySeedState,
+	CommunityStore,
+	ReplyNotFoundError
+} from "./community-store"
 
 export const makeInMemoryCommunityStoreLayer = (
 	seed: CommunitySeedState = {}
@@ -215,18 +219,16 @@ export const makeInMemoryCommunityStoreLayer = (
 				if (input.targetType === "thread_reply") {
 					const replyId = ReplyId.makeUnsafe(input.targetId)
 					const existingReply = repliesById.get(replyId)
-					const parentThread =
-						existingReply !== undefined
-							? threadsById.get(existingReply.threadId)
-							: undefined
-					if (
-						!existingReply ||
-						isAuthorBanned(existingReply.authorId) ||
-						parentThread === undefined ||
-						parentThread.isHidden
-					) {
+					if (!existingReply || isAuthorBanned(existingReply.authorId)) {
+						return yield* new ReplyNotFoundError({
+							replyId,
+							message: `Thread reply ${replyId} was not found.`
+						})
+					}
+					const parentThread = threadsById.get(existingReply.threadId)
+					if (parentThread === undefined || parentThread.isHidden) {
 						return yield* new ThreadNotFoundError({
-							threadId: ThreadId.makeUnsafe(input.targetId)
+							threadId: existingReply.threadId
 						})
 					}
 					const updatedCount = existingReply.helpfulCount + 1

@@ -50,6 +50,11 @@ const matchesExamFilter = (
 }
 
 export const makeExamStoreService = (state: ExamProgressMemoryState) => {
+	const cachedMetaById = new Map<
+		ExamId,
+		{ readonly examRef: MockExam; readonly updatedAtMs: number }
+	>()
+
 	const resolveExamById = (
 		examId: ExamId
 	): Effect.Effect<MockExam, ExamNotFoundError> =>
@@ -58,7 +63,16 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 			if (state.indexRepo !== undefined && state.r2Reader !== undefined) {
 				const row = yield* state.indexRepo.getExamIndexRow(examId)
 				if (row !== undefined) {
-					if (cached !== undefined && cached.version >= row.version) {
+					const rowUpdatedAtMs = row.updatedAt.getTime()
+					const cachedMeta = cachedMetaById.get(examId)
+					const isCacheFresh =
+						cached !== undefined &&
+						(cached.version > row.version ||
+							(cached.version === row.version &&
+								cachedMeta !== undefined &&
+								cachedMeta.examRef === cached &&
+								cachedMeta.updatedAtMs >= rowUpdatedAtMs))
+					if (isCacheFresh) {
 						return cached
 					}
 					const loadedOpt = yield* state.r2Reader
@@ -66,6 +80,10 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 						.pipe(Effect.option)
 					if (Option.isSome(loadedOpt)) {
 						state.examsById.set(examId, loadedOpt.value)
+						cachedMetaById.set(examId, {
+							examRef: loadedOpt.value,
+							updatedAtMs: rowUpdatedAtMs
+						})
 						return loadedOpt.value
 					}
 				}
@@ -91,7 +109,20 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 						return false
 					}
 					const existing = summariesById.get(row.examId)
-					return existing === undefined || row.version > existing.version
+					if (existing === undefined || row.version > existing.version) {
+						return true
+					}
+					if (row.version < existing.version) {
+						return false
+					}
+					const cached = state.examsById.get(row.examId)
+					const cachedMeta = cachedMetaById.get(row.examId)
+					return (
+						cached === undefined ||
+						cachedMeta === undefined ||
+						cachedMeta.examRef !== cached ||
+						row.updatedAt.getTime() > cachedMeta.updatedAtMs
+					)
 				})
 				if (state.r2Reader !== undefined) {
 					const r2Reader = state.r2Reader
@@ -101,6 +132,10 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 							r2Reader.readExamPack(row.examId, row.version).pipe(
 								Effect.map((exam): MockExamSummary => {
 									state.examsById.set(exam.examId, exam)
+									cachedMetaById.set(exam.examId, {
+										examRef: exam,
+										updatedAtMs: row.updatedAt.getTime()
+									})
 									return toExamSummary(exam)
 								}),
 								Effect.orElseSucceed(

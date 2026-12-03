@@ -23,6 +23,9 @@ import {
 	ProgressRpcHandlersLive,
 	ProgressStore
 } from "../src/index"
+import { createExamProgressMemoryState } from "../src/domains/exam/exam-attempt-state"
+import { makeExamStoreService } from "../src/domains/exam/in-memory-exam-store"
+import { makeProgressStoreService } from "../src/domains/progress/in-memory-progress-store"
 
 const seedExam: MockExam = {
 	examId: ExamId.makeUnsafe("exam-chem-10"),
@@ -744,5 +747,164 @@ describe("ExamStore and ProgressStore", () => {
 				)
 			)
 		}
+	)
+
+	it.effect(
+		"refreshes cached MockExam on same-version re-publish with newer updatedAt in resolveExamById and listMockExams",
+		() =>
+			Effect.gen(function*() {
+				const v1Initial: MockExam = {
+					...seedExam,
+					version: 1,
+					title: "De thi v1 ban dau"
+				}
+				const v1Republished: MockExam = {
+					...seedExam,
+					version: 1,
+					title: "De thi v1 da cap nhat"
+				}
+				const r2Bucket = makeInMemoryR2Bucket({
+					[r2KeyForExamPack(v1Initial.examId, 1)]: Schema.encodeSync(
+						Schema.fromJsonString(MockExamSchema)
+					)(v1Initial)
+				})
+				const r2Reader = makeR2ContentPackReader(r2Bucket)
+				const indexRepo = makeInMemoryCurriculumIndexRepository({
+					exams: [
+						{
+							examId: v1Initial.examId,
+							stage: v1Initial.stage,
+							gradeOrTrack: v1Initial.gradeOrTrack,
+							subject: v1Initial.subject,
+							examCategory: "mock_exam",
+							title: v1Initial.title,
+							durationSeconds: v1Initial.durationSeconds,
+							r2Key: r2KeyForExamPack(v1Initial.examId, 1),
+							version: 1,
+							updatedAt: new Date("2026-11-29T00:00:00.000Z")
+						}
+					]
+				})
+
+				const layer = makeInMemoryExamAndProgressLayer({
+					indexRepo,
+					r2Reader
+				})
+
+				yield* Effect.gen(function*() {
+					const examStore = yield* ExamStore
+					const firstAttempt = yield* examStore.startExamAttempt({
+						userId: studentId,
+						examId: v1Initial.examId,
+						startedAtEpochMs: 1_000_000
+					})
+					expect(firstAttempt.exam.title).toBe("De thi v1 ban dau")
+
+					yield* r2Reader.writeExamPack(v1Republished)
+					yield* indexRepo.upsertExamIndexRow({
+						examId: v1Republished.examId,
+						stage: v1Republished.stage,
+						gradeOrTrack: v1Republished.gradeOrTrack,
+						subject: v1Republished.subject,
+						examCategory: "mock_exam",
+						title: v1Republished.title,
+						durationSeconds: v1Republished.durationSeconds,
+						r2Key: r2KeyForExamPack(v1Republished.examId, 1),
+						version: 1,
+						updatedAt: new Date("2026-11-30T00:00:00.000Z")
+					})
+
+					const listed = yield* examStore.listMockExams({})
+					expect(listed[0]?.title).toBe("De thi v1 da cap nhat")
+
+					const secondAttempt = yield* examStore.startExamAttempt({
+						userId: studentId,
+						examId: v1Initial.examId,
+						startedAtEpochMs: 2_000_000
+					})
+					expect(secondAttempt.exam.title).toBe("De thi v1 da cap nhat")
+				}).pipe(Effect.provide(layer))
+			})
+	)
+
+	it.effect(
+		"clamps scores to [0, 10], ignores non-finite values, skips 0-attempt mastery in needsReviewConceptIds, and counts passing partial Studio quiz scores",
+		() =>
+			Effect.gen(function*() {
+				const state = createExamProgressMemoryState({ exams: [seedExam] })
+				const progressStore = makeProgressStoreService(state)
+				const examStore = makeExamStoreService(state)
+				const unattemptedConcept = ConceptId.makeUnsafe("concept-zero-attempts")
+				const partialPassConcept = ConceptId.makeUnsafe("concept-partial-pass")
+				const partialFailConcept = ConceptId.makeUnsafe("concept-partial-fail")
+
+				state.masteryByKey.set(`${studentId}::${unattemptedConcept}`, {
+					userId: studentId,
+					conceptId: unattemptedConcept,
+					attemptsCount: 0,
+					correctCount: 0,
+					updatedAtEpochMs: 1_000_000
+				})
+
+				state.attemptsById.set(ExamAttemptId.makeUnsafe("att-overflow"), {
+					attemptId: ExamAttemptId.makeUnsafe("att-overflow"),
+					userId: studentId,
+					examId: seedExam.examId,
+					startedAtEpochMs: 1_000_000,
+					submittedAtEpochMs: 1_010_000,
+					answers: [],
+					scoreSummary: {
+						examId: seedExam.examId,
+						totalScore: 25,
+						maxScore: 10,
+						correctQuestionCount: 2,
+						totalQuestionCount: 2,
+						details: [],
+						missedConceptIds: []
+					}
+				})
+				state.attemptsById.set(ExamAttemptId.makeUnsafe("att-nan"), {
+					attemptId: ExamAttemptId.makeUnsafe("att-nan"),
+					userId: studentId,
+					examId: seedExam.examId,
+					startedAtEpochMs: 1_000_000,
+					submittedAtEpochMs: 1_010_000,
+					answers: [],
+					scoreSummary: {
+						examId: seedExam.examId,
+						totalScore: Number.NaN,
+						maxScore: 10,
+						correctQuestionCount: 0,
+						totalQuestionCount: 2,
+						details: [],
+						missedConceptIds: []
+					}
+				})
+
+				yield* progressStore.recordStudioQuizAttempt({
+					attemptId: "quiz-partial-pass",
+					userId: studentId,
+					conceptId: partialPassConcept,
+					score: 8,
+					totalQuestions: 10,
+					completedAtEpochMs: 2_000_000
+				})
+				yield* progressStore.recordStudioQuizAttempt({
+					attemptId: "quiz-partial-fail",
+					userId: studentId,
+					conceptId: partialFailConcept,
+					score: 3,
+					totalQuestions: 10,
+					completedAtEpochMs: 2_001_000
+				})
+
+				const summary = yield* progressStore.getStudentProgressSummary(studentId)
+				expect(summary.completedExamCount).toBe(2)
+				expect(summary.averageScore).toBe(5)
+				expect(summary.masteredConceptCount).toBe(1)
+				expect(summary.needsReviewConceptIds).toEqual([partialFailConcept])
+				expect(summary.needsReviewConceptIds).not.toContain(unattemptedConcept)
+				expect(examStore).toBeDefined()
+			})
 	)
 })

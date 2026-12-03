@@ -10,6 +10,7 @@ import {
 	CurriculumStore,
 	filterConceptPacks,
 	isConceptPublished,
+	matchesConceptPackSearch,
 	toConceptSummary
 } from "./curriculum-store"
 
@@ -58,12 +59,8 @@ export const makeCurriculumStoreFromMapLayer = (
 						return allPacks.map(toConceptSummary)
 					}
 					return allPacks
-						.filter(
-							(pack) =>
-								normalizeConceptSearchToken(pack.title).includes(normalized) ||
-								normalizeConceptSearchToken(
-									pack.realWorldHook.phenomenonQuestion
-								).includes(normalized)
+						.filter((pack) =>
+							matchesConceptPackSearch(pack, query, normalized)
 						)
 						.map(toConceptSummary)
 				})

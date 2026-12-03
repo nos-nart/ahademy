@@ -8,7 +8,7 @@ import {
 	UserId
 } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Clock, Effect } from "effect"
 import {
 	AdminStore,
 	CurriculumStore,
@@ -381,5 +381,53 @@ describe("AdminStore and moderation workflow", () => {
 					})
 				)
 			)
+	)
+
+	it.effect(
+		"fails updateCommunityPost with ThreadNotFoundError for missing threadId and computes banExpires from banExpiresInSeconds",
+		() =>
+			Effect.gen(function*() {
+				const store = yield* AdminStore
+				const missingErr = yield* store
+					.updateCommunityPost({
+						actorUserId: adminUserId,
+						threadId: ThreadId.make("thread-does-not-exist"),
+						title: "Phantom",
+						bodyMarkdown: "Should not fabricate",
+						isHidden: false
+					})
+					.pipe(Effect.flip)
+				expect(missingErr._tag).toBe("ThreadNotFoundError")
+				expect(
+					(yield* store.listCommunityPosts()).some(
+						(p) => p.threadId === "thread-does-not-exist"
+					)
+				).toBe(false)
+
+				const updatedExisting = yield* store.updateCommunityPost({
+					actorUserId: adminUserId,
+					threadId,
+					title: "Updated existing title",
+					bodyMarkdown: "Updated markdown",
+					isHidden: true
+				})
+				expect(updatedExisting.authorId).toBe(studentUserId)
+				expect(updatedExisting.isHidden).toBe(true)
+
+				const beforeBanMs = yield* Clock.currentTimeMillis
+				yield* store.banUserAccount({
+					actorUserId: adminUserId,
+					targetUserId: studentUserId,
+					banReason: "Temporary 60s timeout",
+					hideUserContributions: false,
+					banExpiresInSeconds: 60
+				})
+				const afterBanMs = yield* Clock.currentTimeMillis
+				const bannedUser = yield* store.getUser(studentUserId)
+				expect(bannedUser?.banned).toBe(true)
+				const expiresMs = bannedUser?.banExpires?.getTime() ?? 0
+				expect(expiresMs).toBeGreaterThanOrEqual(beforeBanMs + 60_000)
+				expect(expiresMs).toBeLessThanOrEqual(afterBanMs + 60_000)
+			}).pipe(Effect.provide(makeTestLayer()))
 	)
 })

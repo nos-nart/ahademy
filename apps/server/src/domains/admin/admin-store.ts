@@ -21,10 +21,11 @@ import {
 	type TeacherVerificationDecision,
 	type TeacherVerificationRequestRecord,
 	type ThreadId,
+	type ThreadNotFoundError,
 	type UserBannedError,
 	UserId
 } from "@ahademy/domain"
-import { Context, Effect, Option } from "effect"
+import { Context, Effect, Option, Schema } from "effect"
 import type { R2ContentPackReader } from "../storage/r2-pack-reader"
 import {
 	CurrentAuthActor,
@@ -91,13 +92,17 @@ export class AdminStore extends Context.Service<
 			readonly isHidden: boolean
 		}) => Effect.Effect<
 			CommunityPostRecord,
-			ForbiddenAdminError | UserBannedError | InvalidStemBlockError
+			| ForbiddenAdminError
+			| UserBannedError
+			| InvalidStemBlockError
+			| ThreadNotFoundError
 		>
 		readonly banUserAccount: (input: {
 			readonly actorUserId: UserId
 			readonly targetUserId: UserId
 			readonly banReason: string
 			readonly hideUserContributions: boolean
+			readonly banExpiresInSeconds?: number | undefined
 		}) => Effect.Effect<BanUserResult, ForbiddenAdminError | UserBannedError>
 		readonly unbanUserAccount: (input: {
 			readonly actorUserId: UserId
@@ -137,6 +142,10 @@ export class AdminStore extends Context.Service<
 	}
 >()("@ahademy/server/AdminStore") {}
 
+const decodeOptionalBanExpiresInSeconds = Schema.decodeUnknownOption(
+	Schema.Finite
+)
+
 export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 	Effect.gen(function*() {
 		const store = yield* AdminStore
@@ -174,18 +183,31 @@ export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 				),
 			UpdateCommunityPost: (payload, { headers }) =>
 				withVerifiedAdmin(headers, (admin) =>
-					store.updateCommunityPost({
-						...payload,
-						actorUserId: admin.id
-					})
+					store
+						.updateCommunityPost({
+							...payload,
+							actorUserId: admin.id
+						})
+						.pipe(
+							Effect.catchTag("ThreadNotFoundError", (err) => Effect.die(err))
+						)
 				),
 			BanUserAccount: (payload, { headers }) =>
-				withVerifiedAdmin(headers, (admin) =>
-					store.banUserAccount({
+				withVerifiedAdmin(headers, (admin) => {
+					const banExpiresInSeconds =
+						"banExpiresInSeconds" in payload
+							? Option.getOrUndefined(
+									decodeOptionalBanExpiresInSeconds(payload.banExpiresInSeconds)
+								)
+							: undefined
+					return store.banUserAccount({
 						...payload,
-						actorUserId: admin.id
+						actorUserId: admin.id,
+						...(banExpiresInSeconds !== undefined
+							? { banExpiresInSeconds }
+							: {})
 					})
-				),
+				}),
 			UnbanUserAccount: (payload, { headers }) =>
 				withVerifiedAdmin(headers, (admin) =>
 					store.unbanUserAccount({

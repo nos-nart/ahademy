@@ -221,4 +221,88 @@ describe("CurriculumStore service and RPC backing store", () => {
 			expect(draftR2Reads).toBe(1)
 		})
 	)
+
+	it.effect(
+		"aligns searchConcepts haystack across InMemoryCurriculumStore and BackedCurriculumStore R2 fallback with DB markdown merge",
+		() =>
+			Effect.gen(function*() {
+				const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+				const inMemoryLayer = makeInMemoryCurriculumStoreLayer([basePack])
+				const inMemory = yield* CurriculumStore.pipe(
+					Effect.provide(inMemoryLayer)
+				)
+
+				const analogyToken = basePack.analogyBlock.title
+					.split(/\s+/)
+					.slice(0, 3)
+					.join(" ")
+				const byAnalogyInMemory = yield* inMemory.searchConcepts(analogyToken)
+				expect(
+					byAnalogyInMemory.some((c) => c.conceptId === basePack.conceptId)
+				).toBe(true)
+
+				const byTopicSlugInMemory = yield* inMemory.searchConcepts(
+					basePack.topicSlug
+				)
+				expect(
+					byTopicSlugInMemory.some((c) => c.conceptId === basePack.conceptId)
+				).toBe(true)
+
+				const fallbackConceptId = ConceptId.makeUnsafe("r2-merge-search-test")
+				const fallbackPack = {
+					...basePack,
+					conceptId: fallbackConceptId,
+					title: "Original R2 Title",
+					analogyBlock: {
+						title: "Original Analogy",
+						bodyMarkdown: "Noi dung R2 goc ve luc hap dan"
+					},
+					realWorldHook: {
+						phenomenonQuestion: "Cau hoi R2",
+						explanationMarkdown: "Giai thich R2 ve dinh luat Bao toan"
+					}
+				}
+				const indexRepo = makeInMemoryCurriculumIndexRepository()
+				yield* indexRepo.upsertConceptIndexRow({
+					conceptId: fallbackConceptId,
+					stage: basePack.stage,
+					gradeOrTrack: basePack.gradeOrTrack,
+					subject: basePack.subject,
+					topicSlug: "r2-merge-topic",
+					title: "DB Merged Lesson Title",
+					phenomenonQuestion: "",
+					analogyMarkdown: "An du DB dac biet ve con lac",
+					status: "published",
+					r2Key: r2KeyForConceptPack(fallbackConceptId, basePack.version),
+					version: basePack.version
+				})
+				const r2Reader: R2ContentPackReader = {
+					readConceptPack: () => Effect.succeed(fallbackPack),
+					writeConceptPack: () => Effect.succeed(""),
+					deleteConceptPack: () => Effect.void,
+					readExamPack: (examId) => Effect.fail(new ExamNotFoundError({ examId })),
+					writeExamPack: () => Effect.succeed(""),
+					deleteExamPack: () => Effect.void
+				}
+				const backedLayer = makeBackedCurriculumStoreLiveLayer().pipe(
+					Layer.provide(
+						Layer.merge(
+							Layer.succeed(CurriculumIndexRepository, indexRepo),
+							Layer.succeed(R2PackStorage, r2Reader)
+						)
+					)
+				)
+				const backed = yield* CurriculumStore.pipe(Effect.provide(backedLayer))
+
+				const byR2Explanation = yield* backed.searchConcepts("Bao toan")
+				expect(
+					byR2Explanation.some((c) => c.conceptId === fallbackConceptId)
+				).toBe(true)
+				const byDbMergedAnalogy = yield* backed.searchConcepts("con lac")
+				expect(
+					byDbMergedAnalogy.some((c) => c.conceptId === fallbackConceptId)
+				).toBe(true)
+				expect(byDbMergedAnalogy[0]?.title).toBe("DB Merged Lesson Title")
+			})
+	)
 })
