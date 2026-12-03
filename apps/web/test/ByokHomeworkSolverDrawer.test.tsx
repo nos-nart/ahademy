@@ -33,11 +33,14 @@ import {
 	BYOK_GEMINI_KEY_STORAGE_KEY,
 	BYOK_REMEMBER_KEY_STORAGE_KEY,
 	clearByokBrowserStorage,
+	createInMemoryByokSessionStorageAdapter,
 	getProviderBaseUrlStorageKey,
 	getProviderCustomModelsStorageKey,
 	getProviderKeyStorageKey
 } from "../src/shared/byok-storage"
-import { ProviderConfigServiceLive } from "../src/shared/provider-config-service-live"
+import {
+	makeProviderConfigServiceLive
+} from "../src/shared/provider-config-service-live"
 
 function waitForAtomValue<A>(
 	registry: AtomRegistry.AtomRegistry,
@@ -180,7 +183,8 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 			})
 		)
 
-		const testLayer = ProviderConfigServiceLive.pipe(
+		const inMemorySessionStorage = createInMemoryByokSessionStorageAdapter()
+		const testLayer = makeProviderConfigServiceLive(inMemorySessionStorage).pipe(
 			Layer.provideMerge(inMemoryStorageLayer)
 		)
 		const machineAtom = createProviderConfigMachineAtom(testLayer)
@@ -651,9 +655,9 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 				})
 		})
 
-		const serviceLayer = ProviderConfigServiceLive.pipe(
-			Layer.provide(deferredStorageLayer)
-		)
+		const serviceLayer = makeProviderConfigServiceLive(
+			createInMemoryByokSessionStorageAdapter()
+		).pipe(Layer.provide(deferredStorageLayer))
 		const inFlight = Effect.runPromise(
 			Effect.gen(function* () {
 				const svc = yield* ProviderConfigService
@@ -766,5 +770,72 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 		)
 		expect(manualHtml).toContain(messages.byok.manualTypeMcqLabel)
 		expect(manualHtml).not.toContain(">multiple_choice<")
+	})
+
+	it("never leaks session-only API keys to global window.sessionStorage when using makeProviderConfigServiceLive with an in-memory adapter", async () => {
+		const backing = new Map<string, string>()
+		const memoryStorageLayer = Layer.succeed(StorageService, {
+			getItem: (key) => Effect.sync(() => backing.get(key) ?? null),
+			setItem: (key, value) =>
+				Effect.sync(() => {
+					backing.set(key, value)
+				}),
+			removeItem: (key) =>
+				Effect.sync(() => {
+					backing.delete(key)
+				})
+		})
+		const sessionMap = new Map<string, string>()
+		const mockGlobalSessionStorage = {
+			get length() {
+				return sessionMap.size
+			},
+			clear: () => sessionMap.clear(),
+			getItem: (key: string) => sessionMap.get(key) ?? null,
+			key: (index: number) => Array.from(sessionMap.keys())[index] ?? null,
+			removeItem: (key: string) => {
+				sessionMap.delete(key)
+			},
+			setItem: (key: string, value: string) => {
+				sessionMap.set(key, value)
+			}
+		}
+		const originalWindowDescriptor = Object.getOwnPropertyDescriptor(
+			globalThis,
+			"window"
+		)
+		Object.defineProperty(globalThis, "window", {
+			configurable: true,
+			writable: true,
+			value: {
+				sessionStorage: mockGlobalSessionStorage
+			}
+		})
+
+		try {
+			const sessionAdapter = createInMemoryByokSessionStorageAdapter()
+			const layer = makeProviderConfigServiceLive(sessionAdapter).pipe(
+				Layer.provide(memoryStorageLayer)
+			)
+
+			const key = await Effect.runPromise(
+				Effect.gen(function* () {
+					const svc = yield* ProviderConfigService
+					yield* svc.setApiKey("gemini", "AIza-isolated-memory-only", false)
+					return yield* svc.getApiKey("gemini")
+				}).pipe(Effect.provide(layer))
+			)
+			expect(key).toBe("AIza-isolated-memory-only")
+			expect(sessionMap.size).toBe(0)
+			expect(sessionAdapter.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBe(
+				"AIza-isolated-memory-only"
+			)
+		} finally {
+			if (originalWindowDescriptor !== undefined) {
+				Object.defineProperty(globalThis, "window", originalWindowDescriptor)
+			} else {
+				delete (globalThis as { window?: unknown }).window
+			}
+		}
 	})
 })

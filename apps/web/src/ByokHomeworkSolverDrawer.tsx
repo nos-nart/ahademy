@@ -197,10 +197,32 @@ const IDLE_THREAD_RUN_STATE: TutorThreadRunState = {
 	errorMessage: null
 }
 
-let draftQueueSeq = 0
-function nextUniqueDraftQueueItemId(): string {
-	draftQueueSeq += 1
-	return `q-item-${Date.now()}-${draftQueueSeq}`
+function sanitizeDrawerUid(rawUid: string): string {
+	const cleaned = rawUid.replace(/[^a-zA-Z0-9_-]/g, "")
+	return cleaned.length > 0 ? cleaned : "drawer"
+}
+
+function hashHandoffKey(raw: string): string {
+	let hash = 0x811c9dc5
+	for (let idx = 0; idx < raw.length; idx += 1) {
+		hash ^= raw.charCodeAt(idx)
+		hash = Math.imul(hash, 0x01000193)
+	}
+	return (hash >>> 0).toString(16).padStart(8, "0")
+}
+
+function resolveEnabledByokProvider(
+	preferred: ByokProviderKind,
+	fallback: ByokProviderKind,
+	enabledProviders: Readonly<Record<ByokProviderKind, boolean>>
+): ByokProviderKind {
+	if (enabledProviders[preferred]) {
+		return preferred
+	}
+	if (enabledProviders[fallback]) {
+		return fallback
+	}
+	return ALL_PROVIDERS.find((provId) => enabledProviders[provId]) ?? preferred
 }
 
 const DESKTOP_TUTOR_MEDIA_QUERY = "(min-width: 768px)"
@@ -600,13 +622,6 @@ const resolveProviderStatusTone = (
 	}
 	return hasKey ? "ready" : "warn"
 }
-
-const providerStatusDotClass = (tone: "ready" | "error" | "warn"): string =>
-	tone === "ready"
-		? "bg-emerald-500"
-		: tone === "error"
-			? "bg-destructive"
-			: "bg-amber-500"
 
 interface ByokImportPickerModalProps {
 	readonly importCandidates: ReadonlyArray<ImportedExerciseCandidate>
@@ -1090,6 +1105,7 @@ export interface ByokFollowUpChatCardProps {
 interface FollowUpComposerLocalState {
 	readonly activeMinimapTurnId: string | null
 	readonly hoveredMinimapTurnId: string | null
+	readonly composerCursor: number | null
 	readonly promptHistoryState: TutorPromptHistoryState
 	readonly highlightedSkillIndex: number
 	readonly dismissedSkillRangeStart: number | null
@@ -1104,6 +1120,7 @@ interface FollowUpComposerLocalState {
 const INITIAL_FOLLOWUP_COMPOSER_STATE: FollowUpComposerLocalState = {
 	activeMinimapTurnId: null,
 	hoveredMinimapTurnId: null,
+	composerCursor: null,
 	promptHistoryState: {
 		cursorIndex: null,
 		savedLiveDraft: ""
@@ -1919,10 +1936,16 @@ function ModelPickerProviderRail({
 		>
 			{visiblePickerProviders.map((provId, provIndex) => {
 				const isRailActive = provId === activePickerProvider
+				const provHasKey = hasKeyByProvider?.[provId] ?? false
 				const provTone = resolveProviderStatusTone(
 					provId,
 					connectionProbeByProvider?.[provId],
-					hasKeyByProvider?.[provId] ?? false
+					provHasKey
+				)
+				const provDotStatus = resolveProviderDotStatus(
+					provTone,
+					provHasKey,
+					provId
 				)
 				return (
 					<button
@@ -1954,9 +1977,11 @@ function ModelPickerProviderRail({
 						}`}
 					>
 						<AiProviderIcon provider={provId} className="size-4" />
-						<span
+						<StatusDot
 							aria-hidden="true"
-							className={`absolute right-0.5 bottom-0.5 size-1.5 rounded-full ${providerStatusDotClass(provTone)}`}
+							size="sm"
+							status={provDotStatus}
+							className="absolute right-0.5 bottom-0.5 size-1.5"
 						/>
 					</button>
 				)
@@ -2352,9 +2377,14 @@ function ComposerModelPicker(props: ComposerModelPickerProps) {
 							"group h-8 max-w-[10.5rem] gap-1.5 px-2 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-primary-border data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground sm:max-w-[16.5rem]"
 					})}
 				>
-					<span
+					<StatusDot
 						aria-hidden="true"
-						className={`inline-block size-2 shrink-0 rounded-full ${providerStatusDotClass(activeProviderTone)}`}
+						size="sm"
+						status={resolveProviderDotStatus(
+							activeProviderTone,
+							hasKeyByProvider?.[provider] ?? hasConfiguredAuth,
+							provider
+						)}
 					/>
 					<AiProviderIcon provider={provider} className="size-3.5 shrink-0" />
 					<span className="truncate font-mono text-[11px]">
@@ -2607,9 +2637,14 @@ function ComposerInputArea({
 						value={followUpDraft}
 						onChange={(e) => {
 							const nextDraft = e.target.value
-							const nextTrigger = detectComposerSkillTrigger(nextDraft)
+							const nextCursor = e.target.selectionStart ?? nextDraft.length
+							const nextTrigger = detectComposerSkillTrigger(
+								nextDraft,
+								nextCursor
+							)
 							setLocalState((prev) => ({
 								...prev,
+								composerCursor: nextCursor,
 								promptHistoryState: { cursorIndex: null, savedLiveDraft: "" },
 								highlightedSkillIndex: 0,
 								dismissedSkillRangeStart:
@@ -2619,6 +2654,16 @@ function ComposerInputArea({
 										: null
 							}))
 							onFollowUpDraftChange(nextDraft)
+						}}
+						onSelect={(e) => {
+							const nextCursor = e.currentTarget.selectionStart
+							if (typeof nextCursor === "number") {
+								setLocalState((prev) =>
+									prev.composerCursor === nextCursor
+										? prev
+										: { ...prev, composerCursor: nextCursor }
+								)
+							}
 						}}
 						onBeforeInput={(e) => {
 							const nativeInput = e.nativeEvent as InputEvent
@@ -3179,11 +3224,11 @@ function CanvasActionBar({
 			className="flex flex-wrap items-center justify-between gap-2 rounded bg-muted/40 px-3 py-2 text-xs"
 		>
 			<div className="flex items-center gap-2">
-				<span
+				<StatusDot
 					aria-hidden="true"
-					className={`inline-block size-2 rounded-full ${
-						isDrawingOnCanvas ? "animate-pulse bg-primary" : "bg-emerald-500"
-					}`}
+					size="sm"
+					status={isDrawingOnCanvas ? "pending" : "online"}
+					ping={isDrawingOnCanvas}
 				/>
 				<span
 					data-slot="byok-canvas-action-status"
@@ -3304,12 +3349,16 @@ function computeMinimapMetrics(
 function computeSkillMenuMetrics(input: {
 	readonly composerUid: string
 	readonly followUpDraft: string
+	readonly composerCursor: number | null
 	readonly includeStudioSkills: boolean
 	readonly studioSkillTools: ReadonlyArray<StudyStudioTabSchema> | undefined
 	readonly dismissedSkillRangeStart: number | null
 	readonly highlightedSkillIndex: number
 }) {
-	const activeSkillTrigger = detectComposerSkillTrigger(input.followUpDraft)
+	const activeSkillTrigger = detectComposerSkillTrigger(
+		input.followUpDraft,
+		input.composerCursor ?? undefined
+	)
 	const matchingSkills =
 		activeSkillTrigger !== null
 			? filterLocalTutorSkills(activeSkillTrigger.query, {
@@ -3556,6 +3605,7 @@ function ByokFollowUpChatCardBody(
 	const skillMenu = computeSkillMenuMetrics({
 		composerUid,
 		followUpDraft,
+		composerCursor: localState.composerCursor,
 		includeStudioSkills,
 		studioSkillTools,
 		dismissedSkillRangeStart: localState.dismissedSkillRangeStart,
@@ -3575,12 +3625,19 @@ function ByokFollowUpChatCardBody(
 		)
 		setLocalState((prev) => ({
 			...prev,
+			composerCursor: applied.cursor,
 			highlightedSkillIndex: 0,
-			dismissedSkillRangeStart: null
+			dismissedSkillRangeStart: trigger.rangeStart
 		}))
 		onFollowUpDraftChange(applied.text)
 		onSelectLocalSkill?.(skill)
-		followUpInputRef.current?.focus()
+		const inputEl = followUpInputRef.current
+		inputEl?.focus()
+		if (inputEl !== null && typeof inputEl.setSelectionRange === "function") {
+			requestAnimationFrame(() => {
+				inputEl.setSelectionRange(applied.cursor, applied.cursor)
+			})
+		}
 	}
 
 	const handleSelectMinimapTurn = (userMessageId: string) => {
@@ -3800,11 +3857,15 @@ interface ByokUiSessionState {
 }
 
 function computeInitialExpandedSubjects(
-	queue: ReadonlyArray<TutorQueueQuestionItem>
+	queue: ReadonlyArray<TutorQueueQuestionItem>,
+	activeSubject?: TutorSubjectScope
 ): ReadonlyArray<TutorSubjectScope> {
 	const expanded = new Set<TutorSubjectScope>()
 	for (const item of queue) {
 		expanded.add(item.subject)
+	}
+	if (activeSubject !== undefined) {
+		expanded.add(activeSubject)
 	}
 	return Array.from(expanded)
 }
@@ -3980,11 +4041,20 @@ function buildManualStructuredExamQuestion(
 		})
 	}
 	if (manualDraft.questionType === "short_response") {
+		const parsedExpected = Number(manualDraft.expectedNumeric)
+		const parsedTolerance = Number(manualDraft.tolerance)
 		return buildStructuredManualExamQuestion({
 			questionType: "short_response",
 			promptMarkdown: manualDraft.prompt,
-			expectedNumericAnswer: Number(manualDraft.expectedNumeric) || 0,
-			tolerance: Number(manualDraft.tolerance) || 0.01,
+			expectedNumericAnswer: Number.isFinite(parsedExpected)
+				? parsedExpected
+				: 0,
+			tolerance:
+				manualDraft.tolerance.trim().length > 0 &&
+				Number.isFinite(parsedTolerance) &&
+				parsedTolerance >= 0
+					? parsedTolerance
+					: 0.01,
 			...explanationPart
 		})
 	}
@@ -4395,7 +4465,9 @@ function validateImageFilePreflight(
 }
 
 function buildInitialDrawerBootstrap(input: {
+	readonly initialDraftQueueItemId: string
 	readonly initialProvider: ByokProviderKind
+	readonly enabledProviders: Readonly<Record<ByokProviderKind, boolean>>
 	readonly initialCustomModels:
 		| Partial<Readonly<Record<ByokProviderKind, ReadonlyArray<string>>>>
 		| undefined
@@ -4422,7 +4494,7 @@ function buildInitialDrawerBootstrap(input: {
 		hasPersistedInitialContent
 	const initialQueueItemId = input.examQuestion
 		? `q-item-${input.examQuestion.questionId}`
-		: nextUniqueDraftQueueItemId()
+		: input.initialDraftQueueItemId
 	const initialCoachingDraft =
 		input.examQuestion !== undefined && !hasPersistedInitialContent
 			? input.initialQuestion
@@ -4435,8 +4507,11 @@ function buildInitialDrawerBootstrap(input: {
 		hasExternalHandoff || input.mode === "drawer"
 			? (input.conceptPack?.conceptId ?? input.conceptId)
 			: undefined
-	const resolvedInitialProvider =
-		input.decodedPersistedStore?.stickyActiveProvider ?? input.initialProvider
+	const resolvedInitialProvider = resolveEnabledByokProvider(
+		input.decodedPersistedStore?.stickyActiveProvider ?? input.initialProvider,
+		input.initialProvider,
+		input.enabledProviders
+	)
 	const initialStickyMap: Partial<
 		Readonly<Record<ByokProviderKind, ByokModelSelection>>
 	> = input.decodedPersistedStore?.stickyModelSelectionByProvider ?? {
@@ -4735,6 +4810,8 @@ function useByokQueueAndImportState(input: {
 
 interface ByokDrawerLifecycleInput {
 	readonly isConfigReady: boolean
+	readonly configSnapshot: unknown
+	readonly tutorThreadStoreEncoded: string | null
 	readonly decodedPersistedStore: PersistedTutorThreadStoreState | null
 	readonly initialProvider: ByokProviderKind
 	readonly initialIntakeMode: ByokExerciseIntakeMode
@@ -4744,6 +4821,8 @@ interface ByokDrawerLifecycleInput {
 	readonly initialFollowUpMessages: ReadonlyArray<TutorFollowUpTurn> | undefined
 	readonly examQuestion: ExamQuestion | undefined
 	readonly referenceSolutionMarkdown: string | undefined
+	readonly conceptId: ConceptId | undefined
+	readonly conceptPack: ConceptPack | undefined
 	readonly coachingStyle: TutorCoachingStyle | undefined
 	readonly defaultProviderSettingsOpen: boolean
 	readonly mode: "drawer" | "page"
@@ -4760,11 +4839,36 @@ function hydrateByokStoreFromConfig(
 	setUiSessionState: Dispatch<SetStateAction<ByokUiSessionState>>
 ): void {
 	if (input.decodedPersistedStore === null) {
+		const currentProvider = input.providerState.provider
+		if (!input.providerState.enabledProviders[currentProvider]) {
+			const fallbackProvider = resolveEnabledByokProvider(
+				currentProvider,
+				input.initialProvider,
+				input.providerState.enabledProviders
+			)
+			const fallbackModel = resolveSelectableByokModel(
+				fallbackProvider,
+				input.providerState.stickyModelSelectionByProvider[fallbackProvider]
+					?.model,
+				input.providerState.readCustomModelsFor(fallbackProvider)
+			)
+			input.providerState.setProvider(fallbackProvider)
+			input.providerState.setSelectedModel(fallbackModel)
+			setUiSessionState((prev) => ({
+				...prev,
+				hasHydratedStore: true,
+				providerSettingsSelected: fallbackProvider
+			}))
+			return
+		}
 		setUiSessionState((prev) => ({ ...prev, hasHydratedStore: true }))
 		return
 	}
-	const hydratedProvider =
-		input.decodedPersistedStore.stickyActiveProvider ?? input.initialProvider
+	const hydratedProvider = resolveEnabledByokProvider(
+		input.decodedPersistedStore.stickyActiveProvider ?? input.initialProvider,
+		input.initialProvider,
+		input.providerState.enabledProviders
+	)
 	const hydratedStickyMap: Partial<
 		Readonly<Record<ByokProviderKind, ByokModelSelection>>
 	> = input.decodedPersistedStore.stickyModelSelectionByProvider ?? {
@@ -4830,6 +4934,9 @@ function hydrateByokStoreFromConfig(
 			: null,
 		input.mode
 	)
+	const nextActiveSubject =
+		hydratedQueue.find((item) => item.queueItemId === nextActiveId)?.subject ??
+		hydratedBaseItem.subject
 	input.providerState.setProvider(hydratedProvider)
 	input.providerState.setStickyModelSelectionByProvider(hydratedStickyMap)
 	input.providerState.setSelectedModel(hydratedModel)
@@ -4840,7 +4947,10 @@ function hydrateByokStoreFromConfig(
 		hasHydratedStore: true,
 		providerSettingsSelected: hydratedProvider,
 		draftThread: hydratedBaseItem,
-		expandedSubjectIds: computeInitialExpandedSubjects(hydratedQueue)
+		expandedSubjectIds: computeInitialExpandedSubjects(
+			hydratedQueue,
+			nextActiveSubject
+		)
 	}))
 }
 
@@ -4849,28 +4959,71 @@ function applyExternalByokHandoff(
 	currentHandoffKey: string,
 	setUiSessionState: Dispatch<SetStateAction<ByokUiSessionState>>
 ): void {
-	if (
-		input.initialQuestion.trim().length === 0 &&
-		input.examQuestion === undefined
-	) {
-		setUiSessionState((prev) => ({
-			...prev,
-			lastHandoffKey: currentHandoffKey
-		}))
+	const hasPersistedInitialContent =
+		input.initialBreakdown !== undefined ||
+		(input.initialFollowUpMessages !== undefined &&
+			input.initialFollowUpMessages.length > 0)
+	const hasExternalHandoff =
+		input.initialQuestion.trim().length > 0 ||
+		input.examQuestion !== undefined ||
+		hasPersistedInitialContent
+	const handoffSubject: TutorSubjectScope =
+		input.conceptPack?.subject ?? "general"
+	const handoffConceptId: ConceptId | undefined =
+		input.conceptPack?.conceptId ?? input.conceptId
+
+	if (!hasExternalHandoff) {
+		setUiSessionState((prev) => {
+			if (
+				input.queueState.activeQueueItemId === null &&
+				!tutorThreadHasUserContent(prev.draftThread) &&
+				(prev.draftThread.subject !== handoffSubject ||
+					prev.draftThread.conceptId !== handoffConceptId)
+			) {
+				const { conceptId: _prevConceptId, ...restDraft } = prev.draftThread
+				return {
+					...prev,
+					lastHandoffKey: currentHandoffKey,
+					draftThread: {
+						...restDraft,
+						subject: handoffSubject,
+						...(handoffConceptId !== undefined
+							? { conceptId: handoffConceptId }
+							: {})
+					},
+					expandedSubjectIds: prev.expandedSubjectIds.includes(handoffSubject)
+						? prev.expandedSubjectIds
+						: [...prev.expandedSubjectIds, handoffSubject]
+				}
+			}
+			return {
+				...prev,
+				lastHandoffKey: currentHandoffKey
+			}
+		})
 		return
 	}
 	const handoffId = input.examQuestion
 		? `q-item-${input.examQuestion.questionId}`
-		: nextUniqueDraftQueueItemId()
-	const existing = input.queueState.questionQueue.find(
-		(item) => item.queueItemId === handoffId
-	)
+		: `q-item-handoff-${hashHandoffKey(currentHandoffKey)}`
+	const existing =
+		input.examQuestion !== undefined
+			? input.queueState.questionQueue.find(
+					(item) => item.queueItemId === handoffId
+				)
+			: undefined
 	if (existing !== undefined) {
+		const updatedSubject =
+			input.conceptPack?.subject ?? existing.subject
 		input.queueState.setQuestionQueue((prev) =>
 			prev.map((item) =>
 				item.queueItemId === handoffId
 					? {
 							...item,
+							subject: updatedSubject,
+							...(handoffConceptId !== undefined
+								? { conceptId: handoffConceptId }
+								: {}),
 							studentQuestion:
 								input.initialQuestion.trim().length > 0
 									? input.initialQuestion
@@ -4885,6 +5038,14 @@ function applyExternalByokHandoff(
 								? {
 										referenceSolutionMarkdown: input.referenceSolutionMarkdown
 									}
+								: {}),
+							...(item.breakdown === null &&
+							input.initialBreakdown !== undefined
+								? { breakdown: input.initialBreakdown }
+								: {}),
+							...(item.followUpMessages.length === 0 &&
+							input.initialFollowUpMessages !== undefined
+								? { followUpMessages: input.initialFollowUpMessages }
 								: {})
 						}
 					: item
@@ -4893,29 +5054,44 @@ function applyExternalByokHandoff(
 		input.queueState.setActiveQueueItemId(handoffId)
 		setUiSessionState((prev) => ({
 			...prev,
-			lastHandoffKey: currentHandoffKey
+			lastHandoffKey: currentHandoffKey,
+			expandedSubjectIds: prev.expandedSubjectIds.includes(updatedSubject)
+				? prev.expandedSubjectIds
+				: [...prev.expandedSubjectIds, updatedSubject]
 		}))
 		return
 	}
 	const nextDraft = createDefaultTutorQueueItem({
 		queueItemId: handoffId,
+		subject: handoffSubject,
+		...(handoffConceptId !== undefined ? { conceptId: handoffConceptId } : {}),
 		label: input.examQuestion
 			? input.byokMessages.defaultQuestionLabelFormat(
 					input.examQuestion.questionId
 				)
-			: input.workspaceCopy.newChatAction,
+			: hasPersistedInitialContent
+				? input.byokMessages.defaultQuestionLabelFormat(1)
+				: input.workspaceCopy.newChatAction,
 		sectionLabel: input.examQuestion
 			? input.byokMessages.examSectionLabel
 			: input.byokMessages.customSectionLabel,
 		studentQuestion: input.initialQuestion,
 		studentAttemptMarkdown: input.initialStudentAttempt,
 		followUpDraft:
-			input.examQuestion !== undefined ? input.initialQuestion : "",
+			input.examQuestion !== undefined && !hasPersistedInitialContent
+				? input.initialQuestion
+				: "",
 		...(input.examQuestion !== undefined
 			? { examQuestion: input.examQuestion }
 			: {}),
 		...(input.referenceSolutionMarkdown !== undefined
 			? { referenceSolutionMarkdown: input.referenceSolutionMarkdown }
+			: {}),
+		...(input.initialBreakdown !== undefined
+			? { breakdown: input.initialBreakdown }
+			: {}),
+		...(input.initialFollowUpMessages !== undefined
+			? { followUpMessages: input.initialFollowUpMessages }
 			: {}),
 		stickyModelSelectionByProvider:
 			input.providerState.stickyModelSelectionByProvider,
@@ -4924,7 +5100,10 @@ function applyExternalByokHandoff(
 	setUiSessionState((prev) => ({
 		...prev,
 		lastHandoffKey: currentHandoffKey,
-		draftThread: nextDraft
+		draftThread: nextDraft,
+		expandedSubjectIds: prev.expandedSubjectIds.includes(handoffSubject)
+			? prev.expandedSubjectIds
+			: [...prev.expandedSubjectIds, handoffSubject]
 	}))
 	input.queueState.setActiveQueueItemId(null)
 }
@@ -4952,6 +5131,8 @@ function executeFullByokDrawerReset(params: {
 	readonly pendingFlushTimerRef: RefObject<number | null>
 	readonly suppressNextPersistRef: RefObject<boolean>
 	readonly hasPendingFlushRef: RefObject<boolean>
+	readonly latestConfigSnapshotRef: RefObject<unknown>
+	readonly resetConfigSnapshotRef: RefObject<unknown>
 	readonly probeGenerationSeqRef: RefObject<number>
 	readonly probeAbortRef: RefObject<AbortController | null>
 	readonly attachmentReadAbortRef: RefObject<AbortController | null>
@@ -4970,6 +5151,8 @@ function executeFullByokDrawerReset(params: {
 		pendingFlushTimerRef,
 		suppressNextPersistRef,
 		hasPendingFlushRef,
+		latestConfigSnapshotRef,
+		resetConfigSnapshotRef,
 		probeGenerationSeqRef,
 		probeAbortRef,
 		attachmentReadAbortRef,
@@ -4982,6 +5165,7 @@ function executeFullByokDrawerReset(params: {
 		window.clearTimeout(pendingFlushTimerRef.current)
 		pendingFlushTimerRef.current = null
 	}
+	resetConfigSnapshotRef.current = latestConfigSnapshotRef.current
 	suppressNextPersistRef.current = true
 	hasPendingFlushRef.current = false
 	probeGenerationSeqRef.current += 1
@@ -5033,7 +5217,7 @@ function executeFullByokDrawerReset(params: {
 		lastCanvasAction: null,
 		pendingDeleteQueueItemId: null,
 		draftThread: resetDraft,
-		expandedSubjectIds: [],
+		expandedSubjectIds: [resetDraft.subject],
 		lessonPickerOpen: false
 	}))
 	input.queueState.setThreadRunsByItemId({})
@@ -5059,7 +5243,21 @@ function toggleWindowBeforeUnload(
 }
 
 function useByokDrawerLifecycleAndHydration(input: ByokDrawerLifecycleInput) {
-	const currentHandoffKey = `${input.examQuestion?.questionId ?? ""}:${input.initialQuestion}:${input.initialStudentAttempt}`
+	const currentHandoffKey = JSON.stringify([
+		input.examQuestion?.questionId ?? "",
+		input.initialQuestion,
+		input.initialStudentAttempt,
+		input.conceptId ?? "",
+		input.conceptPack?.conceptId ?? "",
+		input.conceptPack?.subject ?? "",
+		input.referenceSolutionMarkdown ?? "",
+		input.initialBreakdown ?? null,
+		input.initialFollowUpMessages ?? null
+	])
+	const initialActiveSubject =
+		input.bootstrap.initialHydratedQueue.find(
+			(item) => item.queueItemId === input.bootstrap.initialActiveId
+		)?.subject ?? input.bootstrap.initialThreadSubject
 
 	const [uiSessionState, setUiSessionState] = useState<ByokUiSessionState>(
 		() => ({
@@ -5081,7 +5279,8 @@ function useByokDrawerLifecycleAndHydration(input: ByokDrawerLifecycleInput) {
 			providerDialogModelSearch: "",
 			showExerciseToolsPanel: input.initialIntakeMode !== "fast_paste",
 			expandedSubjectIds: computeInitialExpandedSubjects(
-				input.bootstrap.initialHydratedQueue
+				input.bootstrap.initialHydratedQueue,
+				initialActiveSubject
 			),
 			lessonPickerOpen: false,
 			pendingDeleteQueueItemId: null
@@ -5109,6 +5308,18 @@ function useByokDrawerLifecycleAndHydration(input: ByokDrawerLifecycleInput) {
 	const suppressNextPersistRef = useRef(false)
 	const pendingFlushTimerRef = useRef<number | null>(null)
 	const prevIsConfigReadyRef = useRef(input.isConfigReady)
+	const latestConfigSnapshotRef = useRef<unknown>(input.configSnapshot)
+	const resetConfigSnapshotRef = useRef<unknown>(null)
+	latestConfigSnapshotRef.current = input.configSnapshot
+
+	if (
+		resetConfigSnapshotRef.current !== null &&
+		(input.configSnapshot !== resetConfigSnapshotRef.current ||
+			input.queueState.questionQueue.length > 0)
+	) {
+		resetConfigSnapshotRef.current = null
+	}
+	const isAwaitingPostResetRefresh = resetConfigSnapshotRef.current !== null
 
 	useLayoutEffect(() => {
 		questionQueueRef.current = input.queueState.questionQueue
@@ -5121,15 +5332,30 @@ function useByokDrawerLifecycleAndHydration(input: ByokDrawerLifecycleInput) {
 		() => true
 	)
 
-	if (input.isConfigReady && !uiSessionState.hasHydratedStore) {
+	if (
+		input.isConfigReady &&
+		!uiSessionState.hasHydratedStore &&
+		!isAwaitingPostResetRefresh
+	) {
 		hydrateByokStoreFromConfig(input, setUiSessionState)
 	} else if (currentHandoffKey !== uiSessionState.lastHandoffKey) {
 		applyExternalByokHandoff(input, currentHandoffKey, setUiSessionState)
 	}
 
+	const isEmptyUnpersistedResetState =
+		input.queueState.questionQueue.length === 0 &&
+		input.tutorThreadStoreEncoded === null &&
+		input.providerState.provider === input.initialProvider
+
 	useLayoutEffect(() => {
 		flushPersistStoreRef.current = () => {
-			if (!hasPendingFlushRef.current) {
+			if (
+				!hasPendingFlushRef.current ||
+				suppressNextPersistRef.current ||
+				resetConfigSnapshotRef.current !== null ||
+				isEmptyUnpersistedResetState
+			) {
+				hasPendingFlushRef.current = false
 				return
 			}
 			hasPendingFlushRef.current = false
@@ -5147,12 +5373,18 @@ function useByokDrawerLifecycleAndHydration(input: ByokDrawerLifecycleInput) {
 		input.providerState.provider,
 		input.queueState.questionQueue,
 		input.sendConfig,
-		input.providerState.stickyModelSelectionByProvider
+		input.providerState.stickyModelSelectionByProvider,
+		isEmptyUnpersistedResetState
 	])
 
 	useEffect(() => {
 		if (!input.isConfigReady) {
 			prevIsConfigReadyRef.current = false
+			hasPendingFlushRef.current = false
+			return
+		}
+		if (resetConfigSnapshotRef.current !== null) {
+			hasPendingFlushRef.current = false
 			return
 		}
 		if (!prevIsConfigReadyRef.current) {
@@ -5163,6 +5395,10 @@ function useByokDrawerLifecycleAndHydration(input: ByokDrawerLifecycleInput) {
 		}
 		if (suppressNextPersistRef.current) {
 			suppressNextPersistRef.current = false
+			hasPendingFlushRef.current = false
+			return
+		}
+		if (isEmptyUnpersistedResetState) {
 			hasPendingFlushRef.current = false
 			return
 		}
@@ -5183,7 +5419,8 @@ function useByokDrawerLifecycleAndHydration(input: ByokDrawerLifecycleInput) {
 		input.isConfigReady,
 		input.providerState.provider,
 		input.queueState.questionQueue,
-		input.providerState.stickyModelSelectionByProvider
+		input.providerState.stickyModelSelectionByProvider,
+		isEmptyUnpersistedResetState
 	])
 
 	const resetRef = useRef<() => void>(() => {})
@@ -5194,6 +5431,8 @@ function useByokDrawerLifecycleAndHydration(input: ByokDrawerLifecycleInput) {
 				pendingFlushTimerRef,
 				suppressNextPersistRef,
 				hasPendingFlushRef,
+				latestConfigSnapshotRef,
+				resetConfigSnapshotRef,
 				probeGenerationSeqRef,
 				probeAbortRef,
 				attachmentReadAbortRef,
@@ -7713,6 +7952,51 @@ function deleteQueueItemAction(
 	ctx.queueState.setActiveQueueItemId(null)
 }
 
+function rollbackEmptyStreamingTurn(
+	ctx: ByokDrawerControllerContext,
+	targetQueueItemId: string,
+	options?: { readonly restoreDraft?: boolean | undefined }
+): void {
+	const activeRun =
+		ctx.queueState.threadRunsByItemId[targetQueueItemId] ??
+		IDLE_THREAD_RUN_STATE
+	if (activeRun.streamingTurnId === null) {
+		return
+	}
+	const targetStreamingId = activeRun.streamingTurnId
+	const restoreDraft = options?.restoreDraft ?? true
+	ctx.queueState.updateQueueItemById(targetQueueItemId, (curr) => {
+		const streamIdx = curr.followUpMessages.findIndex(
+			(msg) => msg.id === targetStreamingId
+		)
+		if (streamIdx < 0) {
+			return curr
+		}
+		const streamingTurn = curr.followUpMessages[streamIdx]
+		if (streamingTurn && streamingTurn.content.trim().length > 0) {
+			return curr
+		}
+		const precedingTurn =
+			streamIdx > 0 ? curr.followUpMessages[streamIdx - 1] : undefined
+		const shouldRollbackPair = precedingTurn?.role === "user"
+		const recalledDraft =
+			restoreDraft &&
+			shouldRollbackPair &&
+			curr.followUpDraft.trim().length === 0
+				? precedingTurn.content
+				: curr.followUpDraft
+		return {
+			...curr,
+			followUpDraft: recalledDraft,
+			followUpMessages: curr.followUpMessages.filter(
+				(msg) =>
+					msg.id !== targetStreamingId &&
+					(!shouldRollbackPair || msg.id !== precedingTurn.id)
+			)
+		}
+	})
+}
+
 function stopByokTurnAction(
 	ctx: ByokDrawerControllerContext,
 	targetQueueItemId: string
@@ -7720,44 +8004,11 @@ function stopByokTurnAction(
 	const activeFlight = ctx.lifecycle.inFlightControllersRef.current.get(
 		targetQueueItemId
 	)
-	const activeRun =
-		ctx.queueState.threadRunsByItemId[targetQueueItemId] ??
-		IDLE_THREAD_RUN_STATE
 	ctx.lifecycle.inFlightControllersRef.current.delete(targetQueueItemId)
 	activeFlight?.controller.abort()
 	ctx.lifecycle.runGenerationSeqRef.current += 1
 	const stoppedGeneration = ctx.lifecycle.runGenerationSeqRef.current
-	if (activeRun.streamingTurnId !== null) {
-		const targetStreamingId = activeRun.streamingTurnId
-		ctx.queueState.updateQueueItemById(targetQueueItemId, (curr) => {
-			const streamIdx = curr.followUpMessages.findIndex(
-				(msg) => msg.id === targetStreamingId
-			)
-			if (streamIdx < 0) {
-				return curr
-			}
-			const streamingTurn = curr.followUpMessages[streamIdx]
-			if (streamingTurn && streamingTurn.content.trim().length > 0) {
-				return curr
-			}
-			const precedingTurn =
-				streamIdx > 0 ? curr.followUpMessages[streamIdx - 1] : undefined
-			const shouldRollbackPair = precedingTurn?.role === "user"
-			const recalledDraft =
-				shouldRollbackPair && curr.followUpDraft.trim().length === 0
-					? precedingTurn.content
-					: curr.followUpDraft
-			return {
-				...curr,
-				followUpDraft: recalledDraft,
-				followUpMessages: curr.followUpMessages.filter(
-					(msg) =>
-						msg.id !== targetStreamingId &&
-						(!shouldRollbackPair || msg.id !== precedingTurn.id)
-				)
-			}
-		})
-	}
+	rollbackEmptyStreamingTurn(ctx, targetQueueItemId)
 	setByokThreadDrawingOnCanvas(ctx, targetQueueItemId, false)
 	ctx.queueState.setThreadRunState(targetQueueItemId, {
 		phase: "idle",
@@ -7855,6 +8106,7 @@ async function generateByokBreakdownAction(
 	ctx.lifecycle.inFlightControllersRef.current
 		.get(targetQueueItemId)
 		?.controller.abort()
+	rollbackEmptyStreamingTurn(ctx, targetQueueItemId, { restoreDraft: false })
 	const controller = new AbortController()
 	ctx.lifecycle.runGenerationSeqRef.current += 1
 	const generation = ctx.lifecycle.runGenerationSeqRef.current
@@ -8068,6 +8320,7 @@ async function sendByokFollowUpAction(
 	ctx.lifecycle.inFlightControllersRef.current
 		.get(targetQueueItemId)
 		?.controller.abort()
+	rollbackEmptyStreamingTurn(ctx, targetQueueItemId, { restoreDraft: false })
 	const controller = new AbortController()
 	ctx.lifecycle.runGenerationSeqRef.current += 1
 	const generation = ctx.lifecycle.runGenerationSeqRef.current
@@ -8141,17 +8394,25 @@ async function sendByokFollowUpAction(
 				)
 			}))
 		} else if (emittedChars === 0) {
-			ctx.queueState.updateQueueItemById(targetQueueItemId, (curr) => ({
-				...curr,
-				followUpDraft: isOverride
-					? curr.followUpDraft
-					: curr.followUpDraft.trim().length > 0
-						? curr.followUpDraft
-						: previousDraft,
-				followUpMessages: curr.followUpMessages.filter(
-					(msg) => msg.id !== userTurn.id && msg.id !== assistantTurn.id
+			ctx.queueState.updateQueueItemById(targetQueueItemId, (curr) => {
+				const hasOrphanedStub = curr.followUpMessages.some(
+					(msg) => msg.id === userTurn.id || msg.id === assistantTurn.id
 				)
-			}))
+				if (!hasOrphanedStub) {
+					return curr
+				}
+				return {
+					...curr,
+					followUpDraft: isOverride
+						? curr.followUpDraft
+						: curr.followUpDraft.trim().length > 0
+							? curr.followUpDraft
+							: previousDraft,
+					followUpMessages: curr.followUpMessages.filter(
+						(msg) => msg.id !== userTurn.id && msg.id !== assistantTurn.id
+					)
+				}
+			})
 		}
 	}
 
@@ -8252,6 +8513,13 @@ async function sendByokFollowUpAction(
 			ctx.lifecycle.inFlightControllersRef.current.get(targetQueueItemId)
 				?.generation !== generation
 		) {
+			finalizeEmptyTurn()
+			if (
+				ctx.lifecycle.inFlightControllersRef.current.get(targetQueueItemId)
+					?.generation === generation
+			) {
+				ctx.lifecycle.inFlightControllersRef.current.delete(targetQueueItemId)
+			}
 			setByokThreadDrawingOnCanvas(ctx, targetQueueItemId, false)
 			return
 		}
@@ -8285,6 +8553,7 @@ async function sendByokFollowUpAction(
 			ctx.lifecycle.inFlightControllersRef.current.get(targetQueueItemId)
 				?.generation !== generation
 		) {
+			finalizeEmptyTurn()
 			setByokThreadDrawingOnCanvas(ctx, targetQueueItemId, false)
 			return
 		}
@@ -8339,19 +8608,15 @@ function createByokDrawerHandlers(ctx: ByokDrawerControllerContext) {
 				ctx.providerState.stickyModelSelectionByProvider,
 			stickyActiveProvider: ctx.providerState.provider
 		})
-		const subjectHasThreads = ctx.queueState.questionQueue.some(
-			(item) => item.subject === targetSubject
-		)
 		ctx.lifecycle.setUiSessionState((prev) => ({
 			...prev,
 			bannerErrorMessage: null,
 			bannerErrorProvider: null,
 			draftThread: nextDraft,
 			lessonPickerOpen: false,
-			expandedSubjectIds:
-				subjectHasThreads && !prev.expandedSubjectIds.includes(targetSubject)
-					? [...prev.expandedSubjectIds, targetSubject]
-					: prev.expandedSubjectIds
+			expandedSubjectIds: prev.expandedSubjectIds.includes(targetSubject)
+				? prev.expandedSubjectIds
+				: [...prev.expandedSubjectIds, targetSubject]
 		}))
 		ctx.queueState.setActiveQueueItemId(null)
 	}
@@ -9301,6 +9566,8 @@ export function ByokHomeworkSolverDrawer(props: ByokHomeworkSolverDrawerProps) {
 	} = props
 	const { locale, t } = useI18n()
 	const atomRegistry = useAhademyAtomRegistry()
+	const drawerUid = sanitizeDrawerUid(useId())
+	const initialDraftQueueItemId = `q-item-draft-${drawerUid}`
 	const workspaceCopy = MESSAGES[locale].tutorWorkspace
 
 	const configResult = useMachineResult(providerConfigMachine.result)
@@ -9323,7 +9590,9 @@ export function ByokHomeworkSolverDrawer(props: ByokHomeworkSolverDrawerProps) {
 	)
 
 	const bootstrap = buildInitialDrawerBootstrap({
+		initialDraftQueueItemId,
 		initialProvider,
+		enabledProviders: configState.enabledProviders,
 		initialCustomModels,
 		initialQuestion,
 		initialStudentAttempt,
@@ -9356,6 +9625,8 @@ export function ByokHomeworkSolverDrawer(props: ByokHomeworkSolverDrawerProps) {
 	})
 	const lifecycle = useByokDrawerLifecycleAndHydration({
 		isConfigReady,
+		configSnapshot,
+		tutorThreadStoreEncoded: configState.tutorThreadStoreEncoded,
 		decodedPersistedStore,
 		initialProvider,
 		initialIntakeMode,
@@ -9365,6 +9636,8 @@ export function ByokHomeworkSolverDrawer(props: ByokHomeworkSolverDrawerProps) {
 		initialFollowUpMessages,
 		examQuestion,
 		referenceSolutionMarkdown,
+		conceptId,
+		conceptPack,
 		coachingStyle,
 		defaultProviderSettingsOpen,
 		mode,

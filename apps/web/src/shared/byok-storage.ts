@@ -55,7 +55,7 @@ const getSafeSessionStorage = (): Storage | null => {
 	}
 }
 
-export const readBrowserSessionString = (key: string): string => {
+const readBrowserSessionString = (key: string): string => {
 	const store = getSafeSessionStorage()
 	if (store === null) {
 		return ""
@@ -67,7 +67,7 @@ export const readBrowserSessionString = (key: string): string => {
 	}
 }
 
-export const writeBrowserSessionString = (
+const writeBrowserSessionString = (
 	key: string,
 	value: string
 ): boolean => {
@@ -88,7 +88,7 @@ export const writeBrowserSessionString = (
 	}
 }
 
-export const removeBrowserSessionKey = (key: string): void => {
+const removeBrowserSessionKey = (key: string): void => {
 	const store = getSafeSessionStorage()
 	if (store === null) {
 		return
@@ -99,6 +99,38 @@ export const removeBrowserSessionKey = (key: string): void => {
 		// Ignore storage access errors
 	}
 }
+
+export interface ByokSessionStorageAdapter {
+	readonly getItem: (key: string) => string
+	readonly setItem: (key: string, value: string) => boolean
+	readonly removeItem: (key: string) => void
+}
+
+export const browserByokSessionStorageAdapter: ByokSessionStorageAdapter = {
+	getItem: readBrowserSessionString,
+	setItem: writeBrowserSessionString,
+	removeItem: removeBrowserSessionKey
+}
+
+export const createInMemoryByokSessionStorageAdapter =
+	(): ByokSessionStorageAdapter => {
+		const store = new Map<string, string>()
+		return {
+			getItem: (key) => store.get(key) ?? "",
+			setItem: (key, value) => {
+				const trimmed = value.trim()
+				if (trimmed.length === 0) {
+					store.delete(key)
+				} else {
+					store.set(key, trimmed)
+				}
+				return true
+			},
+			removeItem: (key) => {
+				store.delete(key)
+			}
+		}
+	}
 
 const byokStorageClearedListeners = new Set<() => void>()
 let byokStorageResetGeneration = 0
