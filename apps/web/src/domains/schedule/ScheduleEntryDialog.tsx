@@ -237,9 +237,6 @@ function validateScheduleFormOnSubmit(
 	value: FormValues,
 	scheduleMessages: I18nMessages["schedule"]
 ): string | undefined {
-	if (value.title.trim().length === 0) {
-		return scheduleMessages.dialogTitleRequiredError
-	}
 	if (
 		value.recurrenceKind === "RecurringWeeklyEntry" &&
 		value.daysOfWeek.length === 0
@@ -449,14 +446,16 @@ function ScheduleTitleField({
 	readonly form: ScheduleEntryFormApi
 	readonly scheduleMessages: I18nMessages["schedule"]
 }) {
+	const validateTitle = ({ value }: { readonly value: string }) =>
+		value.trim().length === 0
+			? scheduleMessages.dialogTitleRequiredError
+			: undefined
 	return (
 		<form.Field
 			name="title"
 			validators={{
-				onChange: ({ value }) =>
-					value.trim().length === 0
-						? scheduleMessages.dialogTitleRequiredError
-						: undefined
+				onChange: validateTitle,
+				onSubmit: validateTitle
 			}}
 		>
 			{(field) => (
@@ -470,7 +469,11 @@ function ScheduleTitleField({
 						onChange={(event) => field.handleChange(event.target.value)}
 					/>
 					{field.state.meta.errors[0] !== undefined ? (
-						<p className="text-xs font-medium text-destructive">
+						<p
+							data-slot="schedule-form-title-error"
+							role="alert"
+							className="text-xs font-medium text-destructive"
+						>
 							{String(field.state.meta.errors[0])}
 						</p>
 					) : null}
@@ -601,7 +604,10 @@ function ScheduleWhenFields({
 	readonly calendarConfig: ReturnType<typeof createLocalizedCalendarConfig>
 	readonly scheduleMessages: I18nMessages["schedule"]
 }) {
-	const planningBounds = resolveCalendarYearRangeBounds("planning")
+	const planningBounds = useMemo(
+		() => resolveCalendarYearRangeBounds("planning"),
+		[]
+	)
 	return (
 		<form.Subscribe selector={(state) => state.values.recurrenceKind}>
 			{(recurrenceKind) =>

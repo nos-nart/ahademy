@@ -31,23 +31,35 @@ export interface CalendarYearRangeBounds {
 	readonly reverseYears: boolean
 }
 
+const CALENDAR_YEAR_RANGE_BOUNDS_CACHE = new Map<
+	string,
+	CalendarYearRangeBounds
+>()
+
 export function resolveCalendarYearRangeBounds(
 	kind: CalendarYearRangeKind,
-	now: Date = new Date()
+	now?: Date | undefined
 ): CalendarYearRangeBounds {
-	const currentYear = now.getFullYear()
-	if (kind === "birth_date") {
-		return {
-			startMonth: new Date(1950, 0),
-			endMonth: new Date(currentYear, 11),
-			reverseYears: true
-		}
+	const currentYear = (now ?? new Date()).getFullYear()
+	const cacheKey = `${kind}:${currentYear}`
+	const cached = CALENDAR_YEAR_RANGE_BOUNDS_CACHE.get(cacheKey)
+	if (cached !== undefined) {
+		return cached
 	}
-	return {
-		startMonth: new Date(currentYear - 1, 0),
-		endMonth: new Date(currentYear + 5, 11),
-		reverseYears: false
-	}
+	const bounds: CalendarYearRangeBounds =
+		kind === "birth_date"
+			? {
+					startMonth: new Date(1950, 0),
+					endMonth: new Date(currentYear, 11),
+					reverseYears: true
+				}
+			: {
+					startMonth: new Date(currentYear - 1, 0),
+					endMonth: new Date(currentYear + 5, 11),
+					reverseYears: false
+				}
+	CALENDAR_YEAR_RANGE_BOUNDS_CACHE.set(cacheKey, bounds)
+	return bounds
 }
 
 const MONTH_DROPDOWN_STYLE_BY_LOCALE = {

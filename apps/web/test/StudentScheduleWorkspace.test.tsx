@@ -26,6 +26,7 @@ import {
 	createSchedulePersistenceServiceLive,
 	StudentScheduleWorkspace
 } from "../src/domains/schedule"
+import { resolveCalendarYearRangeBounds } from "../src/shared/calendar-locale"
 import { AhademyI18nProvider } from "../src/i18n"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
 import {
@@ -1385,5 +1386,241 @@ describe("StudentScheduleWorkspace", () => {
 		} finally {
 			fetchSpy.mockRestore()
 		}
+	})
+
+	it("keeps anchorDate unchanged while browsing ScheduleMiniCalendar months until a day is selected", { timeout: 15_000 }, async () => {
+		const storage = createMemoryStorageLayer()
+		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
+			Layer.provide(storage.layer)
+		)
+		const machineAtom = createStudentScheduleMachineAtom(persistenceLayer)
+		const registry = AtomRegistry.make()
+
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<AhademyI18nProvider initialLocale="en">
+					<StudentScheduleWorkspace
+						signedInUserId={null}
+						onBackToLearn={() => {}}
+						machineAtom={machineAtom}
+						todayIsoDate="2026-11-23"
+						currentMinute={420}
+						initialAnchorDate="2026-11-23"
+					/>
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		await waitFor(() => {
+			expect(
+				view.container
+					.querySelector('[data-slot="schedule-day-track"]')
+					?.getAttribute("data-date")
+			).toBe("2026-11-23")
+		})
+
+		const miniCalendar = view.container.querySelector(
+			'[data-slot="schedule-mini-calendar"]'
+		)!
+		const nextMonthBtn = miniCalendar.querySelector<HTMLButtonElement>(
+			'button[aria-label="Next month"]'
+		)!
+		expect(nextMonthBtn).not.toBeNull()
+
+		fireEvent.click(nextMonthBtn)
+
+		await waitFor(() => {
+			const monthDropdown = miniCalendar.querySelector<HTMLSelectElement>(
+				'select[aria-label="Choose month"]'
+			)
+			expect(monthDropdown?.value).toBe("11")
+		})
+
+		// Main grid anchorDate must NOT shift to 2026-12-01 while browsing months
+		expect(
+			view.container
+				.querySelector('[data-slot="schedule-day-track"]')
+				?.getAttribute("data-date")
+		).toBe("2026-11-23")
+
+		// Selecting December 15 intentionally updates anchorDate
+		const dec15Btn = Array.from(
+			miniCalendar.querySelectorAll<HTMLButtonElement>("button[data-day]")
+		).find((btn) => btn.textContent?.trim() === "15")
+		expect(dec15Btn).toBeDefined()
+		fireEvent.click(dec15Btn!)
+
+		await waitFor(() => {
+			const trackDates = Array.from(
+				view.container.querySelectorAll('[data-slot="schedule-day-track"]')
+			).map((el) => el.getAttribute("data-date"))
+			expect(trackDates).toContain("2026-12-15")
+		})
+	})
+
+	it("ticks current-time hairline and Next Up card via a 60s interval and clears interval on unmount", { timeout: 15_000 }, async () => {
+		vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
+		vi.setSystemTime(new Date(2026, 10, 23, 7, 55, 0))
+		const clearIntervalSpy = vi.spyOn(globalThis, "clearInterval")
+
+		try {
+			const seedSnapshot: StudentScheduleSnapshot = {
+				entries: [
+					{
+						_tag: "OneOffEntry",
+						entryId: ScheduleEntryId.makeUnsafe("live-clock-early"),
+						title: "Morning Warmup",
+						category: "study_block",
+						date: "2026-11-23",
+						startMinute: 480,
+						endMinute: 540,
+						updatedAtEpochMs: 100
+					},
+					{
+						_tag: "OneOffEntry",
+						entryId: ScheduleEntryId.makeUnsafe("live-clock-later"),
+						title: "Afternoon Physics",
+						category: "study_block",
+						date: "2026-11-23",
+						startMinute: 600,
+						endMinute: 660,
+						updatedAtEpochMs: 101
+					}
+				],
+				overrides: []
+			}
+			const storage = createMemoryStorageLayer(
+				encodeStudentScheduleSnapshotJson(seedSnapshot)
+			)
+			const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
+				Layer.provide(storage.layer)
+			)
+			const machineAtom = createStudentScheduleMachineAtom(persistenceLayer)
+			const registry = AtomRegistry.make()
+
+			const view = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<AhademyI18nProvider initialLocale="en">
+						<StudentScheduleWorkspace
+							signedInUserId={null}
+							onBackToLearn={() => {}}
+							machineAtom={machineAtom}
+							initialAnchorDate="2026-11-23"
+						/>
+					</AhademyI18nProvider>
+				</AhademyAtomRegistryProvider>
+			)
+
+			await waitFor(() => {
+				expect(
+					view.container.querySelector(
+						'[data-slot="schedule-current-time-line"]'
+					)
+				).not.toBeNull()
+			})
+
+			const initialTop = view.container
+				.querySelector<HTMLElement>('[data-slot="schedule-current-time-line"]')
+				?.style.top
+			const initialNextUp = Array.from(
+				view.container.querySelectorAll('[data-slot="schedule-next-up-item"]')
+			).map((el) => el.textContent)
+			expect(initialNextUp[0]).toContain("Morning Warmup")
+
+			// Advance past 09:00 so Morning Warmup has ended and hairline + Next Up advance
+			vi.setSystemTime(new Date(2026, 10, 23, 9, 5, 0))
+			vi.advanceTimersByTime(60_000)
+
+			await waitFor(() => {
+				const updatedTop = view.container
+					.querySelector<HTMLElement>(
+						'[data-slot="schedule-current-time-line"]'
+					)
+					?.style.top
+				expect(updatedTop).not.toBe(initialTop)
+				const updatedNextUp = Array.from(
+					view.container.querySelectorAll('[data-slot="schedule-next-up-item"]')
+				).map((el) => el.textContent)
+				expect(updatedNextUp).toHaveLength(1)
+				expect(updatedNextUp[0]).toContain("Afternoon Physics")
+			})
+
+			const callsBeforeUnmount = clearIntervalSpy.mock.calls.length
+			view.unmount()
+			await new Promise((resolve) => globalThis.setTimeout(resolve, 20))
+			expect(clearIntervalSpy.mock.calls.length).toBeGreaterThan(
+				callsBeforeUnmount
+			)
+		} finally {
+			clearIntervalSpy.mockRestore()
+			vi.useRealTimers()
+		}
+	})
+
+	it("renders empty-title validation error directly under the Title input and caches planning bounds", { timeout: 15_000 }, async () => {
+		const boundsA = resolveCalendarYearRangeBounds("planning")
+		const boundsB = resolveCalendarYearRangeBounds("planning")
+		expect(boundsA).toBe(boundsB)
+		expect(boundsA.startMonth).toBe(boundsB.startMonth)
+		expect(boundsA.endMonth).toBe(boundsB.endMonth)
+
+		const storage = createMemoryStorageLayer()
+		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
+			Layer.provide(storage.layer)
+		)
+		const machineAtom = createStudentScheduleMachineAtom(persistenceLayer)
+		const registry = AtomRegistry.make()
+
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<AhademyI18nProvider initialLocale="en">
+					<StudentScheduleWorkspace
+						signedInUserId={null}
+						onBackToLearn={() => {}}
+						machineAtom={machineAtom}
+						todayIsoDate="2026-11-23"
+						currentMinute={420}
+						initialAnchorDate="2026-11-23"
+					/>
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		await waitFor(() => {
+			expect(
+				view.container.querySelector('[data-slot="schedule-new-block-btn"]')
+			).not.toBeNull()
+		})
+
+		fireEvent.click(
+			view.container.querySelector('[data-slot="schedule-new-block-btn"]')!
+		)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector('[data-slot="schedule-entry-dialog"]')
+			).not.toBeNull()
+		})
+
+		fireEvent.click(
+			document.body.querySelector('[data-slot="schedule-form-save-btn"]')!
+		)
+
+		await waitFor(() => {
+			const titleError = document.body.querySelector(
+				'[data-slot="schedule-form-title-error"]'
+			)
+			expect(titleError).not.toBeNull()
+			expect(titleError?.textContent).toContain("Please enter a title.")
+			const titleInput = document.body.querySelector(
+				'[data-slot="schedule-form-title-input"]'
+			)
+			expect(titleError?.parentElement).toBe(titleInput?.parentElement)
+		})
+
+		// Must NOT display the empty-title error under the time pickers
+		expect(
+			document.body.querySelector('[data-slot="schedule-form-error"]')
+		).toBeNull()
+		expect(storage.getSnapshot().entries).toHaveLength(0)
 	})
 })

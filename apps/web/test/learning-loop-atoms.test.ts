@@ -735,4 +735,74 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 			dateNowSpy.mockRestore()
 		}
 	})
+
+	it("scrubs stale non-guest persisted progress on loadStudentProgressFromStorage across uncleaned tab closes", () => {
+		const memStorage = new Map<string, string>()
+		const getSpy = vi
+			.spyOn(storageServiceImplementation, "getItem")
+			.mockImplementation((key) => memStorage.get(key) ?? null)
+		const setSpy = vi
+			.spyOn(storageServiceImplementation, "setItem")
+			.mockImplementation((key, value) => {
+				memStorage.set(key, value)
+			})
+		const removeSpy = vi
+			.spyOn(storageServiceImplementation, "removeItem")
+			.mockImplementation((key) => {
+				memStorage.delete(key)
+			})
+		try {
+			const registry = AtomRegistry.make()
+			registry.set(
+				studentProgressAtom,
+				AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
+			)
+
+			// Simulate a signed-in user building mistakeQueue, mastery, and XP then closing tab without signing out
+			signInUserInAtoms(registry, {
+				email: "alice.uncleaned@ahademy.vn",
+				displayName: "Alice"
+			})
+			recordLearningAttemptInAtoms(registry, {
+				conceptId: ConceptId.makeUnsafe("chem-11-can-bang-hoa-hoc"),
+				conceptTitle: "Cân bằng hóa học",
+				subject: "chemistry",
+				problemTypeId: "type-kc-ice",
+				problemTypeTitle: "Dạng 1: Tính K_c",
+				exerciseId: "ex-uncleaned-1",
+				failedNodeId: BackwardNodeId.makeUnsafe("rule-kc-trap"),
+				source: "practice_exercise",
+				isCorrect: false,
+				promptSummary: "Câu hỏi bí mật của Alice",
+				repairHintMarkdown: "Gợi ý"
+			})
+			recordWhatIfTwistInAtoms(registry, "ex-uncleaned-1", true)
+
+			const persistedRaw = memStorage.get(STUDENT_PROGRESS_STORAGE_KEY)
+			expect(persistedRaw).toBeDefined()
+			expect(persistedRaw).toContain("user-alice-uncleaned-ahademy-vn")
+
+			// On fresh boot with no active authenticated session, loadStudentProgressFromStorage must scrub it
+			const loadedAfterClose = loadStudentProgressFromStorage()
+			expect(loadedAfterClose).toEqual(EMPTY_PROGRESS_VIEW_DATA)
+			expect(loadedAfterClose.mistakeQueue).toEqual([])
+			expect(loadedAfterClose.mastery).toEqual([])
+			expect(loadedAfterClose.xpCounters?.passedWhatIfTwistIds).toEqual([])
+			expect(String(loadedAfterClose.profile?.userId)).toBe("guest")
+			expect(removeSpy).toHaveBeenCalledWith(STUDENT_PROGRESS_STORAGE_KEY)
+			expect(memStorage.has(STUDENT_PROGRESS_STORAGE_KEY)).toBe(false)
+
+			// Also scrub stale non-guest summary when profile is missing
+			const parsed = JSON.parse(persistedRaw!) as Record<string, unknown>
+			delete parsed.profile
+			memStorage.set(STUDENT_PROGRESS_STORAGE_KEY, JSON.stringify(parsed))
+			const loadedWithoutProfile = loadStudentProgressFromStorage()
+			expect(loadedWithoutProfile).toEqual(EMPTY_PROGRESS_VIEW_DATA)
+			expect(memStorage.has(STUDENT_PROGRESS_STORAGE_KEY)).toBe(false)
+		} finally {
+			getSpy.mockRestore()
+			setSpy.mockRestore()
+			removeSpy.mockRestore()
+		}
+	})
 })

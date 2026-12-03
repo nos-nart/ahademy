@@ -40,7 +40,7 @@ import {
 	type ScheduleMonthGridCopy,
 	UiDrawer
 } from "@ahademy/ui"
-import { useAtomMount, useAtomSet } from "@effect/atom-react"
+import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useMachineResult } from "@typeonce/effect-machine-react"
 import { AsyncResult, Atom } from "effect/reactivity"
 import {
@@ -119,13 +119,17 @@ const PERIOD_HEADING_FORMATTERS_BY_LOCALE = {
 	Record<AhademyLocale, ReturnType<typeof createPeriodHeadingFormatters>>
 >
 
-function getLocalTodayIsoDate(): IsoDateString {
-	return localDateToIsoDate(new Date())
+interface LiveLocalClock {
+	readonly today: IsoDateString
+	readonly currentMinute: number
 }
 
-function getLocalCurrentMinute(): number {
+function readLiveLocalClock(): LiveLocalClock {
 	const now = new Date()
-	return now.getHours() * 60 + now.getMinutes()
+	return {
+		today: localDateToIsoDate(now),
+		currentMinute: now.getHours() * 60 + now.getMinutes()
+	}
 }
 
 function formatCategoryHours(
@@ -755,7 +759,27 @@ function ScheduleMiniCalendar({
 	readonly send: SendScheduleEvent
 	readonly onMaybeExpandWeekSpan: (date: IsoDateString) => void
 }) {
-	const planningBounds = resolveCalendarYearRangeBounds("planning")
+	const planningBounds = useMemo(
+		() => resolveCalendarYearRangeBounds("planning"),
+		[]
+	)
+	const browsedMonthAtom = useMemo(
+		() =>
+			Atom.make<{
+				readonly syncedAnchor: Date
+				readonly month: Date
+			}>({
+				syncedAnchor: anchorDateObject,
+				month: anchorDateObject
+			}),
+		[]
+	)
+	const [browsedMonthState, setBrowsedMonthState] = useAtom(browsedMonthAtom)
+	const displayMonth =
+		browsedMonthState.syncedAnchor === anchorDateObject
+			? browsedMonthState.month
+			: anchorDateObject
+
 	return (
 		<div
 			data-slot="schedule-mini-calendar"
@@ -770,19 +794,22 @@ function ScheduleMiniCalendar({
 				startMonth={planningBounds.startMonth}
 				endMonth={planningBounds.endMonth}
 				selected={anchorDateObject}
-				month={anchorDateObject}
+				month={displayMonth}
 				formatters={calendarConfig.compactFormatters}
 				labels={calendarConfig.labels}
 				onMonthChange={(nextMonth) => {
-					send(
-						StudentScheduleEvents.SetAnchorDate({
-							anchorDate: localDateToIsoDate(nextMonth)
-						})
-					)
+					setBrowsedMonthState({
+						syncedAnchor: anchorDateObject,
+						month: nextMonth
+					})
 				}}
 				onSelect={(selectedDate) => {
 					if (selectedDate !== undefined) {
 						const nextDate = localDateToIsoDate(selectedDate)
+						setBrowsedMonthState({
+							syncedAnchor: anchorDateObject,
+							month: selectedDate
+						})
 						send(StudentScheduleEvents.SetAnchorDate({ anchorDate: nextDate }))
 						onMaybeExpandWeekSpan(nextDate)
 					}
@@ -886,7 +913,10 @@ function ScheduleOtherCalendars({
 		| ((birthDate: IsoDateString | undefined) => void)
 		| undefined
 }) {
-	const birthDateBounds = resolveCalendarYearRangeBounds("birth_date")
+	const birthDateBounds = useMemo(
+		() => resolveCalendarYearRangeBounds("birth_date"),
+		[]
+	)
 	return (
 		<div data-slot="schedule-other-calendars" className="space-y-2">
 			<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1536,8 +1566,39 @@ export function StudentScheduleWorkspace({
 	const send = useAtomSet(machineAtom.send)
 	const machineResult = useMachineResult(machineAtom.result)
 
-	const resolvedToday = todayIsoDate ?? getLocalTodayIsoDate()
-	const resolvedCurrentMinute = currentMinute ?? getLocalCurrentMinute()
+	const liveClockAtom = useMemo(
+		() => Atom.make<LiveLocalClock>(readLiveLocalClock()),
+		[]
+	)
+	const liveClockTimerAtom = useMemo(
+		() =>
+			Atom.make((get) => {
+				if (todayIsoDate !== undefined && currentMinute !== undefined) {
+					return
+				}
+				const syncClock = () => {
+					const next = readLiveLocalClock()
+					const prev = get.once(liveClockAtom)
+					if (
+						prev.today !== next.today ||
+						prev.currentMinute !== next.currentMinute
+					) {
+						get.set(liveClockAtom, next)
+					}
+				}
+				syncClock()
+				const timerId = globalThis.setInterval(syncClock, 60_000)
+				get.addFinalizer(() => {
+					globalThis.clearInterval(timerId)
+				})
+			}),
+		[currentMinute, liveClockAtom, todayIsoDate]
+	)
+	useAtomMount(liveClockTimerAtom)
+	const liveClock = useAtomValue(liveClockAtom)
+
+	const resolvedToday = todayIsoDate ?? liveClock.today
+	const resolvedCurrentMinute = currentMinute ?? liveClock.currentMinute
 
 	useScheduleWorkspaceMounts({
 		machineAtom,

@@ -78,57 +78,62 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 			return EMPTY_PROGRESS_VIEW_DATA
 		}
 		const stored = decoded.value
+		if (String(stored.summary.userId) !== "guest") {
+			storageServiceImplementation.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
+			return EMPTY_PROGRESS_VIEW_DATA
+		}
 		if (stored.profile === undefined) {
 			return {
 				...stored,
 				profile: createDefaultUserAcademicProfile(UserId.makeUnsafe("guest"))
 			}
 		}
-		if (String(stored.profile.userId) === "guest") {
-			const cleanGuestBase = createDefaultUserAcademicProfile(
-				UserId.makeUnsafe("guest")
-			)
-			return {
-				...stored,
-				summary: {
-					...stored.summary,
-					userId: UserId.makeUnsafe("guest")
-				},
-				profile: {
-					...cleanGuestBase,
-					gradeOrTrack: stored.profile.gradeOrTrack,
-					focusSubjects: [...stored.profile.focusSubjects],
-					...(stored.profile.focusedTopicSlugs !== undefined
-						? { focusedTopicSlugs: [...stored.profile.focusedTopicSlugs] }
-						: {}),
-					...(stored.profile.preferredDifficulty !== undefined
-						? { preferredDifficulty: stored.profile.preferredDifficulty }
-						: {}),
-					...(stored.profile.preferProfileFilterOnHome !== undefined
-						? {
-								preferProfileFilterOnHome:
-									stored.profile.preferProfileFilterOnHome
-							}
-						: {}),
-					...(stored.profile.customExamCountdown !== undefined
-						? { customExamCountdown: stored.profile.customExamCountdown }
-						: {}),
-					...(stored.profile.birthDate !== undefined
-						? { birthDate: stored.profile.birthDate }
-						: {}),
-					...(stored.profile.avatarFrameId !== undefined
-						? { avatarFrameId: stored.profile.avatarFrameId }
-						: {}),
-					...(stored.profile.avatarAccessoryId !== undefined
-						? { avatarAccessoryId: stored.profile.avatarAccessoryId }
-						: {}),
-					...(stored.profile.pinnedBadgeId !== undefined
-						? { pinnedBadgeId: stored.profile.pinnedBadgeId }
-						: {})
-				}
+		if (String(stored.profile.userId) !== "guest") {
+			storageServiceImplementation.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
+			return EMPTY_PROGRESS_VIEW_DATA
+		}
+		const cleanGuestBase = createDefaultUserAcademicProfile(
+			UserId.makeUnsafe("guest")
+		)
+		return {
+			...stored,
+			summary: {
+				...stored.summary,
+				userId: UserId.makeUnsafe("guest")
+			},
+			profile: {
+				...cleanGuestBase,
+				gradeOrTrack: stored.profile.gradeOrTrack,
+				focusSubjects: [...stored.profile.focusSubjects],
+				...(stored.profile.focusedTopicSlugs !== undefined
+					? { focusedTopicSlugs: [...stored.profile.focusedTopicSlugs] }
+					: {}),
+				...(stored.profile.preferredDifficulty !== undefined
+					? { preferredDifficulty: stored.profile.preferredDifficulty }
+					: {}),
+				...(stored.profile.preferProfileFilterOnHome !== undefined
+					? {
+							preferProfileFilterOnHome:
+								stored.profile.preferProfileFilterOnHome
+						}
+					: {}),
+				...(stored.profile.customExamCountdown !== undefined
+					? { customExamCountdown: stored.profile.customExamCountdown }
+					: {}),
+				...(stored.profile.birthDate !== undefined
+					? { birthDate: stored.profile.birthDate }
+					: {}),
+				...(stored.profile.avatarFrameId !== undefined
+					? { avatarFrameId: stored.profile.avatarFrameId }
+					: {}),
+				...(stored.profile.avatarAccessoryId !== undefined
+					? { avatarAccessoryId: stored.profile.avatarAccessoryId }
+					: {}),
+				...(stored.profile.pinnedBadgeId !== undefined
+					? { pinnedBadgeId: stored.profile.pinnedBadgeId }
+					: {})
 			}
 		}
-		return stored
 	} catch {
 		return EMPTY_PROGRESS_VIEW_DATA
 	}
