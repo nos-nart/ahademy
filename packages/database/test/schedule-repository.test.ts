@@ -632,24 +632,40 @@ describe("ScheduleRepository", () => {
 							releaseSavepoint: (name) => `RELEASE SAVEPOINT ${name}`,
 							rollbackSavepoint: (name) => `ROLLBACK TO SAVEPOINT ${name}`
 						}).pipe(Effect.provide(Reactivity.layer))
-						const pgClient: PgClient.PgClient = {
-							...sqlClient,
-							[PgClient.TypeId]: PgClient.TypeId,
-							config: {},
-							json: (value) => sqlClient`${String(value)}`,
-							listen: () => Effect.die(new Error("listen not implemented in mock")),
-							notify: () => Effect.void,
-							poolStats: Effect.succeed({
-								idle: 0,
-								used: 1,
-								pending: 0,
-								min: 1,
-								max: 1
-							}),
-							get safe(): PgClient.PgClient {
-								return pgClient
+						let pgClientRef!: PgClient.PgClient
+						const pgClient: PgClient.PgClient = Object.assign(
+							<A extends object = Record<string, unknown>>(
+								strings: TemplateStringsArray,
+								...args: ReadonlyArray<unknown>
+							) => sqlClient<A>(strings, ...args),
+							sqlClient,
+							{
+								[PgClient.TypeId]: PgClient.TypeId,
+								config: {},
+								json: (value: unknown) => sqlClient`${String(value)}`,
+								listen: () =>
+									Effect.die(new Error("listen not implemented in mock")),
+								notify: () => Effect.void,
+								poolStats: Effect.succeed({
+									idle: 0,
+									used: 1,
+									pending: 0,
+									min: 1,
+									max: 1
+								}),
+								get safe(): PgClient.PgClient {
+									return pgClientRef
+								},
+								withoutTransforms(): PgClient.PgClient {
+									return pgClientRef
+								}
 							}
-						}
+						)
+						pgClientRef = pgClient
+						Object.defineProperty(pgClient, "safe", {
+							get: () => pgClientRef,
+							configurable: true
+						})
 						const db = yield* PgDrizzle.makeWithDefaults().pipe(
 							Effect.provideService(PgClient.PgClient, pgClient)
 						)

@@ -843,6 +843,7 @@ describe("ExamStore and ProgressStore", () => {
 					conceptId: unattemptedConcept,
 					attemptsCount: 0,
 					correctCount: 0,
+					lastFailedNodeId: undefined,
 					updatedAtEpochMs: 1_000_000
 				})
 
@@ -854,12 +855,11 @@ describe("ExamStore and ProgressStore", () => {
 					submittedAtEpochMs: 1_010_000,
 					answers: [],
 					scoreSummary: {
-						examId: seedExam.examId,
 						totalScore: 25,
 						maxScore: 10,
 						correctQuestionCount: 2,
-						totalQuestionCount: 2,
 						details: [],
+						missedQuestionIds: [],
 						missedConceptIds: []
 					}
 				})
@@ -871,12 +871,11 @@ describe("ExamStore and ProgressStore", () => {
 					submittedAtEpochMs: 1_010_000,
 					answers: [],
 					scoreSummary: {
-						examId: seedExam.examId,
 						totalScore: Number.NaN,
 						maxScore: 10,
 						correctQuestionCount: 0,
-						totalQuestionCount: 2,
 						details: [],
+						missedQuestionIds: [],
 						missedConceptIds: []
 					}
 				})
