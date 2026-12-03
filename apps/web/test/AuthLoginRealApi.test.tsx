@@ -121,7 +121,8 @@ describe("AuthLoginScreen real AuthApiClient wiring and fail-closed async admin 
 			}
 			return jsonResp(
 				JSON.stringify({
-					message: "Invalid email"
+					code: "INVALID_EMAIL",
+					message: "Disposable email addresses are not allowed."
 				}),
 				400
 			)
@@ -582,6 +583,106 @@ describe("AuthLoginScreen real AuthApiClient wiring and fail-closed async admin 
 		expect(
 			rendered.container.querySelector('[data-slot="auth-ethereal-preview-link"]')
 		).toBeNull()
+		rendered.unmount()
+	})
+
+	it("preserves ?error= during /login redirect normalization, avoids labeling generic INVALID_EMAIL as disposable, and guards Google sign-in against double-clicks", async () => {
+		const errorPreservedRouter = createAhademyMemoryRouter(
+			"/login?redirect=https://evil.example/phish&error=access_denied"
+		)
+		await errorPreservedRouter.load()
+		expect(errorPreservedRouter.state.location.pathname).toBe("/login")
+		expect(errorPreservedRouter.state.location.search).toEqual({
+			redirect: "/",
+			error: "access_denied"
+		})
+
+		let socialCalls = 0
+		let resolveSocial!: (response: Response) => void
+		const fakeFetch: typeof fetch = async (input) => {
+			const url = String(input)
+			if (url.endsWith("/api/auth/providers")) {
+				return jsonResp(
+					JSON.stringify({
+						google: true,
+						magicLink: true,
+						devMailPreview: false
+					})
+				)
+			}
+			if (url.endsWith("/api/auth/sign-in/social")) {
+				socialCalls += 1
+				return await new Promise<Response>((resolve) => {
+					resolveSocial = resolve
+				})
+			}
+			if (url.endsWith("/api/auth/sign-in/email")) {
+				return jsonResp(
+					JSON.stringify({
+						code: "INVALID_EMAIL",
+						message: "Invalid email format"
+					}),
+					400
+				)
+			}
+			return jsonResp(JSON.stringify({ error: "Not found" }), 404)
+		}
+
+		const rendered = render(
+			<AhademyI18nProvider initialLocale="vi">
+				<AuthLoginScreen
+					locale="vi"
+					authClientOptions={{ fetchImpl: fakeFetch }}
+					onSignInSuccess={() => {}}
+				/>
+			</AhademyI18nProvider>
+		)
+
+		const emailInput = rendered.container.querySelector(
+			'[data-slot="auth-email-input"]'
+		)
+		const passwordInput = rendered.container.querySelector(
+			'[data-slot="auth-password-input"]'
+		)
+		const form = rendered.container.querySelector(
+			'[data-slot="auth-tanstack-form"]'
+		)
+		fireEvent.change(emailInput!, { target: { value: "valid@ahademy.vn" } })
+		fireEvent.change(passwordInput!, { target: { value: "password1234" } })
+		fireEvent.submit(form!)
+
+		await waitFor(() => {
+			const alert = rendered.container.querySelector(
+				'[data-slot="auth-error-alert"]'
+			)
+			expect(alert).not.toBeNull()
+			expect(alert?.textContent).toBe("Invalid email format")
+			expect(alert?.textContent).not.toContain("email dùng một lần")
+		})
+
+		const googleBtn = rendered.container.querySelector<HTMLButtonElement>(
+			'[data-slot="auth-oauth-google-btn"]'
+		)!
+		await waitFor(() => {
+			expect(googleBtn.disabled).toBe(false)
+		})
+		fireEvent.click(googleBtn)
+		fireEvent.click(googleBtn)
+
+		await waitFor(() => {
+			expect(socialCalls).toBe(1)
+		})
+		expect(googleBtn.disabled).toBe(true)
+
+		resolveSocial(
+			jsonResp(
+				JSON.stringify({ code: "GOOGLE_OAUTH_UNAVAILABLE", message: "Google not configured" }),
+				400
+			)
+		)
+		await waitFor(() => {
+			expect(googleBtn.disabled).toBe(false)
+		})
 		rendered.unmount()
 	})
 })

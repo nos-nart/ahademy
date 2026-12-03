@@ -13,9 +13,8 @@ import {
 	ProviderConfigEvents,
 	StudentGradeTrack,
 	type StudentLearningLoopState,
-	STUDENT_SCHEDULE_STORAGE_KEY,
 	StudentScheduleEvents,
-	type Subject,
+	Subject,
 	type TeacherVerificationRequestRecord,
 	TeacherVerificationStatus,
 	type UserAcademicProfile,
@@ -31,32 +30,27 @@ import {
 import {
 	AuthApiClient,
 	type AuthApiClientOptions,
+	type AuthApiError,
 	type AuthSessionUser
 } from "../../shared/auth-client"
 import { clearByokBrowserStorage } from "../../shared/byok-storage"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
 import {
-	clearUserScopedConceptCanvasStorage,
-	runUserSessionResetHooks,
-	storageServiceImplementation
+	clearUserScopedStorageManifest,
+	runUserSessionResetHooks
 } from "../../shared/storage-service-live"
 import {
-	COMMUNITY_STATE_STORAGE_KEY,
 	communityStateAtom,
 	EMPTY_COMMUNITY_VIEW_DATA,
 	persistCommunityState
 } from "../community/atoms"
-import { APPLICATION_REACTIONS_STORAGE_KEY } from "../curriculum/application-storage"
 import { resetConceptCatalogInAtoms } from "../curriculum/atoms"
 import {
 	draftAdminExamAtom,
-	EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
 	examAnswerProposalsAtom
 } from "../exam/atoms"
 import {
 	EMPTY_PROGRESS_VIEW_DATA,
-	STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY,
-	STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY,
 	studentProgressAtom,
 	studioCustomFlashcardsAtom,
 	studioQuizAttemptsAtom,
@@ -71,14 +65,8 @@ export function wipeUserScopedSessionState(
 	registry: AtomRegistry.AtomRegistry
 ): void {
 	clearByokBrowserStorage()
-	storageServiceImplementation.removeItem(STUDENT_SCHEDULE_STORAGE_KEY)
-	storageServiceImplementation.removeItem(STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY)
-	storageServiceImplementation.removeItem(STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY)
-	storageServiceImplementation.removeItem(COMMUNITY_STATE_STORAGE_KEY)
-	storageServiceImplementation.removeItem(EXAM_ANSWER_PROPOSALS_STORAGE_KEY)
-	storageServiceImplementation.removeItem(APPLICATION_REACTIONS_STORAGE_KEY)
+	clearUserScopedStorageManifest()
 	resetConceptCatalogInAtoms(registry)
-	clearUserScopedConceptCanvasStorage()
 	resetRecentFormulaIds()
 	runUserSessionResetHooks(registry)
 	registry.set(hydratedAdminGuardActorAtom, undefined)
@@ -319,6 +307,24 @@ const decodeGradeTrackOption = Schema.decodeUnknownOption(StudentGradeTrack)
 const decodeTeacherVerificationStatusOption = Schema.decodeUnknownOption(
 	TeacherVerificationStatus
 )
+const decodeSubjectOption = Schema.decodeUnknownOption(Subject)
+
+const resolveHydratedFocusSubjects = (
+	rawSubjects: ReadonlyArray<string> | null | undefined,
+	fallback: ReadonlyArray<Subject>
+): Array<Subject> => {
+	if (!globalThis.Array.isArray(rawSubjects) || rawSubjects.length === 0) {
+		return [...fallback]
+	}
+	const decoded: Array<Subject> = []
+	for (const candidate of rawSubjects) {
+		const opt = decodeSubjectOption(candidate)
+		if (Option.isSome(opt) && !decoded.includes(opt.value)) {
+			decoded.push(opt.value)
+		}
+	}
+	return decoded.length > 0 ? decoded : [...fallback]
+}
 
 const resolveAccountRoleFromSessionUser = (
 	user: AuthSessionUser,
@@ -430,6 +436,10 @@ export function hydrateAuthenticatedSessionInAtoms(
 			user,
 			baseProfile.accountRole
 		)
+		const nextFocusSubjects = resolveHydratedFocusSubjects(
+			user.focusSubjectsJson,
+			baseProfile.focusSubjects
+		)
 		const nextProfile: MutableAcademicProfile = {
 			...restBaseProfile,
 			userId,
@@ -438,6 +448,7 @@ export function hydrateAuthenticatedSessionInAtoms(
 			accountRole: nextAccountRole,
 			gradeOrTrack: nextGradeOrTrack,
 			schoolName: nextSchoolName,
+			focusSubjects: nextFocusSubjects,
 			teacherVerificationStatus: nextTeacherStatus,
 			authStatus: "authenticated",
 			onboardingCompleted: user.onboardingCompleted === true
@@ -456,21 +467,26 @@ export function hydrateAuthenticatedSessionInAtoms(
 	})
 }
 
+export type AuthProfileSyncResult =
+	| { readonly ok: true }
+	| { readonly ok: false; readonly error: AuthApiError }
+
 export function syncOnboardingProfileToAuthServer(
 	input: {
 		readonly name?: string | undefined
 		readonly gradeOrTrack?: StudentGradeTrack | undefined
 		readonly schoolName?: string | undefined
 		readonly targetSchoolName?: string | undefined
+		readonly focusSubjectsJson?: ReadonlyArray<string> | undefined
 		readonly onboardingCompleted?: boolean | undefined
 	},
 	options?: AuthApiClientOptions | undefined
-): Promise<void> {
+): Promise<AuthProfileSyncResult> {
 	return Effect.runPromise(
 		AuthApiClient.updateUserProfile(input, options).pipe(
 			Effect.match({
-				onFailure: () => undefined,
-				onSuccess: () => undefined
+				onFailure: (error) => ({ ok: false as const, error }),
+				onSuccess: () => ({ ok: true as const })
 			})
 		)
 	)

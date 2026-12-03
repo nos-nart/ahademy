@@ -2,7 +2,7 @@ import { Input, Textarea } from "@ahademy/ui"
 import type { StemMarkdownEditorProps } from "@ahademy/ui/editor"
 import { useAtom } from "@effect/atom-react"
 import { Atom } from "effect/reactivity"
-import { lazy, Suspense, useId, useSyncExternalStore } from "react"
+import { lazy, Suspense, useMemo, useSyncExternalStore } from "react"
 
 const AsyncStemMarkdownEditor = lazy(() =>
 	import("@ahademy/ui/editor").then((mod) => ({
@@ -19,10 +19,6 @@ function useIsHydratedClient(): boolean {
 		() => false
 	)
 }
-
-const activatedEditorAtomFamily = Atom.family((_instanceId: string) =>
-	Atom.make(false)
-)
 
 export interface LazyStemMarkdownEditorProps extends StemMarkdownEditorProps {
 	readonly dataSlot?: string | undefined
@@ -109,11 +105,9 @@ export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
 		...editorProps
 	} = props
 	const shouldDefer = deferUntilFocus ?? props.variant === "inline"
-	const instanceId = useId()
+	const activatedAtom = useMemo(() => Atom.make(false), [])
 	const isHydratedClient = useIsHydratedClient()
-	const [activated, setActivated] = useAtom(
-		activatedEditorAtomFamily(instanceId)
-	)
+	const [activated, setActivated] = useAtom(activatedAtom)
 
 	const activate = shouldDefer ? () => setActivated(true) : undefined
 	const showLiveEditor = isHydratedClient && (!shouldDefer || activated)

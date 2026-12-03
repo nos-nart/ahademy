@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test"
 import { AuthApiClient } from "../src/shared/auth-client"
 import {
 	callAhademyRpc,
+	callAhademyRpcExit,
 	getDefaultRpcServerBaseUrl,
 	resolveAhademyServerPath
 } from "../src/shared/rpc-client"
@@ -269,5 +270,115 @@ describe("AuthApiClient", () => {
 		expect(getDefaultRpcServerBaseUrl("https://api.ahademy.vn/", "ahademy.vn")).toBe(
 			"https://api.ahademy.vn"
 		)
+	})
+
+	it("wires focusSubjectsJson on updateUserProfile and distinguishes RpcRejection, HttpError, and TransportError via callAhademyRpcExit", async () => {
+		const capturedBodies: Array<string> = []
+		const updateFetch: typeof fetch = async (_input, init) => {
+			capturedBodies.push(String(init?.body ?? ""))
+			return jsonResp(JSON.stringify({ status: true }))
+		}
+
+		await Effect.runPromise(
+			AuthApiClient.updateUserProfile(
+				{
+					gradeOrTrack: "grade_11",
+					focusSubjectsJson: ["math", "physics"]
+				},
+				{ fetchImpl: updateFetch }
+			)
+		)
+		expect(JSON.parse(capturedBodies[0] ?? "{}")).toMatchObject({
+			gradeOrTrack: "grade_11",
+			focusSubjectsJson: ["math", "physics"]
+		})
+
+		const rejectionExit = await callAhademyRpcExit("CreateThread", {}, {
+			fetchImpl: async () =>
+				new Response(
+					`${JSON.stringify({
+						_tag: "Exit",
+						requestId: "1",
+						exit: {
+							_tag: "Failure",
+							cause: [
+								{
+									_tag: "Fail",
+									error: {
+										_tag: "UnauthorizedError",
+										message: "Sign in required"
+									}
+								}
+							]
+						}
+					})}\n`,
+					{ status: 200, headers: { "content-type": "application/ndjson" } }
+				)
+		})
+		expect(rejectionExit).toMatchObject({
+			_tag: "RpcRejection",
+			errorTag: "UnauthorizedError",
+			message: "Sign in required"
+		})
+		expect(
+			await callAhademyRpc("CreateThread", {}, {
+				fetchImpl: async () =>
+					new Response(
+						`${JSON.stringify({
+							_tag: "Exit",
+							requestId: "1",
+							exit: {
+								_tag: "Failure",
+								cause: [
+									{
+										_tag: "Fail",
+										error: { _tag: "UnauthorizedError", message: "Sign in required" }
+									}
+								]
+							}
+						})}\n`,
+						{ status: 200, headers: { "content-type": "application/ndjson" } }
+					)
+			})
+		).toBeNull()
+
+		const httpExit = await callAhademyRpcExit("ListConcepts", {}, {
+			fetchImpl: async () => new Response("Forbidden", { status: 403 })
+		})
+		expect(httpExit).toEqual({
+			_tag: "HttpError",
+			status: 403,
+			message: "Forbidden"
+		})
+
+		const networkExit = await callAhademyRpcExit("ListConcepts", {}, {
+			fetchImpl: async () => {
+				throw new TypeError("Offline")
+			}
+		})
+		expect(networkExit).toMatchObject({
+			_tag: "TransportError",
+			reason: "network"
+		})
+
+		const successExit = await callAhademyRpcExit<ReadonlyArray<string>>(
+			"ListConcepts",
+			{},
+			{
+				fetchImpl: async () =>
+					new Response(
+						`${JSON.stringify({
+							_tag: "Exit",
+							requestId: "1",
+							exit: { _tag: "Success", value: ["math-10"] }
+						})}\n`,
+						{ status: 200, headers: { "content-type": "application/ndjson" } }
+					)
+			}
+		)
+		expect(successExit).toEqual({
+			_tag: "Success",
+			value: ["math-10"]
+		})
 	})
 })

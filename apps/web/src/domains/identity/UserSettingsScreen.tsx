@@ -39,8 +39,9 @@ import {
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useForm } from "@tanstack/react-form"
 import { Atom } from "effect/reactivity"
-import { useMemo, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
+import type { AuthApiError } from "../../shared/auth-client"
 import {
 	createLocalizedCalendarConfig,
 	isoDateToLocalDate,
@@ -49,6 +50,7 @@ import {
 } from "../../shared/calendar-locale"
 import { DressedAvatar } from "../progress/AvatarDressingAndBadges"
 import { EMPTY_PROGRESS_VIEW_DATA } from "../progress/atoms"
+import type { AuthProfileSyncResult } from "./atoms"
 
 export type AhademyTheme = "light" | "dark" | "system"
 
@@ -250,6 +252,50 @@ interface LearningPreferencesSavePatch {
 	readonly preferProfileFilterOnHome: boolean
 }
 
+interface ProfileStatusNotice {
+	readonly kind: "success" | "error"
+	readonly message: string
+}
+
+type ProfileSaveHandlerResult = void | Promise<AuthProfileSyncResult | undefined>
+
+function isPromiseLike<T>(
+	value: T | PromiseLike<T> | void | undefined
+): value is PromiseLike<T> {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"then" in value &&
+		typeof value.then === "function"
+	)
+}
+
+function formatProfileSyncErrorMessage(
+	error: AuthApiError,
+	authMessages: I18nMessages["auth"]
+): string {
+	const codeUpper = error.code.toUpperCase()
+	if (
+		error.status === 0 ||
+		codeUpper === "NETWORK_ERROR" ||
+		codeUpper === "FETCH_UNAVAILABLE"
+	) {
+		return authMessages.errorNetwork
+	}
+	if (error.status === 401 || codeUpper === "UNAUTHORIZED") {
+		return authMessages.errorInvalidCredentials
+	}
+	const trimmed = error.message.trim()
+	if (
+		trimmed.length === 0 ||
+		trimmed.startsWith("{") ||
+		trimmed.startsWith("<")
+	) {
+		return authMessages.errorGeneric
+	}
+	return trimmed
+}
+
 function useLearningPreferencesForm({
 	locale,
 	profile,
@@ -257,6 +303,7 @@ function useLearningPreferencesForm({
 	draftName,
 	draftSchool,
 	settingsMessages,
+	authMessages,
 	onSaveLearningPreferences,
 	onSaveAcademicProfile,
 	setProfileStatusMessage
@@ -267,47 +314,85 @@ function useLearningPreferencesForm({
 	readonly draftName: string
 	readonly draftSchool: string
 	readonly settingsMessages: I18nMessages["settings"]
+	readonly authMessages: I18nMessages["auth"]
 	readonly onSaveLearningPreferences:
-		| ((patch: LearningPreferencesSavePatch) => void)
+		| ((patch: LearningPreferencesSavePatch) => ProfileSaveHandlerResult)
 		| undefined
-	readonly onSaveAcademicProfile: (patch: AcademicProfileSavePatch) => void
-	readonly setProfileStatusMessage: (message: string | null) => void
+	readonly onSaveAcademicProfile: (
+		patch: AcademicProfileSavePatch
+	) => ProfileSaveHandlerResult
+	readonly setProfileStatusMessage: (
+		message: ProfileStatusNotice | null
+	) => void
 }) {
-	return useForm({
+	const form = useForm({
 		defaultValues: buildInitialPreferencesValues(
 			profile,
 			activeProfileSubjects
 		),
-		onSubmit: ({ value }) => {
+		onSubmit: async ({ value }) => {
 			const cleanSubjects: ReadonlyArray<Subject> =
 				value.focusSubjects.length > 0 ? value.focusSubjects : ["math"]
-			if (onSaveLearningPreferences !== undefined) {
-				onSaveLearningPreferences({
-					gradeOrTrack: value.gradeOrTrack,
-					focusSubjects: cleanSubjects,
-					focusedTopicSlugs: value.focusedTopicSlugs,
-					preferredDifficulty: value.preferredDifficulty,
-					preferProfileFilterOnHome: value.preferProfileFilterOnHome
-				})
-			} else {
-				onSaveAcademicProfile({
-					displayName: draftName.trim() || profile.displayName,
-					gradeOrTrack: value.gradeOrTrack,
-					schoolName: draftSchool.trim(),
-					focusSubjects: cleanSubjects,
-					focusedTopicSlugs: value.focusedTopicSlugs,
-					preferredDifficulty: value.preferredDifficulty,
-					preferProfileFilterOnHome: value.preferProfileFilterOnHome
-				})
+			const maybePromise =
+				onSaveLearningPreferences !== undefined
+					? onSaveLearningPreferences({
+							gradeOrTrack: value.gradeOrTrack,
+							focusSubjects: cleanSubjects,
+							focusedTopicSlugs: value.focusedTopicSlugs,
+							preferredDifficulty: value.preferredDifficulty,
+							preferProfileFilterOnHome: value.preferProfileFilterOnHome
+						})
+					: onSaveAcademicProfile({
+							displayName: draftName.trim() || profile.displayName,
+							gradeOrTrack: value.gradeOrTrack,
+							schoolName: draftSchool.trim(),
+							focusSubjects: cleanSubjects,
+							focusedTopicSlugs: value.focusedTopicSlugs,
+							preferredDifficulty: value.preferredDifficulty,
+							preferProfileFilterOnHome: value.preferProfileFilterOnHome
+						})
+			if (isPromiseLike(maybePromise)) {
+				const syncResult = await maybePromise
+				if (syncResult !== undefined && !syncResult.ok) {
+					setProfileStatusMessage({
+						kind: "error",
+						message: formatProfileSyncErrorMessage(
+							syncResult.error,
+							authMessages
+						)
+					})
+					return
+				}
 			}
-			setProfileStatusMessage(
-				settingsMessages.preferencesSavedStatusFormat(
+			setProfileStatusMessage({
+				kind: "success",
+				message: settingsMessages.preferencesSavedStatusFormat(
 					formatGradeOrTrackLabel(value.gradeOrTrack, locale),
 					cleanSubjects.map((s) => formatSubjectLabel(s, locale)).join(", ")
 				)
-			)
+			})
 		}
 	})
+
+	const preferencesSyncKey = [
+		profile.userId,
+		profile.gradeOrTrack,
+		activeProfileSubjects.join(","),
+		(profile.focusedTopicSlugs ?? []).join(","),
+		profile.preferredDifficulty ?? "all",
+		String(profile.preferProfileFilterOnHome ?? true)
+	].join("|")
+	const prevSyncKeyRef = useRef(preferencesSyncKey)
+	useLayoutEffect(() => {
+		if (prevSyncKeyRef.current !== preferencesSyncKey) {
+			prevSyncKeyRef.current = preferencesSyncKey
+			form.reset(
+				buildInitialPreferencesValues(profile, activeProfileSubjects)
+			)
+		}
+	}, [preferencesSyncKey, form, profile, activeProfileSubjects])
+
+	return form
 }
 
 type LearningPreferencesFormApi = ReturnType<typeof useLearningPreferencesForm>
@@ -485,6 +570,7 @@ function TargetSchoolField({
 function AcademicProfileSection({
 	locale,
 	settings,
+	authMessages,
 	profile,
 	draftName,
 	setDraftName,
@@ -498,6 +584,7 @@ function AcademicProfileSection({
 }: {
 	readonly locale: AhademyLocale
 	readonly settings: I18nMessages["settings"]
+	readonly authMessages: I18nMessages["auth"]
 	readonly profile: UserAcademicProfile
 	readonly draftName: string
 	readonly setDraftName: (value: string) => void
@@ -506,10 +593,14 @@ function AcademicProfileSection({
 	readonly draftTargetSchool: string
 	readonly setDraftTargetSchool: (value: string) => void
 	readonly activeProfileSubjects: ReadonlyArray<Subject>
-	readonly onSaveAcademicProfile: (patch: AcademicProfileSavePatch) => void
-	readonly setProfileStatusMessage: (message: string | null) => void
+	readonly onSaveAcademicProfile: (
+		patch: AcademicProfileSavePatch
+	) => ProfileSaveHandlerResult
+	readonly setProfileStatusMessage: (
+		message: ProfileStatusNotice | null
+	) => void
 }) {
-	const handleSave = () => {
+	const handleSave = async () => {
 		const { cleanName, cleanSchool, patch } = buildAcademicProfilePatch({
 			draftName,
 			draftSchool,
@@ -517,14 +608,32 @@ function AcademicProfileSection({
 			profile,
 			activeProfileSubjects
 		})
-		onSaveAcademicProfile(patch)
-		setProfileStatusMessage(
-			settings.savedAcademicStatusFormat(
+		const maybePromise = onSaveAcademicProfile(patch)
+		if (isPromiseLike(maybePromise)) {
+			const syncResult = await maybePromise
+			if (syncResult !== undefined && !syncResult.ok) {
+				setProfileStatusMessage({
+					kind: "error",
+					message: formatProfileSyncErrorMessage(
+						syncResult.error,
+						authMessages
+					)
+				})
+				return
+			}
+		}
+		setProfileStatusMessage({
+			kind: "success",
+			message: settings.savedAcademicStatusFormat(
 				cleanName,
 				formatGradeOrTrackLabel(profile.gradeOrTrack, locale),
 				cleanSchool
 			)
-		)
+		})
+	}
+
+	const handleSaveClick = () => {
+		void handleSave()
 	}
 
 	return (
@@ -581,7 +690,7 @@ function AcademicProfileSection({
 					size="sm"
 					variant="default"
 					data-slot="save-academic-profile-button"
-					onClick={handleSave}
+					onClick={handleSaveClick}
 				>
 					{settings.saveAcademicButton}
 				</Button>
@@ -619,7 +728,9 @@ function TeacherVerificationSection({
 		readonly focusSubjects: ReadonlyArray<Subject>
 		readonly credentialNote: string
 	}) => void
-	readonly setProfileStatusMessage: (message: string | null) => void
+	readonly setProfileStatusMessage: (
+		message: ProfileStatusNotice | null
+	) => void
 }) {
 	const handleSubmitVerification = () => {
 		const cleanName = draftName.trim() || profile.displayName
@@ -634,7 +745,10 @@ function TeacherVerificationSection({
 			focusSubjects: activeProfileSubjects,
 			credentialNote: cleanCredential
 		})
-		setProfileStatusMessage(settings.teacherSubmittedStatusFormat(cleanName))
+		setProfileStatusMessage({
+			kind: "success",
+			message: settings.teacherSubmittedStatusFormat(cleanName)
+		})
 	}
 
 	return (
@@ -1205,9 +1319,11 @@ export function UserSettingsScreen({
 	readonly profile: UserAcademicProfile
 	readonly xpCounters?: XpActivityCounterState | undefined
 	readonly availableCatalogPacks?: ReadonlyArray<ConceptPack> | undefined
-	readonly onSaveAcademicProfile: (patch: AcademicProfileSavePatch) => void
+	readonly onSaveAcademicProfile: (
+		patch: AcademicProfileSavePatch
+	) => ProfileSaveHandlerResult
 	readonly onSaveLearningPreferences?:
-		| ((patch: LearningPreferencesSavePatch) => void)
+		| ((patch: LearningPreferencesSavePatch) => ProfileSaveHandlerResult)
 		| undefined
 	readonly onSaveBirthDate?:
 		| ((birthDate: IsoDateString | undefined) => void)
@@ -1254,9 +1370,18 @@ export function UserSettingsScreen({
 	const [draftCredentialNote, setDraftCredentialNote] = useState(
 		profile.verificationCredentialNote ?? ""
 	)
-	const [profileStatusMessage, setProfileStatusMessage] = useState<
-		string | null
-	>(null)
+	const prevCredentialSyncKeyRef = useRef(
+		`${profile.userId}|${profile.verificationCredentialNote ?? ""}`
+	)
+	useLayoutEffect(() => {
+		const nextKey = `${profile.userId}|${profile.verificationCredentialNote ?? ""}`
+		if (prevCredentialSyncKeyRef.current !== nextKey) {
+			prevCredentialSyncKeyRef.current = nextKey
+			setDraftCredentialNote(profile.verificationCredentialNote ?? "")
+		}
+	}, [profile.userId, profile.verificationCredentialNote])
+	const [profileStatusMessage, setProfileStatusMessage] =
+		useState<ProfileStatusNotice | null>(null)
 	const [isSignOutDialogOpen, setIsSignOutDialogOpen] = useState(false)
 	const targetSchoolAtom = useMemo(
 		() => Atom.make(profile.targetSchoolName ?? ""),
@@ -1284,6 +1409,7 @@ export function UserSettingsScreen({
 		draftName,
 		draftSchool,
 		settingsMessages: t.settings,
+		authMessages: t.auth,
 		onSaveLearningPreferences,
 		onSaveAcademicProfile,
 		setProfileStatusMessage
@@ -1304,11 +1430,19 @@ export function UserSettingsScreen({
 
 			{profileStatusMessage !== null ? (
 				<div
-					role="status"
-					data-slot="academic-profile-saved-banner"
-					className="rounded border-2 border-primary-border/50 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
+					role={profileStatusMessage.kind === "error" ? "alert" : "status"}
+					data-slot={
+						profileStatusMessage.kind === "error"
+							? "academic-profile-error-banner"
+							: "academic-profile-saved-banner"
+					}
+					className={
+						profileStatusMessage.kind === "error"
+							? "rounded border-2 border-destructive-border/60 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive"
+							: "rounded border-2 border-primary-border/50 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
+					}
 				>
-					{profileStatusMessage}
+					{profileStatusMessage.message}
 				</div>
 			) : null}
 
@@ -1333,6 +1467,7 @@ export function UserSettingsScreen({
 						<AcademicProfileSection
 							locale={locale}
 							settings={t.settings}
+							authMessages={t.auth}
 							profile={profile}
 							draftName={draftName}
 							setDraftName={setDraftName}

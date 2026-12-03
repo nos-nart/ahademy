@@ -11,7 +11,7 @@ import { useForm } from "@tanstack/react-form"
 import { Effect, Option } from "effect"
 import { Atom } from "effect/reactivity"
 import { ExternalLink, Mail, Moon, Sun } from "lucide-react"
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 import {
 	AuthApiClient,
@@ -42,6 +42,7 @@ interface AuthUiState {
 	readonly devPreviewUrl: string | null
 	readonly googleNotice: string | null
 	readonly isMagicLinkSending: boolean
+	readonly isGoogleSigningIn: boolean
 }
 
 const createInitialAuthUiState = (
@@ -64,7 +65,8 @@ const createInitialAuthUiState = (
 		sentMagicLinkEmail: null,
 		devPreviewUrl: null,
 		googleNotice: null,
-		isMagicLinkSending: false
+		isMagicLinkSending: false,
+		isGoogleSigningIn: false
 	}
 }
 
@@ -84,12 +86,10 @@ function formatAuthApiErrorMessage(
 	const codeUpper = error.code.toUpperCase()
 	const msgLower = error.message.toLowerCase()
 	if (
-		codeUpper === "INVALID_EMAIL" ||
-		msgLower === "invalid email" ||
+		codeUpper.includes("DISPOSABLE") ||
 		msgLower.includes("disposable") ||
 		msgLower.includes("temporary") ||
-		msgLower.includes("burner") ||
-		codeUpper.includes("DISPOSABLE")
+		msgLower.includes("burner")
 	) {
 		return messages.errorDisposableEmail
 	}
@@ -728,12 +728,14 @@ function AuthProviderActions({
 	locale,
 	mode,
 	googleNotice,
+	isGoogleSigningIn,
 	onGoogleSignIn,
 	onToggleMagicLink
 }: {
 	readonly locale: AhademyLocale
 	readonly mode: AuthLoginMode
 	readonly googleNotice: string | null
+	readonly isGoogleSigningIn: boolean
 	readonly onGoogleSignIn: () => void
 	readonly onToggleMagicLink: () => void
 }) {
@@ -753,6 +755,7 @@ function AuthProviderActions({
 					type="button"
 					size="md"
 					variant="secondary"
+					disabled={isGoogleSigningIn}
 					data-slot="auth-oauth-google-btn"
 					className="h-10 w-full justify-center gap-2 text-xs font-semibold"
 					onClick={onGoogleSignIn}
@@ -1104,6 +1107,7 @@ function AuthLoginFormCard({
 	mode,
 	authMessages,
 	googleNotice,
+	isGoogleSigningIn,
 	resolvedFormErrorMessage,
 	magicLinkSentMessage,
 	devPreviewUrl,
@@ -1119,6 +1123,7 @@ function AuthLoginFormCard({
 	readonly mode: AuthLoginMode
 	readonly authMessages: I18nMessages["auth"]
 	readonly googleNotice: string | null
+	readonly isGoogleSigningIn: boolean
 	readonly resolvedFormErrorMessage: string | null
 	readonly magicLinkSentMessage: string | null
 	readonly devPreviewUrl: string | null
@@ -1153,6 +1158,7 @@ function AuthLoginFormCard({
 				locale={locale}
 				mode={mode}
 				googleNotice={googleNotice}
+				isGoogleSigningIn={isGoogleSigningIn}
 				onGoogleSignIn={onGoogleSignIn}
 				onToggleMagicLink={onToggleMagicLink}
 			/>
@@ -1271,8 +1277,10 @@ export function AuthLoginScreen({
 		sentMagicLinkEmail,
 		devPreviewUrl,
 		googleNotice,
-		isMagicLinkSending
+		isMagicLinkSending,
+		isGoogleSigningIn
 	} = authUiState
+	const googleSignInInFlightRef = useRef(false)
 	const resolvedFormErrorMessage = resolveDisplayedFormError(
 		formErrorMessage,
 		urlErrorCode,
@@ -1384,6 +1392,9 @@ export function AuthLoginScreen({
 	}
 
 	const handleGoogleSignIn = async () => {
+		if (googleSignInInFlightRef.current || isGoogleSigningIn) {
+			return
+		}
 		setFormErrorMessage(null)
 		if (capabilities !== null && !capabilities.google) {
 			setAuthUiState((prev) => ({
@@ -1392,11 +1403,22 @@ export function AuthLoginScreen({
 			}))
 			return
 		}
+		googleSignInInFlightRef.current = true
+		setAuthUiState((prev) => ({
+			...prev,
+			googleNotice: null,
+			isGoogleSigningIn: true
+		}))
 		const outcome = await requestGoogleAuthRedirect({
 			redirectTarget,
 			authClientOptions,
 			authMessages: t.auth
 		})
+		googleSignInInFlightRef.current = false
+		setAuthUiState((prev) => ({
+			...prev,
+			isGoogleSigningIn: false
+		}))
 		if (outcome.kind === "unconfigured") {
 			setAuthUiState((prev) => ({
 				...prev,
@@ -1449,6 +1471,7 @@ export function AuthLoginScreen({
 					mode={mode}
 					authMessages={t.auth}
 					googleNotice={googleNotice}
+					isGoogleSigningIn={isGoogleSigningIn}
 					resolvedFormErrorMessage={resolvedFormErrorMessage}
 					magicLinkSentMessage={magicLinkSentMessage}
 					devPreviewUrl={devPreviewUrl}

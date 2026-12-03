@@ -1,12 +1,13 @@
 import { Effect, Layer } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
 import {
+    clear as idbClear,
     createStore,
     get as idbGet,
     set as idbSet,
     type UseStore
 } from "idb-keyval";
-import { StorageService } from "@ahademy/domain";
+import { STUDENT_SCHEDULE_STORAGE_KEY, StorageService } from "@ahademy/domain";
 
 export type { UseStore };
 
@@ -62,12 +63,73 @@ export const removeLocalStorageKeysByPrefix = (
     }
 };
 
+export const USER_SCOPED_LOCAL_STORAGE_KEYS: ReadonlyArray<string> = [
+    STUDENT_SCHEDULE_STORAGE_KEY,
+    "ahademy:studio-flashcards:v1",
+    "ahademy:studio-quiz-attempts:v1",
+    "ahademy:community-state:v1",
+    "ahademy:exam-answer-proposals:v1",
+    "ahademy:application-reactions:v2",
+    "ahademy:student-progress:v1",
+    "ahademy:awarded-proposal-vote-xp-ids:v1",
+    "ahademy:published-concepts:v1",
+    "ahademy:published-exam:v1",
+    "ahademy:published-exam-catalog:v1",
+    "ahademy:preferences:applications-view-mode:v1",
+    "ahademy:applications-view-mode:v1"
+];
+
+export const USER_SCOPED_LOCAL_STORAGE_PREFIXES: ReadonlyArray<string> = [
+    "ahademy:mindmap:concept:",
+    "ahademy:whiteboard:concept:",
+    "ahademy:whiteboard:exam:",
+    "ahademy:preferences:",
+    "ahademy:applications-view-mode:"
+];
+
+export const USER_SCOPED_IDB_STORES: ReadonlyArray<{
+    readonly dbName: string;
+    readonly storeName: string;
+}> = [
+    {
+        dbName: "ahademy-preferences-db",
+        storeName: "ui-preferences"
+    }
+];
+
 export const clearUserScopedConceptCanvasStorage = (): void => {
     removeLocalStorageKeysByPrefix([
         "ahademy:mindmap:concept:",
         "ahademy:whiteboard:concept:",
         "ahademy:whiteboard:exam:"
     ]);
+};
+
+export const clearUserScopedIdbStores = (): void => {
+    if (!isBrowserIndexedDbAvailable()) {
+        return;
+    }
+    for (const { dbName, storeName } of USER_SCOPED_IDB_STORES) {
+        try {
+            if (typeof globalThis.indexedDB.deleteDatabase === "function") {
+                globalThis.indexedDB.deleteDatabase(dbName);
+            }
+            if (typeof globalThis.indexedDB.open === "function") {
+                const store = createBrowserIdbStore(dbName, storeName);
+                void idbClear(store).catch(() => undefined);
+            }
+        } catch {
+            // Ignore IndexedDB unavailability or blocked store errors
+        }
+    }
+};
+
+export const clearUserScopedStorageManifest = (): void => {
+    for (const key of USER_SCOPED_LOCAL_STORAGE_KEYS) {
+        storageServiceImplementation.removeItem(key);
+    }
+    removeLocalStorageKeysByPrefix(USER_SCOPED_LOCAL_STORAGE_PREFIXES);
+    clearUserScopedIdbStores();
 };
 
 export type UserSessionResetHook = (registry: AtomRegistry.AtomRegistry) => void;

@@ -309,6 +309,7 @@ interface MutableAuthProfileSyncPayload {
 	gradeOrTrack: StudentGradeTrack
 	schoolName: string
 	targetSchoolName?: string
+	focusSubjectsJson?: ReadonlyArray<string>
 	onboardingCompleted: boolean
 }
 
@@ -1559,9 +1560,18 @@ function ShellLearnHomeView({
 				}}
 				onSaveDefaultPreferences={(patch) => {
 					const nextLoop = saveLearningPreferencesInAtoms(registry, patch)
-					if (!isGuestUser && patch.gradeOrTrack !== undefined) {
+					if (
+						!isGuestUser &&
+						(patch.gradeOrTrack !== undefined ||
+							patch.focusSubjects !== undefined)
+					) {
 						void syncOnboardingProfileToAuthServer({
-							gradeOrTrack: patch.gradeOrTrack
+							...(patch.gradeOrTrack !== undefined
+								? { gradeOrTrack: patch.gradeOrTrack }
+								: {}),
+							...(patch.focusSubjects !== undefined
+								? { focusSubjectsJson: patch.focusSubjects }
+								: {})
 						})
 					}
 					onSetHomeSearchState((prev) => ({
@@ -1995,21 +2005,33 @@ function ShellSettingsTabView({
 							name: patch.displayName,
 							gradeOrTrack: patch.gradeOrTrack,
 							schoolName: patch.schoolName,
+							focusSubjectsJson: patch.focusSubjects,
 							onboardingCompleted: true
 						}
 						if (patch.targetSchoolName !== undefined) {
 							syncPayload.targetSchoolName = patch.targetSchoolName ?? ""
 						}
-						void syncOnboardingProfileToAuthServer(syncPayload)
+						return syncOnboardingProfileToAuthServer(syncPayload)
 					}
+					return undefined
 				}}
 				onSaveLearningPreferences={(patch) => {
 					saveLearningPreferencesInAtoms(registry, patch)
-					if (!isGuestUser && patch.gradeOrTrack !== undefined) {
-						void syncOnboardingProfileToAuthServer({
-							gradeOrTrack: patch.gradeOrTrack
+					if (
+						!isGuestUser &&
+						(patch.gradeOrTrack !== undefined ||
+							patch.focusSubjects !== undefined)
+					) {
+						return syncOnboardingProfileToAuthServer({
+							...(patch.gradeOrTrack !== undefined
+								? { gradeOrTrack: patch.gradeOrTrack }
+								: {}),
+							...(patch.focusSubjects !== undefined
+								? { focusSubjectsJson: patch.focusSubjects }
+								: {})
 						})
 					}
+					return undefined
 				}}
 				onSaveBirthDate={(birthDate) =>
 					updateUserBirthDateInAtoms(registry, birthDate)
@@ -2250,6 +2272,7 @@ function ShellOnboardingModal({
 						gradeOrTrack: input.gradeOrTrack,
 						schoolName: input.schoolName,
 						targetSchoolName: input.targetSchoolName,
+						focusSubjectsJson: input.focusSubjects,
 						onboardingCompleted: true
 					})
 					navigateAfterPostAuthRedirect(
@@ -2266,6 +2289,7 @@ function ShellOnboardingModal({
 					void syncOnboardingProfileToAuthServer({
 						name: input.displayName,
 						schoolName: input.schoolName,
+						focusSubjectsJson: input.focusSubjects,
 						onboardingCompleted: true
 					})
 					navigateAfterPostAuthRedirect(

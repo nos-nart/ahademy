@@ -30,6 +30,9 @@ export const AuthSessionUserSchema = Schema.Struct({
 	schoolName: Schema.optional(Schema.NullOr(Schema.String)),
 	targetSchoolName: Schema.optional(Schema.NullOr(Schema.String)),
 	onboardingCompleted: Schema.optional(Schema.NullOr(Schema.Boolean)),
+	focusSubjectsJson: Schema.optional(
+		Schema.NullOr(Schema.Array(Schema.String))
+	),
 	teacherVerificationStatus: Schema.optional(Schema.NullOr(Schema.String)),
 	banned: Schema.optional(Schema.NullOr(Schema.Boolean)),
 	banReason: Schema.optional(Schema.NullOr(Schema.String)),
@@ -126,6 +129,7 @@ const UpdateUserRequestSchema = Schema.Struct({
 	gradeOrTrack: Schema.optional(Schema.String),
 	schoolName: Schema.optional(Schema.String),
 	targetSchoolName: Schema.optional(Schema.String),
+	focusSubjectsJson: Schema.optional(Schema.Array(Schema.String)),
 	onboardingCompleted: Schema.optional(Schema.Boolean)
 })
 
@@ -226,6 +230,7 @@ export interface UpdateUserProfileInput {
 	readonly gradeOrTrack?: string | undefined
 	readonly schoolName?: string | undefined
 	readonly targetSchoolName?: string | undefined
+	readonly focusSubjectsJson?: ReadonlyArray<string> | undefined
 	readonly onboardingCompleted?: boolean | undefined
 }
 
@@ -639,6 +644,7 @@ export const AuthApiClient = {
 			gradeOrTrack: input.gradeOrTrack,
 			schoolName: input.schoolName,
 			targetSchoolName: input.targetSchoolName,
+			focusSubjectsJson: input.focusSubjectsJson,
 			onboardingCompleted: input.onboardingCompleted
 		}
 		const response = yield* executeAuthFetch(

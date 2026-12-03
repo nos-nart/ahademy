@@ -11,7 +11,7 @@ import {
 } from "@ahademy/ui"
 import { useAtom } from "@effect/atom-react"
 import { Atom } from "effect/reactivity"
-import { useId, useMemo } from "react"
+import { useMemo } from "react"
 import { useI18n } from "../i18n"
 import { registerUserSessionResetHook } from "./storage-service-live"
 
@@ -23,13 +23,6 @@ interface QuickMathPickerState {
 	readonly open: boolean
 	readonly activeCategory: string
 }
-
-const quickMathPickerInstanceAtomFamily = Atom.family((_instanceId: string) =>
-	Atom.make<QuickMathPickerState>({
-		open: false,
-		activeCategory: "algebra"
-	})
-)
 
 const quickMathRecentIdsAtom = Atom.make<ReadonlyArray<string>>(
 	getRecentFormulaIds()
@@ -53,10 +46,15 @@ export function InlineMathQuickPicker({
 	buttonLabel
 }: InlineMathQuickPickerProps) {
 	const { locale, t } = useI18n()
-	const instanceId = useId()
-	const [pickerState, setPickerState] = useAtom(
-		quickMathPickerInstanceAtomFamily(instanceId)
+	const pickerStateAtom = useMemo(
+		() =>
+			Atom.make<QuickMathPickerState>({
+				open: false,
+				activeCategory: "algebra"
+			}),
+		[]
 	)
+	const [pickerState, setPickerState] = useAtom(pickerStateAtom)
 	const [recentIds, setRecentIds] = useAtom(quickMathRecentIdsAtom)
 	const categoryLabels = STEM_MATH_CATEGORY_LABELS[locale]
 

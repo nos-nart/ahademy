@@ -75,19 +75,27 @@ export interface LearnRouteSearch {
 
 export interface LoginRouteSearch {
 	readonly redirect?: InternalRedirectPath | undefined
+	readonly error?: string | undefined
 }
 
 export function validateLoginRouteSearch(
 	search: Record<string, unknown>
 ): LoginRouteSearch {
 	const rawRedirect = search["redirect"]
-	if (rawRedirect === undefined) {
-		return {}
+	const redirectTarget =
+		rawRedirect !== undefined &&
+		!(typeof rawRedirect === "string" && rawRedirect.trim().length === 0)
+			? sanitizeInternalRedirectPath(rawRedirect)
+			: undefined
+	const rawError = search["error"]
+	const errorCode =
+		typeof rawError === "string" && rawError.trim().length > 0
+			? rawError.trim()
+			: undefined
+	return {
+		...(redirectTarget !== undefined ? { redirect: redirectTarget } : {}),
+		...(errorCode !== undefined ? { error: errorCode } : {})
 	}
-	if (typeof rawRedirect === "string" && rawRedirect.trim().length === 0) {
-		return {}
-	}
-	return { redirect: sanitizeInternalRedirectPath(rawRedirect) }
 }
 
 export function validateLearnRouteSearch(
@@ -529,7 +537,10 @@ const loginRoute = createRoute({
 		) {
 			throw redirect({
 				to: "/login",
-				search: { redirect: search.redirect ?? sanitizeInternalRedirectPath("/") },
+				search: {
+					redirect: search.redirect ?? sanitizeInternalRedirectPath("/"),
+					...(search.error !== undefined ? { error: search.error } : {})
+				},
 				replace: true
 			})
 		}

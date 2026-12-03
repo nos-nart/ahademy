@@ -2546,6 +2546,10 @@ export function AhademyI18nProvider({
 	readonly children: ReactNode
 }) {
 	const hasParentProvider = useContext(AhademyI18nProvidedContext)
+	const isPassthrough =
+		hasParentProvider &&
+		initialLocale === undefined &&
+		onLocaleChange === undefined
 	const [localeState, setLocaleState] = useState<{
 		readonly locale: AhademyLocale
 		readonly prevInitialLocale: AhademyLocale | undefined
@@ -2553,15 +2557,6 @@ export function AhademyI18nProvider({
 		locale: initialLocale ?? getLocale(),
 		prevInitialLocale: initialLocale
 	}))
-	if (
-		initialLocale !== undefined &&
-		initialLocale !== localeState.prevInitialLocale
-	) {
-		setLocaleState({
-			locale: initialLocale,
-			prevInitialLocale: initialLocale
-		})
-	}
 	const locale =
 		initialLocale !== undefined &&
 		initialLocale !== localeState.prevInitialLocale
@@ -2569,15 +2564,40 @@ export function AhademyI18nProvider({
 			: localeState.locale
 
 	const onLocaleChangeRef = useRef(onLocaleChange)
+	const initialLocaleRef = useRef(initialLocale)
+	const lastSyncedParaglideLocaleRef = useRef<AhademyLocale | null>(null)
 	useLayoutEffect(() => {
 		onLocaleChangeRef.current = onLocaleChange
+		initialLocaleRef.current = initialLocale
+		if (
+			initialLocale !== undefined &&
+			initialLocale !== localeState.prevInitialLocale
+		) {
+			setLocaleState({
+				locale: initialLocale,
+				prevInitialLocale: initialLocale
+			})
+		}
 	})
 
+	useLayoutEffect(() => {
+		if (isPassthrough) {
+			return
+		}
+		if (lastSyncedParaglideLocaleRef.current !== locale) {
+			lastSyncedParaglideLocaleRef.current = locale
+			if (initialLocale !== undefined || getLocale() !== locale) {
+				void paraglideSetLocale(locale, { reload: false })
+			}
+		}
+	}, [initialLocale, isPassthrough, locale])
+
 	const setLocale = useCallback((next: AhademyLocale) => {
-		setLocaleState((prev) => ({
-			...prev,
-			locale: next
-		}))
+		setLocaleState({
+			locale: next,
+			prevInitialLocale: initialLocaleRef.current
+		})
+		lastSyncedParaglideLocaleRef.current = next
 		void paraglideSetLocale(next, { reload: false })
 		onLocaleChangeRef.current?.(next)
 	}, [])
@@ -2591,11 +2611,7 @@ export function AhademyI18nProvider({
 		[locale, setLocale]
 	)
 
-	if (
-		hasParentProvider &&
-		initialLocale === undefined &&
-		onLocaleChange === undefined
-	) {
+	if (isPassthrough) {
 		return <>{children}</>
 	}
 
