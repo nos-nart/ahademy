@@ -36,7 +36,7 @@ import {
 	Textarea
 } from "@ahademy/ui"
 import { Effect, Exit, Schema } from "effect"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AdminTableHeader } from "./domains/admin/AdminTableHeader"
 import { useI18n } from "./i18n"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
@@ -1956,6 +1956,11 @@ function AdminLessonJsonPreviewCard({
 	)
 }
 
+interface LessonEditorDraftState {
+	readonly draftPack: ConceptPack
+	readonly jsonInputText: string
+}
+
 export function AdminLessonBuilder({
 	packs,
 	isLoading = false,
@@ -1965,21 +1970,48 @@ export function AdminLessonBuilder({
 }: AdminLessonBuilderProps) {
 	const { locale, t } = useI18n()
 	const [subjectFilter, setSubjectFilter] = useState<"all" | Subject>("all")
-	const initialPack = packs[0] ?? makeDefaultNewConceptPack()
-	const [draftPack, setDraftPack] = useState<ConceptPack>(initialPack)
+	const [editorState, setEditorState] = useState<LessonEditorDraftState>(() => {
+		const initialPack = packs[0] ?? makeDefaultNewConceptPack()
+		return {
+			draftPack: initialPack,
+			jsonInputText: encodeConceptPackJson(initialPack)
+		}
+	})
 	const [selectedTypeIdx, setSelectedTypeIdx] = useState(0)
-	const [jsonInputText, setJsonInputText] = useState(() =>
-		encodeConceptPackJson(initialPack)
-	)
 	const [statusBanner, setStatusBanner] = useState<LessonStatusBanner | null>(
 		null
 	)
 	const [draftExercise, setDraftExercise] = useState<DraftExerciseFormState>(
 		INITIAL_DRAFT_EXERCISE_FORM
 	)
+	const hasUserEditedRef = useRef(false)
+	const lastSyncedPackRef = useRef<ConceptPack | undefined>(packs[0])
+
+	useEffect(() => {
+		const nextFirstPack = packs[0]
+		if (
+			hasUserEditedRef.current ||
+			nextFirstPack === undefined ||
+			nextFirstPack === lastSyncedPackRef.current
+		) {
+			return
+		}
+		lastSyncedPackRef.current = nextFirstPack
+		setEditorState({
+			draftPack: nextFirstPack,
+			jsonInputText: encodeConceptPackJson(nextFirstPack)
+		})
+		setSelectedTypeIdx(0)
+	}, [packs])
 
 	if (isLoading) {
 		return <AdminLessonLoadingSkeleton />
+	}
+
+	const { draftPack, jsonInputText } = editorState
+	const setJsonInputText = (nextText: string) => {
+		hasUserEditedRef.current = true
+		setEditorState((prev) => ({ ...prev, jsonInputText: nextText }))
 	}
 
 	const filteredPacks =
@@ -1995,15 +2027,21 @@ export function AdminLessonBuilder({
 		problemTypes[safeSelectedTypeIdx]
 
 	const selectPackToEdit = (pack: ConceptPack) => {
-		setDraftPack(pack)
+		hasUserEditedRef.current = true
+		setEditorState({
+			draftPack: pack,
+			jsonInputText: encodeConceptPackJson(pack)
+		})
 		setSelectedTypeIdx(0)
-		setJsonInputText(encodeConceptPackJson(pack))
 		setStatusBanner(null)
 	}
 
 	const updateDraft = (next: ConceptPack) => {
-		setDraftPack(next)
-		setJsonInputText(encodeConceptPackJson(next))
+		hasUserEditedRef.current = true
+		setEditorState({
+			draftPack: next,
+			jsonInputText: encodeConceptPackJson(next)
+		})
 	}
 
 	const savePackWithStatus = (nextStatus: ConceptPublicationStatus) => {
@@ -2057,12 +2095,21 @@ export function AdminLessonBuilder({
 			})
 			return
 		}
-		setDraftPack(decoded.value)
+		const candidatePack = buildCandidateConceptPack(
+			decoded.value,
+			packs,
+			decoded.value.status ?? "published"
+		)
+		hasUserEditedRef.current = true
+		setEditorState({
+			draftPack: candidatePack,
+			jsonInputText: encodeConceptPackJson(candidatePack)
+		})
 		setSelectedTypeIdx(0)
-		onSaveConceptPack(decoded.value)
+		onSaveConceptPack(candidatePack)
 		setStatusBanner({
 			kind: "success",
-			message: `Đã nhập JSON và xuất bản chuyên đề "${decoded.value.title}" thành công.`
+			message: `Đã nhập JSON và xuất bản chuyên đề "${candidatePack.title}" thành công.`
 		})
 	}
 
@@ -2169,9 +2216,7 @@ export function AdminLessonBuilder({
 			const fallbackPack =
 				packs.find((item) => item.conceptId !== pack.conceptId) ??
 				makeDefaultNewConceptPack()
-			setDraftPack(fallbackPack)
-			setSelectedTypeIdx(0)
-			setJsonInputText(encodeConceptPackJson(fallbackPack))
+			selectPackToEdit(fallbackPack)
 		}
 		setStatusBanner({
 			kind: "success",

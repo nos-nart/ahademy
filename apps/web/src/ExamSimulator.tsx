@@ -187,6 +187,7 @@ function QuestionAiCoachingBar({
 }
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const
+const OPTION_INDICES = [0, 1, 2, 3] as const
 const STATEMENT_KEYS = ["a", "b", "c", "d"] as const
 
 function QuestionCommunityAnswerVotingBox({
@@ -349,7 +350,7 @@ function QuestionCommunityAnswerVotingBox({
 				})}
 				<div className="min-w-48 flex-1">
 					<LazyStemMarkdownEditor
-						docId={`exam-proposal-${question.questionId}`}
+						docId={`exam-proposal-${examId}-${question.questionId}`}
 						variant="composer"
 						deferUntilFocus
 						locale={locale}
@@ -646,7 +647,7 @@ function ExamQuestionAnswerInput({
 									onAnswer({
 										_tag: "MultipleChoiceAnswer",
 										questionId: mc.questionId,
-										selectedOptionIndex: idx as 0 | 1 | 2 | 3
+										selectedOptionIndex: OPTION_INDICES[idx] ?? 0
 									})
 								}
 							>
@@ -816,9 +817,6 @@ function ExamQuestionCard({
 					<div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2">
 						<span className="font-bold text-foreground">
 							{examCopy.questionPrefix} {sectionNumber}.
-						</span>
-						<span className="sr-only">
-							{examCopy.questionPrefix} {question.questionId}
 						</span>
 						<div className="min-w-0 flex-1">
 							<StemMarkdownRenderer markdown={question.promptMarkdown} />
@@ -1729,6 +1727,9 @@ function ExamReviewWrongCard({
 	)
 }
 
+const EMPTY_EXAM_ANSWERS: ReadonlyArray<ExamQuestionAnswer> = []
+const EMPTY_FLAGGED_QUESTION_IDS: ReadonlyArray<QuestionId> = []
+
 function ExamSimulatorInteractive({
 	exam,
 	starterExams,
@@ -1766,8 +1767,9 @@ function ExamSimulatorInteractive({
 	const rootSnapshot = AsyncResult.isSuccess(machineResult)
 		? machineResult.value.value
 		: undefined
-	const answers = rootSnapshot?.answers ?? []
-	const flaggedQuestionIds = rootSnapshot?.flaggedQuestionIds ?? []
+	const answers = rootSnapshot?.answers ?? EMPTY_EXAM_ANSWERS
+	const flaggedQuestionIds =
+		rootSnapshot?.flaggedQuestionIds ?? EMPTY_FLAGGED_QUESTION_IDS
 	const remainingSeconds = rootSnapshot?.remainingSeconds ?? exam.durationSeconds
 	const wallRemainingOverrideAtom = useMemo(
 		() => Atom.make<number | null>(null),
@@ -1794,16 +1796,20 @@ function ExamSimulatorInteractive({
 		if (exam.hasOfficialAnswerKey !== false) {
 			recordSubmittedExamInProgressAtoms(registry, exam, answers)
 		}
-	})
+	}, [rootSnapshot?.scoreSummary, registry, exam, answers])
 
+	const hasAutoStartedInitialInProgressRef = useRef(false)
 	const activeMachinePath = AsyncResult.isSuccess(machineResult)
 		? machineResult.value.state.path
 		: undefined
-	const isExamRunning =
-		initialState === "InProgress" ||
+	const isMachineInActiveRun =
 		activeMachinePath === "InProgress" ||
 		activeMachinePath === "SyncingCheckpoint" ||
 		activeMachinePath === "Submitting"
+	const showInitialInProgressFallback =
+		initialState === "InProgress" &&
+		(activeMachinePath === undefined || activeMachinePath === "Lobby")
+	const isExamRunning = showInitialInProgressFallback || isMachineInActiveRun
 	const segmentStartMsRef = useRef<number | null>(null)
 	const segmentStartRemainingRef = useRef<number>(remainingSeconds)
 	const lastSentTargetRemainingRef = useRef<number>(remainingSeconds)
@@ -1816,7 +1822,26 @@ function ExamSimulatorInteractive({
 	})
 
 	useEffect(() => {
-		if (!isExamRunning) {
+		if (
+			initialState === "InProgress" &&
+			activeMachinePath === "Lobby" &&
+			!hasAutoStartedInitialInProgressRef.current
+		) {
+			hasAutoStartedInitialInProgressRef.current = true
+			send(ExamSimulatorEvents.StartExam())
+			if (
+				initialActiveQuestionId !== undefined &&
+				exam.questions.some((q) => q.questionId === initialActiveQuestionId)
+			) {
+				send(
+					ExamSimulatorEvents.SelectQuestion({
+						questionId: initialActiveQuestionId
+					})
+				)
+			}
+			return
+		}
+		if (!isMachineInActiveRun) {
 			segmentStartMsRef.current = null
 			prevPathRef.current = activeMachinePath
 			setWallRemainingOverride(null)
@@ -1840,8 +1865,7 @@ function ExamSimulatorInteractive({
 				0,
 				segmentStartRemainingRef.current - wallElapsed
 			)
-			const currentPath =
-				initialState === "InProgress" ? "InProgress" : activePathRef.current
+			const currentPath = activePathRef.current
 			const action = computeExamTimerSyncAction(
 				currentPath,
 				targetRemaining,
@@ -1873,9 +1897,11 @@ function ExamSimulatorInteractive({
 		const interval = setInterval(syncTick, 1000)
 		return () => clearInterval(interval)
 	}, [
-		isExamRunning,
+		isMachineInActiveRun,
 		activeMachinePath,
 		initialState,
+		initialActiveQuestionId,
+		exam.questions,
 		send,
 		setWallRemainingOverride
 	])
@@ -1891,6 +1917,24 @@ function ExamSimulatorInteractive({
 		send(ExamSimulatorEvents.StartExam())
 	}
 
+	const handleRetakeExam = () => {
+		setWallRemainingOverride(null)
+		send(ExamSimulatorEvents.RetakeExam())
+		if (initialState === "InProgress") {
+			send(ExamSimulatorEvents.StartExam())
+			if (
+				initialActiveQuestionId !== undefined &&
+				exam.questions.some((q) => q.questionId === initialActiveQuestionId)
+			) {
+				send(
+					ExamSimulatorEvents.SelectQuestion({
+						questionId: initialActiveQuestionId
+					})
+				)
+			}
+		}
+	}
+
 	return (
 		<section aria-label={t.exam.sectionAria} className="space-y-4">
 			<ExamModeBar
@@ -1901,7 +1945,7 @@ function ExamSimulatorInteractive({
 				onSelectMode={setMode}
 			/>
 
-			{initialState === "InProgress" ? (
+			{showInitialInProgressFallback ? (
 				<InProgressView
 					exam={exam}
 					mode={mode}
@@ -1991,7 +2035,7 @@ function ExamSimulatorInteractive({
 								correctQuestionCount={value.scoreSummary.correctQuestionCount}
 								missedQuestionIds={value.scoreSummary.missedQuestionIds}
 								examCopy={t.exam}
-								onRetakeExam={() => send(ExamSimulatorEvents.RetakeExam())}
+								onRetakeExam={handleRetakeExam}
 								onInspectQuestion={(questionId) =>
 									send(ExamSimulatorEvents.InspectQuestion({ questionId }))
 								}

@@ -41,7 +41,7 @@ import {
 import { useAtom } from "@effect/atom-react"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { useCallback, useId, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useI18n } from "./i18n"
 import {
 	readFileBytesEffect,
@@ -121,6 +121,24 @@ interface SectionCountDrafts {
 	readonly p1: string
 	readonly p2: string
 	readonly p3: string
+}
+
+interface AdminExamBuilderDialogState {
+	readonly isAnswerKeyDialogOpen: boolean
+	readonly answerKeySavedMessage: string | null
+	readonly answerKeyDialogDraft: AnswerKeyDialogDraft | null
+	readonly sectionCountDrafts: SectionCountDrafts | null
+}
+
+function createInitialDialogState(
+	isAnswerKeyDialogOpen: boolean
+): AdminExamBuilderDialogState {
+	return {
+		isAnswerKeyDialogOpen,
+		answerKeySavedMessage: null,
+		answerKeyDialogDraft: null,
+		sectionCountDrafts: null
+	}
 }
 
 type QuestionDraftUpdater = (
@@ -2535,7 +2553,6 @@ function AdminExamBuilderBody({
 }
 
 function createExamBuilderHandlers(ctx: {
-	readonly exam: MockExam | null
 	readonly activeExam: MockExam | null
 	readonly importedState: CompressedDocxImportResult | null
 	readonly duplicateCatalogEntry: StoredExamCatalogEntry | undefined
@@ -2545,6 +2562,7 @@ function createExamBuilderHandlers(ctx: {
 	readonly answerKeyDialogDraft: AnswerKeyDialogDraft | null
 	readonly mountId: string
 	readonly importAbortRef: { current: AbortController | null }
+	readonly selfEmittedExamIdRef: { current: string | null }
 	readonly t: ExamBuilderMessages
 	readonly setImportedState: (next: CompressedDocxImportResult | null) => void
 	readonly setEditedExamOverride: (next: MockExam | null) => void
@@ -2558,17 +2576,12 @@ function createExamBuilderHandlers(ctx: {
 	) => void
 	readonly setIsImportingDocx: (next: boolean) => void
 	readonly setIsDropzoneExpanded: (next: boolean) => void
-	readonly setIsAnswerKeyDialogOpen: (next: boolean) => void
-	readonly setAnswerKeySavedMessage: (next: string | null) => void
 	readonly setIsPublished: (next: boolean) => void
 	readonly setDocxError: (next: string | null) => void
 	readonly setFileUploadResetKey: (updater: (prev: number) => number) => void
 	readonly setUploadedFiles: (files: ReadonlyArray<FileWithPreview>) => void
-	readonly setAnswerKeyDialogDraft: (
-		updater:
-			| AnswerKeyDialogDraft
-			| null
-			| ((prev: AnswerKeyDialogDraft | null) => AnswerKeyDialogDraft | null)
+	readonly setDialogState: (
+		updater: (prev: AdminExamBuilderDialogState) => AdminExamBuilderDialogState
 	) => void
 	readonly onImportDocxExam?: ((importedExam: MockExam) => void) | undefined
 	readonly onPublishExam?:
@@ -2586,6 +2599,7 @@ function createExamBuilderHandlers(ctx: {
 	const commitExamUpdate = (nextExam: MockExam) => {
 		ctx.setEditedExamOverride(nextExam)
 		ctx.setIsPublished(false)
+		ctx.selfEmittedExamIdRef.current = nextExam.examId
 		ctx.onImportDocxExam?.(nextExam)
 	}
 
@@ -2596,12 +2610,16 @@ function createExamBuilderHandlers(ctx: {
 		if (activeExam === null) {
 			return
 		}
-		ctx.setAnswerKeyDialogDraft((prev) => {
+		ctx.setDialogState((prev) => {
 			const base =
-				prev !== null && prev.examId === activeExam.examId
-					? prev
+				prev.answerKeyDialogDraft !== null &&
+				prev.answerKeyDialogDraft.examId === activeExam.examId
+					? prev.answerKeyDialogDraft
 					: buildInitialAnswerKeyDraft(activeExam)
-			return updater(base)
+			return {
+				...prev,
+				answerKeyDialogDraft: updater(base)
+			}
 		})
 	}
 
@@ -2611,8 +2629,8 @@ function createExamBuilderHandlers(ctx: {
 		handleFilesSelected: (files: ReadonlyArray<FileWithPreview>) => {
 			startExamFileImport({
 				files,
-				stage: ctx.exam?.stage ?? "high_school",
-				gradeOrTrack: ctx.exam?.gradeOrTrack ?? "12",
+				stage: ctx.activeExam?.stage ?? "high_school",
+				gradeOrTrack: ctx.activeExam?.gradeOrTrack ?? "12",
 				importAbortRef: ctx.importAbortRef,
 				t: ctx.t,
 				onUnsupportedOrError: resetImportWithError,
@@ -2623,19 +2641,24 @@ function createExamBuilderHandlers(ctx: {
 				onBegin: (selectedFiles) => {
 					ctx.setUploadedFiles(selectedFiles)
 					ctx.setDocxError(null)
-					ctx.setAnswerKeySavedMessage(null)
+					ctx.setDialogState((prev) => ({
+						...prev,
+						answerKeySavedMessage: null
+					}))
 					ctx.setIsImportingDocx(true)
 				},
 				onSuccess: (compressed) => {
 					ctx.setImportedState(compressed)
 					ctx.setEditedExamOverride(null)
 					ctx.setInlineEditState(null)
-					ctx.setIsAnswerKeyDialogOpen(
-						!compressed.parsed.hasCompleteAnswerKey
-					)
+					ctx.setDialogState((prev) => ({
+						...prev,
+						isAnswerKeyDialogOpen: !compressed.parsed.hasCompleteAnswerKey
+					}))
 					ctx.setIsPublished(false)
 					ctx.setIsDropzoneExpanded(false)
 					ctx.setIsImportingDocx(false)
+					ctx.selfEmittedExamIdRef.current = compressed.parsed.exam.examId
 					ctx.onImportDocxExam?.(compressed.parsed.exam)
 				}
 			})
@@ -2699,16 +2722,22 @@ function createExamBuilderHandlers(ctx: {
 					q.questionId === finalized.questionId ? finalized : q
 				)
 			})
-			ctx.setAnswerKeySavedMessage(ctx.t.editor.examQuestionSavedBanner)
+			ctx.setDialogState((prev) => ({
+				...prev,
+				answerKeySavedMessage: ctx.t.editor.examQuestionSavedBanner
+			}))
 			ctx.setInlineEditState(null)
 		},
 		handleAnswerKeyDialogOpenChange: (nextOpen: boolean) => {
-			ctx.setIsAnswerKeyDialogOpen(nextOpen)
-			ctx.setAnswerKeyDialogDraft(
-				nextOpen && ctx.activeExam !== null
-					? buildInitialAnswerKeyDraft(ctx.activeExam)
-					: null
-			)
+			const activeExam = ctx.activeExam
+			ctx.setDialogState((prev) => ({
+				...prev,
+				isAnswerKeyDialogOpen: nextOpen,
+				answerKeyDialogDraft:
+					nextOpen && activeExam !== null
+						? buildInitialAnswerKeyDraft(activeExam)
+						: null
+			}))
 		},
 		handleSaveAnswerKeyDialog: () => {
 			if (ctx.activeExam === null) {
@@ -2740,11 +2769,13 @@ function createExamBuilderHandlers(ctx: {
 				),
 				hasOfficialAnswerKey: true
 			})
-			ctx.setAnswerKeySavedMessage(
-				"Đã cập nhật bảng đáp án chuẩn để chấm điểm khi học sinh nộp bài."
-			)
-			ctx.setAnswerKeyDialogDraft(null)
-			ctx.setIsAnswerKeyDialogOpen(false)
+			ctx.setDialogState((prev) => ({
+				...prev,
+				answerKeySavedMessage:
+					"Đã cập nhật bảng đáp án chuẩn để chấm điểm khi học sinh nộp bài.",
+				answerKeyDialogDraft: null,
+				isAnswerKeyDialogOpen: false
+			}))
 		},
 		handlePublish: () => {
 			if (ctx.activeExam === null) {
@@ -2764,6 +2795,7 @@ function createExamBuilderHandlers(ctx: {
 			}
 			ctx.setEditedExamOverride(publishedExam)
 			ctx.setIsPublished(true)
+			ctx.selfEmittedExamIdRef.current = publishedExam.examId
 			ctx.onImportDocxExam?.(publishedExam)
 		}
 	}
@@ -2803,12 +2835,6 @@ export function AdminExamBuilder({
 	)
 	const [isImportingDocx, setIsImportingDocx] = useState(false)
 	const [isDropzoneExpanded, setIsDropzoneExpanded] = useState(true)
-	const [isAnswerKeyDialogOpen, setIsAnswerKeyDialogOpen] = useState(
-		defaultAnswerKeyDialogOpen
-	)
-	const [answerKeySavedMessage, setAnswerKeySavedMessage] = useState<
-		string | null
-	>(null)
 	const [isPublished, setIsPublished] = useState(initialIsPublished)
 	const [docxError, setDocxError] = useState<string | null>(initialImportError)
 	const [fileUploadResetKey, setFileUploadResetKey] = useState(0)
@@ -2816,31 +2842,60 @@ export function AdminExamBuilder({
 	const [uploadedFiles, setUploadedFiles] = useState<
 		ReadonlyArray<FileWithPreview>
 	>([])
-	const answerKeyDialogDraftAtom = useMemo(
-		() => Atom.make<AnswerKeyDialogDraft | null>(null),
-		[]
-	)
-	const [answerKeyDialogDraft, setAnswerKeyDialogDraft] = useAtom(
-		answerKeyDialogDraftAtom
-	)
-	const sectionCountDraftsAtom = useMemo(
-		() => Atom.make<SectionCountDrafts | null>(null),
-		[]
-	)
-	const [sectionCountDrafts, setSectionCountDrafts] = useAtom(
-		sectionCountDraftsAtom
+	const [dialogState, setDialogState] = useState<AdminExamBuilderDialogState>(
+		() => createInitialDialogState(defaultAnswerKeyDialogOpen)
 	)
 
 	const mountId = useId()
 	const shortExpectedId = useId()
 	const shortToleranceId = useId()
 	const importAbortRef = useRef<AbortController | null>(null)
+	const prevPropExamIdRef = useRef<string | null>(exam?.examId ?? null)
+	const selfEmittedExamIdRef = useRef<string | null>(null)
 	const abortImportOnUnmountRef = useCallback(
 		(_node: HTMLElement | null) => () => {
 			importAbortRef.current?.abort()
 		},
 		[]
 	)
+
+	useEffect(() => {
+		const nextPropExamId = exam?.examId ?? null
+		if (nextPropExamId === prevPropExamIdRef.current) {
+			return
+		}
+		prevPropExamIdRef.current = nextPropExamId
+		if (
+			nextPropExamId !== null &&
+			selfEmittedExamIdRef.current === nextPropExamId
+		) {
+			selfEmittedExamIdRef.current = null
+			return
+		}
+		selfEmittedExamIdRef.current = null
+		importAbortRef.current?.abort()
+		setImportedState(null)
+		setEditedExamOverride(null)
+		setIsImportingDocx(false)
+		setIsDropzoneExpanded(true)
+		setIsPublished(initialIsPublished)
+		setDocxError(initialImportError)
+		setFileUploadResetKey((prev) => prev + 1)
+		setShowPdfPagesPreview(false)
+		setUploadedFiles([])
+		setDialogState(createInitialDialogState(defaultAnswerKeyDialogOpen))
+		setInlineEditState((prev) =>
+			prev !== null && prev.mountId === mountId ? null : prev
+		)
+	}, [
+		exam?.examId,
+		initialIsPublished,
+		defaultAnswerKeyDialogOpen,
+		initialImportError,
+		mountId,
+		setInlineEditState
+	])
+
 	const activeExam: MockExam | null =
 		editedExamOverride ?? importedState?.parsed.exam ?? exam ?? null
 	const scopedInlineEdit = resolveScopedInlineEdit(
@@ -2857,29 +2912,27 @@ export function AdminExamBuilder({
 			: undefined
 
 	const handlers = createExamBuilderHandlers({
-		exam,
 		activeExam,
 		importedState,
 		duplicateCatalogEntry,
 		scopedInlineEdit,
 		shortNumericDraft,
 		shortToleranceDraft,
-		answerKeyDialogDraft,
+		answerKeyDialogDraft: dialogState.answerKeyDialogDraft,
 		mountId,
 		importAbortRef,
+		selfEmittedExamIdRef,
 		t,
 		setImportedState,
 		setEditedExamOverride,
 		setInlineEditState,
 		setIsImportingDocx,
 		setIsDropzoneExpanded,
-		setIsAnswerKeyDialogOpen,
-		setAnswerKeySavedMessage,
 		setIsPublished,
 		setDocxError,
 		setFileUploadResetKey,
 		setUploadedFiles,
-		setAnswerKeyDialogDraft,
+		setDialogState,
 		onImportDocxExam,
 		onPublishExam
 	})
@@ -2897,10 +2950,10 @@ export function AdminExamBuilder({
 			docxError={docxError}
 			isLoading={isLoading}
 			isImportingDocx={isImportingDocx}
-			isAnswerKeyDialogOpen={isAnswerKeyDialogOpen}
-			answerKeyDialogDraft={answerKeyDialogDraft}
-			sectionCountDrafts={sectionCountDrafts}
-			answerKeySavedMessage={answerKeySavedMessage}
+			isAnswerKeyDialogOpen={dialogState.isAnswerKeyDialogOpen}
+			answerKeyDialogDraft={dialogState.answerKeyDialogDraft}
+			sectionCountDrafts={dialogState.sectionCountDrafts}
+			answerKeySavedMessage={dialogState.answerKeySavedMessage}
 			showPdfPagesPreview={showPdfPagesPreview}
 			editingQuestionId={scopedInlineEdit?.question.questionId ?? null}
 			questionDraft={scopedInlineEdit?.question ?? null}
@@ -2919,7 +2972,9 @@ export function AdminExamBuilder({
 			onAnswerKeyDialogOpenChange={handlers.handleAnswerKeyDialogOpenChange}
 			onUpdateAnswerKeyDraft={handlers.updateAnswerKeyDraft}
 			onSaveAnswerKeyDialog={handlers.handleSaveAnswerKeyDialog}
-			setSectionCountDrafts={setSectionCountDrafts}
+			setSectionCountDrafts={(next) =>
+				setDialogState((prev) => ({ ...prev, sectionCountDrafts: next }))
+			}
 			onResizeSectionCounts={handlers.handleResizeSectionCounts}
 			onTogglePdfPagesPreview={() => setShowPdfPagesPreview((prev) => !prev)}
 			onStartInlineEdit={handlers.startInlineEditQuestion}

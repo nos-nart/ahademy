@@ -10,7 +10,7 @@ import {
 import { useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
-import { dispatchAhademyRpc } from "../../shared/rpc-client"
+import { callAhademyRpc } from "../../shared/rpc-client"
 import {
 	registerUserSessionResetHook,
 	storageServiceImplementation
@@ -98,12 +98,8 @@ export function loadPublishedExamFromStorage(): MockExam | null {
 	if (raw === null || raw.length === 0) {
 		return null
 	}
-	try {
-		const decoded = decodeMockExamJson(raw)
-		return decoded._tag === "Some" ? decoded.value : null
-	} catch {
-		return null
-	}
+	const decoded = decodeMockExamJson(raw)
+	return decoded._tag === "Some" ? decoded.value : null
 }
 
 export function loadPublishedExamCatalogFromStorage(
@@ -195,11 +191,13 @@ export function savePublishedExamToStorage(
 			String(rawActorId).trim().length > 0 &&
 			String(rawActorId) !== "guest"
 				? String(rawActorId)
-				: "user-admin-1"
-		dispatchAhademyRpc("UpsertMockExam", {
-			actorUserId,
-			exam: safeExam
-		})
+				: undefined
+		if (actorUserId !== undefined) {
+			void callAhademyRpc("UpsertMockExam", {
+				actorUserId,
+				exam: safeExam
+			}).catch(() => null)
+		}
 	}
 
 	return entry
@@ -260,10 +258,18 @@ export function selectActiveExamInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	exam: MockExam
 ): void {
-	const entry = savePublishedExamToStorage(exam, 0)
 	const currentCatalog = AsyncResult.getOrElse(
 		registry.get(examCatalogAtom),
 		() => loadPublishedExamCatalogFromStorage()
+	)
+	const existingEntry =
+		currentCatalog.find((item) => item.exam.examId === exam.examId) ??
+		loadPublishedExamCatalogFromStorage().find(
+			(item) => item.exam.examId === exam.examId
+		)
+	const entry = savePublishedExamToStorage(
+		exam,
+		existingEntry?.compressedImageBytes ?? 0
 	)
 	const nextCatalog = [
 		entry,
@@ -340,7 +346,7 @@ registerUserSessionResetHook((registry) => {
 })
 
 const AnswerProposalListSchema = Schema.Array(ExamQuestionAnswerProposal)
-const decodeAnswerProposalsJson = Schema.decodeUnknownSync(
+const decodeAnswerProposalsJson = Schema.decodeUnknownOption(
 	Schema.fromJsonString(AnswerProposalListSchema)
 )
 const encodeAnswerProposalsJson = Schema.encodeSync(
@@ -352,11 +358,8 @@ export function loadAnswerProposalsFromStorage(): ReadonlyArray<ExamQuestionAnsw
 	if (raw === null || raw.trim() === "") {
 		return []
 	}
-	try {
-		return decodeAnswerProposalsJson(raw)
-	} catch {
-		return []
-	}
+	const decoded = decodeAnswerProposalsJson(raw)
+	return decoded._tag === "Some" ? decoded.value : []
 }
 
 function saveAnswerProposalsToStorage(
@@ -419,9 +422,9 @@ export function submitCommunityAnswerProposalInAtoms(
 						voteCount: item.hasVoted ? item.voteCount : item.voteCount + 1,
 						hasVoted: true,
 						explanationMarkdown:
-							input.explanationMarkdown.trim().length > 0
-								? input.explanationMarkdown.trim()
-								: item.explanationMarkdown
+							item.explanationMarkdown.trim().length > 0
+								? item.explanationMarkdown
+								: input.explanationMarkdown.trim()
 					}
 				: item
 		)

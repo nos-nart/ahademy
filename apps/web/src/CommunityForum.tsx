@@ -37,6 +37,11 @@ import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 
 const EMPTY_ENDORSED_REPLY_IDS: ReadonlyArray<string> = []
 
+interface CommunitySubmissionStatus {
+	readonly kind: "pending_review" | "error"
+	readonly titleOrMessage: string
+}
+
 interface ReplyDraft {
 	readonly analogyMarkdown: string
 	readonly backwardHintMarkdown: string
@@ -555,7 +560,10 @@ function ThreadCard({
 	readonly draft: ReplyDraft | undefined
 	readonly onRequireLogin?: (() => void) | undefined
 	readonly onCastHelpfulVote?:
-		| ((targetType: HelpfulVoteTargetType, targetId: string) => void)
+		| ((
+				targetType: HelpfulVoteTargetType,
+				targetId: string
+		  ) => void | Promise<boolean>)
 		| undefined
 	readonly onEndorseReplyAsTeacher?: ((replyId: string) => void) | undefined
 	readonly onChangeAnalogy: (value: string) => void
@@ -565,7 +573,7 @@ function ThreadCard({
 				readonly threadId: ThreadId
 				readonly analogyMarkdown: string
 				readonly backwardHintMarkdown: string
-		  }) => void)
+		  }) => void | Promise<boolean>)
 		| undefined
 }) {
 	const { thread, replies } = entry
@@ -639,13 +647,17 @@ function ThreadCard({
 								draft.analogyMarkdown.trim().length > 0 &&
 								draft.backwardHintMarkdown.trim().length > 0
 							) {
-								onReplyToThread({
+								const result = onReplyToThread({
 									threadId: thread.threadId,
 									analogyMarkdown: draft.analogyMarkdown.trim(),
 									backwardHintMarkdown: draft.backwardHintMarkdown.trim()
 								})
-								onChangeAnalogy("")
-								onChangeHint("")
+								void Promise.resolve(result).then((ok) => {
+									if (ok !== false) {
+										onChangeAnalogy("")
+										onChangeHint("")
+									}
+								})
 							}
 						}}
 					/>
@@ -730,7 +742,10 @@ export interface CommunityForumProps {
 	readonly defaultQuestionModalOpen?: boolean | undefined
 	readonly onRequireLogin?: (() => void) | undefined
 	readonly onCastHelpfulVote?:
-		| ((targetType: HelpfulVoteTargetType, targetId: string) => void)
+		| ((
+				targetType: HelpfulVoteTargetType,
+				targetId: string
+		  ) => void | Promise<boolean>)
 		| undefined
 	readonly onEndorseReplyAsTeacher?:
 		| ((replyId: string) => void)
@@ -740,14 +755,14 @@ export interface CommunityForumProps {
 				readonly category: ThreadCategory
 				readonly title: string
 				readonly bodyMarkdown: string
-		  }) => void)
+		  }) => void | Promise<boolean>)
 		| undefined
 	readonly onReplyToThread?:
 		| ((input: {
 				readonly threadId: ThreadId
 				readonly analogyMarkdown: string
 				readonly backwardHintMarkdown: string
-		  }) => void)
+		  }) => void | Promise<boolean>)
 		| undefined
 }
 
@@ -806,9 +821,8 @@ export function CommunityForum({
 	)
 	const [draftTitle, setDraftTitle] = useState("")
 	const [draftBody, setDraftBody] = useState("")
-	const [pendingReviewTitle, setPendingReviewTitle] = useState<string | null>(
-		null
-	)
+	const [submissionStatus, setSubmissionStatus] =
+		useState<CommunitySubmissionStatus | null>(null)
 	const [replyDrafts, setReplyDrafts] = useState<Record<string, ReplyDraft>>(
 		{}
 	)
@@ -821,15 +835,37 @@ export function CommunityForum({
 		const trimmedTitle = draftTitle.trim()
 		const trimmedBody = draftBody.trim()
 		if (trimmedTitle.length > 0 && trimmedBody.length > 0) {
-			onCreateThread?.({
+			const result = onCreateThread?.({
 				category: "concept_question",
 				title: trimmedTitle,
 				bodyMarkdown: trimmedBody
 			})
-			setPendingReviewTitle(trimmedTitle)
-			setDraftTitle("")
-			setDraftBody("")
-			setIsQuestionModalOpen(false)
+			void Promise.resolve(result).then(
+				(ok) => {
+					if (ok === false) {
+						setSubmissionStatus({
+							kind: "error",
+							titleOrMessage:
+								"CreateThread RPC failed or was rejected by server."
+						})
+						return
+					}
+					setSubmissionStatus({
+						kind: "pending_review",
+						titleOrMessage: trimmedTitle
+					})
+					setDraftTitle("")
+					setDraftBody("")
+					setIsQuestionModalOpen(false)
+				},
+				() => {
+					setSubmissionStatus({
+						kind: "error",
+						titleOrMessage:
+							"CreateThread RPC failed or was rejected by server."
+					})
+				}
+			)
 		}
 	}
 
@@ -871,13 +907,25 @@ export function CommunityForum({
 				onRequireLogin={onRequireLogin}
 			/>
 
-			{pendingReviewTitle !== null ? (
+			{submissionStatus !== null ? (
 				<div
-					role="status"
-					data-slot="community-pending-review-banner"
-					className="rounded border border-primary-border/60 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground dark:bg-primary/15"
+					role={submissionStatus.kind === "error" ? "alert" : "status"}
+					data-slot={
+						submissionStatus.kind === "error"
+							? "community-submission-error"
+							: "community-pending-review-banner"
+					}
+					className={
+						submissionStatus.kind === "error"
+							? "rounded border border-destructive/60 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive"
+							: "rounded border border-primary-border/60 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground dark:bg-primary/15"
+					}
 				>
-					{t.community.pendingReviewBannerFormat(pendingReviewTitle)}
+					{submissionStatus.kind === "error"
+						? submissionStatus.titleOrMessage
+						: t.community.pendingReviewBannerFormat(
+								submissionStatus.titleOrMessage
+							)}
 				</div>
 			) : null}
 

@@ -13,11 +13,16 @@ import { describe, expect, it, vi } from "vite-plus/test"
 import {
 	AhademyAtomRegistryProvider,
 	examAnswerProposalsAtom,
+	examCatalogAtom,
 	ExamSimulator,
+	publishExamToAtoms,
+	savePublishedExamToStorage,
+	selectActiveExamInAtoms,
 	StudentProgressDashboard,
 	submitCommunityAnswerProposalInAtoms,
 	upvoteCommunityAnswerProposalInAtoms
 } from "../src/index"
+import * as rpcClient from "../src/shared/rpc-client"
 
 const sampleExam: MockExam = {
 	examId: ExamId.makeUnsafe("exam-thpt-2026"),
@@ -169,7 +174,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 
 		expect(html).toContain('data-slot="exam-paper-sheet"')
 		expect(html.match(/data-slot="paper-question-item"/g) ?? []).toHaveLength(3)
-		expect(html).toContain("Câu q-2")
+		expect(html).not.toContain("Câu q-2")
 		expect(html).toContain("Câu 2: Xét con lắc lò xo dao động điều hòa:")
 		expect(html).toContain("Động năng biến thiên tuần hoàn với chu kỳ")
 		expect(html).toContain("Thế năng biến thiên với chu kỳ")
@@ -483,5 +488,145 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 		view.unmount()
 		registry.dispose()
 		cleanup()
+	})
+
+	it("transitions ExamSimulatorMachine cleanly into InProgress when initialState='InProgress' so answering, flagging, timer ticks, and submission work interactively", async () => {
+		const registry = AtomRegistry.make()
+		const timedExam: MockExam = {
+			...multiQuestionExam,
+			examId: ExamId.makeUnsafe("exam-initial-in-progress-interactive"),
+			durationSeconds: 180
+		}
+
+		const t0 = new Date("2026-11-26T10:00:00.000Z").getTime()
+		vi.useFakeTimers()
+		vi.setSystemTime(t0)
+
+		try {
+			const view = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<ExamSimulator
+						exam={timedExam}
+						initialState="InProgress"
+						initialActiveQuestionId={QuestionId.makeUnsafe("q-2")}
+					/>
+				</AhademyAtomRegistryProvider>
+			)
+
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(20)
+			})
+
+			// Timer tick must decrement remainingSeconds inside the active machine
+			vi.setSystemTime(t0 + 5_100)
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(1000)
+			})
+			expect(
+				view.container.querySelector('[data-slot="exam-countdown-badge"]')
+					?.textContent ?? ""
+			).toContain("2:54")
+
+			// Answering Q1 and flagging must be recorded in the live machine
+			const answerBtn = Array.from(
+				view.container.querySelectorAll<HTMLButtonElement>("button")
+			).find((btn) => btn.textContent?.startsWith("A."))
+			expect(answerBtn).toBeDefined()
+			await act(async () => {
+				fireEvent.click(answerBtn!)
+				await vi.advanceTimersByTimeAsync(10)
+			})
+
+			const flagBtn = Array.from(
+				view.container.querySelectorAll<HTMLButtonElement>("button")
+			).find((btn) => btn.textContent?.includes("Đánh dấu xem lại"))
+			expect(flagBtn).toBeDefined()
+			await act(async () => {
+				fireEvent.click(flagBtn!)
+				await vi.advanceTimersByTimeAsync(10)
+			})
+			expect(view.container.textContent).toContain("Bỏ đánh dấu")
+
+			// Submitting must transition InProgress -> Submitting -> Completed
+			const submitTrigger = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="exam-submit-trigger"]'
+			)
+			expect(submitTrigger).not.toBeNull()
+			await act(async () => {
+				fireEvent.click(submitTrigger!)
+				await vi.advanceTimersByTimeAsync(10)
+			})
+
+			const confirmDialog = document.querySelector(
+				'[data-confirm-slot="exam-submit-confirm-dialog"]'
+			)
+			expect(confirmDialog).not.toBeNull()
+			const confirmBtn = Array.from(
+				confirmDialog?.querySelectorAll<HTMLButtonElement>("button") ?? []
+			).at(-1)
+			expect(confirmBtn).toBeDefined()
+			await act(async () => {
+				fireEvent.click(confirmBtn!)
+				await vi.advanceTimersByTimeAsync(10)
+			})
+
+			expect(view.container.textContent).toContain("Số câu đúng hoàn toàn:")
+
+			view.unmount()
+		} finally {
+			vi.useRealTimers()
+			registry.dispose()
+			cleanup()
+		}
+	})
+
+	it("preserves compressedImageBytes in selectActiveExamInAtoms, preserves existing proposal explanations, and never spoofs user-admin-1", () => {
+		const registry = AtomRegistry.make()
+		const callSpy = vi
+			.spyOn(rpcClient, "callAhademyRpc")
+			.mockResolvedValue(null)
+		try {
+			registry.set(examAnswerProposalsAtom, AsyncResult.success([]))
+
+			// Guest/missing actor must not dispatch UpsertMockExam with hardcoded user-admin-1
+			savePublishedExamToStorage(sampleExam, 4096, { syncRemote: true })
+			expect(callSpy).not.toHaveBeenCalled()
+
+			// selectActiveExamInAtoms must preserve compressedImageBytes
+			publishExamToAtoms(registry, sampleExam, 12_345)
+			selectActiveExamInAtoms(registry, sampleExam)
+			const catalog = AsyncResult.getOrElse(
+				registry.get(examCatalogAtom),
+				() => []
+			)
+			const entry = catalog.find((item) => item.exam.examId === sampleExam.examId)
+			expect(entry?.compressedImageBytes).toBe(12_345)
+
+			// Matching answerLabel must not silently overwrite existing explanationMarkdown
+			submitCommunityAnswerProposalInAtoms(registry, {
+				examId: sampleExam.examId,
+				questionId: sampleExam.questions[0]!.questionId,
+				answerLabel: "A",
+				explanationMarkdown: "Lời giải gốc của học sinh 1."
+			})
+			submitCommunityAnswerProposalInAtoms(registry, {
+				examId: sampleExam.examId,
+				questionId: sampleExam.questions[0]!.questionId,
+				answerLabel: "a",
+				explanationMarkdown: "Lời giải mới cố tình ghi đè."
+			})
+			const proposals = AsyncResult.getOrElse(
+				registry.get(examAnswerProposalsAtom),
+				() => []
+			)
+			expect(proposals).toHaveLength(1)
+			expect(proposals[0]?.explanationMarkdown).toBe(
+				"Lời giải gốc của học sinh 1."
+			)
+			expect(proposals[0]?.voteCount).toBe(1)
+		} finally {
+			callSpy.mockRestore()
+			registry.dispose()
+		}
 	})
 })

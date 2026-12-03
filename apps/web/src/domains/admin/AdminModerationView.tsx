@@ -29,6 +29,33 @@ import type { ModerationUserAccountEntry } from "../community/atoms"
 import { AdminSectionHeader } from "./AdminSectionHeader"
 import { AdminTableHeader } from "./AdminTableHeader"
 
+interface ModerationStatusBanner {
+	readonly kind: "success" | "error"
+	readonly message: string
+}
+
+function runModerationAction(
+	actionResult: void | Promise<boolean>,
+	successMessage: string,
+	failureMessage: string,
+	onStatusBanner: (banner: ModerationStatusBanner) => void,
+	onSucceeded?: () => void
+): void {
+	void Promise.resolve(actionResult).then(
+		(ok) => {
+			if (ok === false) {
+				onStatusBanner({ kind: "error", message: failureMessage })
+				return
+			}
+			onSucceeded?.()
+			onStatusBanner({ kind: "success", message: successMessage })
+		},
+		() => {
+			onStatusBanner({ kind: "error", message: failureMessage })
+		}
+	)
+}
+
 function AdminModerationLoadingSkeleton() {
 	return (
 		<section
@@ -46,14 +73,14 @@ function AdminModerationLoadingSkeleton() {
 function AdminModerationThreadsCard({
 	threads,
 	onToggleThreadHidden,
-	onStatusMessage
+	onStatusBanner
 }: {
 	readonly threads: ReadonlyArray<ThreadWithReplies>
 	readonly onToggleThreadHidden: (
 		threadId: ThreadId,
 		nextHidden: boolean
-	) => void
-	readonly onStatusMessage: (message: string) => void
+	) => void | Promise<boolean>
+	readonly onStatusBanner: (banner: ModerationStatusBanner) => void
 }) {
 	return (
 		<Card size="sm">
@@ -129,11 +156,13 @@ function AdminModerationThreadsCard({
 											data-slot="moderate-toggle-post"
 											onClick={() => {
 												const nextHidden = !thread.isHidden
-												onToggleThreadHidden(thread.threadId, nextHidden)
-												onStatusMessage(
+												runModerationAction(
+													onToggleThreadHidden(thread.threadId, nextHidden),
 													nextHidden
 														? `Đã ẩn bài viết "${thread.title}" khỏi trang Cộng đồng.`
-														: `Đã duyệt hiển thị công khai bài viết "${thread.title}".`
+														: `Đã duyệt hiển thị công khai bài viết "${thread.title}".`,
+													`RPC UpdateCommunityPost failed or was rejected for "${thread.threadId}".`,
+													onStatusBanner
 												)
 											}}
 										>
@@ -163,7 +192,7 @@ function AdminModerationUsersCard({
 	onBanSubmit,
 	onBanUser,
 	onUnbanUser,
-	onStatusMessage
+	onStatusBanner
 }: {
 	readonly users: ReadonlyArray<ModerationUserAccountEntry>
 	readonly targetUserId: string
@@ -177,9 +206,9 @@ function AdminModerationUsersCard({
 		readonly userId: string
 		readonly banReason: string
 		readonly hideUserContributions: boolean
-	}) => void
-	readonly onUnbanUser: (userId: string) => void
-	readonly onStatusMessage: (message: string) => void
+	}) => void | Promise<boolean>
+	readonly onUnbanUser: (userId: string) => void | Promise<boolean>
+	readonly onStatusBanner: (banner: ModerationStatusBanner) => void
 }) {
 	return (
 		<Card size="sm">
@@ -298,9 +327,11 @@ function AdminModerationUsersCard({
 												variant="secondary"
 												data-slot="unban-user-button"
 												onClick={() => {
-													onUnbanUser(user.userId)
-													onStatusMessage(
-														`Đã thực thi RPC UnbanUserAccount để mở khóa "${user.userId}".`
+													runModerationAction(
+														onUnbanUser(user.userId),
+														`Đã thực thi RPC UnbanUserAccount để mở khóa "${user.userId}".`,
+														`RPC UnbanUserAccount failed or was rejected for "${user.userId}".`,
+														onStatusBanner
 													)
 												}}
 											>
@@ -313,13 +344,15 @@ function AdminModerationUsersCard({
 												variant="outline"
 												data-slot="quick-ban-user-button"
 												onClick={() => {
-													onBanUser({
-														userId: user.userId,
-														banReason: "Vi phạm nội quy thảo luận cộng đồng",
-														hideUserContributions: true
-													})
-													onStatusMessage(
-														`Đã thực thi RPC BanUserAccount cho tài khoản "${user.userId}".`
+													runModerationAction(
+														onBanUser({
+															userId: user.userId,
+															banReason: "Vi phạm nội quy thảo luận cộng đồng",
+															hideUserContributions: true
+														}),
+														`Đã thực thi RPC BanUserAccount cho tài khoản "${user.userId}".`,
+														`RPC BanUserAccount failed or was rejected for "${user.userId}".`,
+														onStatusBanner
 													)
 												}}
 											>
@@ -366,7 +399,7 @@ function TeacherVerificationStatusBadge({
 function AdminTeacherVerificationCard({
 	requests,
 	onReviewTeacherVerification,
-	onStatusMessage
+	onStatusBanner
 }: {
 	readonly requests: ReadonlyArray<TeacherVerificationRequestRecord>
 	readonly onReviewTeacherVerification?:
@@ -374,9 +407,9 @@ function AdminTeacherVerificationCard({
 				readonly targetUserId: UserId
 				readonly decision: TeacherVerificationDecision
 				readonly reviewNote?: string | undefined
-		  }) => void)
+		  }) => void | Promise<boolean>)
 		| undefined
-	readonly onStatusMessage: (message: string) => void
+	readonly onStatusBanner: (banner: ModerationStatusBanner) => void
 }) {
 	return (
 		<Card size="sm" data-slot="admin-teacher-verification-card">
@@ -447,14 +480,16 @@ function AdminTeacherVerificationCard({
 												variant="default"
 												data-slot="approve-teacher-verification-btn"
 												onClick={() => {
-													onReviewTeacherVerification?.({
-														targetUserId: req.userId,
-														decision: "verified",
-														reviewNote:
-															"Đã đối chiếu hồ sơ trường THPT và email công vụ."
-													})
-													onStatusMessage(
-														`Đã duyệt cấp huy hiệu Giáo viên Xác thực ✓ cho "${req.displayName}".`
+													runModerationAction(
+														onReviewTeacherVerification?.({
+															targetUserId: req.userId,
+															decision: "verified",
+															reviewNote:
+																"Đã đối chiếu hồ sơ trường THPT và email công vụ."
+														}),
+														`Đã duyệt cấp huy hiệu Giáo viên Xác thực ✓ cho "${req.displayName}".`,
+														`RPC ReviewTeacherVerification failed or was rejected for "${req.userId}".`,
+														onStatusBanner
 													)
 												}}
 											>
@@ -466,14 +501,16 @@ function AdminTeacherVerificationCard({
 												variant="outline"
 												data-slot="reject-teacher-verification-btn"
 												onClick={() => {
-													onReviewTeacherVerification?.({
-														targetUserId: req.userId,
-														decision: "rejected",
-														reviewNote:
-															"Chưa đủ thông tin xác minh đơn vị công tác."
-													})
-													onStatusMessage(
-														`Đã từ chối yêu cầu xác thực Giáo viên của "${req.displayName}".`
+													runModerationAction(
+														onReviewTeacherVerification?.({
+															targetUserId: req.userId,
+															decision: "rejected",
+															reviewNote:
+																"Chưa đủ thông tin xác minh đơn vị công tác."
+														}),
+														`Đã từ chối yêu cầu xác thực Giáo viên của "${req.displayName}".`,
+														`RPC ReviewTeacherVerification failed or was rejected for "${req.userId}".`,
+														onStatusBanner
 													)
 												}}
 											>
@@ -510,25 +547,26 @@ export function AdminModerationView({
 	readonly onToggleThreadHidden: (
 		threadId: ThreadId,
 		nextHidden: boolean
-	) => void
+	) => void | Promise<boolean>
 	readonly onBanUser: (input: {
 		readonly userId: string
 		readonly banReason: string
 		readonly hideUserContributions: boolean
-	}) => void
-	readonly onUnbanUser: (userId: string) => void
+	}) => void | Promise<boolean>
+	readonly onUnbanUser: (userId: string) => void | Promise<boolean>
 	readonly onReviewTeacherVerification?:
 		| ((input: {
 				readonly targetUserId: UserId
 				readonly decision: TeacherVerificationDecision
 				readonly reviewNote?: string | undefined
-		  }) => void)
+		  }) => void | Promise<boolean>)
 		| undefined
 }) {
 	const [targetUserId, setTargetUserId] = useState("")
 	const [banReason, setBanReason] = useState("")
 	const [hideContributions, setHideContributions] = useState(true)
-	const [rpcStatusBanner, setRpcStatusBanner] = useState<string | null>(null)
+	const [rpcStatusBanner, setRpcStatusBanner] =
+		useState<ModerationStatusBanner | null>(null)
 
 	const handleBanSubmit = () => {
 		const trimmedUser = targetUserId.trim()
@@ -537,16 +575,20 @@ export function AdminModerationView({
 		if (trimmedUser.length === 0) {
 			return
 		}
-		onBanUser({
-			userId: trimmedUser,
-			banReason: trimmedReason,
-			hideUserContributions: hideContributions
-		})
-		setRpcStatusBanner(
-			`Đã thực thi RPC BanUserAccount cho tài khoản "${trimmedUser}".`
+		runModerationAction(
+			onBanUser({
+				userId: trimmedUser,
+				banReason: trimmedReason,
+				hideUserContributions: hideContributions
+			}),
+			`Đã thực thi RPC BanUserAccount cho tài khoản "${trimmedUser}".`,
+			`RPC BanUserAccount failed or was rejected for "${trimmedUser}".`,
+			setRpcStatusBanner,
+			() => {
+				setTargetUserId("")
+				setBanReason("")
+			}
 		)
-		setTargetUserId("")
-		setBanReason("")
 	}
 
 	if (isLoading) {
@@ -579,18 +621,22 @@ export function AdminModerationView({
 
 			{rpcStatusBanner !== null ? (
 				<div
-					role="status"
+					role={rpcStatusBanner.kind === "error" ? "alert" : "status"}
 					data-slot="moderation-rpc-status"
-					className="rounded border border-primary-border/60 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-foreground dark:bg-primary/15"
+					className={
+						rpcStatusBanner.kind === "error"
+							? "rounded border border-destructive/60 bg-destructive/10 px-4 py-2.5 text-xs font-semibold text-destructive"
+							: "rounded border border-primary-border/60 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-foreground dark:bg-primary/15"
+					}
 				>
-					{rpcStatusBanner}
+					{rpcStatusBanner.message}
 				</div>
 			) : null}
 
 			<AdminModerationThreadsCard
 				threads={threads}
 				onToggleThreadHidden={onToggleThreadHidden}
-				onStatusMessage={setRpcStatusBanner}
+				onStatusBanner={setRpcStatusBanner}
 			/>
 
 			<AdminModerationUsersCard
@@ -604,13 +650,13 @@ export function AdminModerationView({
 				onBanSubmit={handleBanSubmit}
 				onBanUser={onBanUser}
 				onUnbanUser={onUnbanUser}
-				onStatusMessage={setRpcStatusBanner}
+				onStatusBanner={setRpcStatusBanner}
 			/>
 
 			<AdminTeacherVerificationCard
 				requests={teacherVerificationRequests}
 				onReviewTeacherVerification={onReviewTeacherVerification}
-				onStatusMessage={setRpcStatusBanner}
+				onStatusBanner={setRpcStatusBanner}
 			/>
 		</section>
 	)
