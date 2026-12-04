@@ -1,7 +1,9 @@
 import {
 	type AdminGuardActor,
 	evaluateAdminRouteGuard,
-	StudyStudioTabSchema
+	SELECTABLE_STEM_SUBJECTS,
+	StudyStudioTabSchema,
+	type Subject
 } from "@ahademy/domain"
 import {
 	createMemoryHistory,
@@ -13,22 +15,14 @@ import {
 	type ToOptions,
 	useLocation,
 	useMatch,
-	useRouter
+	useRouter,
+	useRouterState
 } from "@tanstack/react-router"
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { Atom } from "effect/reactivity"
-import {
-	type ReactElement,
-	useCallback,
-	useLayoutEffect,
-	useMemo,
-	useRef
-} from "react"
-import type {
-	AdminWorkspaceSection,
-	AhademyNavTab
-} from "./AhademyAppShellCore"
+import { type ReactElement, useCallback, useLayoutEffect, useMemo, useRef } from "react"
+import type { AdminWorkspaceSection, AhademyNavTab } from "./AhademyAppShellCore"
+import { type AdminRouteTarget, areAdminRouteTargetsEqual } from "./domains/admin/admin-route-state"
 import type { StudyStudioTab } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
 import {
 	buildOnboardingRedirectPath,
@@ -43,14 +37,13 @@ import {
 } from "./i18n"
 import { LazyAhademyAppShell } from "./LazyAhademyAppShell"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime"
+import { AhademyAtomRegistryProvider, useAhademyAtomRegistry } from "./shared/atom-registry"
 
 export { sanitizeInternalRedirectPath }
 
 export interface AhademyRouterContext {
 	readonly auth?: AdminGuardActor | undefined
-	readonly resolveAuth?:
-		| (() => Promise<AdminGuardActor | undefined>)
-		| undefined
+	readonly resolveAuth?: (() => Promise<AdminGuardActor | undefined>) | undefined
 	readonly locale: AhademyLocale
 	readonly getActiveLocale?: (() => AhademyLocale) | undefined
 	readonly onLocaleChange?: ((next: AhademyLocale) => void) | undefined
@@ -59,17 +52,11 @@ export interface AhademyRouterContext {
 export interface AhademyRouterOptions {
 	readonly auth?: AdminGuardActor | undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
-	readonly resolveAuth?:
-		| (() => Promise<AdminGuardActor | undefined>)
-		| undefined
+	readonly resolveAuth?: (() => Promise<AdminGuardActor | undefined>) | undefined
 }
 
 export interface LearnRouteSearch {
-	readonly adminDenied?:
-		| "unauthenticated"
-		| "forbidden_role"
-		| "banned"
-		| undefined
+	readonly adminDenied?: "unauthenticated" | "forbidden_role" | "banned" | undefined
 	readonly redirect?: InternalRedirectPath | undefined
 }
 
@@ -78,9 +65,36 @@ export interface LoginRouteSearch {
 	readonly error?: string | undefined
 }
 
-export function validateLoginRouteSearch(
+export interface AdminLessonNewRouteSearch {
+	readonly subject?: Subject | undefined
+}
+
+export interface AdminExamsRouteSearch {
+	readonly view?: "library" | "editor" | undefined
+}
+
+function parseOptionalSubject(raw: unknown): Subject | undefined {
+	if (typeof raw !== "string") {
+		return undefined
+	}
+	return SELECTABLE_STEM_SUBJECTS.find((candidate) => candidate === raw)
+}
+
+export function validateAdminLessonNewRouteSearch(
 	search: Record<string, unknown>
-): LoginRouteSearch {
+): AdminLessonNewRouteSearch {
+	const subject = parseOptionalSubject(search["subject"])
+	return subject !== undefined ? { subject } : {}
+}
+
+export function validateAdminExamsRouteSearch(
+	search: Record<string, unknown>
+): AdminExamsRouteSearch {
+	const rawView = search["view"]
+	return rawView === "library" || rawView === "editor" ? { view: rawView } : {}
+}
+
+export function validateLoginRouteSearch(search: Record<string, unknown>): LoginRouteSearch {
 	const rawRedirect = search["redirect"]
 	const redirectTarget =
 		rawRedirect !== undefined &&
@@ -89,23 +103,17 @@ export function validateLoginRouteSearch(
 			: undefined
 	const rawError = search["error"]
 	const errorCode =
-		typeof rawError === "string" && rawError.trim().length > 0
-			? rawError.trim()
-			: undefined
+		typeof rawError === "string" && rawError.trim().length > 0 ? rawError.trim() : undefined
 	return {
 		...(redirectTarget !== undefined ? { redirect: redirectTarget } : {}),
 		...(errorCode !== undefined ? { error: errorCode } : {})
 	}
 }
 
-export function validateLearnRouteSearch(
-	search: Record<string, unknown>
-): LearnRouteSearch {
+export function validateLearnRouteSearch(search: Record<string, unknown>): LearnRouteSearch {
 	const rawDenied = search["adminDenied"]
 	const adminDenied =
-		rawDenied === "unauthenticated" ||
-		rawDenied === "forbidden_role" ||
-		rawDenied === "banned"
+		rawDenied === "unauthenticated" || rawDenied === "forbidden_role" || rawDenied === "banned"
 			? rawDenied
 			: undefined
 	const rawRedirect = search["redirect"]
@@ -136,8 +144,7 @@ export async function enforceAdminRouteBeforeLoad({
 				? await context.resolveAuth()
 				: undefined
 	const urlLocale = extractLocaleFromPathname(location.href)
-	const effectiveLocale =
-		urlLocale ?? context.getActiveLocale?.() ?? context.locale
+	const effectiveLocale = urlLocale ?? context.getActiveLocale?.() ?? context.locale
 	const decision = evaluateAdminRouteGuard(effectiveActor, effectiveLocale)
 	if (!decision.allowed) {
 		throw redirect({
@@ -185,9 +192,7 @@ const TAB_TO_PATH: Record<
 
 const decodeStudioToolOption = Schema.decodeUnknownOption(StudyStudioTabSchema)
 
-export function normalizeStudioToolRouteParam(
-	rawTool: string | undefined
-): StudyStudioTab {
+export function normalizeStudioToolRouteParam(rawTool: string | undefined): StudyStudioTab {
 	const decoded = decodeStudioToolOption(rawTool)
 	return decoded._tag === "Some" ? decoded.value : "flashcards"
 }
@@ -202,6 +207,10 @@ export const ADMIN_SECTION_TO_PATH: Record<
 	moderation: "/admin/moderation"
 }
 
+function isAdminPathname(pathname: string): boolean {
+	return pathname === "/admin" || pathname.startsWith("/admin/")
+}
+
 function trimTrailingSlashes(pathname: string): string {
 	if (pathname.length <= 1) {
 		return pathname
@@ -214,11 +223,7 @@ function normalizeComparableHref(href: string): string {
 	const queryIndex = href.indexOf("?")
 	const hashIndex = href.indexOf("#")
 	const splitIndex =
-		queryIndex === -1
-			? hashIndex
-			: hashIndex === -1
-				? queryIndex
-				: Math.min(queryIndex, hashIndex)
+		queryIndex === -1 ? hashIndex : hashIndex === -1 ? queryIndex : Math.min(queryIndex, hashIndex)
 	if (splitIndex === -1) {
 		return trimTrailingSlashes(href)
 	}
@@ -227,9 +232,7 @@ function normalizeComparableHref(href: string): string {
 }
 
 function isSameRouterHref(currentHref: string, nextHref: string): boolean {
-	return (
-		normalizeComparableHref(currentHref) === normalizeComparableHref(nextHref)
-	)
+	return normalizeComparableHref(currentHref) === normalizeComparableHref(nextHref)
 }
 
 function navigateIfLocationChanged<const TTo extends string>(
@@ -237,13 +240,9 @@ function navigateIfLocationChanged<const TTo extends string>(
 	target: ToOptions<AhademyRouter, string, TTo>,
 	viewTransition: boolean
 ): void {
-	const nextLocation = router.buildLocation<
-		AhademyRouter,
-		TTo,
-		string,
-		string,
-		"."
-	>(Object.assign({}, target, { _includeValidateSearch: true }))
+	const nextLocation = router.buildLocation<AhademyRouter, TTo, string, string, ".">(
+		Object.assign({}, target, { _includeValidateSearch: true })
+	)
 	if (isSameRouterHref(router.latestLocation.href, nextLocation.href)) {
 		return
 	}
@@ -252,10 +251,7 @@ function navigateIfLocationChanged<const TTo extends string>(
 	)
 }
 
-function navigateInternalPathIfChanged(
-	router: AhademyRouter,
-	targetPath: string
-): void {
+function navigateInternalPathIfChanged(router: AhademyRouter, targetPath: string): void {
 	const safePath = sanitizeInternalRedirectPath(targetPath)
 	const parsedUrl = new URL(safePath, router.origin || "http://localhost")
 	const nextLocation = router.parseLocation({
@@ -274,70 +270,187 @@ function navigateInternalPathIfChanged(
 	})
 }
 
+function normalizeGuardActorForSelector(actor: AdminGuardActor | undefined):
+	| {
+			readonly role: AdminGuardActor["role"]
+			readonly banned?: boolean | undefined
+			readonly banExpires?: string | null | undefined
+			readonly banReason?: string | undefined
+	  }
+	| undefined {
+	if (actor === undefined) {
+		return undefined
+	}
+	const normalizedBanExpires =
+		actor.banExpires instanceof Date ? actor.banExpires.toISOString() : actor.banExpires
+	return {
+		role: actor.role,
+		...(actor.banned !== undefined ? { banned: actor.banned } : {}),
+		...(normalizedBanExpires !== undefined ? { banExpires: normalizedBanExpires } : {}),
+		...(actor.banReason !== undefined ? { banReason: actor.banReason } : {})
+	}
+}
+
+function selectActiveTab(state: AhademyRouter["state"]): AhademyNavTab {
+	for (let i = state.matches.length - 1; i >= 0; i -= 1) {
+		const routeId = state.matches[i]?.routeId
+		if (routeId === adminRoute.id) {
+			return "admin"
+		}
+		if (routeId === studioRoute.id) {
+			return "studio"
+		}
+		if (routeId === learnRoute.id || routeId === learnConceptRoute.id) {
+			return "learn"
+		}
+		if (routeId === applicationsRoute.id || routeId === applicationArticleRoute.id) {
+			return "applications"
+		}
+		if (routeId === examRoute.id || routeId === examContributeRoute.id) {
+			return "exam"
+		}
+		if (routeId === progressRoute.id) {
+			return "progress"
+		}
+		if (routeId === communityRoute.id) {
+			return "community"
+		}
+		if (routeId === scheduleRoute.id) {
+			return "schedule"
+		}
+		if (routeId === tutorRoute.id) {
+			return "tutor"
+		}
+		if (routeId === settingsRoute.id) {
+			return "settings"
+		}
+		if (routeId === loginRoute.id) {
+			return "login"
+		}
+		if (routeId === onboardingRoute.id) {
+			return "onboarding"
+		}
+	}
+	return "learn"
+}
+
+function selectAdminRouteTarget(state: AhademyRouter["state"]): AdminRouteTarget {
+	for (let i = state.matches.length - 1; i >= 0; i -= 1) {
+		const match = state.matches[i]
+		if (match === undefined) {
+			continue
+		}
+		if (match.routeId === adminLessonNewRoute.id) {
+			const subject = match.search.subject
+			return subject !== undefined
+				? { section: "lessons", mode: "create", defaultSubject: subject }
+				: { section: "lessons", mode: "create" }
+		}
+		if (match.routeId === adminLessonEditRoute.id) {
+			return {
+				section: "lessons",
+				mode: "edit",
+				conceptId: match.params.conceptId
+			}
+		}
+		if (match.routeId === adminLessonsIndexRoute.id || match.routeId === adminLessonsRoute.id) {
+			return { section: "lessons", mode: "catalog" }
+		}
+		if (match.routeId === adminStorageRoute.id) {
+			return { section: "exams", view: "library" }
+		}
+		if (match.routeId === adminExamsRoute.id) {
+			return {
+				section: "exams",
+				view: match.search.view === "editor" ? "editor" : "library"
+			}
+		}
+		if (match.routeId === adminModerationRoute.id) {
+			return { section: "moderation" }
+		}
+		if (match.routeId === adminIndexRoute.id) {
+			return { section: "lessons", mode: "catalog" }
+		}
+	}
+	return { section: "lessons", mode: "catalog" }
+}
+
+function RouterAdminRouteBridge({
+	adminRouteAtom
+}: {
+	readonly adminRouteAtom: Atom.Writable<AdminRouteTarget>
+}): null {
+	const registry = useAhademyAtomRegistry()
+	const nextTarget = useRouterState({
+		select: selectAdminRouteTarget,
+		structuralSharing: true
+	})
+
+	useLayoutEffect(() => {
+		const prev = registry.get(adminRouteAtom)
+		if (!areAdminRouteTargetsEqual(prev, nextTarget)) {
+			registry.set(adminRouteAtom, nextTarget)
+		}
+	}, [adminRouteAtom, nextTarget, registry])
+
+	return null
+}
+
 function RootRouteComponent(): ReactElement {
 	const router = useRouter()
-	const publicHref = useLocation({
-		select: (location) => location.publicHref
-	})
 	const contextLocale = rootRoute.useRouteContext({
 		select: (context) => context.locale
 	})
 	const onLocaleChange = rootRoute.useRouteContext({
 		select: (context) => context.onLocaleChange
 	})
-	const localeManuallyChangedAtom = useMemo(() => Atom.make(false), [])
-	const localeManuallyChanged = useAtomValue(localeManuallyChangedAtom)
-	const setLocaleManuallyChanged = useAtomSet(localeManuallyChangedAtom)
-	const initialPublicHrefRef = useRef<string>(publicHref)
-	const prevPublicHrefRef = useRef<string>(publicHref)
+	const initialPublicHrefRef = useRef<string>(router.state.location.publicHref)
+	const localeManuallyChangedRef = useRef<boolean>(false)
 
-	const hasUrlOrLocaleChanged = localeManuallyChanged
-	const explicitUrlLocale = extractLocaleFromPathname(publicHref)
-	const resolvedUrlLocale = hasUrlOrLocaleChanged
-		? (explicitUrlLocale ?? DEFAULT_LOCALE)
-		: (explicitUrlLocale ?? contextLocale)
-
-	useLayoutEffect(() => {
-		const urlChangedFromInitial = publicHref !== initialPublicHrefRef.current
-		if (urlChangedFromInitial && !localeManuallyChanged) {
-			setLocaleManuallyChanged(true)
-			return
+	const resolvedUrlLocale = useLocation({
+		select: (location): AhademyLocale => {
+			const explicitUrlLocale = extractLocaleFromPathname(location.publicHref)
+			if (explicitUrlLocale !== undefined) {
+				return explicitUrlLocale
+			}
+			const urlChangedFromInitial = location.publicHref !== initialPublicHrefRef.current
+			return localeManuallyChangedRef.current || urlChangedFromInitial
+				? DEFAULT_LOCALE
+				: contextLocale
 		}
-		if (prevPublicHrefRef.current !== publicHref) {
-			prevPublicHrefRef.current = publicHref
+	})
+
+	const prevResolvedLocaleRef = useRef<AhademyLocale>(resolvedUrlLocale)
+	useLayoutEffect(() => {
+		if (prevResolvedLocaleRef.current !== resolvedUrlLocale) {
+			prevResolvedLocaleRef.current = resolvedUrlLocale
 			onLocaleChange?.(resolvedUrlLocale)
 		}
-	}, [
-		localeManuallyChanged,
-		onLocaleChange,
-		publicHref,
-		resolvedUrlLocale,
-		setLocaleManuallyChanged
-	])
+	}, [onLocaleChange, resolvedUrlLocale])
 
 	const handleLocaleChange = useCallback(
 		(nextLocale: AhademyLocale) => {
-			setLocaleManuallyChanged(true)
+			localeManuallyChangedRef.current = true
+			prevResolvedLocaleRef.current = nextLocale
 			onLocaleChange?.(nextLocale)
-			const localized = localizeUrl(
-				new URL(router.latestLocation.href, "http://localhost"),
-				{ locale: nextLocale }
-			)
+			const localized = localizeUrl(new URL(router.latestLocation.href, "http://localhost"), {
+				locale: nextLocale
+			})
 			const nextPublicHref = `${localized.pathname}${localized.search}${localized.hash}`
 			if (nextPublicHref !== router.latestLocation.publicHref) {
 				router.history.replace(nextPublicHref)
 			}
 		},
-		[onLocaleChange, router, setLocaleManuallyChanged]
+		[onLocaleChange, router]
 	)
 
 	return (
-		<AhademyI18nProvider
-			initialLocale={resolvedUrlLocale}
-			onLocaleChange={handleLocaleChange}
-		>
-			<Outlet />
-		</AhademyI18nProvider>
+		<AhademyAtomRegistryProvider>
+			<AhademyI18nProvider initialLocale={resolvedUrlLocale} onLocaleChange={handleLocaleChange}>
+				<RoutedAhademyShell />
+				<Outlet />
+			</AhademyI18nProvider>
+		</AhademyAtomRegistryProvider>
 	)
 }
 
@@ -345,42 +458,78 @@ const rootRoute = createRootRouteWithContext<AhademyRouterContext>()({
 	component: RootRouteComponent
 })
 
-function RoutedAhademyShell({
-	initialTab,
-	initialAdminSection = "exams",
-	initialStudioTool = "flashcards",
-	initialSelectedConceptId,
-	loginRedirectTarget,
-	adminDeniedReason
-}: {
-	readonly initialTab: AhademyNavTab
-	readonly initialAdminSection?: AdminWorkspaceSection | undefined
-	readonly initialStudioTool?: StudyStudioTab | undefined
-	readonly initialSelectedConceptId?: string | undefined
-	readonly loginRedirectTarget?: InternalRedirectPath | undefined
-	readonly adminDeniedReason?:
-		| "unauthenticated"
-		| "forbidden_role"
-		| "banned"
-		| undefined
-}): ReactElement {
+function RoutedAhademyShell(): ReactElement {
 	const router = useRouter()
+	const activeTab = useRouterState({
+		select: selectActiveTab
+	})
+	const isExamContributeRoute =
+		useMatch({
+			from: examContributeRoute.id,
+			shouldThrow: false,
+			select: () => true
+		}) === true
+	const learnConceptId = useMatch({
+		from: learnConceptRoute.id,
+		shouldThrow: false,
+		select: (match) => match.params.conceptId
+	})
+	const applicationArticleId = useMatch({
+		from: applicationArticleRoute.id,
+		shouldThrow: false,
+		select: (match) => match.params.articleId
+	})
+	const selectedConceptId = learnConceptId ?? applicationArticleId
+	const rawStudioTool = useMatch({
+		from: studioToolRoute.id,
+		shouldThrow: false,
+		select: (match) => match.params.tool
+	})
+	const activeStudioTool = normalizeStudioToolRouteParam(rawStudioTool)
+	const adminDeniedReason = useMatch({
+		from: learnRoute.id,
+		shouldThrow: false,
+		select: (match) => match.search.adminDenied
+	})
+	const loginRedirect = useMatch({
+		from: loginRoute.id,
+		shouldThrow: false,
+		select: (match) => match.search.redirect
+	})
+	const onboardingRedirect = useMatch({
+		from: onboardingRoute.id,
+		shouldThrow: false,
+		select: (match) => match.search.redirect
+	})
+	const loginRedirectTarget = loginRedirect ?? onboardingRedirect
+
 	const auth = rootRoute.useRouteContext({
 		select: (context) => context.auth
 	})
 	const adminResolvedAuth = useMatch({
 		from: adminRoute.id,
 		shouldThrow: false,
-		select: (match) => match.context.resolvedAuth
+		select: (match) => normalizeGuardActorForSelector(match.context.resolvedAuth),
+		structuralSharing: true
 	})
 	const onboardingResolvedAuth = useMatch({
 		from: onboardingRoute.id,
 		shouldThrow: false,
-		select: (match) => match.context.resolvedOnboardingAuth
+		select: (match) => normalizeGuardActorForSelector(match.context.resolvedOnboardingAuth),
+		structuralSharing: true
 	})
-	const effectiveAdminGuardActor =
+	const effectiveAdminGuardActor: AdminGuardActor | undefined =
 		adminResolvedAuth ?? onboardingResolvedAuth ?? auth
 	const verifiedOnboardingAuth = onboardingResolvedAuth !== undefined
+
+	const adminRouteAtom = useMemo(
+		() => Atom.make<AdminRouteTarget>(selectAdminRouteTarget(router.state)),
+		[router]
+	)
+
+	const handleDismissAdminDenied = useCallback(() => {
+		void router.navigate({ to: "/", search: {}, replace: true })
+	}, [router])
 
 	const handleNavigateTab = useCallback(
 		(tab: AhademyNavTab) => {
@@ -439,32 +588,85 @@ function RoutedAhademyShell({
 	)
 	const handleNavigateAdminSection = useCallback(
 		(section: AdminWorkspaceSection) => {
+			if (section === "storage" || section === "exams") {
+				navigateIfLocationChanged(router, { to: "/admin/exams", search: {} }, false)
+				return
+			}
+			navigateIfLocationChanged(router, { to: ADMIN_SECTION_TO_PATH[section] }, false)
+		},
+		[router]
+	)
+	const handleNavigateAdminLessonNew = useCallback(
+		(defaultSubject?: Subject) => {
 			navigateIfLocationChanged(
 				router,
-				{ to: ADMIN_SECTION_TO_PATH[section] },
-				true
+				{
+					to: "/admin/lessons/new",
+					search: defaultSubject !== undefined ? { subject: defaultSubject } : {}
+				},
+				false
+			)
+		},
+		[router]
+	)
+	const handleNavigateAdminLessonEdit = useCallback(
+		(conceptId: string) => {
+			navigateIfLocationChanged(
+				router,
+				{
+					to: "/admin/lessons/$conceptId/edit",
+					params: { conceptId }
+				},
+				false
+			)
+		},
+		[router]
+	)
+	const handleNavigateAdminLessonsCatalog = useCallback(() => {
+		navigateIfLocationChanged(router, { to: "/admin/lessons" }, false)
+	}, [router])
+	const handleNavigateAdminExamsView = useCallback(
+		(view: "library" | "editor") => {
+			navigateIfLocationChanged(
+				router,
+				{
+					to: "/admin/exams",
+					search: view === "editor" ? { view: "editor" } : {}
+				},
+				false
 			)
 		},
 		[router]
 	)
 
 	return (
-		<LazyAhademyAppShell
-			initialTab={initialTab}
-			initialAdminSection={initialAdminSection}
-			initialStudioTool={initialStudioTool}
-			initialSelectedConceptId={initialSelectedConceptId}
-			loginRedirectTarget={loginRedirectTarget}
-			adminDeniedReason={adminDeniedReason}
-			adminGuardActor={effectiveAdminGuardActor}
-			verifiedOnboardingAuth={verifiedOnboardingAuth}
-			onNavigateTab={handleNavigateTab}
-			onNavigateInternalPath={handleNavigateInternalPath}
-			onNavigateStudioTool={handleNavigateStudioTool}
-			onNavigateConcept={handleNavigateConcept}
-			onNavigateArticle={handleNavigateArticle}
-			onNavigateAdminSection={handleNavigateAdminSection}
-		/>
+		<>
+			<RouterAdminRouteBridge adminRouteAtom={adminRouteAtom} />
+			<LazyAhademyAppShell
+				initialTab={activeTab}
+				examView={isExamContributeRoute ? "contribute" : "simulator"}
+				adminRouteAtom={adminRouteAtom}
+				initialStudioTool={activeStudioTool}
+				initialSelectedConceptId={selectedConceptId}
+				loginRedirectTarget={loginRedirectTarget}
+				adminDeniedReason={adminDeniedReason}
+				onDismissAdminDenied={
+					adminDeniedReason !== undefined ? handleDismissAdminDenied : undefined
+				}
+				adminGuardActor={effectiveAdminGuardActor}
+				verifiedOnboardingAuth={verifiedOnboardingAuth}
+				onNavigateTab={handleNavigateTab}
+				onNavigateInternalPath={handleNavigateInternalPath}
+				onNavigateStudioTool={handleNavigateStudioTool}
+				onNavigateConcept={handleNavigateConcept}
+				onNavigateArticle={handleNavigateArticle}
+				onNavigateAdminSection={handleNavigateAdminSection}
+				onNavigateAdminLessonNew={handleNavigateAdminLessonNew}
+				onNavigateAdminLessonEdit={handleNavigateAdminLessonEdit}
+				onNavigateAdminLessonsCatalog={handleNavigateAdminLessonsCatalog}
+				onNavigateAdminExamsView={handleNavigateAdminExamsView}
+			/>
+		</>
 	)
 }
 
@@ -472,97 +674,55 @@ const learnRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/",
 	validateSearch: validateLearnRouteSearch,
-	component: (): ReactElement => {
-		const adminDenied = learnRoute.useSearch({
-			select: (search) => search.adminDenied
-		})
-		return (
-			<RoutedAhademyShell
-				initialTab="learn"
-				adminDeniedReason={adminDenied}
-			/>
-		)
-	}
+	component: () => null
 })
 
 const learnConceptRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/learn/$conceptId",
-	component: (): ReactElement => {
-		const conceptId = learnConceptRoute.useParams({
-			select: (params) => params.conceptId
-		})
-		return (
-			<RoutedAhademyShell
-				initialTab="learn"
-				initialSelectedConceptId={conceptId}
-			/>
-		)
-	}
+	component: () => null
 })
 
 const applicationsRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/applications",
-	component: () => <RoutedAhademyShell initialTab="applications" />
+	component: () => null
 })
 
 const applicationArticleRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/applications/$articleId",
-	component: (): ReactElement => {
-		const articleId = applicationArticleRoute.useParams({
-			select: (params) => params.articleId
-		})
-		return (
-			<RoutedAhademyShell
-				initialTab="applications"
-				initialSelectedConceptId={articleId}
-			/>
-		)
-	}
+	component: () => null
 })
 
 const examRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/exam",
-	component: () => <RoutedAhademyShell initialTab="exam" />
+	component: () => null
+})
+
+const examContributeRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/exam/contribute",
+	component: () => null
 })
 
 const progressRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/progress",
-	component: () => <RoutedAhademyShell initialTab="progress" />
+	component: () => null
 })
 
 const communityRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/community",
-	component: () => <RoutedAhademyShell initialTab="community" />
+	component: () => null
 })
-
-function StudioLayoutRouteComponent(): ReactElement {
-	const rawStudioTool = useMatch({
-		from: studioToolRoute.id,
-		shouldThrow: false,
-		select: (match) => match.params.tool
-	})
-	const activeStudioTool = normalizeStudioToolRouteParam(rawStudioTool)
-	return (
-		<>
-			<RoutedAhademyShell
-				initialTab="studio"
-				initialStudioTool={activeStudioTool}
-			/>
-			<Outlet />
-		</>
-	)
-}
 
 const studioRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/studio",
-	component: StudioLayoutRouteComponent
+	component: () => <Outlet />
 })
 
 const studioIndexRoute = createRoute({
@@ -580,13 +740,13 @@ const studioToolRoute = createRoute({
 const scheduleRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/schedule",
-	component: () => <RoutedAhademyShell initialTab="schedule" />
+	component: () => null
 })
 
 const tutorRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/tutor",
-	component: () => <RoutedAhademyShell initialTab="tutor" />
+	component: () => null
 })
 
 const adminRoute = createRoute({
@@ -599,47 +759,57 @@ const adminRoute = createRoute({
 const adminIndexRoute = createRoute({
 	getParentRoute: () => adminRoute,
 	path: "/",
-	component: () => (
-		<RoutedAhademyShell initialTab="admin" initialAdminSection="exams" />
-	)
+	component: () => null
 })
 
 const adminLessonsRoute = createRoute({
 	getParentRoute: () => adminRoute,
 	path: "/lessons",
-	component: () => (
-		<RoutedAhademyShell initialTab="admin" initialAdminSection="lessons" />
-	)
+	component: () => <Outlet />
+})
+
+const adminLessonsIndexRoute = createRoute({
+	getParentRoute: () => adminLessonsRoute,
+	path: "/",
+	component: () => null
+})
+
+const adminLessonNewRoute = createRoute({
+	getParentRoute: () => adminLessonsRoute,
+	path: "/new",
+	validateSearch: validateAdminLessonNewRouteSearch,
+	component: () => null
+})
+
+const adminLessonEditRoute = createRoute({
+	getParentRoute: () => adminLessonsRoute,
+	path: "/$conceptId/edit",
+	component: () => null
 })
 
 const adminExamsRoute = createRoute({
 	getParentRoute: () => adminRoute,
 	path: "/exams",
-	component: () => (
-		<RoutedAhademyShell initialTab="admin" initialAdminSection="exams" />
-	)
+	validateSearch: validateAdminExamsRouteSearch,
+	component: () => null
 })
 
 const adminStorageRoute = createRoute({
 	getParentRoute: () => adminRoute,
 	path: "/storage",
-	component: () => (
-		<RoutedAhademyShell initialTab="admin" initialAdminSection="storage" />
-	)
+	component: () => null
 })
 
 const adminModerationRoute = createRoute({
 	getParentRoute: () => adminRoute,
 	path: "/moderation",
-	component: () => (
-		<RoutedAhademyShell initialTab="admin" initialAdminSection="moderation" />
-	)
+	component: () => null
 })
 
 const settingsRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/settings",
-	component: () => <RoutedAhademyShell initialTab="settings" />
+	component: () => null
 })
 
 const loginRoute = createRoute({
@@ -663,17 +833,7 @@ const loginRoute = createRoute({
 			})
 		}
 	},
-	component: (): ReactElement => {
-		const loginRedirect = loginRoute.useSearch({
-			select: (search) => search.redirect
-		})
-		return (
-			<RoutedAhademyShell
-				initialTab="login"
-				loginRedirectTarget={loginRedirect}
-			/>
-		)
-	}
+	component: () => null
 })
 
 const onboardingRoute = createRoute({
@@ -703,17 +863,7 @@ const onboardingRoute = createRoute({
 		}
 		return { resolvedOnboardingAuth: undefined }
 	},
-	component: (): ReactElement => {
-		const onboardingRedirect = onboardingRoute.useSearch({
-			select: (search) => search.redirect
-		})
-		return (
-			<RoutedAhademyShell
-				initialTab="onboarding"
-				loginRedirectTarget={onboardingRedirect}
-			/>
-		)
-	}
+	component: () => null
 })
 
 export const ahademyRouteTree = rootRoute.addChildren([
@@ -722,6 +872,7 @@ export const ahademyRouteTree = rootRoute.addChildren([
 	applicationsRoute,
 	applicationArticleRoute,
 	examRoute,
+	examContributeRoute,
 	progressRoute,
 	communityRoute,
 	studioRoute.addChildren([studioIndexRoute, studioToolRoute]),
@@ -729,7 +880,11 @@ export const ahademyRouteTree = rootRoute.addChildren([
 	tutorRoute,
 	adminRoute.addChildren([
 		adminIndexRoute,
-		adminLessonsRoute,
+		adminLessonsRoute.addChildren([
+			adminLessonsIndexRoute,
+			adminLessonNewRoute,
+			adminLessonEditRoute
+		]),
 		adminExamsRoute,
 		adminStorageRoute,
 		adminModerationRoute
@@ -757,6 +912,7 @@ function resolveRouterContext(
 
 interface SafeViewTransitionLocation {
 	readonly href: string
+	readonly pathname: string
 	readonly publicHref: string
 }
 
@@ -786,21 +942,23 @@ function isIgnorableViewTransitionAbort(cause: Error | DOMException): boolean {
 function attachSafeViewTransition(router: SafeViewTransitionRouter): void {
 	const baseStartViewTransition = router.startViewTransition.bind(router)
 	router.startViewTransition = (fn: () => Promise<void>): Promise<void> => {
-		const shouldViewTransition =
-			router.shouldViewTransition ?? router.options.defaultViewTransition
+		const shouldViewTransition = router.shouldViewTransition ?? router.options.defaultViewTransition
 		const resolvedLocation = router.state.resolvedLocation
 		const isSameCommittedLocation =
 			resolvedLocation !== undefined &&
 			isSameRouterHref(resolvedLocation.href, router.latestLocation.href) &&
-			isSameRouterHref(
-				resolvedLocation.publicHref,
-				router.latestLocation.publicHref
-			)
+			isSameRouterHref(resolvedLocation.publicHref, router.latestLocation.publicHref)
+		const isIntraAdminDefaultTransition =
+			router.shouldViewTransition === undefined &&
+			resolvedLocation !== undefined &&
+			isAdminPathname(resolvedLocation.pathname) &&
+			isAdminPathname(router.latestLocation.pathname)
 		const doc = globalThis.document
 		if (
 			router.isServer === true ||
 			!shouldViewTransition ||
 			isSameCommittedLocation ||
+			isIntraAdminDefaultTransition ||
 			doc === undefined ||
 			doc.visibilityState !== "visible" ||
 			doc.hidden ||
@@ -813,8 +971,7 @@ function attachSafeViewTransition(router: SafeViewTransitionRouter): void {
 		const ignoreAbortError = (cause: unknown) => {
 			if (
 				(cause instanceof Error ||
-					(globalThis.DOMException !== undefined &&
-						cause instanceof globalThis.DOMException)) &&
+					(globalThis.DOMException !== undefined && cause instanceof globalThis.DOMException)) &&
 				isIgnorableViewTransitionAbort(cause)
 			) {
 				return undefined
@@ -825,10 +982,7 @@ function attachSafeViewTransition(router: SafeViewTransitionRouter): void {
 		const originalDocStart = doc.startViewTransition
 		doc.startViewTransition = ((arg: unknown) => {
 			const transition = (
-				originalDocStart as (
-					this: Document,
-					input: unknown
-				) => DocumentViewTransitionHandle
+				originalDocStart as (this: Document, input: unknown) => DocumentViewTransitionHandle
 			).call(doc, arg)
 			void transition.ready?.catch(ignoreAbortError)
 			void transition.finished?.catch(ignoreAbortError)
@@ -867,9 +1021,7 @@ export const createAhademyBrowserRouter = (
 			output: ({ url }) =>
 				localizeUrl(
 					url,
-					activeRouterLocale !== undefined
-						? { locale: activeRouterLocale }
-						: undefined
+					activeRouterLocale !== undefined ? { locale: activeRouterLocale } : undefined
 				)
 		}
 	})
@@ -879,8 +1031,7 @@ export const createAhademyBrowserRouter = (
 
 export const createAhademyMemoryRouter = (
 	initialPath = "/",
-	locale: AhademyLocale = extractLocaleFromPathname(initialPath) ??
-		DEFAULT_LOCALE,
+	locale: AhademyLocale = extractLocaleFromPathname(initialPath) ?? DEFAULT_LOCALE,
 	options?: AhademyRouterOptions
 ) => {
 	let activeRouterLocale: AhademyLocale = locale

@@ -7,6 +7,7 @@ import {
 	type AhademyAppShellProps,
 	type AhademyShellViews
 } from "./AhademyAppShellCore"
+import { AdminSidebar } from "./domains/admin/AdminSidebar"
 
 const LAZY_SHELL_VIEWS: AhademyShellViews = {
 	AdminAccessDeniedView: lazy(() =>
@@ -14,14 +15,19 @@ const LAZY_SHELL_VIEWS: AhademyShellViews = {
 			default: m.AdminAccessDeniedView
 		}))
 	),
-	AdminExamBuilder: lazy(() =>
-		import("./AdminExamBuilder").then((m) => ({
-			default: m.AdminExamBuilder
+	AdminExamsWorkspaceView: lazy(() =>
+		import("./domains/admin/AdminExamsWorkspaceView").then((m) => ({
+			default: m.AdminExamsWorkspaceView
 		}))
 	),
-	AdminLessonBuilder: lazy(() =>
-		import("./AdminLessonBuilder").then((m) => ({
-			default: m.AdminLessonBuilder
+	AdminLessonEditorView: lazy(() =>
+		import("./domains/admin/AdminLessonEditorView").then((m) => ({
+			default: m.AdminLessonEditorView
+		}))
+	),
+	AdminLessonsCatalogView: lazy(() =>
+		import("./domains/admin/AdminLessonsCatalogView").then((m) => ({
+			default: m.AdminLessonsCatalogView
 		}))
 	),
 	AdminModerationView: lazy(() =>
@@ -29,16 +35,7 @@ const LAZY_SHELL_VIEWS: AhademyShellViews = {
 			default: m.AdminModerationView
 		}))
 	),
-	AdminSidebar: lazy(() =>
-		import("./domains/admin/AdminSidebar").then((m) => ({
-			default: m.AdminSidebar
-		}))
-	),
-	AdminStorageCatalogView: lazy(() =>
-		import("./domains/admin/AdminStorageCatalogView").then((m) => ({
-			default: m.AdminStorageCatalogView
-		}))
-	),
+	AdminSidebar,
 	AuthLoginScreen: lazy(() =>
 		import("./domains/identity/AuthLoginScreen").then((m) => ({
 			default: m.AuthLoginScreen
@@ -57,6 +54,11 @@ const LAZY_SHELL_VIEWS: AhademyShellViews = {
 	ConceptReader: lazy(() =>
 		import("./ConceptReader").then((m) => ({
 			default: m.ConceptReader
+		}))
+	),
+	ExamContributeWorkspace: lazy(() =>
+		import("./ExamContributeWorkspace").then((m) => ({
+			default: m.ExamContributeWorkspace
 		}))
 	),
 	ExamSimulator: lazy(() =>
@@ -85,11 +87,9 @@ const LAZY_SHELL_VIEWS: AhademyShellViews = {
 		}))
 	),
 	StudyStudioWorkspace: lazy(() =>
-		import("./domains/curriculum/study-studio/StudyStudioWorkspace").then(
-			(m) => ({
-				default: m.StudyStudioWorkspace
-			})
-		)
+		import("./domains/curriculum/study-studio/StudyStudioWorkspace").then((m) => ({
+			default: m.StudyStudioWorkspace
+		}))
 	),
 	UserSettingsScreen: lazy(() =>
 		import("./domains/identity/UserSettingsScreen").then((m) => ({
@@ -98,9 +98,7 @@ const LAZY_SHELL_VIEWS: AhademyShellViews = {
 	)
 }
 
-const lazyEnSeedPacksAtom = Atom.make<ReadonlyArray<ConceptPack> | undefined>(
-	undefined
-)
+const lazyEnSeedPacksAtom = Atom.make<ReadonlyArray<ConceptPack> | undefined>(undefined)
 let enSeedPacksPromise: Promise<ReadonlyArray<ConceptPack>> | null = null
 
 export function LazyAhademyAppShell(props: AhademyAppShellProps) {

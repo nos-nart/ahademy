@@ -26,6 +26,7 @@ import {
 	createCommunityThreadInAtoms,
 	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
+	MESSAGES,
 	replyToCommunityThreadInAtoms,
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
@@ -36,6 +37,30 @@ import {
 	unbanUserAccountInAtoms
 } from "../src/index"
 import * as rpcClient from "../src/shared/rpc-client"
+
+interface CodeMirrorEditorViewHandle {
+	readonly state: {
+		readonly doc: {
+			readonly length: number
+			toString(): string
+		}
+	}
+	readonly dispatch: (spec: {
+		readonly changes: {
+			readonly from: number
+			readonly to: number
+			readonly insert: string
+		}
+	}) => void
+}
+
+interface CodeMirrorDomElement extends HTMLElement {
+	readonly cmTile?: {
+		readonly root?: {
+			readonly view?: CodeMirrorEditorViewHandle
+		}
+	}
+}
 
 function makeSampleExam(id: string, title: string): MockExam {
 	return {
@@ -71,30 +96,23 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 		)
 
 		try {
-			const titleInput = container.querySelector<HTMLInputElement>(
-				"#admin-exam-title-input"
-			)
+			const titleInput = container.querySelector<HTMLInputElement>("#admin-exam-title-input")
 			expect(titleInput).not.toBeNull()
 			fireEvent.change(titleInput!, {
 				target: { value: "Đề thi A đã chỉnh sửa" }
 			})
 			expect(titleInput!.value).toBe("Đề thi A đã chỉnh sửa")
-			expect(
-				container.querySelector('[data-slot="published-status-badge"]')
-			).toBeNull()
+			expect(container.querySelector('[data-slot="published-status-badge"]')).toBeNull()
 
 			// Same examId re-render (e.g. parent echoes onImportDocxExam) keeps local edit state
 			rerender(
 				<AhademyI18nProvider initialLocale="vi">
-					<AdminExamBuilder
-						exam={{ ...examA, title: "Đề thi A đã chỉnh sửa" }}
-						isPublished
-					/>
+					<AdminExamBuilder exam={{ ...examA, title: "Đề thi A đã chỉnh sửa" }} isPublished />
 				</AhademyI18nProvider>
 			)
-			expect(
-				container.querySelector<HTMLInputElement>("#admin-exam-title-input")?.value
-			).toBe("Đề thi A đã chỉnh sửa")
+			expect(container.querySelector<HTMLInputElement>("#admin-exam-title-input")?.value).toBe(
+				"Đề thi A đã chỉnh sửa"
+			)
 
 			// Switching to examB must reset editedExamOverride and restore initialIsPublished
 			rerender(
@@ -104,13 +122,10 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 			)
 
 			await waitFor(() => {
-				expect(
-					container.querySelector<HTMLInputElement>("#admin-exam-title-input")
-						?.value
-				).toBe("Đề thi B")
-				expect(
-					container.querySelector('[data-slot="published-status-badge"]')
-				).not.toBeNull()
+				expect(container.querySelector<HTMLInputElement>("#admin-exam-title-input")?.value).toBe(
+					"Đề thi B"
+				)
+				expect(container.querySelector('[data-slot="published-status-badge"]')).not.toBeNull()
 			})
 		} finally {
 			cleanup()
@@ -144,23 +159,44 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 			)
 
 			await waitFor(() => {
-				const titleInput = container.querySelector<HTMLInputElement>(
-					"#admin-lesson-title"
-				)
+				const titleInput = container.querySelector<HTMLInputElement>("#admin-lesson-title")
 				expect(titleInput?.value).toBe(seedPack.title)
 			})
 
-			// Import JSON for an existing conceptId: must bump version and keep textarea JSON synced
-			const jsonTextarea = container.querySelector<HTMLTextAreaElement>(
-				'textarea[aria-label="JSON ConceptPack"]'
+			// Import JSON for an existing conceptId: must bump version and keep CodeMirror JSON synced
+			let jsonEditorView: CodeMirrorEditorViewHandle | null = null
+			await waitFor(() => {
+				const cmContent = container.querySelector<CodeMirrorDomElement>(
+					'[data-slot="json-code-editor"] .cm-content[aria-label="JSON ConceptPack"]'
+				)
+				expect(cmContent).not.toBeNull()
+				jsonEditorView = cmContent?.cmTile?.root?.view ?? null
+				expect(jsonEditorView).not.toBeNull()
+			})
+
+			const statusBadge = container.querySelector('[data-slot="json-editor-status"]')
+			expect(statusBadge?.getAttribute("data-status")).toBe("valid")
+			expect(statusBadge?.textContent).toContain("JSON hợp lệ")
+
+			const formatBtn = container.querySelector<HTMLButtonElement>(
+				'[data-slot="json-editor-format-btn"]'
 			)
-			expect(jsonTextarea).not.toBeNull()
+			expect(formatBtn).not.toBeNull()
+			expect(formatBtn?.textContent).toContain("Định dạng JSON")
+			expect(formatBtn?.disabled).toBe(false)
+
 			const modifiedPack = {
 				...seedPack,
 				title: `${seedPack.title} (JSON Import)`
 			}
-			fireEvent.change(jsonTextarea!, {
-				target: { value: JSON.stringify(modifiedPack, null, 2) }
+			act(() => {
+				jsonEditorView!.dispatch({
+					changes: {
+						from: 0,
+						to: jsonEditorView!.state.doc.length,
+						insert: JSON.stringify(modifiedPack, null, 2)
+					}
+				})
 			})
 			const importBtn = container.querySelector<HTMLButtonElement>(
 				'[data-slot="admin-import-lesson-json-btn"]'
@@ -172,7 +208,32 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 			const savedPack = onSaveConceptPack.mock.calls[0]?.[0]
 			expect(savedPack?.version).toBe(seedPack.version + 1)
 			expect(savedPack?.title).toBe(`${seedPack.title} (JSON Import)`)
-			expect(jsonTextarea!.value).toContain(`"version": ${seedPack.version + 1}`)
+			await waitFor(() => {
+				expect(jsonEditorView!.state.doc.toString()).toContain(`"version": ${seedPack.version + 1}`)
+			})
+
+			// Invalid JSON must surface live error bar and disable Format JSON button
+			act(() => {
+				jsonEditorView!.dispatch({
+					changes: {
+						from: 0,
+						to: jsonEditorView!.state.doc.length,
+						insert: '{"broken": }'
+					}
+				})
+			})
+			await waitFor(() => {
+				const errorBar = container.querySelector('[data-slot="json-editor-error"]')
+				expect(errorBar).not.toBeNull()
+				expect(errorBar?.getAttribute("role")).toBe("alert")
+				expect(
+					container.querySelector('[data-slot="json-editor-status"]')?.getAttribute("data-status")
+				).toBe("invalid")
+				expect(container.querySelector('[data-slot="json-editor-status"]')?.textContent).toContain(
+					"Lỗi cú pháp JSON"
+				)
+				expect(formatBtn?.disabled).toBe(true)
+			})
 		} finally {
 			cleanup()
 		}
@@ -180,14 +241,9 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 
 	it("rolls back community mutations and false client XP when RPC rejects, and CommunityForum surfaces error without clearing drafts", async () => {
 		const registry = AtomRegistry.make()
-		const callSpy = vi
-			.spyOn(rpcClient, "callAhademyRpc")
-			.mockResolvedValue(null)
+		const callSpy = vi.spyOn(rpcClient, "callAhademyRpc").mockResolvedValue(null)
 		try {
-			registry.set(
-				studentProgressAtom,
-				AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
-			)
+			registry.set(studentProgressAtom, AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA))
 			registry.set(
 				communityStateAtom,
 				AsyncResult.success({
@@ -259,11 +315,7 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 			})
 			expect(replyOk).toBe(false)
 
-			const voteOk = await castCommunityHelpfulVoteInAtoms(
-				registry,
-				"thread_reply",
-				"rep-self"
-			)
+			const voteOk = await castCommunityHelpfulVoteInAtoms(registry, "thread_reply", "rep-self")
 			expect(voteOk).toBe(false)
 
 			const feedbackOk = await submitLessonFeedbackInAtoms(registry, {
@@ -338,9 +390,7 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 					/>
 				</AhademyI18nProvider>
 			)
-			expect(
-				errContainer.querySelector('[data-slot="community-submission-error"]')
-			).toBeNull()
+			expect(errContainer.querySelector('[data-slot="community-submission-error"]')).toBeNull()
 			void container
 		} finally {
 			callSpy.mockRestore()
@@ -351,14 +401,9 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 
 	it("rolls back admin moderation actions on RPC failure, guards AdminModerationView status banner, and keeps teacher profile sync consistent", async () => {
 		const registry = AtomRegistry.make()
-		const callSpy = vi
-			.spyOn(rpcClient, "callAhademyRpc")
-			.mockResolvedValue(null)
+		const callSpy = vi.spyOn(rpcClient, "callAhademyRpc").mockResolvedValue(null)
 		try {
-			registry.set(
-				studentProgressAtom,
-				AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
-			)
+			registry.set(studentProgressAtom, AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA))
 			registry.set(
 				communityStateAtom,
 				AsyncResult.success({
@@ -469,9 +514,7 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 			)
 			expect(afterFailedMod.moderationUsers).toHaveLength(0)
 			expect(afterFailedMod.threads[0]?.thread.isHidden).toBe(false)
-			expect(afterFailedMod.teacherVerificationRequests?.[0]?.status).toBe(
-				"pending"
-			)
+			expect(afterFailedMod.teacherVerificationRequests?.[0]?.status).toBe("pending")
 
 			// Admin's own profile must not be overwritten by non-matching targetUserId
 			const adminProfile = AsyncResult.getOrElse(
@@ -485,9 +528,7 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 				<AdminModerationView
 					threads={afterFailedMod.threads}
 					users={afterFailedMod.moderationUsers}
-					teacherVerificationRequests={
-						afterFailedMod.teacherVerificationRequests
-					}
+					teacherVerificationRequests={afterFailedMod.teacherVerificationRequests}
 					onToggleThreadHidden={() => Promise.resolve(false)}
 					onBanUser={() => Promise.resolve(false)}
 					onUnbanUser={() => Promise.resolve(false)}
@@ -506,11 +547,9 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 				fireEvent.click(banSubmitBtn)
 			})
 			await waitFor(() => {
-				const banner = container.querySelector(
-					'[data-slot="moderation-rpc-status"]'
-				)
+				const banner = container.querySelector('[data-slot="moderation-rpc-status"]')
 				expect(banner?.getAttribute("role")).toBe("alert")
-				expect(banner?.textContent).toContain("rejected")
+				expect(banner?.textContent).toContain(MESSAGES.vi.admin.moderationStatusFailed)
 				expect(banIdInput.value).toBe("student-target-1")
 			})
 

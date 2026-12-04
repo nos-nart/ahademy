@@ -1,8 +1,6 @@
 import { HIGH_SCHOOL_SEED_PACKS_EN } from "@ahademy/content-cli/en"
 import type { AdminGuardActor } from "@ahademy/domain"
 import { evaluateAdminRouteGuard } from "@ahademy/domain"
-import { AdminExamBuilder } from "./AdminExamBuilder"
-import { AdminLessonBuilder } from "./AdminLessonBuilder"
 import {
 	AhademyAppShellCore,
 	type AhademyAppShellProps,
@@ -16,9 +14,11 @@ import { CommunityForum } from "./CommunityForum"
 import { ConceptReader } from "./ConceptReader"
 import {
 	AdminAccessDeniedView,
+	AdminExamsWorkspaceView,
+	AdminLessonEditorView,
+	AdminLessonsCatalogView,
 	AdminModerationView,
 	AdminSidebar,
-	AdminStorageCatalogView,
 	type AdminWorkspaceSection
 } from "./domains/admin"
 import { LearnHeroAndSearch } from "./domains/curriculum/LearnHeroAndSearch"
@@ -26,11 +26,9 @@ import { RealWorldApplicationsView } from "./domains/curriculum/RealWorldApplica
 import { StudyStudioWorkspace } from "./domains/curriculum/study-studio"
 import { AuthLoginScreen } from "./domains/identity/AuthLoginScreen"
 import { OnboardingStepperDialog } from "./domains/identity/OnboardingWizardScreen"
-import {
-	type AhademyTheme,
-	UserSettingsScreen
-} from "./domains/identity/UserSettingsScreen"
+import { type AhademyTheme, UserSettingsScreen } from "./domains/identity/UserSettingsScreen"
 import { StudentScheduleWorkspace } from "./domains/schedule"
+import { ExamContributeWorkspace } from "./ExamContributeWorkspace"
 import { ExamSimulator } from "./ExamSimulator"
 import { StudentProgressDashboard } from "./StudentProgressDashboard"
 
@@ -39,7 +37,6 @@ export {
 	type AdminGuardActor,
 	AdminModerationView,
 	AdminSidebar,
-	AdminStorageCatalogView,
 	type AdminWorkspaceSection,
 	type AhademyAppShellProps,
 	AhademyFooter,
@@ -56,15 +53,16 @@ export {
 
 const SYNC_SHELL_VIEWS: AhademyShellViews = {
 	AdminAccessDeniedView,
-	AdminExamBuilder,
-	AdminLessonBuilder,
+	AdminExamsWorkspaceView,
+	AdminLessonEditorView,
+	AdminLessonsCatalogView,
 	AdminModerationView,
 	AdminSidebar,
-	AdminStorageCatalogView,
 	AuthLoginScreen,
 	ByokHomeworkSolverDrawer,
 	CommunityForum,
 	ConceptReader,
+	ExamContributeWorkspace,
 	ExamSimulator,
 	OnboardingStepperDialog,
 	RealWorldApplicationsView,

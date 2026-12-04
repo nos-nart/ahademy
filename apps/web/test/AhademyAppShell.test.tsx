@@ -12,10 +12,15 @@ import {
 	type WhiteboardElement
 } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
-import { AsyncResult, AtomRegistry } from "effect/reactivity"
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
+// @ts-expect-error -- @types/jsdom is not installed in workspace devDependencies
+import { JSDOM } from "jsdom"
 import * as React from "react"
+import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
+import { vi } from "vite-plus/test"
 import {
+	type AdminRouteTarget,
 	AhademyAppShell,
 	ByokHomeworkSolverDrawer,
 	banUserAccountInAtoms,
@@ -370,7 +375,9 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(storageAdminHtml).toContain('data-slot="admin-storage-view"')
 		expect(storageAdminHtml).toContain('data-slot="storage-catalog-row"')
-		expect(storageAdminHtml).toContain("exams/exam-math-9a4f12c0/v1.json")
+		expect(storageAdminHtml).toContain("exam-math-9a4f12c0")
+		expect(storageAdminHtml).toContain("Đề thi thử Tốt nghiệp THPT 2026")
+		expect(storageAdminHtml).not.toContain("R2 / RustFS")
 
 		const moderationAdminHtml = renderToStaticMarkup(
 			<AhademyAppShell
@@ -590,17 +597,33 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/>
 		)
 		expect(adminLessonsHtml).toContain('data-slot="admin-nav-lessons"')
-		expect(adminLessonsHtml).toContain('data-slot="admin-lesson-builder"')
+		expect(adminLessonsHtml).toContain('data-slot="admin-lessons-catalog-view"')
 		expect(adminLessonsHtml).toContain('data-slot="admin-lesson-catalog-list"')
 		expect(adminLessonsHtml).toContain('data-slot="admin-create-lesson-btn"')
-		expect(adminLessonsHtml).toContain('data-slot="admin-save-lesson-btn"')
-		expect(adminLessonsHtml).toContain(
+		expect(adminLessonsHtml).toContain('data-slot="admin-edit-lesson-btn"')
+		expect(adminLessonsHtml).not.toContain('data-slot="admin-save-lesson-btn"')
+
+		const adminLessonEditHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="admin"
+				adminRouteAtom={Atom.make<AdminRouteTarget>({
+					section: "lessons",
+					mode: "edit",
+					conceptId: "chem-11-chemical-equilibrium"
+				})}
+				adminGuardActor={{ role: "admin" }}
+				atomRegistry={registry}
+			/>
+		)
+		expect(adminLessonEditHtml).toContain('data-slot="admin-lesson-editor-view"')
+		expect(adminLessonEditHtml).toContain('data-slot="admin-save-lesson-btn"')
+		expect(adminLessonEditHtml).toContain(
 			'data-slot="admin-lesson-realworld-question-input"'
 		)
-		expect(adminLessonsHtml).toContain(
+		expect(adminLessonEditHtml).toContain(
 			'data-slot="admin-exercise-question-type-select"'
 		)
-		expect(adminLessonsHtml).toContain('data-slot="admin-lesson-json-panel"')
+		expect(adminLessonEditHtml).toContain('data-slot="admin-lesson-json-panel"')
 
 		// Simulate Admin publishing a new topic via upsertConceptPackInAtoms
 		const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
@@ -734,7 +757,9 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(adminModerationHtml).toContain('data-slot="teacher-verification-row"')
 		expect(adminModerationHtml).toContain("Thầy Đỗ Quang Minh")
 		expect(adminModerationHtml).toContain("minh.dq@chuyenbacninh.edu.vn")
-		expect(adminModerationHtml).toContain("Chờ Admin duyệt")
+		expect(adminModerationHtml).toContain(
+			MESSAGES.vi.admin.moderationTeacherPending
+		)
 
 		// Admin approves -> unlocks verified-teacher badge and renders ✓ Giáo viên Vật lí Xác thực
 		reviewTeacherVerificationInAtoms(registry, {
@@ -839,6 +864,103 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			adminDenied: "banned",
 			redirect: "/admin/moderation"
 		})
+	})
+
+	it("renders admin-denied redirect message as a floating dismissible toast outside <main> without pushing the Hero down", async () => {
+		const ssrHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="learn" adminDeniedReason="forbidden_role" />
+		)
+		const mainMatch = ssrHtml.match(/<main[\s\S]*?<\/main>/)
+		expect(mainMatch?.[0]).toBeDefined()
+		expect(mainMatch?.[0]).not.toContain(
+			'data-slot="admin-denied-redirect-banner"'
+		)
+		expect(ssrHtml).toContain('data-slot="admin-denied-redirect-banner"')
+
+		interface ScopedJsdomInstance {
+			readonly window: Window & typeof globalThis
+		}
+		const ScopedJsdom: new (
+			html: string,
+			options: { readonly url: string }
+		) => ScopedJsdomInstance = JSDOM
+		const dom = new ScopedJsdom("<!doctype html><html><body></body></html>", {
+			url: "http://localhost/"
+		})
+		dom.window.HTMLElement.prototype.showPopover = () => {}
+		dom.window.HTMLElement.prototype.hidePopover = () => {}
+		dom.window.Element.prototype.getAnimations = () => []
+		dom.window.Element.prototype.scrollIntoView = () => {}
+		dom.window.Element.prototype.checkVisibility = () => true
+		class StubResizeObserver {
+			observe() {}
+			unobserve() {}
+			disconnect() {}
+		}
+		vi.stubGlobal("window", dom.window)
+		vi.stubGlobal("document", dom.window.document)
+		vi.stubGlobal("navigator", dom.window.navigator)
+		vi.stubGlobal("HTMLElement", dom.window.HTMLElement)
+		vi.stubGlobal("Element", dom.window.Element)
+		vi.stubGlobal("Node", dom.window.Node)
+		vi.stubGlobal("Event", dom.window.Event)
+		vi.stubGlobal("MouseEvent", dom.window.MouseEvent)
+		vi.stubGlobal("MutationObserver", dom.window.MutationObserver)
+		vi.stubGlobal("ResizeObserver", StubResizeObserver)
+		vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+
+		const container = dom.window.document.createElement("div")
+		dom.window.document.body.appendChild(container)
+		const root = createRoot(container)
+		const onDismissAdminDenied = vi.fn()
+		const registry = AtomRegistry.make()
+
+		try {
+			await React.act(async () => {
+				root.render(
+					<AhademyAppShell
+						initialTab="learn"
+						adminDeniedReason="forbidden_role"
+						onDismissAdminDenied={onDismissAdminDenied}
+						atomRegistry={registry}
+					/>
+				)
+			})
+
+			const main = container.querySelector("main")
+			expect(main).not.toBeNull()
+			expect(
+				main?.querySelector('[data-slot="admin-denied-redirect-banner"]')
+			).toBeNull()
+
+			const toast = container.querySelector<HTMLElement>(
+				'[data-slot="admin-denied-redirect-banner"]'
+			)
+			expect(toast).not.toBeNull()
+			expect(toast?.getAttribute("role")).toBe("alert")
+			expect(toast?.className).toContain("fixed")
+			expect(main?.contains(toast)).toBe(false)
+
+			const closeButton = toast?.querySelector<HTMLButtonElement>(
+				'[data-slot="admin-denied-toast-close"]'
+			)
+			expect(closeButton).not.toBeNull()
+
+			await React.act(async () => {
+				closeButton!.click()
+			})
+
+			expect(
+				container.querySelector('[data-slot="admin-denied-redirect-banner"]')
+			).toBeNull()
+			expect(onDismissAdminDenied).toHaveBeenCalledTimes(1)
+		} finally {
+			await React.act(async () => {
+				root.unmount()
+			})
+			vi.unstubAllGlobals()
+			dom.window.close()
+		}
 	})
 
 	it("adapts the Learn workspace across Primary (Tiểu học), Secondary (THCS), and High School (THPT) stages with interactive labs", () => {

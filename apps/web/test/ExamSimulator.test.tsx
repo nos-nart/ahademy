@@ -1,24 +1,23 @@
 // @vitest-environment jsdom
-import {
-	ConceptId,
-	ExamId,
-	type MockExam,
-	QuestionId,
-	UserId
-} from "@ahademy/domain"
+import { ConceptId, ExamId, type MockExam, QuestionId, UserId } from "@ahademy/domain"
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vite-plus/test"
 import {
 	AhademyAtomRegistryProvider,
+	AhademyI18nProvider,
+	createAhademyMemoryRouter,
+	EMPTY_PROGRESS_VIEW_DATA,
 	examAnswerProposalsAtom,
 	examCatalogAtom,
+	ExamContributeWorkspace,
 	ExamSimulator,
 	publishExamToAtoms,
 	savePublishedExamToStorage,
 	selectActiveExamInAtoms,
 	StudentProgressDashboard,
+	studentProgressAtom,
 	submitCommunityAnswerProposalInAtoms,
 	upvoteCommunityAnswerProposalInAtoms
 } from "../src/index"
@@ -225,7 +224,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 		expect(challengeHtml).not.toContain("Giải thích dễ hiểu (ELI5)")
 	})
 
-	it("renders student community answer proposals and voting when an exam has no official answer key (hasOfficialAnswerKey: false)", () => {
+	it("keeps active exam questions free of community voting clutter while providing the Accordion navigator, research-backed strategy rail, and dedicated /exam/contribute workspace", async () => {
 		const registry = AtomRegistry.make()
 		const noKeyExam: MockExam = {
 			...multiQuestionExam,
@@ -239,34 +238,60 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 			explanationMarkdown: "Áp dụng công thức T = 2π√(l/g)",
 			authorDisplayName: "Nguyễn Minh Khôi"
 		})
-		const proposalsBefore = AsyncResult.getOrElse(
-			registry.get(examAnswerProposalsAtom),
-			() => []
-		)
+		const proposalsBefore = AsyncResult.getOrElse(registry.get(examAnswerProposalsAtom), () => [])
 		const firstId = proposalsBefore[0]?.proposalId ?? ""
 		upvoteCommunityAnswerProposalInAtoms(registry, firstId)
 		upvoteCommunityAnswerProposalInAtoms(registry, firstId)
 
-		const html = renderToStaticMarkup(
+		const lobbyHtml = renderToStaticMarkup(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<ExamSimulator exam={noKeyExam} onOpenContribute={() => {}} />
+			</AhademyAtomRegistryProvider>
+		)
+		expect(lobbyHtml).toContain('data-slot="no-official-answer-key-badge"')
+		expect(lobbyHtml).toContain('data-slot="open-exam-contribute-btn"')
+
+		const inProgressHtml = renderToStaticMarkup(
 			<AhademyAtomRegistryProvider registry={registry}>
 				<ExamSimulator
 					exam={noKeyExam}
 					initialState="InProgress"
 					initialActiveQuestionId={QuestionId.makeUnsafe("q-1")}
+					onOpenContribute={() => {}}
 				/>
 			</AhademyAtomRegistryProvider>
 		)
 
-		expect(html).toContain('data-slot="no-official-answer-key-badge"')
-		expect(html).toContain('data-slot="toggle-community-voting-mode-btn"')
-		expect(html).toContain('data-slot="question-community-votes"')
-		expect(html).toContain('data-slot="community-leading-answer"')
-		expect(html).toContain("Dẫn đầu: A (100%)")
-		expect(html).toContain('data-slot="answer-proposal-row"')
-		expect(html).toContain("Áp dụng công thức T = 2π√(l/g)")
-		expect(html).toContain('data-slot="vote-answer-proposal-btn"')
-		expect(html).toContain('data-slot="submit-answer-proposal-form"')
-		expect(html).toContain('data-slot="submit-answer-proposal-btn"')
+		expect(inProgressHtml).toContain('data-slot="no-official-answer-key-badge"')
+		expect(inProgressHtml).toContain('data-slot="exam-sticky-bar"')
+		expect(inProgressHtml).toContain('data-slot="exam-question-palette-accordion"')
+		expect(inProgressHtml).toContain('data-slot="exam-strategy-guide-accordion"')
+		expect(inProgressHtml).toContain('data-slot="exam-strategy-phase-spotlight"')
+		expect(inProgressHtml).toContain('data-slot="exam-strategy-list"')
+		expect(inProgressHtml).toContain('data-slot="toggle-strategy-sources-btn"')
+		expect(inProgressHtml).not.toContain('data-slot="question-community-votes"')
+		expect(inProgressHtml).not.toContain('data-slot="submit-answer-proposal-form"')
+
+		const contributeHtml = renderToStaticMarkup(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<ExamContributeWorkspace exam={noKeyExam} onBackToExam={() => {}} />
+			</AhademyAtomRegistryProvider>
+		)
+
+		expect(contributeHtml).toContain('data-slot="exam-contribute-workspace"')
+		expect(contributeHtml).toContain('data-slot="exam-contribute-back-btn"')
+		expect(contributeHtml).toContain('data-slot="question-community-votes"')
+		expect(contributeHtml).toContain('data-slot="community-leading-answer"')
+		expect(contributeHtml).toContain("Dẫn đầu: A (100%)")
+		expect(contributeHtml).toContain('data-slot="answer-proposal-row"')
+		expect(contributeHtml).toContain("Áp dụng công thức T = 2π√(l/g)")
+		expect(contributeHtml).toContain('data-slot="vote-answer-proposal-btn"')
+		expect(contributeHtml).toContain('data-slot="submit-answer-proposal-form"')
+		expect(contributeHtml).toContain('data-slot="submit-answer-proposal-btn"')
+
+		const contributeRouter = createAhademyMemoryRouter("/exam/contribute", "vi")
+		await contributeRouter.load()
+		expect(contributeRouter.state.location.pathname).toBe("/exam/contribute")
 	})
 
 	it("keeps exam countdown running via wall-clock Date.now() delta across background throttling and Submitting dialog, and sanitizes exam.pageImages", async () => {
@@ -308,8 +333,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 			})
 
 			const getCountdownText = () =>
-				view.container.querySelector('[data-slot="exam-countdown-badge"]')
-					?.textContent ?? ""
+				view.container.querySelector('[data-slot="exam-countdown-badge"]')?.textContent ?? ""
 
 			expect(getCountdownText()).toContain("2:00")
 
@@ -320,13 +344,9 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 			expect(togglePdfBtn?.textContent).toContain("(1 trang)")
 			fireEvent.click(togglePdfBtn!)
 
-			const pageImgs = view.container.querySelectorAll(
-				'[data-slot="pdf-exam-pages"] img'
-			)
+			const pageImgs = view.container.querySelectorAll('[data-slot="pdf-exam-pages"] img')
 			expect(pageImgs).toHaveLength(1)
-			expect(pageImgs[0]?.getAttribute("src")).toBe(
-				"data:image/png;base64,iVBORw0KGgo="
-			)
+			expect(pageImgs[0]?.getAttribute("src")).toBe("data:image/png;base64,iVBORw0KGgo=")
 
 			vi.setSystemTime(t0 + 14_100)
 			await act(async () => {
@@ -363,9 +383,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 				await vi.advanceTimersByTimeAsync(10)
 			})
 
-			expect(
-				document.querySelector('[data-confirm-slot="exam-submit-confirm-dialog"]')
-			).toBeNull()
+			expect(document.querySelector('[data-confirm-slot="exam-submit-confirm-dialog"]')).toBeNull()
 			expect(getCountdownText()).toContain("1:35")
 
 			view.unmount()
@@ -385,9 +403,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 		)
 
 		const startBtn = await waitFor(() => {
-			const btn = view.container.querySelector<HTMLButtonElement>(
-				'[data-slot="start-exam-button"]'
-			)
+			const btn = view.container.querySelector<HTMLButtonElement>('[data-slot="start-exam-button"]')
 			expect(btn).not.toBeNull()
 			return btn!
 		})
@@ -431,9 +447,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 		)
 
 		const startBtn = await waitFor(() => {
-			const btn = view.container.querySelector<HTMLButtonElement>(
-				'[data-slot="start-exam-button"]'
-			)
+			const btn = view.container.querySelector<HTMLButtonElement>('[data-slot="start-exam-button"]')
 			expect(btn).not.toBeNull()
 			return btn!
 		})
@@ -466,9 +480,9 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 		})
 
 		const inspectButtons = await waitFor(() => {
-			const btns = Array.from(
-				view.container.querySelectorAll<HTMLButtonElement>("button")
-			).filter((btn) => btn.textContent?.includes("Câu 2"))
+			const btns = Array.from(view.container.querySelectorAll<HTMLButtonElement>("button")).filter(
+				(btn) => btn.textContent?.includes("Câu 2")
+			)
 			expect(btns.length).toBeGreaterThan(0)
 			return btns
 		})
@@ -523,8 +537,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 				await vi.advanceTimersByTimeAsync(1000)
 			})
 			expect(
-				view.container.querySelector('[data-slot="exam-countdown-badge"]')
-					?.textContent ?? ""
+				view.container.querySelector('[data-slot="exam-countdown-badge"]')?.textContent ?? ""
 			).toContain("2:54")
 
 			// Answering Q1 and flagging must be recorded in the live machine
@@ -537,9 +550,9 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 				await vi.advanceTimersByTimeAsync(10)
 			})
 
-			const flagBtn = Array.from(
-				view.container.querySelectorAll<HTMLButtonElement>("button")
-			).find((btn) => btn.textContent?.includes("Đánh dấu xem lại"))
+			const flagBtn = Array.from(view.container.querySelectorAll<HTMLButtonElement>("button")).find(
+				(btn) => btn.textContent?.includes("Đánh dấu xem lại")
+			)
 			expect(flagBtn).toBeDefined()
 			await act(async () => {
 				fireEvent.click(flagBtn!)
@@ -582,9 +595,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 
 	it("preserves compressedImageBytes in selectActiveExamInAtoms, preserves existing proposal explanations, and never spoofs user-admin-1", () => {
 		const registry = AtomRegistry.make()
-		const callSpy = vi
-			.spyOn(rpcClient, "callAhademyRpc")
-			.mockResolvedValue(null)
+		const callSpy = vi.spyOn(rpcClient, "callAhademyRpc").mockResolvedValue(null)
 		try {
 			registry.set(examAnswerProposalsAtom, AsyncResult.success([]))
 
@@ -595,10 +606,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 			// selectActiveExamInAtoms must preserve compressedImageBytes
 			publishExamToAtoms(registry, sampleExam, 12_345)
 			selectActiveExamInAtoms(registry, sampleExam)
-			const catalog = AsyncResult.getOrElse(
-				registry.get(examCatalogAtom),
-				() => []
-			)
+			const catalog = AsyncResult.getOrElse(registry.get(examCatalogAtom), () => [])
 			const entry = catalog.find((item) => item.exam.examId === sampleExam.examId)
 			expect(entry?.compressedImageBytes).toBe(12_345)
 
@@ -615,17 +623,81 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 				answerLabel: "a",
 				explanationMarkdown: "Lời giải mới cố tình ghi đè."
 			})
-			const proposals = AsyncResult.getOrElse(
-				registry.get(examAnswerProposalsAtom),
-				() => []
-			)
+			const proposals = AsyncResult.getOrElse(registry.get(examAnswerProposalsAtom), () => [])
 			expect(proposals).toHaveLength(1)
-			expect(proposals[0]?.explanationMarkdown).toBe(
-				"Lời giải gốc của học sinh 1."
-			)
+			expect(proposals[0]?.explanationMarkdown).toBe("Lời giải gốc của học sinh 1.")
 			expect(proposals[0]?.voteCount).toBe(1)
 		} finally {
 			callSpy.mockRestore()
+			registry.dispose()
+		}
+	})
+
+	it("gates guest vote and submit mutations in ExamContributeWorkspace via onRequireLogin and localizes subject labels in English", () => {
+		const registry = AtomRegistry.make()
+		const onRequireLogin = vi.fn()
+		try {
+			registry.set(studentProgressAtom, AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA))
+			registry.set(examAnswerProposalsAtom, AsyncResult.success([]))
+			submitCommunityAnswerProposalInAtoms(registry, {
+				examId: sampleExam.examId,
+				questionId: sampleExam.questions[0]!.questionId,
+				answerLabel: "A",
+				explanationMarkdown: "Seed explanation.",
+				authorDisplayName: "Student A"
+			})
+			const initialProposals = AsyncResult.getOrElse(
+				registry.get(examAnswerProposalsAtom),
+				() => []
+			)
+			expect(initialProposals).toHaveLength(1)
+			const initialVoteCount = initialProposals[0]!.voteCount
+			const initialHasVoted = initialProposals[0]!.hasVoted
+			const initialProgress = AsyncResult.getOrElse(
+				registry.get(studentProgressAtom),
+				() => EMPTY_PROGRESS_VIEW_DATA
+			)
+
+			const { container } = render(
+				<AhademyI18nProvider initialLocale="en">
+					<AhademyAtomRegistryProvider registry={registry}>
+						<ExamContributeWorkspace exam={sampleExam} isGuest onRequireLogin={onRequireLogin} />
+					</AhademyAtomRegistryProvider>
+				</AhademyI18nProvider>
+			)
+
+			const voteBtn = container.querySelector<HTMLButtonElement>(
+				'[data-slot="vote-answer-proposal-btn"]'
+			)
+			expect(voteBtn).not.toBeNull()
+			fireEvent.click(voteBtn!)
+
+			const submitBtn = container.querySelector<HTMLButtonElement>(
+				'[data-slot="submit-answer-proposal-btn"]'
+			)
+			expect(submitBtn).not.toBeNull()
+			fireEvent.click(submitBtn!)
+
+			expect(onRequireLogin).toHaveBeenCalledTimes(2)
+			const afterProposals = AsyncResult.getOrElse(registry.get(examAnswerProposalsAtom), () => [])
+			expect(afterProposals).toHaveLength(1)
+			expect(afterProposals[0]?.voteCount).toBe(initialVoteCount)
+			expect(afterProposals[0]?.hasVoted).toBe(initialHasVoted)
+			const afterProgress = AsyncResult.getOrElse(
+				registry.get(studentProgressAtom),
+				() => EMPTY_PROGRESS_VIEW_DATA
+			)
+			expect(afterProgress.xpCounters).toEqual(initialProgress.xpCounters)
+
+			const englishLobbyHtml = renderToStaticMarkup(
+				<AhademyI18nProvider initialLocale="en">
+					<ExamSimulator exam={sampleExam} />
+				</AhademyI18nProvider>
+			)
+			expect(englishLobbyHtml).toContain("Physics")
+			expect(englishLobbyHtml).not.toContain("Vật lí")
+		} finally {
+			cleanup()
 			registry.dispose()
 		}
 	})
