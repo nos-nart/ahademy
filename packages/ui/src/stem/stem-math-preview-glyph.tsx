@@ -1,10 +1,37 @@
 import { AlertTriangle, EyeOff, ListOrdered } from "lucide-react"
 import type { ReactNode } from "react"
 import { cn } from "../lib/utils"
-import type {
-	StemEditorContextActionId,
-	StemMathCommand
-} from "./stem-math-catalog"
+import type { StemEditorContextActionId, StemMathCommand } from "./stem-math-catalog"
+import { STEM_RADICAL_SVG_PATH, STEM_RADICAL_SVG_VIEWBOX } from "./stem-math-tokens"
+
+const STEM_RADICAL_SVG_BASE_CLASS =
+	"-mr-[0.5px] h-auto w-[0.7em] min-w-[9px] shrink-0 overflow-visible text-math-command"
+
+export function StemRadicalSvg({ className }: { readonly className?: string | undefined }) {
+	return (
+		<svg
+			data-slot="stem-sqrt-radical"
+			aria-hidden="true"
+			viewBox={STEM_RADICAL_SVG_VIEWBOX}
+			preserveAspectRatio="none"
+			className={
+				className === undefined
+					? STEM_RADICAL_SVG_BASE_CLASS
+					: cn(STEM_RADICAL_SVG_BASE_CLASS, className)
+			}
+		>
+			<path
+				d={STEM_RADICAL_SVG_PATH}
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.5"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				vectorEffect="non-scaling-stroke"
+			/>
+		</svg>
+	)
+}
 
 function DashedSlot({ tiny = false }: { readonly tiny?: boolean }) {
 	return (
@@ -12,32 +39,22 @@ function DashedSlot({ tiny = false }: { readonly tiny?: boolean }) {
 			aria-hidden="true"
 			className={
 				tiny
-					? "inline-block h-1.5 w-1.5 rounded-[1px] border border-dashed border-muted-foreground/80 align-middle"
+					? "inline-block h-2 w-2 rounded-[1px] border border-dashed border-muted-foreground/80 align-middle"
 					: "inline-block h-2.5 w-2.5 rounded-[2px] border border-dashed border-muted-foreground/80 align-middle"
 			}
 		/>
 	)
 }
 
-function FractionOverPreviewGlyph({
-	command
-}: {
-	readonly command: StemMathCommand
-}) {
-	if (
-		command.id === "diff" ||
-		command.id === "ddx" ||
-		command.id === "partial"
-	) {
+function FractionOverPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
+	if (command.id === "diff" || command.id === "ddx" || command.id === "partial") {
 		const parts = command.previewGlyph.split("/")
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex max-w-full flex-col items-center whitespace-nowrap text-[9.5px] font-medium leading-[1.05] text-math-command"
+				className="inline-flex max-w-full flex-col items-center whitespace-nowrap text-[11px] font-medium leading-[1.05] text-math-command"
 			>
-				<span className="border-b border-math-delim px-0.5 pb-px">
-					{parts[0] ?? "d"}
-				</span>
+				<span className="border-b border-math-delim px-0.5 pb-px">{parts[0] ?? "d"}</span>
 				<span className="px-0.5 pt-px">{parts[1] ?? "dx"}</span>
 			</span>
 		)
@@ -48,25 +65,21 @@ function FractionOverPreviewGlyph({
 			className="inline-flex max-w-full flex-col items-center gap-0.5 leading-none"
 		>
 			<DashedSlot tiny={true} />
-			<span className="block h-px w-3.5 bg-math-delim" />
+			<span className="block h-px w-4 bg-math-delim" />
 			<DashedSlot tiny={true} />
 		</span>
 	)
 }
 
-function SuperscriptPreviewGlyph({
-	command
-}: {
-	readonly command: StemMathCommand
-}) {
+function SuperscriptPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
 	const isGeneric = command.id === "exponent"
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-serif text-xs leading-none"
+			className="inline-flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-serif text-sm leading-none"
 		>
 			<DashedSlot />
-			<sup className="text-[9px] font-semibold leading-none text-math-num">
+			<sup className="text-[10px] font-semibold leading-none text-math-num">
 				{isGeneric ? <DashedSlot tiny={true} /> : command.previewGlyph}
 			</sup>
 		</span>
@@ -87,11 +100,7 @@ function SubscriptPreviewGlyph() {
 	)
 }
 
-function BigOpLimitsPreviewGlyph({
-	command
-}: {
-	readonly command: StemMathCommand
-}) {
+function BigOpLimitsPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
@@ -102,8 +111,8 @@ function BigOpLimitsPreviewGlyph({
 				<span
 					className={
 						command.id === "lim"
-							? "font-sans text-[9px] font-semibold leading-[1.05] text-math-command"
-							: "font-serif text-xs leading-none text-math-command"
+							? "font-sans text-[11px] font-semibold leading-[1.05] text-math-command"
+							: "font-serif text-sm leading-none text-math-command"
 					}
 				>
 					{command.previewGlyph}
@@ -115,15 +124,11 @@ function BigOpLimitsPreviewGlyph({
 	)
 }
 
-function BigOpSimplePreviewGlyph({
-	command
-}: {
-	readonly command: StemMathCommand
-}) {
+function BigOpSimplePreviewGlyph({ command }: { readonly command: StemMathCommand }) {
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap font-serif text-xs leading-none"
+			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap font-serif text-sm leading-none"
 		>
 			<span className="text-math-command">{command.previewGlyph}</span>
 			<DashedSlot tiny={true} />
@@ -135,13 +140,15 @@ function RootPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-baseline whitespace-nowrap text-xs leading-none"
+			className="inline-flex max-w-full items-stretch align-middle whitespace-nowrap text-sm leading-[1.18] not-italic"
 		>
 			{command.previewKind === "nthroot" ? (
-				<sup className="-mr-0.5 text-[8px] leading-none text-math-var">n</sup>
+				<sup className="-mr-[0.28em] self-start -translate-y-[0.08em] text-[10px] leading-none text-math-var">
+					n
+				</sup>
 			) : null}
-			<span className="text-math-command">√</span>
-			<span className="border-t border-math-delim px-0.5 pt-px">
+			<StemRadicalSvg />
+			<span className="inline-flex items-center border-t-[1.4px] border-math-command pt-[2px] pr-1 pl-[3px] leading-none">
 				<DashedSlot tiny={true} />
 			</span>
 		</span>
@@ -153,7 +160,7 @@ function MatrixPreviewGlyph({ command }: { readonly command: StemMathCommand }) 
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
+			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-sm leading-none"
 		>
 			<span className="text-math-delim">{isSquare ? "[" : "("}</span>
 			<span className="inline-grid grid-cols-2 gap-0.5">
@@ -167,15 +174,11 @@ function MatrixPreviewGlyph({ command }: { readonly command: StemMathCommand }) 
 	)
 }
 
-function VectorTuplePreviewGlyph({
-	command
-}: {
-	readonly command: StemMathCommand
-}) {
+function VectorTuplePreviewGlyph({ command }: { readonly command: StemMathCommand }) {
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
+			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-sm leading-none"
 		>
 			<span className="text-math-delim">(</span>
 			<span
@@ -197,7 +200,7 @@ function CasesPreviewGlyph() {
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
+			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-sm leading-none"
 		>
 			<span className="text-math-delim">{"{"}</span>
 			<span className="inline-flex flex-col gap-0.5">
@@ -212,7 +215,7 @@ function BinomialPreviewGlyph() {
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
+			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-sm leading-none"
 		>
 			<span className="text-math-delim">(</span>
 			<span className="inline-flex flex-col gap-0.5">
@@ -230,7 +233,7 @@ function VecArrowPreviewGlyph() {
 			data-slot="stem-math-preview-glyph"
 			className="inline-flex max-w-full flex-col items-center whitespace-nowrap leading-none"
 		>
-			<span className="text-[9px] leading-none text-math-command">→</span>
+			<span className="text-[11px] leading-none text-math-command">→</span>
 			<DashedSlot tiny={true} />
 		</span>
 	)
@@ -240,7 +243,7 @@ function AbsPreviewGlyph() {
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
+			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-sm leading-none"
 		>
 			<span className="text-math-delim">|</span>
 			<DashedSlot tiny={true} />
@@ -253,10 +256,10 @@ function FnArgPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
 	const glyphLen = command.previewGlyph.length
 	const sizeClass =
 		glyphLen >= 6
-			? "text-[9px] tracking-[-0.03em]"
+			? "text-xs tracking-[-0.02em]"
 			: glyphLen >= 4
-				? "text-[10px] tracking-[-0.02em]"
-				: "text-[11px]"
+				? "text-[13px] tracking-[-0.01em]"
+				: "text-sm"
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
@@ -273,17 +276,13 @@ function FnArgPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
 	)
 }
 
-function DefaultTextPreviewGlyph({
-	command
-}: {
-	readonly command: StemMathCommand
-}) {
+function DefaultTextPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
 			className={cn(
 				"max-w-full whitespace-nowrap font-mono font-semibold leading-none",
-				command.previewGlyph.length >= 4 ? "text-[10px]" : "text-xs"
+				command.previewGlyph.length >= 4 ? "text-xs" : "text-sm"
 			)}
 		>
 			{command.previewGlyph}
@@ -291,9 +290,7 @@ function DefaultTextPreviewGlyph({
 	)
 }
 
-type PreviewGlyphComponent = (props: {
-	readonly command: StemMathCommand
-}) => ReactNode
+type PreviewGlyphComponent = (props: { readonly command: StemMathCommand }) => ReactNode
 
 const STEM_PREVIEW_GLYPH_MAP: Partial<
 	Record<StemMathCommand["previewKind"], PreviewGlyphComponent>
@@ -316,20 +313,12 @@ const STEM_PREVIEW_GLYPH_MAP: Partial<
 	"fn-arg": FnArgPreviewGlyph
 }
 
-export function StemMathPreviewGlyph({
-	command
-}: {
-	readonly command: StemMathCommand
-}) {
-	const GlyphComponent =
-		STEM_PREVIEW_GLYPH_MAP[command.previewKind] ?? DefaultTextPreviewGlyph
+export function StemMathPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
+	const GlyphComponent = STEM_PREVIEW_GLYPH_MAP[command.previewKind] ?? DefaultTextPreviewGlyph
 	return <GlyphComponent command={command} />
 }
 
-const CONTEXT_ACTION_GLYPH_MAP: Record<
-	StemEditorContextActionId,
-	() => ReactNode
-> = {
+const CONTEXT_ACTION_GLYPH_MAP: Record<StemEditorContextActionId, () => ReactNode> = {
 	"wrap-boxed": () => (
 		<span
 			data-slot="stem-context-action-glyph"
@@ -363,9 +352,7 @@ const CONTEXT_ACTION_GLYPH_MAP: Record<
 			data-slot="stem-context-action-glyph"
 			className="inline-flex flex-col items-center leading-none"
 		>
-			<span className="text-[10px] font-bold leading-[0.75] text-math-command">
-				^
-			</span>
+			<span className="text-[10px] font-bold leading-[0.75] text-math-command">^</span>
 			<span className="font-serif text-[10px] font-semibold leading-none tracking-tight text-math-var">
 				ABC
 			</span>
@@ -376,21 +363,17 @@ const CONTEXT_ACTION_GLYPH_MAP: Record<
 			data-slot="stem-context-action-glyph"
 			className="inline-flex flex-col items-center leading-none"
 		>
-			<span className="text-[9px] font-semibold leading-[0.8] text-math-command">
-				→
-			</span>
-			<span className="font-serif text-xs italic leading-none text-math-var">
-				v
-			</span>
+			<span className="text-[9px] font-semibold leading-[0.8] text-math-command">→</span>
+			<span className="font-serif text-xs italic leading-none text-math-var">v</span>
 		</span>
 	),
 	"wrap-sqrt": () => (
 		<span
 			data-slot="stem-context-action-glyph"
-			className="inline-flex items-baseline text-xs leading-none"
+			className="inline-flex items-stretch align-middle text-sm leading-[1.18] not-italic"
 		>
-			<span className="text-math-command">√</span>
-			<span className="border-t border-math-delim px-0.5 pt-px font-serif text-[11px] italic text-math-var">
+			<StemRadicalSvg />
+			<span className="inline-flex items-baseline border-t-[1.4px] border-math-command pt-[1px] pr-1 pl-[3px] font-serif text-xs italic leading-[1.15] text-math-var">
 				x
 			</span>
 		</span>
@@ -400,9 +383,7 @@ const CONTEXT_ACTION_GLYPH_MAP: Record<
 			data-slot="stem-context-action-glyph"
 			className="inline-flex flex-col items-center leading-none"
 		>
-			<span className="font-serif text-[10px] italic leading-none text-math-var">
-				a+b
-			</span>
+			<span className="font-serif text-[10px] italic leading-none text-math-var">a+b</span>
 			<span
 				aria-hidden="true"
 				className="mt-0.5 block h-1 w-5 rounded-b-[2px] border-x border-b border-math-delim"
@@ -434,25 +415,18 @@ const CONTEXT_ACTION_GLYPH_MAP: Record<
 		>
 			<span className="inline-flex items-center gap-0.5">
 				<DashedSlot tiny={true} />
-				<span className="font-mono text-[9px] font-semibold text-math-command">
-					=
-				</span>
+				<span className="font-mono text-[9px] font-semibold text-math-command">=</span>
 				<DashedSlot tiny={true} />
 			</span>
 			<span className="inline-flex items-center gap-0.5">
 				<DashedSlot tiny={true} />
-				<span className="font-mono text-[9px] font-semibold text-math-command">
-					=
-				</span>
+				<span className="font-mono text-[9px] font-semibold text-math-command">=</span>
 				<DashedSlot tiny={true} />
 			</span>
 		</span>
 	),
 	"convert-cases": () => (
-		<span
-			data-slot="stem-context-action-glyph"
-			className="inline-flex items-center"
-		>
+		<span data-slot="stem-context-action-glyph" className="inline-flex items-center">
 			<CasesPreviewGlyph />
 		</span>
 	),

@@ -1,11 +1,19 @@
 import * as React from "react";
 import { cn } from "../lib/utils";
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-	({ className, ...props }, ref) => (
+export interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
+	variant?: "framed" | "flush" | undefined;
+}
+
+const Table = React.forwardRef<HTMLTableElement, TableProps>(
+	({ className, variant = "framed", ...props }, ref) => (
 		<div
 			data-slot="table-container"
-			className="relative w-full overflow-auto rounded border border-border/80 bg-card"
+			data-variant={variant}
+			className={cn(
+				"relative w-full overflow-x-auto overscroll-x-contain",
+				variant === "framed" && "rounded border border-border/80 bg-card",
+			)}
 		>
 			<table
 				data-slot="table"
@@ -83,7 +91,7 @@ const TableHead = React.forwardRef<
 		data-slot="table-head"
 		ref={ref}
 		className={cn(
-			"h-10 px-4 text-left align-middle font-semibold text-foreground [&:has([role=checkbox])]:pr-0",
+			"h-10 px-4 text-left align-middle font-semibold whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
 			className,
 		)}
 		{...props}

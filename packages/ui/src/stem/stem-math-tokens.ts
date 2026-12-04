@@ -192,6 +192,10 @@ export function isStemMatrixEnv(value: string): value is StemMatrixEnv {
 	)
 }
 
+export const STEM_RADICAL_SVG_VIEWBOX = "0 0 12 20"
+export const STEM_RADICAL_SVG_PATH =
+	"M 0.7 11.6 L 2.7 10.6 L 5.4 18.6 L 11.4 0.85 L 12 0.85"
+
 export function getMatrixBracketPath(
 	env: StemMatrixEnv,
 	side: "left" | "right"

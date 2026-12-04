@@ -173,19 +173,36 @@ export const stemEditorTheme = EditorView.theme({
 	},
 	".cm-stem-sqrt": {
 		display: "inline-flex",
-		alignItems: "baseline",
-		fontStyle: "normal"
+		alignItems: "stretch",
+		verticalAlign: "middle",
+		lineHeight: "1.18",
+		fontStyle: "normal",
+		marginInline: "1px"
+	},
+	".cm-stem-sqrt-radical": {
+		width: "0.7em",
+		minWidth: "9px",
+		height: "auto",
+		flexShrink: "0",
+		color: "var(--color-math-command)",
+		overflow: "visible",
+		marginRight: "-0.5px"
 	},
 	".cm-stem-sqrt-index": {
-		fontSize: "0.68em",
+		alignSelf: "flex-start",
+		fontSize: "0.66em",
 		lineHeight: "1",
-		marginRight: "-0.1em",
-		verticalAlign: "super"
+		marginRight: "-0.3em",
+		transform: "translateY(-0.1em)",
+		color: "var(--color-math-var)"
 	},
 	".cm-stem-sqrt-radicand": {
-		borderTop: "1px solid var(--color-math-delim)",
-		paddingInline: "2px",
-		marginLeft: "1px"
+		display: "inline-flex",
+		alignItems: "baseline",
+		borderTop: "1.4px solid var(--color-math-command)",
+		paddingTop: "1px",
+		paddingInline: "3px 4px",
+		lineHeight: "1.15"
 	},
 	".cm-stem-bigop": {
 		display: "inline-flex",

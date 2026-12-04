@@ -5,6 +5,7 @@ import { Check, Copy, Inbox } from "lucide-react";
 import { cn } from "../lib/utils";
 
 export interface EmptyProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
+	variant?: "card" | "plain" | undefined;
 	icon?: React.ReactNode;
 	title: React.ReactNode;
 	description?: React.ReactNode;
@@ -13,7 +14,20 @@ export interface EmptyProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "
 }
 
 export const Empty = React.forwardRef<HTMLDivElement, EmptyProps>(
-	({ className, icon, title, description, commandLine, actions, children, ...props }, ref) => {
+	(
+		{
+			className,
+			variant = "card",
+			icon,
+			title,
+			description,
+			commandLine,
+			actions,
+			children,
+			...props
+		},
+		ref,
+	) => {
 		const [copied, setCopied] = React.useState(false);
 		const resetTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 		const isMountedRef = React.useRef(true);
@@ -54,9 +68,11 @@ export const Empty = React.forwardRef<HTMLDivElement, EmptyProps>(
 			<div
 				ref={ref}
 				data-slot="empty"
+				data-variant={variant}
 				className={cn(
-					"flex w-full flex-col items-center justify-center gap-4 rounded border-2 border-border bg-background p-8 text-center",
-					"elevate",
+					variant === "plain"
+						? "flex w-full flex-col items-center justify-center gap-3 px-6 py-10 text-center"
+						: "flex w-full flex-col items-center justify-center gap-4 rounded border-2 border-border bg-background p-8 text-center elevate",
 					className,
 				)}
 				{...props}
@@ -71,7 +87,13 @@ export const Empty = React.forwardRef<HTMLDivElement, EmptyProps>(
 				)}
 
 				<div className="flex flex-col gap-1">
-					<h3 data-slot="empty-title" className="text-lg font-bold text-foreground">
+					<h3
+						data-slot="empty-title"
+						className={cn(
+							"text-foreground",
+							variant === "plain" ? "text-base font-semibold" : "text-lg font-bold",
+						)}
+					>
 						{title}
 					</h3>
 					{description && (

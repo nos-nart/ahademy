@@ -22,7 +22,7 @@ type SegmentedControlHandle = UiSdkPrimitiveHandle<
 	ReturnType<typeof segmentedControl>["types"]["slots"]
 >
 
-type UiSegmentedControlVariant = "default" | "subtle"
+type UiSegmentedControlVariant = "default" | "subtle" | "underline"
 
 interface UiSegmentedControlContextValue {
 	readonly handle: SegmentedControlHandle
@@ -46,14 +46,17 @@ const SEGMENTED_ROOT_VARIANT_CLASSES = {
 	default:
 		"inline-flex items-center rounded border-2 border-border bg-secondary p-0.5 elevate data-[orientation=vertical]:flex-col",
 	subtle:
-		"inline-flex items-center gap-0.5 rounded-sm border border-border/80 bg-muted/75 p-0.5 data-[orientation=vertical]:flex-col"
+		"inline-flex items-center gap-0.5 rounded-sm border border-border/80 bg-muted/75 p-0.5 data-[orientation=vertical]:flex-col",
+	underline: "inline-flex items-stretch gap-1 bg-transparent p-0"
 } as const satisfies Record<UiSegmentedControlVariant, string>
 
 const SEGMENTED_ITEM_VARIANT_CLASSES = {
 	default:
 		"inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-[checked]:bg-primary data-[checked]:text-primary-foreground data-[checked]:hover:bg-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
 	subtle:
-		"inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-[color,background-color,box-shadow] duration-150 ease-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-[checked]:bg-background data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:ring-1 data-[checked]:ring-inset data-[checked]:ring-border/85 data-[checked]:[&_svg]:text-accent-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+		"inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-[color,background-color,box-shadow] duration-150 ease-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-[checked]:bg-background data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:ring-1 data-[checked]:ring-inset data-[checked]:ring-border/85 data-[checked]:[&_svg]:text-accent-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+	underline:
+		"relative inline-flex items-center justify-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background after:pointer-events-none after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:rounded-full after:bg-transparent after:transition-colors after:duration-150 data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:after:bg-primary data-[checked]:[&_svg]:text-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
 } as const satisfies Record<UiSegmentedControlVariant, string>
 
 export interface UiSegmentedControlRootProps

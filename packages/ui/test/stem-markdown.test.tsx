@@ -62,6 +62,7 @@ import {
 	STEM_EDITOR_CONTEXT_ACTIONS,
 	STEM_MATH_COMMANDS,
 	StemMarkdownRenderer,
+	StemMathPreviewGlyph,
 	StemRenderCache,
 	tokenizeLatexSource,
 	tokenizePlainMathRun
@@ -1813,12 +1814,19 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				'[data-slot="stem-autocomplete-glyph-box"]'
 			)
 			expect(autoGlyphBox?.className).toContain("overflow-hidden")
-			expect(autoGlyphBox?.className).toContain("w-[4.25rem]")
+			expect(autoGlyphBox?.className).toContain("w-[5.25rem]")
+			expect(autoGlyphBox?.className).toContain("h-9")
 			const autoGlyph = autoGlyphBox?.querySelector<HTMLElement>(
 				'[data-slot="stem-math-preview-glyph"]'
 			)
-			expect(autoGlyph?.className).toContain("text-[9px]")
+			expect(autoGlyph?.className).toContain("text-xs")
 			expect(autoGlyph?.className).toContain("whitespace-nowrap")
+			const autoName = arcsinItem?.querySelector<HTMLElement>(".text-sm.font-semibold")
+			expect(autoName?.textContent).toBeTruthy()
+			const autoSig = arcsinItem?.querySelector<HTMLElement>(
+				'[data-slot="stem-math-autocomplete-signature"]'
+			)
+			expect(autoSig?.className).toContain("text-xs")
 
 			const paletteTrigger = rendered.container.querySelector<HTMLButtonElement>(
 				'[data-slot="stem-formula-palette-trigger"]'
@@ -1856,7 +1864,8 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				'[data-slot="stem-palette-glyph-box"]'
 			)
 			expect(paletteGlyphBox?.className).toContain("overflow-hidden")
-			expect(paletteGlyphBox?.className).toContain("w-[4rem]")
+			expect(paletteGlyphBox?.className).toContain("w-[4.75rem]")
+			expect(paletteArcsin?.querySelector(".text-\\[13px\\].font-semibold")).not.toBeNull()
 		} finally {
 			rendered.unmount()
 		}
@@ -3072,7 +3081,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(enHtml).not.toContain("Lỗi cú pháp")
 	})
 
-	it("docks composer formula preview in-flow, hides it on Preview tab, uses subtle Write/Preview control, and anchors Transform menu to its trigger button", () => {
+	it("docks composer formula preview in-flow, hides it on Preview tab, uses underline Write/Preview control, and anchors Transform menu to its trigger button", () => {
 		const view = render(
 			<StemMarkdownEditor
 				docId="composer-polish-check"
@@ -3084,11 +3093,21 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		)
 		const { container } = view
 
+		const editorShell = container.querySelector<HTMLElement>(
+			'[data-slot="stem-markdown-editor"]'
+		)
+		expect(editorShell?.className.split(/\s+/)).toContain("border")
+		expect(editorShell?.className.split(/\s+/)).not.toContain("border-2")
+
 		const segmentedRoot = container.querySelector<HTMLElement>(
 			'[data-slot="segmented-control"]'
 		)
-		expect(segmentedRoot?.getAttribute("data-variant")).toBe("subtle")
+		expect(segmentedRoot?.getAttribute("data-variant")).toBe("underline")
+		expect(segmentedRoot?.getAttribute("role")).toBe("radiogroup")
 		expect(segmentedRoot?.className.split(/\s+/)).not.toContain("elevate")
+
+		const writeRadio = view.getByRole("radio", { name: "Write" })
+		expect(writeRadio.getAttribute("aria-checked")).toBe("true")
 
 		const inlineMathBtn = container.querySelector<HTMLButtonElement>(
 			'[data-slot="stem-snippet-power"]'
@@ -3108,6 +3127,8 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 		const previewRadio = view.getByRole("radio", { name: "Preview" })
 		fireEvent.click(previewRadio)
+		expect(previewRadio.getAttribute("aria-checked")).toBe("true")
+		expect(writeRadio.getAttribute("aria-checked")).toBe("false")
 		expect(
 			container.querySelector('[data-slot="stem-live-formula-bar"]')
 		).toBeNull()
@@ -3142,5 +3163,86 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(
 			document.querySelector('[data-testid="stem-editor-context-menu"]')
 		).toBeNull()
+	})
+
+	it("renders connected SVG radicals for \\sqrt and \\sqrt[n] across StemMarkdownRenderer, live preview DOM, toolbar, and legible preview glyphs", () => {
+		const renderedHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown="Căn bậc hai $\\sqrt{x}$ và căn bậc ba $\\sqrt[3]{x}$" />
+		)
+		const rendererRadicalMatches = renderedHtml.match(
+			/data-slot="stem-sqrt-radical"/g
+		)
+		expect(rendererRadicalMatches).toHaveLength(2)
+		expect(renderedHtml).toContain('data-math-nthroot="3"')
+		expect(renderedHtml).toContain("border-t-[1.4px] border-math-command")
+		expect(renderedHtml).not.toContain(">√<")
+
+		const liveHost = document.createElement("div")
+		appendFormattedMathNodes(liveHost, "\\sqrt{x} + \\sqrt[3]{x}")
+		const liveRadicals = liveHost.querySelectorAll("svg.cm-stem-sqrt-radical")
+		expect(liveRadicals).toHaveLength(2)
+		for (const svg of liveRadicals) {
+			expect(svg.getAttribute("viewBox")).toBe("0 0 12 20")
+			expect(svg.getAttribute("preserveAspectRatio")).toBe("none")
+			const path = svg.querySelector("path")
+			expect(path?.getAttribute("vector-effect")).toBe("non-scaling-stroke")
+		}
+		expect(liveHost.querySelectorAll(".cm-stem-sqrt-radicand")).toHaveLength(2)
+		expect(liveHost.querySelector('[data-math-nthroot="3"]')).not.toBeNull()
+
+		const sqrtCmd = getStemMathCommandById("sqrt")
+		const nthRootCmd = getStemMathCommandById("nthroot")
+		const sinCmd = getStemMathCommandById("sin")
+		const sinhCmd = getStemMathCommandById("sinh")
+		const asinCmd = getStemMathCommandById("asin")
+		expect(sqrtCmd).toBeDefined()
+		expect(nthRootCmd).toBeDefined()
+		expect(sinCmd).toBeDefined()
+		expect(sinhCmd).toBeDefined()
+		expect(asinCmd).toBeDefined()
+		if (
+			sqrtCmd === undefined ||
+			nthRootCmd === undefined ||
+			sinCmd === undefined ||
+			sinhCmd === undefined ||
+			asinCmd === undefined
+		) {
+			return
+		}
+
+		const glyphHtml = renderToStaticMarkup(
+			<div>
+				<StemMathPreviewGlyph command={sqrtCmd} />
+				<StemMathPreviewGlyph command={nthRootCmd} />
+				<StemMathPreviewGlyph command={sinCmd} />
+				<StemMathPreviewGlyph command={sinhCmd} />
+				<StemMathPreviewGlyph command={asinCmd} />
+			</div>
+		)
+		expect(glyphHtml.match(/data-slot="stem-sqrt-radical"/g)).toHaveLength(2)
+		expect(glyphHtml).toContain("text-sm")
+		expect(glyphHtml).toContain("text-[13px]")
+		expect(glyphHtml).toContain("text-xs")
+		expect(glyphHtml).not.toContain("text-[9px]")
+		expect(glyphHtml).not.toContain("text-[8px]")
+
+		const editorView = render(
+			<StemMarkdownEditor
+				docId="sqrt-toolbar-check"
+				variant="composer"
+				value=""
+				onChange={() => {}}
+			/>
+		)
+		try {
+			const sqrtBtn = editorView.container.querySelector(
+				'[data-slot="stem-snippet-sqrt"]'
+			)
+			expect(
+				sqrtBtn?.querySelector('svg[data-slot="stem-sqrt-radical"]')
+			).not.toBeNull()
+		} finally {
+			editorView.unmount()
+		}
 	})
 })

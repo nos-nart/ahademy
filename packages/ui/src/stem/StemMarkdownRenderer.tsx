@@ -22,10 +22,7 @@ import { UiToolbar } from "../components/ui-toolbar"
 import { toSvgSafeId } from "../lib/utils"
 import { layoutChem2D } from "./chem-2d-layout"
 import { ComarkMarkdownRenderer } from "./ComarkMarkdownRenderer"
-import {
-	type Math3DProjectionResult,
-	projectMath3DToSvg
-} from "./math-3d-projector"
+import { type Math3DProjectionResult, projectMath3DToSvg } from "./math-3d-projector"
 import {
 	ChemDiagramCard,
 	DataChartCard,
@@ -34,10 +31,8 @@ import {
 	PhysicsDiagramCard,
 	VariationTableCard
 } from "./StemExtendedBlockRenderers"
-import {
-	defaultStemRenderCache,
-	type StemRenderCache
-} from "./stem-lru-cache"
+import { defaultStemRenderCache, type StemRenderCache } from "./stem-lru-cache"
+import { StemRadicalSvg } from "./stem-math-preview-glyph"
 import {
 	findInlineMathSpansInLine,
 	formatChemEquationBodyToLatex,
@@ -69,12 +64,7 @@ const STEM_RENDERER_COPY: Readonly<
 			readonly math2dResetLabel: string
 			readonly math2dPanTitle: string
 			readonly math2dPanAria: string
-			readonly math2dSvgAria: (
-				xMin: string,
-				xMax: string,
-				yMin: string,
-				yMax: string
-			) => string
+			readonly math2dSvgAria: (xMin: string, xMax: string, yMin: string, yMax: string) => string
 			readonly math2dCaptionHint: string
 			readonly math3dBadgePrefix: string
 			readonly math3dResetAngle: string
@@ -115,8 +105,7 @@ const STEM_RENDERER_COPY: Readonly<
 		bioBadgePrefix: "Sinh học",
 		csGraphBadge: "Tin học (Đồ thị và Cây)",
 		csGraphVisitedOrder: "Thứ tự duyệt",
-		invalidSyntaxPrefix: (language, reason) =>
-			`Lỗi cú pháp khối hình ${language}: ${reason}`
+		invalidSyntaxPrefix: (language, reason) => `Lỗi cú pháp khối hình ${language}: ${reason}`
 	},
 	en: {
 		imageAltFallback: "Illustration",
@@ -153,8 +142,7 @@ const FENCE_SPLIT_REGEX = new RegExp(
 	"g"
 )
 
-const PROSE_IMAGE_OR_DISPLAY_REGEX =
-	/(!\[([^\]]*)\]\(([^)\s]+)\)|\$\$[\s\S]+?\$\$)/g
+const PROSE_IMAGE_OR_DISPLAY_REGEX = /(!\[([^\]]*)\]\(([^)\s]+)\)|\$\$[\s\S]+?\$\$)/g
 
 const LATIN_VAR_REGEX = /^[A-Za-z]+$/
 const MATH2D_X_TICK_STYLE = {
@@ -230,10 +218,7 @@ function renderPlainMathRun(
 		}
 		if (token.kind === "num") {
 			parts.push(
-				<span
-					key={`${keyPrefix}-num-${idx++}`}
-					className="not-italic text-math-num"
-				>
+				<span key={`${keyPrefix}-num-${idx++}`} className="not-italic text-math-num">
 					{token.text}
 				</span>
 			)
@@ -242,9 +227,7 @@ function renderPlainMathRun(
 				<span
 					key={`${keyPrefix}-var-${idx++}`}
 					className={
-						LATIN_VAR_REGEX.test(token.text)
-							? "italic text-math-var"
-							: "not-italic text-math-var"
+						LATIN_VAR_REGEX.test(token.text) ? "italic text-math-var" : "not-italic text-math-var"
 					}
 				>
 					{token.text}
@@ -252,19 +235,13 @@ function renderPlainMathRun(
 			)
 		} else if (token.kind === "op") {
 			parts.push(
-				<span
-					key={`${keyPrefix}-op-${idx++}`}
-					className="not-italic text-math-op"
-				>
+				<span key={`${keyPrefix}-op-${idx++}`} className="not-italic text-math-op">
 					{token.text}
 				</span>
 			)
 		} else {
 			parts.push(
-				<span
-					key={`${keyPrefix}-del-${idx++}`}
-					className="not-italic text-math-delim"
-				>
+				<span key={`${keyPrefix}-del-${idx++}`} className="not-italic text-math-delim">
 					{token.text}
 				</span>
 			)
@@ -302,10 +279,7 @@ export function renderFormattedLatexNodes(
 
 		const envParsed = parseMatrixEnvAt(cleaned, i)
 		if (envParsed !== null) {
-			const colCount = Math.max(
-				1,
-				...envParsed.rows.map((row) => row.length)
-			)
+			const colCount = Math.max(1, ...envParsed.rows.map((row) => row.length))
 			const matrixKey = `${keyPrefix}-mat-${keyCounter++}`
 			nodes.push(
 				<span
@@ -326,10 +300,7 @@ export function renderFormattedLatexNodes(
 					>
 						{envParsed.rows.flatMap((row, rIdx) =>
 							Array.from({ length: colCount }, (_, cIdx) => (
-								<span
-									key={`${matrixKey}-r${rIdx}-c${cIdx}`}
-									className="whitespace-nowrap"
-								>
+								<span key={`${matrixKey}-r${rIdx}-c${cIdx}`} className="whitespace-nowrap">
 									{renderFormattedLatexNodes(
 										row[cIdx] ?? "",
 										`${matrixKey}-cell-${rIdx}-${cIdx}`,
@@ -347,9 +318,7 @@ export function renderFormattedLatexNodes(
 			continue
 		}
 
-		const bigOpMatch = rem.match(
-			/^\\(iiint|iint|oint|int|sum|prod|lim)(?![A-Za-z])/
-		)
+		const bigOpMatch = rem.match(/^\\(iiint|iint|oint|int|sum|prod|lim)(?![A-Za-z])/)
 		if (bigOpMatch !== null) {
 			const opName = bigOpMatch[1] ?? ""
 			const glyph = STEM_BIG_OP_GLYPHS.get(opName) ?? opName
@@ -363,12 +332,7 @@ export function renderFormattedLatexNodes(
 				>
 					{limits.upper !== null ? (
 						<span className="text-[0.68em] leading-tight">
-							{renderFormattedLatexNodes(
-								limits.upper,
-								`${opKey}-up`,
-								false,
-								depth + 1
-							)}
+							{renderFormattedLatexNodes(limits.upper, `${opKey}-up`, false, depth + 1)}
 						</span>
 					) : null}
 					<span
@@ -382,12 +346,7 @@ export function renderFormattedLatexNodes(
 					</span>
 					{limits.lower !== null ? (
 						<span className="text-[0.68em] leading-tight">
-							{renderFormattedLatexNodes(
-								limits.lower,
-								`${opKey}-lo`,
-								false,
-								depth + 1
-							)}
+							{renderFormattedLatexNodes(limits.lower, `${opKey}-lo`, false, depth + 1)}
 						</span>
 					) : null}
 				</span>
@@ -406,12 +365,7 @@ export function renderFormattedLatexNodes(
 					data-math-fn={innerStr}
 					className="not-italic text-math-fn"
 				>
-					{renderFormattedLatexNodes(
-						innerStr,
-						`${keyPrefix}-opi-${keyCounter}`,
-						true,
-						depth + 1
-					)}
+					{renderFormattedLatexNodes(innerStr, `${keyPrefix}-opi-${keyCounter}`, true, depth + 1)}
 				</span>
 			)
 			i = afterIdx
@@ -427,12 +381,7 @@ export function renderFormattedLatexNodes(
 					key={`${keyPrefix}-rm-${keyCounter++}`}
 					className="not-italic font-bold text-foreground"
 				>
-					{renderFormattedLatexNodes(
-						innerStr,
-						`${keyPrefix}-rmi-${keyCounter}`,
-						true,
-						depth + 1
-					)}
+					{renderFormattedLatexNodes(innerStr, `${keyPrefix}-rmi-${keyCounter}`, true, depth + 1)}
 				</span>
 			)
 			i = afterIdx
@@ -448,12 +397,7 @@ export function renderFormattedLatexNodes(
 					key={`${keyPrefix}-bf-${keyCounter++}`}
 					className="not-italic font-bold text-foreground"
 				>
-					{renderFormattedLatexNodes(
-						innerStr,
-						`${keyPrefix}-bfi-${keyCounter}`,
-						true,
-						depth + 1
-					)}
+					{renderFormattedLatexNodes(innerStr, `${keyPrefix}-bfi-${keyCounter}`, true, depth + 1)}
 				</span>
 			)
 			i = afterIdx
@@ -465,10 +409,7 @@ export function renderFormattedLatexNodes(
 			const braceIdx = i + overlineMatch[0].length - 1
 			const [innerStr, afterIdx] = readBracedGroup(cleaned, braceIdx)
 			nodes.push(
-				<span
-					key={`${keyPrefix}-ovl-${keyCounter++}`}
-					className="overline"
-				>
+				<span key={`${keyPrefix}-ovl-${keyCounter++}`} className="overline">
 					{renderFormattedLatexNodes(
 						innerStr,
 						`${keyPrefix}-ovli-${keyCounter}`,
@@ -570,12 +511,7 @@ export function renderFormattedLatexNodes(
 					data-math-ce={ceBody}
 					className="not-italic font-medium text-foreground"
 				>
-					{renderFormattedLatexNodes(
-						converted,
-						`${keyPrefix}-cei-${keyCounter}`,
-						true,
-						depth + 1
-					)}
+					{renderFormattedLatexNodes(converted, `${keyPrefix}-cei-${keyCounter}`, true, depth + 1)}
 				</span>
 			)
 			i = afterCeIdx
@@ -585,9 +521,7 @@ export function renderFormattedLatexNodes(
 		const xArrowMatch = rem.match(/^\\x(right|left)arrow\s*(\[[^\]]*\])?\s*\{/)
 		if (xArrowMatch !== null) {
 			const direction = xArrowMatch[1]
-			const belowRaw = xArrowMatch[2]
-				? xArrowMatch[2].slice(1, -1).trim()
-				: ""
+			const belowRaw = xArrowMatch[2] ? xArrowMatch[2].slice(1, -1).trim() : ""
 			const braceIdx = i + xArrowMatch[0].length - 1
 			const [aboveRaw, afterArrowIdx] = readBracedGroup(cleaned, braceIdx)
 			const arrowKey = `${keyPrefix}-xarr-${keyCounter++}`
@@ -611,12 +545,7 @@ export function renderFormattedLatexNodes(
 					</span>
 					{belowRaw.length > 0 && (
 						<span className="text-[0.68em] leading-tight">
-							{renderFormattedLatexNodes(
-								belowRaw,
-								`${arrowKey}-bl`,
-								inUprightText,
-								depth + 1
-							)}
+							{renderFormattedLatexNodes(belowRaw, `${arrowKey}-bl`, inUprightText, depth + 1)}
 						</span>
 					)}
 				</span>
@@ -681,10 +610,7 @@ export function renderFormattedLatexNodes(
 				(kind === "under" && cleaned[cursor] === "_") ||
 				(kind === "over" && cleaned[cursor] === "^")
 			) {
-				const [parsedLabel, afterLabelIdx] = readScriptOperand(
-					cleaned,
-					cursor + 1
-				)
+				const [parsedLabel, afterLabelIdx] = readScriptOperand(cleaned, cursor + 1)
 				labelStr = parsedLabel
 				cursor = afterLabelIdx
 			}
@@ -696,30 +622,15 @@ export function renderFormattedLatexNodes(
 				>
 					{kind === "over" && labelStr.length > 0 && (
 						<span className="border-b border-math-delim px-1 text-[0.7em] leading-tight text-muted-foreground">
-							{renderFormattedLatexNodes(
-								labelStr,
-								`${annKey}-lbl`,
-								inUprightText,
-								depth + 1
-							)}
+							{renderFormattedLatexNodes(labelStr, `${annKey}-lbl`, inUprightText, depth + 1)}
 						</span>
 					)}
 					<span>
-						{renderFormattedLatexNodes(
-							innerStr,
-							`${annKey}-in`,
-							inUprightText,
-							depth + 1
-						)}
+						{renderFormattedLatexNodes(innerStr, `${annKey}-in`, inUprightText, depth + 1)}
 					</span>
 					{kind === "under" && labelStr.length > 0 && (
 						<span className="border-t border-math-delim px-1 text-[0.7em] leading-tight text-muted-foreground">
-							{renderFormattedLatexNodes(
-								labelStr,
-								`${annKey}-lbl`,
-								inUprightText,
-								depth + 1
-							)}
+							{renderFormattedLatexNodes(labelStr, `${annKey}-lbl`, inUprightText, depth + 1)}
 						</span>
 					)}
 				</span>
@@ -732,10 +643,7 @@ export function renderFormattedLatexNodes(
 		const escapedBraceMatch = rem.match(/^\\([{}])/)
 		if (escapedBraceMatch !== null) {
 			nodes.push(
-				<span
-					key={`${keyPrefix}-ebr-${keyCounter++}`}
-					className="not-italic text-math-delim"
-				>
+				<span key={`${keyPrefix}-ebr-${keyCounter++}`} className="not-italic text-math-delim">
 					{escapedBraceMatch[1] ?? ""}
 				</span>
 			)
@@ -802,20 +710,10 @@ export function renderFormattedLatexNodes(
 						<span className="text-[1.35em] leading-none text-math-delim">(</span>
 						<span className="inline-flex flex-col items-center px-0.5 text-[0.82em] leading-tight">
 							<span>
-								{renderFormattedLatexNodes(
-									topStr,
-									`${binomKey}-top`,
-									inUprightText,
-									depth + 1
-								)}
+								{renderFormattedLatexNodes(topStr, `${binomKey}-top`, inUprightText, depth + 1)}
 							</span>
 							<span>
-								{renderFormattedLatexNodes(
-									botStr,
-									`${binomKey}-bot`,
-									inUprightText,
-									depth + 1
-								)}
+								{renderFormattedLatexNodes(botStr, `${binomKey}-bot`, inUprightText, depth + 1)}
 							</span>
 						</span>
 						<span className="text-[1.35em] leading-none text-math-delim">)</span>
@@ -836,24 +734,14 @@ export function renderFormattedLatexNodes(
 				<span
 					key={rootKey}
 					data-math-nthroot={indexStr}
-					className="inline-flex items-baseline not-italic"
+					className="mx-[1px] inline-flex items-stretch align-middle leading-[1.18] not-italic"
 				>
-					<sup className="-mr-[0.12em] text-[0.68em] leading-none">
-						{renderFormattedLatexNodes(
-							indexStr,
-							`${rootKey}-idx`,
-							inUprightText,
-							depth + 1
-						)}
+					<sup className="-mr-[0.3em] self-start -translate-y-[0.1em] text-[0.66em] leading-none text-math-var">
+						{renderFormattedLatexNodes(indexStr, `${rootKey}-idx`, inUprightText, depth + 1)}
 					</sup>
-					<span className="text-math-command">√</span>
-					<span className="border-t border-math-delim px-0.5 leading-tight">
-						{renderFormattedLatexNodes(
-							radStr,
-							`${rootKey}-rad`,
-							inUprightText,
-							depth + 1
-						)}
+					<StemRadicalSvg />
+					<span className="inline-flex items-baseline border-t-[1.4px] border-math-command pt-[1px] pr-1 pl-[3px] leading-[1.15]">
+						{renderFormattedLatexNodes(radStr, `${rootKey}-rad`, inUprightText, depth + 1)}
 					</span>
 				</span>
 			)
@@ -868,10 +756,10 @@ export function renderFormattedLatexNodes(
 			nodes.push(
 				<span
 					key={`${keyPrefix}-sqrt-${keyCounter++}`}
-					className="inline-flex items-baseline not-italic"
+					className="mx-[1px] inline-flex items-stretch align-middle leading-[1.18] not-italic"
 				>
-					<span className="text-math-command">√</span>
-					<span className="border-t border-math-delim px-0.5 leading-tight">
+					<StemRadicalSvg />
+					<span className="inline-flex items-baseline border-t-[1.4px] border-math-command pt-[1px] pr-1 pl-[3px] leading-[1.15]">
 						{renderFormattedLatexNodes(
 							radStr,
 							`${keyPrefix}-sq-${keyCounter}`,
@@ -930,20 +818,11 @@ export function renderFormattedLatexNodes(
 			const stackAlignClass = isLeftNuclide ? "items-end" : "items-start"
 			const [subStr, afterSubIdx] = readScriptOperand(cleaned, i + 1)
 			let nextScriptIdx = afterSubIdx
-			while (
-				nextScriptIdx < cleaned.length &&
-				cleaned[nextScriptIdx] === " "
-			) {
+			while (nextScriptIdx < cleaned.length && cleaned[nextScriptIdx] === " ") {
 				nextScriptIdx += 1
 			}
-			if (
-				cleaned[nextScriptIdx] === "^" &&
-				nextScriptIdx + 1 < cleaned.length
-			) {
-				const [supStr, afterSupIdx] = readScriptOperand(
-					cleaned,
-					nextScriptIdx + 1
-				)
+			if (cleaned[nextScriptIdx] === "^" && nextScriptIdx + 1 < cleaned.length) {
+				const [supStr, afterSupIdx] = readScriptOperand(cleaned, nextScriptIdx + 1)
 				nodes.push(
 					<span
 						key={`${keyPrefix}-subsup-${keyCounter++}`}
@@ -990,20 +869,11 @@ export function renderFormattedLatexNodes(
 			const stackAlignClass = isLeftNuclide ? "items-end" : "items-start"
 			const [supStr, afterSupIdx] = readScriptOperand(cleaned, i + 1)
 			let nextScriptIdx = afterSupIdx
-			while (
-				nextScriptIdx < cleaned.length &&
-				cleaned[nextScriptIdx] === " "
-			) {
+			while (nextScriptIdx < cleaned.length && cleaned[nextScriptIdx] === " ") {
 				nextScriptIdx += 1
 			}
-			if (
-				cleaned[nextScriptIdx] === "_" &&
-				nextScriptIdx + 1 < cleaned.length
-			) {
-				const [subStr, afterSubIdx] = readScriptOperand(
-					cleaned,
-					nextScriptIdx + 1
-				)
+			if (cleaned[nextScriptIdx] === "_" && nextScriptIdx + 1 < cleaned.length) {
+				const [subStr, afterSubIdx] = readScriptOperand(cleaned, nextScriptIdx + 1)
 				nodes.push(
 					<span
 						key={`${keyPrefix}-supsub-${keyCounter++}`}
@@ -1059,10 +929,7 @@ export function renderFormattedLatexNodes(
 			const cmdMatch = cleaned.slice(i).match(/^\\([a-zA-Z]+)/)
 			if (cmdMatch !== null) {
 				nodes.push(
-					<span
-						key={`${keyPrefix}-cmd-${keyCounter++}`}
-						className="not-italic text-math-command"
-					>
+					<span key={`${keyPrefix}-cmd-${keyCounter++}`} className="not-italic text-math-command">
 						{cmdMatch[1] ?? ""}
 					</span>
 				)
@@ -1136,10 +1003,7 @@ function stripAsciiControlCharacters(input: string): string {
 	return output
 }
 
-export function sanitizeStemMarkdownUrl(
-	rawUrl: string,
-	mode: "link" | "image"
-): string | null {
+export function sanitizeStemMarkdownUrl(rawUrl: string, mode: "link" | "image"): string | null {
 	const strippedControls = stripAsciiControlCharacters(rawUrl.trim())
 	if (strippedControls.length === 0) {
 		return null
@@ -1150,9 +1014,7 @@ export function sanitizeStemMarkdownUrl(
 	} catch {
 		decoded = strippedControls
 	}
-	const unescaped = stripAsciiControlCharacters(
-		decodeMarkdownUrlEntities(decoded)
-	).trim()
+	const unescaped = stripAsciiControlCharacters(decodeMarkdownUrlEntities(decoded)).trim()
 	if (unescaped.length === 0) {
 		return null
 	}
@@ -1180,16 +1042,12 @@ export function sanitizeStemMarkdownUrl(
 			return null
 		}
 		const safeRasterMatch =
-			/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(
-				strippedControls
-			)
+			/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(strippedControls)
 		return safeRasterMatch ? strippedControls : null
 	}
 
 	if (mode === "link" && schemeProbe.startsWith("mailto:")) {
-		return /^mailto:[^\s<>"]+$/i.test(strippedControls)
-			? strippedControls
-			: null
+		return /^mailto:[^\s<>"]+$/i.test(strippedControls) ? strippedControls : null
 	}
 
 	let parsedDecoded: URL
@@ -1220,17 +1078,10 @@ export function sanitizeStemMarkdownUrl(
 	return parsedRaw.href
 }
 
-const INLINE_PROSE_FORMAT_REGEX =
-	/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|`[^`\n]+?`)/g
+const INLINE_PROSE_FORMAT_REGEX = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|`[^`\n]+?`)/g
 
-function renderInlineMarkdownText(
-	plainText: string,
-	keyPrefix: string
-): Array<ReactNode> {
-	if (
-		!plainText.includes("*") &&
-		!plainText.includes("`")
-	) {
+function renderInlineMarkdownText(plainText: string, keyPrefix: string): Array<ReactNode> {
+	if (!plainText.includes("*") && !plainText.includes("`")) {
 		return [plainText]
 	}
 	const out: Array<ReactNode> = []
@@ -1244,10 +1095,7 @@ function renderInlineMarkdownText(
 		const raw = match[0] ?? ""
 		if (raw.startsWith("**") && raw.endsWith("**") && raw.length > 4) {
 			out.push(
-				<strong
-					key={`${keyPrefix}-b-${tokenIndex++}`}
-					className="font-semibold text-foreground"
-				>
+				<strong key={`${keyPrefix}-b-${tokenIndex++}`} className="font-semibold text-foreground">
 					{raw.slice(2, -2)}
 				</strong>
 			)
@@ -1295,9 +1143,7 @@ function renderProseSegmentWithInlineMath(
 		const spans = findInlineMathSpansInLine(line)
 		if (spans.length === 0) {
 			if (line.length > 0) {
-				elements.push(
-					...renderInlineMarkdownText(line, `${prefix}-txt-${counter.value++}`)
-				)
+				elements.push(...renderInlineMarkdownText(line, `${prefix}-txt-${counter.value++}`))
 			}
 			continue
 		}
@@ -1326,10 +1172,7 @@ function renderProseSegmentWithInlineMath(
 		}
 		if (cursor < line.length) {
 			elements.push(
-				...renderInlineMarkdownText(
-					line.slice(cursor),
-					`${prefix}-txt-${counter.value++}`
-				)
+				...renderInlineMarkdownText(line.slice(cursor), `${prefix}-txt-${counter.value++}`)
 			)
 		}
 	}
@@ -1354,11 +1197,7 @@ function renderProseWithMathAndImages(
 		}
 		if (matchIndex > lastIndex) {
 			elements.push(
-				...renderProseSegmentWithInlineMath(
-					text.slice(lastIndex, matchIndex),
-					prefix,
-					counter
-				)
+				...renderProseSegmentWithInlineMath(text.slice(lastIndex, matchIndex), prefix, counter)
 			)
 		}
 		const imgAlt = match[2]
@@ -1399,13 +1238,7 @@ function renderProseWithMathAndImages(
 	}
 
 	if (lastIndex < text.length) {
-		elements.push(
-			...renderProseSegmentWithInlineMath(
-				text.slice(lastIndex),
-				prefix,
-				counter
-			)
-		)
+		elements.push(...renderProseSegmentWithInlineMath(text.slice(lastIndex), prefix, counter))
 	}
 
 	return elements
@@ -1444,21 +1277,10 @@ type MathToken =
 	| { readonly kind: "rparen" }
 	| {
 			readonly kind: "fn"
-			readonly name:
-				| "sin"
-				| "cos"
-				| "tan"
-				| "sqrt"
-				| "cbrt"
-				| "abs"
-				| "ln"
-				| "log"
-				| "exp"
+			readonly name: "sin" | "cos" | "tan" | "sqrt" | "cbrt" | "abs" | "ln" | "log" | "exp"
 	  }
 
-const tokenizeMathExpression = (
-	rawExpression: string
-): ReadonlyArray<MathToken> | null => {
+const tokenizeMathExpression = (rawExpression: string): ReadonlyArray<MathToken> | null => {
 	const stripped = rawExpression
 		.replace(/^\s*(?:z|y|f\s*\(\s*x(?:\s*,\s*y)?\s*\))\s*=\s*/i, "")
 		.replace(/\*\*/g, "^")
@@ -1549,13 +1371,9 @@ const tokenizeMathExpression = (
 	for (const token of rawTokens) {
 		const prev = withImplicitMul[withImplicitMul.length - 1]
 		const prevIsValue =
-			prev !== undefined &&
-			(prev.kind === "num" || prev.kind === "var" || prev.kind === "rparen")
+			prev !== undefined && (prev.kind === "num" || prev.kind === "var" || prev.kind === "rparen")
 		const currStartsValue =
-			token.kind === "num" ||
-			token.kind === "var" ||
-			token.kind === "lparen" ||
-			token.kind === "fn"
+			token.kind === "num" || token.kind === "var" || token.kind === "lparen" || token.kind === "fn"
 		if (prevIsValue && currStartsValue) {
 			withImplicitMul.push({ kind: "op", op: "*" })
 		}
@@ -1721,17 +1539,14 @@ const evaluateMathTokensWithVars = (
 	return result
 }
 
-export const evaluateMath2DExpression = (
-	expression: string,
-	xValue: number
-): number | null => evaluateMathTokensWithVars(expression, { x: xValue })
+export const evaluateMath2DExpression = (expression: string, xValue: number): number | null =>
+	evaluateMathTokensWithVars(expression, { x: xValue })
 
 export const evaluateMath3DSurfaceExpression = (
 	expression: string,
 	xValue: number,
 	yValue: number
-): number | null =>
-	evaluateMathTokensWithVars(expression, { x: xValue, y: yValue })
+): number | null => evaluateMathTokensWithVars(expression, { x: xValue, y: yValue })
 
 const sampleMath3DSurfaceWireframes = (input: {
 	readonly surfaceExpression: string
@@ -1751,18 +1566,12 @@ const sampleMath3DSurfaceWireframes = (input: {
 	const domainMin = -1.8
 	const domainMax = 1.8
 
-	const project3DPoint = (
-		vx: number,
-		vy: number,
-		vz: number
-	): string => {
+	const project3DPoint = (vx: number, vy: number, vz: number): string => {
 		const clampedZ = Math.max(-2.5, Math.min(2.5, vz * 0.45))
 		const rx = vx * cosA - vy * sinA
 		const ry = vx * sinA + vy * cosA
 		const sx = Number((centerX + rx * scale).toFixed(2))
-		const sy = Number(
-			(centerY - (clampedZ * cosE - ry * sinE) * scale).toFixed(2)
-		)
+		const sy = Number((centerY - (clampedZ * cosE - ry * sinE) * scale).toFixed(2))
 		return `${sx},${sy}`
 	}
 
@@ -1822,8 +1631,7 @@ export function computeCartesianAxisTicks(
 	const roughStep = span / Math.max(2, targetMaxTicks)
 	const magnitude = 10 ** Math.floor(Math.log10(roughStep))
 	const normalized = roughStep / magnitude
-	const multiplier =
-		normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10
+	const multiplier = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10
 	const step = Number((multiplier * magnitude).toPrecision(12))
 	const firstIndex = Math.ceil(min / step - 1e-9)
 	const lastIndex = Math.floor(max / step + 1e-9)
@@ -1886,14 +1694,10 @@ export function computeAutoFitMath2DViewport(input: {
 	readonly baseXDomain: readonly [number, number]
 	readonly baseYDomain: readonly [number, number]
 }): Math2DViewport {
-	const baseXMin =
-		input.baseXDomain[0] < input.baseXDomain[1] ? input.baseXDomain[0] : -5
-	const baseXMax =
-		input.baseXDomain[0] < input.baseXDomain[1] ? input.baseXDomain[1] : 5
-	const baseYMin =
-		input.baseYDomain[0] < input.baseYDomain[1] ? input.baseYDomain[0] : -5
-	const baseYMax =
-		input.baseYDomain[0] < input.baseYDomain[1] ? input.baseYDomain[1] : 5
+	const baseXMin = input.baseXDomain[0] < input.baseXDomain[1] ? input.baseXDomain[0] : -5
+	const baseXMax = input.baseXDomain[0] < input.baseXDomain[1] ? input.baseXDomain[1] : 5
+	const baseYMin = input.baseYDomain[0] < input.baseYDomain[1] ? input.baseYDomain[0] : -5
+	const baseYMax = input.baseYDomain[0] < input.baseYDomain[1] ? input.baseYDomain[1] : 5
 
 	let minX = Number.POSITIVE_INFINITY
 	let maxX = Number.NEGATIVE_INFINITY
@@ -1962,16 +1766,10 @@ export function computeAutoFitMath2DViewport(input: {
 			includePoint(pt.x, pt.y)
 		}
 
-		const sampleXMin = Number.isFinite(minX)
-			? Math.min(minX - 4, -5)
-			: baseXMin
-		const sampleXMax = Number.isFinite(maxX)
-			? Math.max(maxX + 4, 5)
-			: baseXMax
+		const sampleXMin = Number.isFinite(minX) ? Math.min(minX - 4, -5) : baseXMin
+		const sampleXMax = Number.isFinite(maxX) ? Math.max(maxX + 4, 5) : baseXMax
 		const clampedXSpan = Math.min(120, Math.max(10, sampleXMax - sampleXMin))
-		const xMid = Number.isFinite(minX) && Number.isFinite(maxX)
-			? (minX + maxX) / 2
-			: 0
+		const xMid = Number.isFinite(minX) && Number.isFinite(maxX) ? (minX + maxX) / 2 : 0
 		const probeMinX = xMid - clampedXSpan / 2
 		const probeMaxX = xMid + clampedXSpan / 2
 
@@ -2028,14 +1826,10 @@ export function computeInitialMath2DViewport(input: {
 	readonly baseXDomain: readonly [number, number]
 	readonly baseYDomain: readonly [number, number]
 }): Math2DViewport {
-	const xMin =
-		input.baseXDomain[0] < input.baseXDomain[1] ? input.baseXDomain[0] : -5
-	const xMax =
-		input.baseXDomain[0] < input.baseXDomain[1] ? input.baseXDomain[1] : 5
-	const yMin =
-		input.baseYDomain[0] < input.baseYDomain[1] ? input.baseYDomain[0] : -5
-	const yMax =
-		input.baseYDomain[0] < input.baseYDomain[1] ? input.baseYDomain[1] : 5
+	const xMin = input.baseXDomain[0] < input.baseXDomain[1] ? input.baseXDomain[0] : -5
+	const xMax = input.baseXDomain[0] < input.baseXDomain[1] ? input.baseXDomain[1] : 5
+	const yMin = input.baseYDomain[0] < input.baseYDomain[1] ? input.baseYDomain[0] : -5
+	const yMax = input.baseYDomain[0] < input.baseYDomain[1] ? input.baseYDomain[1] : 5
 
 	const isDefaultXWindow = xMin === -5 && xMax === 5
 	const isDefaultYWindow = yMin === -5 && yMax === 5
@@ -2102,20 +1896,11 @@ export function computeInitialMath2DViewport(input: {
 	return { xMin, xMax, yMin, yMax }
 }
 
-export function zoomMath2DViewport(
-	viewport: Math2DViewport,
-	factor: number
-): Math2DViewport {
+export function zoomMath2DViewport(viewport: Math2DViewport, factor: number): Math2DViewport {
 	const cx = (viewport.xMin + viewport.xMax) / 2
 	const cy = (viewport.yMin + viewport.yMax) / 2
-	const nextHalfX = Math.min(
-		100000,
-		Math.max(0.02, ((viewport.xMax - viewport.xMin) / 2) * factor)
-	)
-	const nextHalfY = Math.min(
-		100000,
-		Math.max(0.02, ((viewport.yMax - viewport.yMin) / 2) * factor)
-	)
+	const nextHalfX = Math.min(100000, Math.max(0.02, ((viewport.xMax - viewport.xMin) / 2) * factor))
+	const nextHalfY = Math.min(100000, Math.max(0.02, ((viewport.yMax - viewport.yMin) / 2) * factor))
 	return {
 		xMin: Number((cx - nextHalfX).toFixed(4)),
 		xMax: Number((cx + nextHalfX).toFixed(4)),
@@ -2158,14 +1943,8 @@ const sampleMath2DCurvePolylines = (input: {
 	for (let i = 0; i <= steps; i += 1) {
 		const x = input.xMin + ((input.xMax - input.xMin) * i) / steps
 		const y = evaluateMath2DExpression(input.expression, x)
-		const isDiscontinuous =
-			prevY !== null && y !== null && Math.abs(y - prevY) > maxJump
-		if (
-			y !== null &&
-			y >= yLowerBound &&
-			y <= yUpperBound &&
-			!isDiscontinuous
-		) {
+		const isDiscontinuous = prevY !== null && y !== null && Math.abs(y - prevY) > maxJump
+		if (y !== null && y >= yLowerBound && y <= yUpperBound && !isDiscontinuous) {
 			const sx = input.projectX(x)
 			const sy = input.projectY(y)
 			currentSegment.push(`${sx},${sy}`)
@@ -2233,9 +2012,7 @@ interface Math2DChartGeometry {
 	readonly yLabelsRightOfAxis: boolean
 }
 
-function computeMath2DChartGeometry(
-	viewport: Math2DViewport
-): Math2DChartGeometry {
+function computeMath2DChartGeometry(viewport: Math2DViewport): Math2DChartGeometry {
 	const { xMin, xMax, yMin, yMax } = viewport
 	const padLeft = MATH2D_PAD.left
 	const padRight = MATH2D_PAD.right
@@ -2245,13 +2022,9 @@ function computeMath2DChartGeometry(
 	const plotHeight = padBottom - padTop
 
 	const projectX = (xVal: number): number =>
-		Number(
-			(padLeft + ((xVal - xMin) / (xMax - xMin)) * plotWidth).toFixed(2)
-		)
+		Number((padLeft + ((xVal - xMin) / (xMax - xMin)) * plotWidth).toFixed(2))
 	const projectY = (yVal: number): number =>
-		Number(
-			(padBottom - ((yVal - yMin) / (yMax - yMin)) * plotHeight).toFixed(2)
-		)
+		Number((padBottom - ((yVal - yMin) / (yMax - yMin)) * plotHeight).toFixed(2))
 
 	const hasZeroX = xMin <= 0 && xMax >= 0
 	const hasZeroY = yMin <= 0 && yMax >= 0
@@ -2294,24 +2067,18 @@ function computeMath2DShadedPolygonPoints(
 	projectX: (xVal: number) => number,
 	projectY: (yVal: number) => number
 ): string | null {
-	const upperFn =
-		functions.find((f) => f.id === region.upperFnId) ?? functions[0]
+	const upperFn = functions.find((f) => f.id === region.upperFnId) ?? functions[0]
 	if (upperFn === undefined) {
 		return null
 	}
-	const lowerFn = region.lowerFnId
-		? functions.find((f) => f.id === region.lowerFnId)
-		: undefined
+	const lowerFn = region.lowerFnId ? functions.find((f) => f.id === region.lowerFnId) : undefined
 	const steps = 28
 	const topPts: Array<string> = []
 	const botPts: Array<string> = []
 	for (let s = 0; s <= steps; s += 1) {
 		const rx = region.fromX + ((region.toX - region.fromX) * s) / steps
 		const uy = evaluateMath2DExpression(upperFn.expression, rx) ?? 0
-		const ly =
-			lowerFn !== undefined
-				? (evaluateMath2DExpression(lowerFn.expression, rx) ?? 0)
-				: 0
+		const ly = lowerFn !== undefined ? (evaluateMath2DExpression(lowerFn.expression, rx) ?? 0) : 0
 		topPts.push(`${projectX(rx)},${projectY(uy)}`)
 		botPts.unshift(`${projectX(rx)},${projectY(ly)}`)
 	}
@@ -2346,9 +2113,8 @@ function Math2DChartHeader({
 				<Badge variant="outline">{copy.math2dBadge}</Badge>
 				{spec.functions.map((fn, fnIndex) => {
 					const seriesColor =
-						MATH2D_SERIES_STROKE_VARS[
-							fnIndex % MATH2D_SERIES_STROKE_VARS.length
-						] ?? "var(--color-math-command)"
+						MATH2D_SERIES_STROKE_VARS[fnIndex % MATH2D_SERIES_STROKE_VARS.length] ??
+						"var(--color-math-command)"
 					return (
 						<span
 							key={fn.id}
@@ -2361,10 +2127,7 @@ function Math2DChartHeader({
 								style={{ backgroundColor: seriesColor }}
 							/>
 							<span>
-								{renderFormattedLatexNodes(
-									fn.labelLatex ?? fn.expression,
-									`m2d-leg-${fn.id}`
-								)}
+								{renderFormattedLatexNodes(fn.labelLatex ?? fn.expression, `m2d-leg-${fn.id}`)}
 							</span>
 						</span>
 					)
@@ -2565,11 +2328,7 @@ function Math2DGridAndAxesLayer({
 	)
 }
 
-function Math2DTicksLayer({
-	geometry
-}: {
-	readonly geometry: Math2DChartGeometry
-}) {
+function Math2DTicksLayer({ geometry }: { readonly geometry: Math2DChartGeometry }) {
 	const {
 		padLeft,
 		padRight,
@@ -2646,11 +2405,7 @@ function Math2DTicksLayer({
 							y={sy + 3.5}
 							fill="var(--color-muted-foreground)"
 							stroke="var(--color-background)"
-							style={
-								yLabelsRightOfAxis
-									? MATH2D_Y_TICK_STYLE_START
-									: MATH2D_Y_TICK_STYLE_END
-							}
+							style={yLabelsRightOfAxis ? MATH2D_Y_TICK_STYLE_START : MATH2D_Y_TICK_STYLE_END}
 						>
 							{label}
 						</text>
@@ -2664,11 +2419,7 @@ function Math2DTicksLayer({
 					y={xLabelsAboveAxis ? axisY - 7 : axisY + 12}
 					fill="var(--color-foreground)"
 					stroke="var(--color-background)"
-					style={
-						yLabelsRightOfAxis
-							? MATH2D_ORIGIN_STYLE_START
-							: MATH2D_ORIGIN_STYLE_END
-					}
+					style={yLabelsRightOfAxis ? MATH2D_ORIGIN_STYLE_START : MATH2D_ORIGIN_STYLE_END}
 				>
 					0
 				</text>
@@ -2684,16 +2435,7 @@ function Math2DAsymptoteItem({
 	readonly asym: NonNullable<Math2DBlockSpec["asymptotes"]>[number]
 	readonly geometry: Math2DChartGeometry
 }) {
-	const {
-		xMin,
-		xMax,
-		padLeft,
-		padRight,
-		padTop,
-		padBottom,
-		projectX,
-		projectY
-	} = geometry
+	const { xMin, xMax, padLeft, padRight, padTop, padBottom, projectX, projectY } = geometry
 
 	if (asym.axis === "x" && asym.value !== undefined) {
 		const sx = projectX(asym.value)
@@ -2709,12 +2451,7 @@ function Math2DAsymptoteItem({
 					strokeDasharray="4,4"
 				/>
 				{asym.label !== undefined && (
-					<text
-						x={sx + 4}
-						y={padTop + 12}
-						fontSize={9.5}
-						fill="var(--color-destructive)"
-					>
+					<text x={sx + 4} y={padTop + 12} fontSize={9.5} fill="var(--color-destructive)">
 						{formatSvgLatexText(asym.label)}
 					</text>
 				)}
@@ -2735,12 +2472,7 @@ function Math2DAsymptoteItem({
 					strokeDasharray="4,4"
 				/>
 				{asym.label !== undefined && (
-					<text
-						x={padLeft + 6}
-						y={sy - 4}
-						fontSize={9.5}
-						fill="var(--color-destructive)"
-					>
+					<text x={padLeft + 6} y={sy - 4} fontSize={9.5} fill="var(--color-destructive)">
 						{formatSvgLatexText(asym.label)}
 					</text>
 				)}
@@ -2791,9 +2523,8 @@ function Math2DPlotContent({
 					projectY
 				})
 				const strokeColor =
-					MATH2D_SERIES_STROKE_VARS[
-						fnIndex % MATH2D_SERIES_STROKE_VARS.length
-					] ?? "var(--color-math-command)"
+					MATH2D_SERIES_STROKE_VARS[fnIndex % MATH2D_SERIES_STROKE_VARS.length] ??
+					"var(--color-math-command)"
 				return (
 					<g key={fn.id} data-math2d-function={fn.id}>
 						{segments.map((pointsStr, segIdx) => (
@@ -2819,17 +2550,8 @@ function Math2DPlotContent({
 				const arrowPts = computeArrowheadPoints(x1, y1, x2, y2, 7)
 				return (
 					<g key={vec.id} data-math2d-vector={vec.id}>
-						<line
-							x1={x1}
-							y1={y1}
-							x2={x2}
-							y2={y2}
-							stroke="var(--color-math-var)"
-							strokeWidth={2}
-						/>
-						{arrowPts !== null && (
-							<polygon points={arrowPts} fill="var(--color-math-var)" />
-						)}
+						<line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--color-math-var)" strokeWidth={2} />
+						{arrowPts !== null && <polygon points={arrowPts} fill="var(--color-math-var)" />}
 						{vec.labelLatex !== undefined && (
 							<text
 								x={x2 + 6}
@@ -2848,21 +2570,10 @@ function Math2DPlotContent({
 					asym.axis === "oblique"
 						? `asym-oblique-${asym.slope ?? 0}-${asym.intercept ?? 0}`
 						: `asym-${asym.axis}-${asym.value ?? 0}`
-				return (
-					<Math2DAsymptoteItem
-						key={nextAsymKey(keyBase)}
-						asym={asym}
-						geometry={geometry}
-					/>
-				)
+				return <Math2DAsymptoteItem key={nextAsymKey(keyBase)} asym={asym} geometry={geometry} />
 			})}
 			{spec.shadedRegions?.map((region, idx) => {
-				const pts = computeMath2DShadedPolygonPoints(
-					region,
-					spec.functions,
-					projectX,
-					projectY
-				)
+				const pts = computeMath2DShadedPolygonPoints(region, spec.functions, projectX, projectY)
 				if (pts === null) {
 					return null
 				}
@@ -2888,22 +2599,12 @@ function Math2DPlotContent({
 							cx={px}
 							cy={py}
 							r={3.5}
-							fill={
-								isOpen
-									? "var(--color-background)"
-									: "var(--color-math-command)"
-							}
+							fill={isOpen ? "var(--color-background)" : "var(--color-math-command)"}
 							stroke="var(--color-math-command)"
 							strokeWidth={1.6}
 						/>
 						{pt.label !== undefined && (
-							<text
-								x={px + 5}
-								y={py - 5}
-								fontSize={10}
-								fontWeight={600}
-								fill="currentColor"
-							>
+							<text x={px + 5} y={py - 5} fontSize={10} fontWeight={600} fill="currentColor">
 								{formatSvgLatexText(pt.label)}
 							</text>
 						)}
@@ -2950,10 +2651,7 @@ function Math2DChartCard({
 		Math.abs(yMax - initialViewport.yMax) < 1e-3
 
 	const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
-		if (
-			event.button !== 0 ||
-			(event.pointerType === "touch" && !touchPanActive)
-		) {
+		if (event.button !== 0 || (event.pointerType === "touch" && !touchPanActive)) {
 			return
 		}
 		dragOriginRef.current = {
@@ -2969,11 +2667,7 @@ function Math2DChartCard({
 	const handlePointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
 		const origin = dragOriginRef.current
 		const svgEl = svgRef.current
-		if (
-			origin === null ||
-			svgEl === null ||
-			origin.pointerId !== event.pointerId
-		) {
+		if (origin === null || svgEl === null || origin.pointerId !== event.pointerId) {
 			return
 		}
 		const rect = svgEl.getBoundingClientRect()
@@ -3056,11 +2750,7 @@ function Math2DChartCard({
 				</defs>
 				<Math2DGridAndAxesLayer geometry={geometry} plotClipId={plotClipId} />
 				<Math2DTicksLayer geometry={geometry} />
-				<Math2DPlotContent
-					spec={spec}
-					geometry={geometry}
-					plotClipId={plotClipId}
-				/>
+				<Math2DPlotContent spec={spec} geometry={geometry} plotClipId={plotClipId} />
 			</svg>
 			<figcaption
 				data-slot="math2d-range-caption"
@@ -3101,10 +2791,7 @@ function Math3DBlockCard({
 	} | null>(null)
 
 	const effectiveAz = spec.cameraAzimuthDeg + cameraOffset.dAz
-	const effectiveEl = Math.max(
-		-85,
-		Math.min(85, spec.cameraElevationDeg + cameraOffset.dEl)
-	)
+	const effectiveEl = Math.max(-85, Math.min(85, spec.cameraElevationDeg + cameraOffset.dEl))
 	const effectiveSpec =
 		cameraOffset.dAz === 0 && cameraOffset.dEl === 0
 			? spec
@@ -3117,9 +2804,7 @@ function Math3DBlockCard({
 		cameraOffset.dAz === 0 && cameraOffset.dEl === 0
 			? cache.getOrCompute(`proj-3d:${code}`, () => projectMath3DToSvg(spec))
 			: projectMath3DToSvg(effectiveSpec)
-	const projectedVertexById = new Map(
-		projection.vertices2D.map((v) => [v.id, v])
-	)
+	const projectedVertexById = new Map(projection.vertices2D.map((v) => [v.id, v]))
 	const surfaceWires =
 		spec.surfaceExpression !== undefined
 			? sampleMath3DSurfaceWireframes({
@@ -3281,12 +2966,7 @@ function Math3DBlockCard({
 				{projection.vertices2D.map((vertex) => (
 					<g key={vertex.id}>
 						<circle cx={vertex.x} cy={vertex.y} r={3} fill="currentColor" />
-						<text
-							x={vertex.x + 6}
-							y={vertex.y - 6}
-							fontSize={12}
-							fill="currentColor"
-						>
+						<text x={vertex.x + 6} y={vertex.y - 6} fontSize={12} fill="currentColor">
 							{formatSvgLatexText(vertex.labelLatex)}
 						</text>
 					</g>
@@ -3309,11 +2989,7 @@ const DNA_COMPLEMENT_MAP: Readonly<Record<string, string>> = {
 	G: "C"
 }
 
-function Chem2DBondElement({
-	bond
-}: {
-	readonly bond: ChemLayoutResult["bonds"][number]
-}) {
+function Chem2DBondElement({ bond }: { readonly bond: ChemLayoutResult["bonds"][number] }) {
 	if (bond.order === 2) {
 		const offset = 2.4
 		return (
@@ -3388,21 +3064,11 @@ function Chem2DBondElement({
 	)
 }
 
-function Chem2DAtomElement({
-	atom
-}: {
-	readonly atom: ChemLayoutResult["atoms"][number]
-}) {
+function Chem2DAtomElement({ atom }: { readonly atom: ChemLayoutResult["atoms"][number] }) {
 	if (!atom.showLabel) {
 		return (
 			<g data-chem-atom={atom.symbol}>
-				<circle
-					cx={atom.x}
-					cy={atom.y}
-					r={2}
-					fill="currentColor"
-					fillOpacity={0.75}
-				/>
+				<circle cx={atom.x} cy={atom.y} r={2} fill="currentColor" fillOpacity={0.75} />
 			</g>
 		)
 	}
@@ -3478,9 +3144,7 @@ function Chem2DBlockCard({
 				>
 					{chemLayout.bonds.map((bond) => (
 						<Chem2DBondElement
-							key={nextBondKey(
-								`bond-${bond.order}-${bond.x1}-${bond.y1}-${bond.x2}-${bond.y2}`
-							)}
+							key={nextBondKey(`bond-${bond.order}-${bond.x1}-${bond.y1}-${bond.x2}-${bond.y2}`)}
 							bond={bond}
 						/>
 					))}
@@ -3527,18 +3191,12 @@ function expandPunnettGametes(raw: string): ReadonlyArray<string> {
 
 function combinePunnettOffspring(a: string, b: string): string {
 	if (a.length === 2 && b.length === 2) {
-		return (
-			[a[0]!, b[0]!].sort().join("") + [a[1]!, b[1]!].sort().join("")
-		)
+		return [a[0]!, b[0]!].sort().join("") + [a[1]!, b[1]!].sort().join("")
 	}
 	return [a, b].sort().join("")
 }
 
-function BioDnaStrandSvg({
-	dnaBases
-}: {
-	readonly dnaBases: ReadonlyArray<string>
-}) {
+function BioDnaStrandSvg({ dnaBases }: { readonly dnaBases: ReadonlyArray<string> }) {
 	return (
 		<svg
 			viewBox={`0 0 ${Math.max(320, dnaBases.length * 22 + 60)} 110`}
@@ -3627,10 +3285,7 @@ function BioPunnettSquareTable({
 					<tr className="bg-muted/30">
 						<th className="border border-border px-2 py-1">♂ \ ♀</th>
 						{gB.map((b) => (
-							<th
-								key={nextPbKey(`pb-${b}`)}
-								className="border border-border px-2 py-1 font-mono"
-							>
+							<th key={nextPbKey(`pb-${b}`)} className="border border-border px-2 py-1 font-mono">
 								{b}
 							</th>
 						))}
@@ -3639,9 +3294,7 @@ function BioPunnettSquareTable({
 				<tbody>
 					{gA.map((a, rIdx) => (
 						<tr key={`pa-${rIdx}`}>
-							<th className="border border-border bg-muted/30 px-2 py-1 font-mono">
-								{a}
-							</th>
+							<th className="border border-border bg-muted/30 px-2 py-1 font-mono">{a}</th>
 							{gB.map((b, cIdx) => (
 								<td
 									key={`cell-${rIdx}-${cIdx}`}
@@ -3669,23 +3322,15 @@ function BioPathwaySvg({ spec }: { readonly spec: BioDiagramSpec }) {
 				const boxW = Math.min(84, Math.max(46, pathwaySlotWidth - 18))
 				const cx = 10 + pathwaySlotWidth * (index + 0.5)
 				const cy = 56
-				const nextCx =
-					index + 1 < spec.nodes.length
-						? 10 + pathwaySlotWidth * (index + 1.5)
-						: null
+				const nextCx = index + 1 < spec.nodes.length ? 10 + pathwaySlotWidth * (index + 1.5) : null
 				const arrowX1 = cx + boxW / 2 + 2
-				const arrowX2 =
-					nextCx !== null ? nextCx - boxW / 2 - 2 : arrowX1
+				const arrowX2 = nextCx !== null ? nextCx - boxW / 2 - 2 : arrowX1
 				const arrowPts =
 					nextCx !== null && arrowX2 > arrowX1 + 2
 						? computeArrowheadPoints(arrowX1, cy, arrowX2, cy, 6)
 						: null
 				return (
-					<g
-						key={node.id}
-						data-bio-node={node.id}
-						data-bio-step={node.id}
-					>
+					<g key={node.id} data-bio-node={node.id} data-bio-step={node.id}>
 						<rect
 							x={Number((cx - boxW / 2).toFixed(2))}
 							y={cy - 16}
@@ -3714,9 +3359,7 @@ function BioPathwaySvg({ spec }: { readonly spec: BioDiagramSpec }) {
 									stroke="currentColor"
 									strokeWidth={1.5}
 								/>
-								{arrowPts !== null && (
-									<polygon points={arrowPts} fill="currentColor" />
-								)}
+								{arrowPts !== null && <polygon points={arrowPts} fill="currentColor" />}
 							</>
 						)}
 					</g>
@@ -3742,10 +3385,7 @@ function BioPedigreeSvg({ spec }: { readonly spec: BioDiagramSpec }) {
 	const nextPedEdgeKey = makeKeyTracker()
 
 	return (
-		<svg
-			viewBox={`0 0 ${pedigreeWidth} ${pedigreeHeight}`}
-			className="mt-2 h-28 w-full"
-		>
+		<svg viewBox={`0 0 ${pedigreeWidth} ${pedigreeHeight}`} className="mt-2 h-28 w-full">
 			{spec.diagramKind === "pedigree" &&
 				spec.edges?.map((edge) => {
 					const from = pedigreeNodePos.get(edge.from)
@@ -3755,9 +3395,7 @@ function BioPedigreeSvg({ spec }: { readonly spec: BioDiagramSpec }) {
 					}
 					return (
 						<line
-							key={nextPedEdgeKey(
-								`ped-edge-${edge.from}-${edge.to}-${edge.kind}`
-							)}
+							key={nextPedEdgeKey(`ped-edge-${edge.from}-${edge.to}-${edge.kind}`)}
 							data-pedigree-edge={edge.kind}
 							x1={from.cx}
 							y1={from.cy}
@@ -3771,8 +3409,7 @@ function BioPedigreeSvg({ spec }: { readonly spec: BioDiagramSpec }) {
 			{spec.nodes.map((node, index) => {
 				const cx = 50 + index * 70
 				const cy = 30 + (node.generation - 1) * 45
-				const fill =
-					node.phenotype === "affected" ? "currentColor" : "none"
+				const fill = node.phenotype === "affected" ? "currentColor" : "none"
 				return (
 					<g key={node.id} data-bio-node={node.id}>
 						{node.sex === "male" ? (
@@ -3785,23 +3422,10 @@ function BioPedigreeSvg({ spec }: { readonly spec: BioDiagramSpec }) {
 								fill={fill}
 							/>
 						) : (
-							<circle
-								cx={cx}
-								cy={cy}
-								r={12}
-								stroke="currentColor"
-								fill={fill}
-							/>
+							<circle cx={cx} cy={cy} r={12} stroke="currentColor" fill={fill} />
 						)}
-						{node.phenotype === "carrier" && (
-							<circle cx={cx} cy={cy} r={4} fill="currentColor" />
-						)}
-						<text
-							x={cx - 10}
-							y={cy + 26}
-							fontSize={11}
-							fill="currentColor"
-						>
+						{node.phenotype === "carrier" && <circle cx={cx} cy={cy} r={4} fill="currentColor" />}
+						<text x={cx - 10} y={cy + 26} fontSize={11} fill="currentColor">
 							{node.label}
 						</text>
 					</g>
@@ -3829,38 +3453,28 @@ function BioDiagramBlockCard({
 			: []
 
 	return (
-		<figure
-			data-stem-block="bio-diagram"
-			className="my-3 rounded border bg-card p-3"
-		>
+		<figure data-stem-block="bio-diagram" className="my-3 rounded border bg-card p-3">
 			<Badge variant="outline">{`${copy.bioBadgePrefix} (${spec.diagramKind})`}</Badge>
 			{spec.diagramKind === "dna_strand" && dnaBases.length > 0 ? (
 				<BioDnaStrandSvg dnaBases={dnaBases} />
 			) : spec.diagramKind === "punnett_square" && spec.punnett ? (
-				<BioPunnettSquareTable
-					parentA={spec.punnett.parentA}
-					parentB={spec.punnett.parentB}
-				/>
+				<BioPunnettSquareTable parentA={spec.punnett.parentA} parentB={spec.punnett.parentB} />
 			) : spec.diagramKind === "pathway" ? (
 				<BioPathwaySvg spec={spec} />
 			) : (
 				<BioPedigreeSvg spec={spec} />
 			)}
-			{spec.sequenceTemplate !== undefined &&
-				spec.sequenceTemplate.trim().length > 0 && (
-					<p
-						data-slot="bio-sequence-template"
-						className="mt-1 font-mono text-xs text-muted-foreground"
-					>
-						{spec.sequenceTemplate}
-					</p>
-				)}
-			{spec.mrnaSequence !== undefined &&
-				spec.mrnaSequence.trim().length > 0 && (
-					<p className="mt-0.5 font-mono text-xs text-accent-ink">
-						mRNA: {spec.mrnaSequence}
-					</p>
-				)}
+			{spec.sequenceTemplate !== undefined && spec.sequenceTemplate.trim().length > 0 && (
+				<p
+					data-slot="bio-sequence-template"
+					className="mt-1 font-mono text-xs text-muted-foreground"
+				>
+					{spec.sequenceTemplate}
+				</p>
+			)}
+			{spec.mrnaSequence !== undefined && spec.mrnaSequence.trim().length > 0 && (
+				<p className="mt-0.5 font-mono text-xs text-accent-ink">mRNA: {spec.mrnaSequence}</p>
+			)}
 		</figure>
 	)
 }
@@ -3903,10 +3517,7 @@ function CsGraphBlockCard({
 	const nextCsEdgeKey = makeKeyTracker()
 
 	return (
-		<figure
-			data-stem-block="cs-graph"
-			className="my-3 rounded border bg-card p-3"
-		>
+		<figure data-stem-block="cs-graph" className="my-3 rounded border bg-card p-3">
 			<Badge variant="outline">{copy.csGraphBadge}</Badge>
 			<svg viewBox="0 0 320 160" className="mt-2 h-36 w-full">
 				{spec.edges.map((edge) => {
@@ -3915,19 +3526,10 @@ function CsGraphBlockCard({
 					if (!fromNode || !toNode) {
 						return null
 					}
-					const geom = computeCsGraphEdgeGeometry(
-						fromNode,
-						toNode,
-						Boolean(spec.directed)
-					)
-					const isEdgeHighlighted =
-						highlightedSet.has(edge.from) && highlightedSet.has(edge.to)
-					const extraEdgeLabel = edgeLabelLookup.get(
-						`${edge.from}->${edge.to}`
-					)
-					const strokeColor = isEdgeHighlighted
-						? "var(--color-math-command)"
-						: "currentColor"
+					const geom = computeCsGraphEdgeGeometry(fromNode, toNode, Boolean(spec.directed))
+					const isEdgeHighlighted = highlightedSet.has(edge.from) && highlightedSet.has(edge.to)
+					const extraEdgeLabel = edgeLabelLookup.get(`${edge.from}->${edge.to}`)
+					const strokeColor = isEdgeHighlighted ? "var(--color-math-command)" : "currentColor"
 
 					return (
 						<g
@@ -3951,11 +3553,7 @@ function CsGraphBlockCard({
 							)}
 							{(edge.weight !== undefined || extraEdgeLabel !== undefined) && (
 								<text
-									data-cs-edge-weight={
-										edge.weight !== undefined
-											? String(edge.weight)
-											: undefined
-									}
+									data-cs-edge-weight={edge.weight !== undefined ? String(edge.weight) : undefined}
 									x={geom.midX}
 									y={geom.midY}
 									textAnchor="middle"
@@ -3976,23 +3574,12 @@ function CsGraphBlockCard({
 								cx={node.x}
 								cy={node.y}
 								r={14}
-								stroke={
-									isNodeHighlighted
-										? "var(--color-math-command)"
-										: "currentColor"
-								}
+								stroke={isNodeHighlighted ? "var(--color-math-command)" : "currentColor"}
 								strokeWidth={isNodeHighlighted ? 2.2 : 1.2}
-								fill={
-									isNodeHighlighted ? "var(--color-math-command)" : "none"
-								}
+								fill={isNodeHighlighted ? "var(--color-math-command)" : "none"}
 								fillOpacity={isNodeHighlighted ? 0.14 : 0}
 							/>
-							<text
-								x={node.x - 5}
-								y={node.y + 4}
-								fontSize={11}
-								fill="currentColor"
-							>
+							<text x={node.x - 5} y={node.y + 4} fontSize={11} fill="currentColor">
 								{node.label}
 							</text>
 						</g>
@@ -4041,10 +3628,7 @@ export const MemoizedStemFenceBlock = memo(
 					data-stem-block="invalid"
 					className="rounded border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
 				>
-					{copy.invalidSyntaxPrefix(
-						language,
-						String(decodedOrError.left.reason)
-					)}
+					{copy.invalidSyntaxPrefix(language, String(decodedOrError.left.reason))}
 				</div>
 			)
 		}
@@ -4056,40 +3640,22 @@ export const MemoizedStemFenceBlock = memo(
 				<VariationTableCard
 					spec={vtSpec}
 					locale={locale}
-					renderLatex={(formula, keyPrefix) =>
-						renderFormattedLatexNodes(formula, keyPrefix)
-					}
+					renderLatex={(formula, keyPrefix) => renderFormattedLatexNodes(formula, keyPrefix)}
 				/>
 			),
 			"logic-tree": (ltSpec) => <LogicTreeCard spec={ltSpec} locale={locale} />,
 			"data-chart": (dcSpec) => <DataChartCard spec={dcSpec} locale={locale} />,
-			"physics-diagram": (pdSpec) => (
-				<PhysicsDiagramCard spec={pdSpec} locale={locale} />
-			),
-			"chem-diagram": (cdSpec) => (
-				<ChemDiagramCard spec={cdSpec} locale={locale} />
-			),
+			"physics-diagram": (pdSpec) => <PhysicsDiagramCard spec={pdSpec} locale={locale} />,
+			"chem-diagram": (cdSpec) => <ChemDiagramCard spec={cdSpec} locale={locale} />,
 			"math-3d": (math3dSpec) => (
-				<Math3DBlockCard
-					key={code}
-					spec={math3dSpec}
-					code={code}
-					cache={cache}
-					locale={locale}
-				/>
+				<Math3DBlockCard key={code} spec={math3dSpec} code={code} cache={cache} locale={locale} />
 			),
-			"math-2d": (math2dSpec) => (
-				<Math2DChartCard key={code} spec={math2dSpec} locale={locale} />
-			),
+			"math-2d": (math2dSpec) => <Math2DChartCard key={code} spec={math2dSpec} locale={locale} />,
 			"chem-2d": (chem2dSpec) => (
 				<Chem2DBlockCard spec={chem2dSpec} cache={cache} locale={locale} />
 			),
-			"bio-diagram": (bioSpec) => (
-				<BioDiagramBlockCard spec={bioSpec} locale={locale} />
-			),
-			"cs-graph": (csSpec) => (
-				<CsGraphBlockCard spec={csSpec} locale={locale} />
-			)
+			"bio-diagram": (bioSpec) => <BioDiagramBlockCard spec={bioSpec} locale={locale} />,
+			"cs-graph": (csSpec) => <CsGraphBlockCard spec={csSpec} locale={locale} />
 		})
 	},
 	(prev, next) =>
@@ -4099,8 +3665,7 @@ export const MemoizedStemFenceBlock = memo(
 		prev.locale === next.locale
 )
 
-const BLOCK_MARKDOWN_SYNTAX_REGEX =
-	/^(?:#{1,6}\s|[-*+]\s|\d+\.\s|>\s|\|.+\||```|::)/m
+const BLOCK_MARKDOWN_SYNTAX_REGEX = /^(?:#{1,6}\s|[-*+]\s|\d+\.\s|>\s|\|.+\||```|::)/m
 
 export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 	markdown,
@@ -4124,10 +3689,7 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 
 	if (!isStreaming && BLOCK_MARKDOWN_SYNTAX_REGEX.test(activeMarkdown)) {
 		return (
-			<div
-				className="min-w-0 max-w-full space-y-2 break-words"
-				data-slot="stem-markdown"
-			>
+			<div className="min-w-0 max-w-full space-y-2 break-words" data-slot="stem-markdown">
 				<ComarkMarkdownRenderer
 					markdown={activeMarkdown}
 					cache={cache}
@@ -4186,9 +3748,7 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 						</div>
 					)
 				}
-				const segKey = nextSegmentKey(
-					`fence-${segment.language}-${segment.code.slice(0, 24)}`
-				)
+				const segKey = nextSegmentKey(`fence-${segment.language}-${segment.code.slice(0, 24)}`)
 				return (
 					<MemoizedStemFenceBlock
 						key={segKey}
@@ -4204,9 +3764,7 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 					data-slot="stem-streaming-fence-preview"
 					className="my-2 rounded border border-dashed border-primary/40 bg-muted/20 p-3 text-xs text-muted-foreground"
 				>
-					<Badge variant="outline">
-						{streamingSplit.pendingFenceLanguage}
-					</Badge>
+					<Badge variant="outline">{streamingSplit.pendingFenceLanguage}</Badge>
 					{streamingSplit.pendingFenceRaw !== null &&
 						streamingSplit.pendingFenceRaw.trim().length > 0 && (
 							<pre className="mt-2 max-h-28 overflow-x-auto font-mono text-[11px] opacity-75">

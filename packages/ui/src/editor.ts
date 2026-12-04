@@ -1,4 +1,12 @@
 export {
+	JsonCodeEditor,
+	formatJsonString,
+	parseJsonValidation,
+	type JsonCodeEditorLabels,
+	type JsonCodeEditorProps,
+	type JsonValidationResult
+} from "./stem/JsonCodeEditor"
+export {
 	StemMarkdownEditor,
 	type StemEditorMentionItem,
 	type StemEditorVariant,

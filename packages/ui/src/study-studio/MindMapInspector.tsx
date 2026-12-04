@@ -21,6 +21,7 @@ import {
 	type ConnectMessage,
 	connectMessage
 } from "../components/node-flow-canvas"
+import { UiSegmentedControl } from "../components/ui-segmented-control"
 import { cn } from "../lib/utils"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
 
@@ -614,65 +615,39 @@ function MindMapNodeNotesBody({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-			<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-background px-4 pt-3 pb-2">
+			<div className="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-background px-4 py-0">
 				<span className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
 					{copy.notesHeading}
 				</span>
-				<ButtonGroup
-					role="group"
+				<UiSegmentedControl.Root
+					variant="underline"
 					aria-label={copy.notesHeading}
 					data-slot="mind-map-inspector-mode-toggle"
-					className="shrink-0"
+					value={inspectorViewMode}
+					onValueChange={(next) => {
+						if (next === "write" || next === "preview") {
+							onSetViewMode(next)
+						}
+					}}
+					className="h-9 shrink-0"
 				>
-					<Button
-						type="button"
-						size="xs"
-						aria-pressed={inspectorViewMode === "write"}
-						variant="outline"
-						className={cn(
-							"h-7 gap-1 px-2 text-[11px] whitespace-nowrap active:not-disabled:translate-y-0",
-							inspectorViewMode === "write"
-								? "z-10 border-primary-border/80 bg-primary/12 font-semibold text-foreground hover:not-disabled:bg-primary/15 hover:not-disabled:text-foreground"
-								: "font-medium text-muted-foreground hover:not-disabled:text-foreground"
-						)}
+					<UiSegmentedControl.Item
+						value="write"
 						data-slot="mind-map-mode-write"
-						onClick={() => onSetViewMode("write")}
+						className="h-full whitespace-nowrap"
 					>
-						<FilePenLine
-							className={cn(
-								"size-3",
-								inspectorViewMode === "write"
-									? "text-primary-border"
-									: "text-muted-foreground"
-							)}
-						/>
-						{copy.writeMode}
-					</Button>
-					<Button
-						type="button"
-						size="xs"
-						aria-pressed={inspectorViewMode === "preview"}
-						variant="outline"
-						className={cn(
-							"h-7 gap-1 px-2 text-[11px] whitespace-nowrap active:not-disabled:translate-y-0",
-							inspectorViewMode === "preview"
-								? "z-10 border-primary-border/80 bg-primary/12 font-semibold text-foreground hover:not-disabled:bg-primary/15 hover:not-disabled:text-foreground"
-								: "font-medium text-muted-foreground hover:not-disabled:text-foreground"
-						)}
+						<FilePenLine className="size-3.5 shrink-0" aria-hidden="true" />
+						<span>{copy.writeMode}</span>
+					</UiSegmentedControl.Item>
+					<UiSegmentedControl.Item
+						value="preview"
 						data-slot="mind-map-mode-preview"
-						onClick={() => onSetViewMode("preview")}
+						className="h-full whitespace-nowrap"
 					>
-						<Eye
-							className={cn(
-								"size-3",
-								inspectorViewMode === "preview"
-									? "text-primary-border"
-									: "text-muted-foreground"
-							)}
-						/>
-						{copy.previewMode}
-					</Button>
-				</ButtonGroup>
+						<Eye className="size-3.5 shrink-0" aria-hidden="true" />
+						<span>{copy.previewMode}</span>
+					</UiSegmentedControl.Item>
+				</UiSegmentedControl.Root>
 			</div>
 
 			{inspectorViewMode === "write" ? (

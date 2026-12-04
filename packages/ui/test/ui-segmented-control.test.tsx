@@ -352,4 +352,41 @@ describe("UiSegmentedControl (@ui-sdk/core/segmented-control)", () => {
 		expect(subtleRoot?.getAttribute("data-variant")).toBe("subtle")
 		expect(subtleRoot?.className.split(/\s+/)).not.toContain("elevate")
 	})
+
+	it("supports underline variant with flat tab styling and radio selection", () => {
+		const onValueChange = vi.fn()
+		const view = render(
+			<UiSegmentedControl.Root
+				variant="underline"
+				aria-label="Editor view"
+				defaultValue="write"
+				dataControlId="underline-seg"
+				onValueChange={onValueChange}
+			>
+				<UiSegmentedControl.Item value="write">Write</UiSegmentedControl.Item>
+				<UiSegmentedControl.Item value="preview">
+					Preview
+				</UiSegmentedControl.Item>
+			</UiSegmentedControl.Root>
+		)
+
+		const root = view.container.querySelector<HTMLElement>(
+			'[data-control-id="underline-seg"]'
+		)
+		expect(root?.getAttribute("data-variant")).toBe("underline")
+		expect(root?.getAttribute("role")).toBe("radiogroup")
+		expect(root?.className.split(/\s+/)).toContain("bg-transparent")
+		expect(root?.className.split(/\s+/)).not.toContain("elevate")
+
+		const writeBtn = screen.getByRole("radio", { name: "Write" })
+		const previewBtn = screen.getByRole("radio", { name: "Preview" })
+		expect(writeBtn.getAttribute("aria-checked")).toBe("true")
+		expect(writeBtn.className).toContain("data-[checked]:after:bg-primary")
+		expect(previewBtn.getAttribute("aria-checked")).toBe("false")
+
+		fireEvent.click(previewBtn)
+		expect(onValueChange).toHaveBeenCalledWith("preview")
+		expect(previewBtn.getAttribute("aria-checked")).toBe("true")
+		expect(writeBtn.getAttribute("aria-checked")).toBe("false")
+	})
 })

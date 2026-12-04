@@ -402,17 +402,17 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
 	})
 
-	it("exports the 30-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+	it("exports the 31-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
 		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
-		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(30)
-		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(30)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(31)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(31)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
 			expect(ahademyOxlintPlugin.rules[entry.name].create).toBeInstanceOf(
 				Function
 			)
 		}
-		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(26)
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(27)
 
 		const boundAtomReports: Array<string> = []
 		const boundAtomVisitor = ahademyOxlintPlugin.rules[

@@ -285,16 +285,17 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).toContain('data-slot="mind-map-inspector-breadcrumb"')
 		expect(canvasHtml).toContain('data-slot="mind-map-edit-label-input"')
 		expect(canvasHtml).toContain('data-slot="mind-map-inspector-mode-toggle"')
+		expect(canvasHtml).toMatch(
+			/data-slot="mind-map-inspector-mode-toggle"[^>]*role="radiogroup"[^>]*data-variant="underline"/
+		)
 		expect(canvasHtml).toContain('data-slot="mind-map-mode-write"')
 		expect(canvasHtml).toContain('data-slot="mind-map-mode-preview"')
 		expect(canvasHtml).toMatch(
-			/data-slot="mind-map-mode-write"[^>]*data-variant="outline"/
+			/data-slot="mind-map-mode-write"[^>]*role="radio"[^>]*aria-checked="true"/
 		)
 		expect(canvasHtml).toMatch(
-			/data-slot="mind-map-mode-preview"[^>]*data-variant="outline"/
+			/data-slot="mind-map-mode-preview"[^>]*role="radio"[^>]*aria-checked="false"/
 		)
-		expect(canvasHtml).toContain('aria-pressed="true"')
-		expect(canvasHtml).toContain('aria-pressed="false"')
 		expect(canvasHtml).not.toContain("transition-all")
 		expect(canvasHtml).toContain('data-slot="stem-markdown-editor"')
 		expect(canvasHtml).toContain('data-slot="stem-markdown-editor-toolbar"')

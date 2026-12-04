@@ -54,6 +54,8 @@ import {
 	readBracedGroup,
 	readScriptOperand,
 	STEM_BIG_OP_GLYPHS,
+	STEM_RADICAL_SVG_PATH,
+	STEM_RADICAL_SVG_VIEWBOX,
 	STEM_UPRIGHT_FUNCTIONS,
 	type StemMatrixEnv,
 	tokenizeLatexSource,
@@ -531,6 +533,25 @@ function createMatrixBracketDom(
 	return svg
 }
 
+function createSqrtRadicalDom(): SVGSVGElement {
+	const ns = "http://www.w3.org/2000/svg"
+	const svg = document.createElementNS(ns, "svg")
+	svg.setAttribute("viewBox", STEM_RADICAL_SVG_VIEWBOX)
+	svg.setAttribute("preserveAspectRatio", "none")
+	svg.setAttribute("aria-hidden", "true")
+	svg.setAttribute("class", "cm-stem-sqrt-radical")
+	const path = document.createElementNS(ns, "path")
+	path.setAttribute("d", STEM_RADICAL_SVG_PATH)
+	path.setAttribute("fill", "none")
+	path.setAttribute("stroke", "currentColor")
+	path.setAttribute("stroke-width", "1.5")
+	path.setAttribute("stroke-linecap", "round")
+	path.setAttribute("stroke-linejoin", "round")
+	path.setAttribute("vector-effect", "non-scaling-stroke")
+	svg.appendChild(path)
+	return svg
+}
+
 function appendColorizedPlainRun(
 	container: HTMLElement,
 	text: string,
@@ -954,10 +975,7 @@ export function appendFormattedMathNodes(
 			indexEl.className = "cm-stem-sqrt-index"
 			appendFormattedMathNodes(indexEl, indexStr, inUprightText, depth + 1)
 			wrap.appendChild(indexEl)
-			const radicalEl = document.createElement("span")
-			radicalEl.className = "cm-math-cmd"
-			radicalEl.textContent = "√"
-			wrap.appendChild(radicalEl)
+			wrap.appendChild(createSqrtRadicalDom())
 			const radicand = document.createElement("span")
 			radicand.className = "cm-stem-sqrt-radicand"
 			appendFormattedMathNodes(radicand, inner, inUprightText, depth + 1)
@@ -974,10 +992,7 @@ export function appendFormattedMathNodes(
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const wrap = document.createElement("span")
 			wrap.className = "cm-stem-sqrt"
-			const radicalEl = document.createElement("span")
-			radicalEl.className = "cm-math-cmd"
-			radicalEl.textContent = "√"
-			wrap.appendChild(radicalEl)
+			wrap.appendChild(createSqrtRadicalDom())
 			const radicand = document.createElement("span")
 			radicand.className = "cm-stem-sqrt-radicand"
 			appendFormattedMathNodes(radicand, inner, inUprightText, depth + 1)

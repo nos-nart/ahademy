@@ -307,7 +307,18 @@ export {
 	TableRow,
 	TableCell,
 	TableCaption,
+	type TableProps,
 } from "./components/table";
+export {
+	DataTable,
+	createDataTableColumnHelper,
+	dataTableFeatures,
+	type DataTableColumnDef,
+	type DataTableColumnMeta,
+	type DataTableCopy,
+	type DataTableFeatures,
+	type DataTableProps,
+} from "./components/data-table";
 export {
 	NumberField,
 	NumberFieldGroup,

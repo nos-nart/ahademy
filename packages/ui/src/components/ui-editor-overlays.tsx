@@ -619,7 +619,7 @@ function UiTriggerListboxOptionRow<T>({
 				},
 				onMouseEnter: () => onActiveIndexChange(index),
 				className: cn(
-					"flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors",
+					"flex w-full cursor-pointer select-none items-center justify-between gap-2.5 rounded-sm px-2.5 py-2 text-left text-xs transition-colors",
 					isActive
 						? "bg-accent text-accent-foreground"
 						: "text-popover-foreground hover:bg-muted/70"
@@ -1039,10 +1039,10 @@ function UiMathPaletteTile({
 							{item.badge}
 						</span>
 						{item.shortcut ? (
-							<Kbd className="text-[9px]">{item.shortcut}</Kbd>
+							<Kbd className="text-[10px]">{item.shortcut}</Kbd>
 						) : null}
 					</div>
-					<span className="line-clamp-1 text-[11px] leading-tight font-medium text-muted-foreground">
+					<span className="line-clamp-1 text-xs leading-tight font-medium text-muted-foreground">
 						{item.label}
 					</span>
 				</>
@@ -1264,7 +1264,7 @@ function UiMathPaletteRecentRow({
 						onMouseDown={(event) => event.preventDefault()}
 						onClick={() => onSelect(item)}
 						title={item.label}
-						className="inline-flex h-7 items-center gap-1 rounded-sm border border-border/70 bg-muted/50 px-2 py-0 text-[11px] font-medium text-foreground transition-colors hover:border-primary-border/60 hover:bg-primary/10"
+						className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-border/70 bg-muted/50 px-2 py-0 text-xs font-medium text-foreground transition-colors hover:border-primary-border/60 hover:bg-primary/10"
 					>
 						<span className="font-serif font-semibold">{item.badge}</span>
 						<span className="max-w-[96px] truncate">{item.label}</span>
@@ -1308,7 +1308,7 @@ function UiMathPaletteCategoryTabs({
 					key={category.id}
 					value={category.id}
 					dataItemId={getCategoryDataItemId?.(category.id)}
-					className="h-7 rounded-sm border border-transparent bg-muted/60 px-2.5 py-0 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[checked]:border-primary-border/80 data-[checked]:bg-primary/12 data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:ring-0"
+					className="h-7 rounded-sm border border-transparent bg-muted/60 px-2.5 py-0 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[checked]:border-primary-border/80 data-[checked]:bg-primary/12 data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:ring-0"
 				>
 					{category.accentClassName ? (
 						<span
