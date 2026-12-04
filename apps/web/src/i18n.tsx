@@ -29,13 +29,10 @@ export type AhademyLocale = Locale
 export const DEFAULT_LOCALE: AhademyLocale = baseLocale
 export const isAhademyLocale = isLocale
 
-export const extractLocaleFromPathname = (
-	pathname: string
-): AhademyLocale | undefined => {
+export const extractLocaleFromPathname = (pathname: string): AhademyLocale | undefined => {
 	const normalized = pathname.trim()
 	const parsed = URL.parse(normalized, "http://localhost")
-	const cleanPath =
-		parsed?.pathname ?? normalized.split("?")[0]?.split("#")[0] ?? "/"
+	const cleanPath = parsed?.pathname ?? normalized.split("?")[0]?.split("#")[0] ?? "/"
 	if (cleanPath === "/en" || cleanPath.startsWith("/en/")) {
 		return "en"
 	}
@@ -45,8 +42,7 @@ export const extractLocaleFromPathname = (
 	return undefined
 }
 
-export const deLocalizeUrl = (inputUrl: URL): URL =>
-	paraglideDeLocalizeUrl(inputUrl)
+export const deLocalizeUrl = (inputUrl: URL): URL => paraglideDeLocalizeUrl(inputUrl)
 
 export const localizeUrl = (
 	inputUrl: URL,
@@ -300,6 +296,81 @@ export interface I18nMessages {
 		readonly whiteboardToggleHide: string
 		readonly starterNoticeGuest: string
 		readonly noOfficialAnswerKeyBadge: string
+		readonly modePractice: string
+		readonly modeChallenge: string
+		readonly modeAria: string
+		readonly challengeNotice: string
+		readonly flaggedCountFormat: (count: number) => string
+		readonly timeRemainingAria: string
+		readonly paperSubtitleFormat: (subject: string, minutes: number, count: number) => string
+		readonly part1ScoringHint: string
+		readonly part2ScoringHint: string
+		readonly part3ScoringHint: string
+		readonly whiteboardSheetTitle: string
+		readonly whiteboardSheetHint: string
+		readonly whiteboardSheetClose: string
+		readonly whiteboardQuestionCounterFormat: (current: number, total: number) => string
+		readonly paletteLegendCurrent: string
+		readonly paletteLegendAnswered: string
+		readonly paletteLegendFlagged: string
+		readonly paletteUnansweredCountFormat: (count: number) => string
+		readonly strategyPanelTitle: string
+		readonly strategyShowSources: string
+		readonly strategyHideSources: string
+		readonly strategyPhaseFirstLabel: string
+		readonly strategyPhaseFirstBody: string
+		readonly strategyPhaseSecondLabel: string
+		readonly strategyPhaseSecondBody: string
+		readonly strategyPhaseFinalLabel: string
+		readonly strategyPhaseFinalBody: string
+		readonly strategyTwoPassTitle: string
+		readonly strategyTwoPassSummary: string
+		readonly strategyTwoPassEvidence: string
+		readonly strategyTwoPassCitation: string
+		readonly strategyIncubationTitle: string
+		readonly strategyIncubationSummary: string
+		readonly strategyIncubationEvidence: string
+		readonly strategyIncubationCitation: string
+		readonly strategyOffloadTitle: string
+		readonly strategyOffloadSummary: string
+		readonly strategyOffloadEvidence: string
+		readonly strategyOffloadCitation: string
+		readonly strategyRevisionTitle: string
+		readonly strategyRevisionSummary: string
+		readonly strategyRevisionEvidence: string
+		readonly strategyRevisionCitation: string
+		readonly strategyReappraisalTitle: string
+		readonly strategyReappraisalSummary: string
+		readonly strategyReappraisalEvidence: string
+		readonly strategyReappraisalCitation: string
+		readonly strategyThptScoringTitle: string
+		readonly strategyThptScoringSummary: string
+		readonly strategyThptScoringEvidence: string
+		readonly strategyThptScoringCitation: string
+		readonly contributeCta: string
+		readonly contributeBackToExam: string
+		readonly contributeTitle: string
+		readonly contributeSubtitle: string
+		readonly contributeCoverageFormat: (covered: number, total: number, votes: number) => string
+		readonly contributeFilterAll: string
+		readonly contributeFilterPart1: string
+		readonly contributeFilterPart2: string
+		readonly contributeFilterPart3: string
+		readonly contributeFilterUnproposed: string
+		readonly contributeFilterAria: string
+		readonly contributeCommunityHeadingFormat: (votes: number) => string
+		readonly contributeLeadingLabelFormat: (answer: string, percent: number) => string
+		readonly contributeEmptyQuestion: string
+		readonly contributeAnswerPrefixFormat: (answer: string) => string
+		readonly contributeAuthorByFormat: (author: string) => string
+		readonly contributeVoteBtnFormat: (count: number) => string
+		readonly contributeVotedBtnFormat: (count: number) => string
+		readonly contributeSubmitBtn: string
+		readonly contributeShortPlaceholder: string
+		readonly contributeTfPlaceholder: string
+		readonly contributeNoMatches: string
+		readonly contributeLobbyHint: string
+		readonly contributeCompletedCta: string
 	}
 	readonly progress: {
 		readonly sectionAria: string
@@ -317,10 +388,7 @@ export interface I18nMessages {
 		readonly colDuration: string
 		readonly reviewFlashcardsButton: string
 		readonly openLessonButton: string
-		readonly durationMinutesSecondsFormat: (
-			minutes: number,
-			seconds: number
-		) => string
+		readonly durationMinutesSecondsFormat: (minutes: number, seconds: number) => string
 		readonly durationSecondsOnlyFormat: (seconds: number) => string
 		readonly avatarStudioSummary: string
 		readonly badgesSectionTitle: string
@@ -339,11 +407,7 @@ export interface I18nMessages {
 		readonly repairStartButton: string
 		readonly repairMarkDoneButton: string
 		readonly repairPriorityButton: string
-		readonly avatarStudioMetaFormat: (
-			frame: string,
-			unlocked: number,
-			total: number
-		) => string
+		readonly avatarStudioMetaFormat: (frame: string, unlocked: number, total: number) => string
 		readonly avatarStageHint: string
 		readonly avatarPreviewingBannerFormat: (requirement: string) => string
 		readonly avatarResetPreviewButton: string
@@ -390,10 +454,7 @@ export interface I18nMessages {
 		readonly adviceEyebrow: string
 		readonly adviceRepairTitleFormat: (count: number, title: string) => string
 		readonly adviceRepairCta: string
-		readonly adviceFlashcardsTitleFormat: (
-			count: number,
-			title: string
-		) => string
+		readonly adviceFlashcardsTitleFormat: (count: number, title: string) => string
 		readonly adviceFlashcardsCta: string
 		readonly adviceNextConceptTitleFormat: (title: string) => string
 		readonly adviceNextConceptCta: string
@@ -415,10 +476,7 @@ export interface I18nMessages {
 		readonly focusOpenLesson: string
 		readonly trendingHeading: string
 		readonly trendingSubtitle: string
-		readonly trendingThreadMetaFormat: (
-			replies: number,
-			votes: number
-		) => string
+		readonly trendingThreadMetaFormat: (replies: number, votes: number) => string
 		readonly trendingOpenCommunity: string
 		readonly storiesHeading: string
 		readonly storiesViewAll: string
@@ -544,10 +602,7 @@ export interface I18nMessages {
 		readonly attemptLabel: string
 		readonly attemptPlaceholder: string
 		readonly trapWarningTitle: string
-		readonly socraticHintsHeadingFormat: (
-			visible: number,
-			total: number
-		) => string
+		readonly socraticHintsHeadingFormat: (visible: number, total: number) => string
 		readonly unlockNextHintButton: string
 		readonly forwardSolutionTitle: string
 		readonly hideSolutionButton: string
@@ -573,14 +628,8 @@ export interface I18nMessages {
 		readonly singleQuestionDetectedStatus: string
 		readonly multiQuestionDetectedStatusFormat: (count: number) => string
 		readonly singleFileLoadedStatusFormat: (fileName: string) => string
-		readonly pdfExtractedStatusFormat: (
-			count: number,
-			fileName: string
-		) => string
-		readonly docxExtractedStatusFormat: (
-			count: number,
-			fileName: string
-		) => string
+		readonly pdfExtractedStatusFormat: (count: number, fileName: string) => string
+		readonly docxExtractedStatusFormat: (count: number, fileName: string) => string
 		readonly customModelPlaceholder: string
 		readonly customModelEmptyError: string
 		readonly customModelTooLongError: string
@@ -596,10 +645,7 @@ export interface I18nMessages {
 		readonly manualExpectedNumericPlaceholder: string
 		readonly manualTolerancePlaceholder: string
 		readonly manualExplanationPlaceholder: string
-		readonly forwardStepLabelFormat: (
-			stepNumber: number,
-			description: string
-		) => string
+		readonly forwardStepLabelFormat: (stepNumber: number, description: string) => string
 		readonly coachingPromptEli5Format: (questionId: string) => string
 		readonly coachingPromptStepHintFormat: (questionId: string) => string
 		readonly coachingPromptDeepFormulaFormat: (questionId: string) => string
@@ -611,9 +657,7 @@ export interface I18nMessages {
 		readonly followupMinimapAria: string
 		readonly followupMinimapPrevButton: string
 		readonly followupMinimapNextButton: string
-		readonly followupMinimapTurnLabelFormat: (
-			turnNumber: number | string
-		) => string
+		readonly followupMinimapTurnLabelFormat: (turnNumber: number | string) => string
 		readonly followupMinimapAwaitingReply: string
 		readonly followupRewindButton: string
 		readonly followupHistoryHint: string
@@ -714,10 +758,7 @@ export interface I18nMessages {
 		readonly lessonPickerTitle: string
 		readonly noLessonLinked: string
 		readonly setupPromptMissingKeyTitle: string
-		readonly setupPromptMissingKeyBodyFormat: (
-			provider: string,
-			model: string
-		) => string
+		readonly setupPromptMissingKeyBodyFormat: (provider: string, model: string) => string
 		readonly setupPromptLocalUnverifiedTitle: string
 		readonly setupPromptLocalUnverifiedBodyFormat: (
 			provider: string,
@@ -766,6 +807,140 @@ export interface I18nMessages {
 		readonly guardUnauthenticatedBadge: string
 		readonly lessonSaveArchivedBtn: string
 		readonly lessonArchivedBannerFormat: (title: string, conceptId: string) => string
+		readonly tableSearchPlaceholder: string
+		readonly tableClearSearch: string
+		readonly tableNoResultsTitle: string
+		readonly tableNoResultsDescription: string
+		readonly tableRowsPerPage: string
+		readonly tablePrevPage: string
+		readonly tableNextPage: string
+		readonly tableShowingRangeFormat: (start: number, end: number, total: number) => string
+		readonly tablePageIndicatorFormat: (page: number, pageCount: number) => string
+		readonly lessonsTitle: string
+		readonly lessonsDescription: string
+		readonly lessonsCreateBtn: string
+		readonly lessonsSearchPlaceholder: string
+		readonly lessonsFilterAllSubjects: string
+		readonly lessonsFilterAllStatuses: string
+		readonly lessonsStatusPublished: string
+		readonly lessonsStatusDraft: string
+		readonly lessonsStatusArchived: string
+		readonly lessonsColLesson: string
+		readonly lessonsColSubjectGrade: string
+		readonly lessonsColStatus: string
+		readonly lessonsColContent: string
+		readonly lessonsColVersion: string
+		readonly lessonsColActions: string
+		readonly lessonsContentSummaryFormat: (problemTypes: number, exercises: number) => string
+		readonly lessonsActionEdit: string
+		readonly lessonsActionPreview: string
+		readonly lessonsActionDelete: string
+		readonly lessonsEmptyTitle: string
+		readonly lessonsEmptyDescription: string
+		readonly lessonsBreadcrumbCreate: string
+		readonly lessonsBreadcrumbEdit: string
+		readonly lessonsBackToList: string
+		readonly lessonsTabOverview: string
+		readonly lessonsTabPractice: string
+		readonly lessonsTabJson: string
+		readonly lessonsNotFoundTitle: string
+		readonly lessonsNotFoundDescriptionFormat: (conceptId: string) => string
+		readonly lessonsLoadingEditor: string
+		readonly examsTitle: string
+		readonly examsDescription: string
+		readonly examsTabLibrary: string
+		readonly examsTabEditor: string
+		readonly examsNewBtn: string
+		readonly examsSearchPlaceholder: string
+		readonly examsColExam: string
+		readonly examsColSubject: string
+		readonly examsColStructure: string
+		readonly examsColStatus: string
+		readonly examsColActions: string
+		readonly examsStructureSummaryFormat: (count: number, version: number) => string
+		readonly examsStatusPublic: string
+		readonly examsStatusSaved: string
+		readonly examsActionOpenPublic: string
+		readonly examsActionActivate: string
+		readonly examsActionEdit: string
+		readonly examsActionDelete: string
+		readonly examsEmptyTitle: string
+		readonly examsEmptyDescription: string
+		readonly examsEmptyCta: string
+		readonly moderationTitle: string
+		readonly moderationDescription: string
+		readonly moderationTabThreads: string
+		readonly moderationTabUsers: string
+		readonly moderationTabTeachers: string
+		readonly moderationSearchThreads: string
+		readonly moderationSearchUsers: string
+		readonly moderationSearchTeachers: string
+		readonly moderationColPost: string
+		readonly moderationColAuthor: string
+		readonly moderationColStatus: string
+		readonly moderationColActions: string
+		readonly moderationColAccount: string
+		readonly moderationColEmail: string
+		readonly moderationColReason: string
+		readonly moderationColTeacher: string
+		readonly moderationColSchoolSubject: string
+		readonly moderationColEvidence: string
+		readonly moderationThreadHidden: string
+		readonly moderationThreadVisible: string
+		readonly moderationThreadApproveBtn: string
+		readonly moderationThreadHideBtn: string
+		readonly moderationThreadsEmptyTitle: string
+		readonly moderationThreadsEmptyDesc: string
+		readonly moderationBanUserIdLabel: string
+		readonly moderationBanUserIdPlaceholder: string
+		readonly moderationBanReasonLabel: string
+		readonly moderationBanReasonPlaceholder: string
+		readonly moderationBanHidePostsLabel: string
+		readonly moderationBanSubmitBtn: string
+		readonly moderationUnbanBtn: string
+		readonly moderationUserBanned: string
+		readonly moderationUserActive: string
+		readonly moderationUsersEmptyTitle: string
+		readonly moderationUsersEmptyDesc: string
+		readonly moderationTeacherVerified: string
+		readonly moderationTeacherRejected: string
+		readonly moderationTeacherPending: string
+		readonly moderationTeacherApproveBtn: string
+		readonly moderationTeacherRejectBtn: string
+		readonly moderationTeachersEmptyTitle: string
+		readonly moderationTeachersEmptyDesc: string
+		readonly moderationStatusThreadApprovedFormat: (threadId: string) => string
+		readonly moderationStatusThreadHiddenFormat: (threadId: string) => string
+		readonly moderationStatusUserBannedFormat: (userId: string) => string
+		readonly moderationStatusUserUnbannedFormat: (userId: string) => string
+		readonly moderationStatusTeacherApprovedFormat: (name: string) => string
+		readonly moderationStatusTeacherRejectedFormat: (name: string) => string
+		readonly moderationStatusFailed: string
+		readonly moderationDefaultBanReason: string
+		readonly moderationDefaultRejectNote: string
+		readonly moderationDefaultApproveNote: string
+		readonly jsonPreviewHeading: string
+		readonly jsonPreviewStatusLive: string
+		readonly jsonPreviewStatusStaleSyntax: string
+		readonly jsonPreviewStatusStaleSchema: string
+		readonly jsonPreviewSectionEli5: string
+		readonly jsonPreviewSectionRealWorld: string
+		readonly jsonPreviewSectionArticle: string
+		readonly jsonPreviewSectionAnalogy: string
+		readonly jsonPreviewSectionLab: string
+		readonly jsonPreviewSectionBackwardTreeFormat: (count: number) => string
+		readonly jsonPreviewSectionForwardFormat: (count: number) => string
+		readonly jsonPreviewFinalAnswer: string
+		readonly jsonPreviewSectionProblemTypesFormat: (count: number) => string
+		readonly jsonPreviewSignalsLabel: string
+		readonly jsonPreviewTrapsLabel: string
+		readonly jsonPreviewCasioLabel: string
+		readonly jsonPreviewMethodsLabelFormat: (count: number) => string
+		readonly jsonPreviewExercisesLabelFormat: (count: number) => string
+		readonly jsonPreviewGoalNode: string
+		readonly jsonPreviewRuleNode: string
+		readonly jsonPreviewFactNode: string
+		readonly jsonPreviewStepPrefixFormat: (step: number) => string
 	}
 	readonly examParse: {
 		readonly unsupportedFormat: string
@@ -827,11 +1002,7 @@ export interface I18nMessages {
 		readonly targetSchoolPlaceholderUniversity: string
 		readonly focusSubjectsPrefix: string
 		readonly saveAcademicButton: string
-		readonly savedAcademicStatusFormat: (
-			name: string,
-			grade: string,
-			school: string
-		) => string
+		readonly savedAcademicStatusFormat: (name: string, grade: string, school: string) => string
 		readonly teacherCardTitle: string
 		readonly teacherStatusVerified: string
 		readonly teacherStatusPending: string
@@ -850,10 +1021,7 @@ export interface I18nMessages {
 		readonly preferencesCardDescription: string
 		readonly preferencesAutoApplyLabel: string
 		readonly preferencesSaveButton: string
-		readonly preferencesSavedStatusFormat: (
-			grade: string,
-			subjects: string
-		) => string
+		readonly preferencesSavedStatusFormat: (grade: string, subjects: string) => string
 		readonly appearanceCardTitle: string
 		readonly appearanceCardDescription: string
 		readonly themeDescription: string
@@ -1024,10 +1192,7 @@ export interface I18nMessages {
 		readonly dialogTimeQuickPickAriaFormat: (label: string) => string
 		readonly dialogDurationMinutesFormat: (minutes: number) => string
 		readonly dialogDurationHoursFormat: (hours: number) => string
-		readonly dialogDurationHoursMinutesFormat: (
-			hours: number,
-			minutes: number
-		) => string
+		readonly dialogDurationHoursMinutesFormat: (hours: number, minutes: number) => string
 		readonly dialogTeacherLabel: string
 		readonly dialogTeacherPlaceholder: string
 		readonly dialogLocationLabel: string
@@ -1151,6 +1316,11 @@ export interface I18nMessages {
 		readonly paletteCategoryAria: string
 		readonly paletteRecentLabel: string
 		readonly paletteEmptyLabel: string
+		readonly jsonFormatButton: string
+		readonly jsonValidLabel: string
+		readonly jsonInvalidLabel: string
+		readonly jsonEmptyLabel: string
+		readonly jsonErrorPositionFormat: (line: number, column: number) => string
 	}
 	readonly whiteboard: WhiteboardCopy
 }
@@ -1239,10 +1409,8 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			subjectPrefix: m.learn_hero_subject_prefix({}, opt),
 			subjectSelectAria: m.learn_hero_subject_select_aria({}, opt),
 			allSubjectsOption: m.learn_hero_all_subjects_option({}, opt),
-			selectedSubjectsCountFormat: (count) =>
-				m.learn_hero_selected_subjects_count({ count }, opt),
-			topicCountBadgeFormat: (count) =>
-				m.learn_hero_topic_count_badge({ count }, opt),
+			selectedSubjectsCountFormat: (count) => m.learn_hero_selected_subjects_count({ count }, opt),
+			topicCountBadgeFormat: (count) => m.learn_hero_topic_count_badge({ count }, opt),
 			adminTopicsButton: m.learn_hero_admin_topics_button({}, opt)
 		},
 		conceptReader: {
@@ -1251,10 +1419,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			analogyAria: m.concept_reader_analogy_aria({}, opt),
 			step2Title: m.concept_reader_step2_title({}, opt),
 			practiceAskAiButton: m.concept_reader_practice_ask_ai_button({}, opt),
-			practiceCorrectFeedback: m.concept_reader_practice_correct_feedback(
-				{},
-				opt
-			),
+			practiceCorrectFeedback: m.concept_reader_practice_correct_feedback({}, opt),
 			practiceIncorrectFeedbackFormat: (earned, max) =>
 				m.concept_reader_practice_incorrect_feedback({ earned, max }, opt),
 			markRepairedButton: m.concept_reader_mark_repaired_button({}, opt),
@@ -1262,21 +1427,11 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			flowAllSteps: m.concept_reader_flow_all_steps({}, opt),
 			flowStep4Studio: m.concept_reader_flow_step4_studio({}, opt),
 			methodSignalLockedCue: m.concept_reader_method_signal_locked_cue({}, opt),
-			openApplicationsButton: m.concept_reader_open_applications_button(
-				{},
-				opt
-			),
-			contributeRequiredHint: m.concept_reader_contribute_required_hint(
-				{},
-				opt
-			),
+			openApplicationsButton: m.concept_reader_open_applications_button({}, opt),
+			contributeRequiredHint: m.concept_reader_contribute_required_hint({}, opt),
 			practiceEmptyWarning: m.concept_reader_practice_empty_warning({}, opt),
-			practiceWrongRecoveryHint: m.concept_reader_practice_wrong_recovery_hint(
-				{},
-				opt
-			),
-			practiceRevealExplanationToggle:
-				m.concept_reader_practice_reveal_explanation_toggle({}, opt),
+			practiceWrongRecoveryHint: m.concept_reader_practice_wrong_recovery_hint({}, opt),
+			practiceRevealExplanationToggle: m.concept_reader_practice_reveal_explanation_toggle({}, opt),
 			transferPriorityHint: m.concept_reader_transfer_priority_hint({}, opt),
 			nextStepMethods: m.concept_reader_next_step_methods({}, opt),
 			nextStepPractice: m.concept_reader_next_step_practice({}, opt),
@@ -1292,17 +1447,11 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			feedbackReasonExample: m.concept_reader_feedback_reason_example({}, opt),
 			feedbackReasonJump: m.concept_reader_feedback_reason_jump({}, opt),
 			feedbackReasonOther: m.concept_reader_feedback_reason_other({}, opt),
-			feedbackCommentPlaceholder: m.concept_reader_feedback_comment_placeholder(
-				{},
-				opt
-			),
+			feedbackCommentPlaceholder: m.concept_reader_feedback_comment_placeholder({}, opt),
 			feedbackSubmitButton: m.concept_reader_feedback_submit_btn({}, opt),
 			contribHeading: m.concept_reader_contrib_heading({}, opt),
 			contribAltMethod: m.concept_reader_contrib_alt_method({}, opt),
-			contribSimilarExercise: m.concept_reader_contrib_similar_exercise(
-				{},
-				opt
-			),
+			contribSimilarExercise: m.concept_reader_contrib_similar_exercise({}, opt),
 			contribReportError: m.concept_reader_contrib_report_error({}, opt),
 			contribRealWorld: m.concept_reader_contrib_real_world({}, opt),
 			examArchiveHeading: m.concept_reader_exam_archive_heading({}, opt),
@@ -1312,35 +1461,19 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			part3GridValid: m.concept_reader_part3_grid_valid({}, opt),
 			part3GridTooLong: m.concept_reader_part3_grid_too_long({}, opt),
 			part3GridInvalid: m.concept_reader_part3_grid_invalid({}, opt),
-			tfStatementExplainPrefix: m.concept_reader_tf_statement_explain_prefix(
-				{},
-				opt
-			),
-			contribProblemTypeLabel: m.concept_reader_contrib_problem_type_label(
-				{},
-				opt
-			),
-			contribProblemTypePlaceholder:
-				m.concept_reader_contrib_problem_type_placeholder({}, opt),
+			tfStatementExplainPrefix: m.concept_reader_tf_statement_explain_prefix({}, opt),
+			contribProblemTypeLabel: m.concept_reader_contrib_problem_type_label({}, opt),
+			contribProblemTypePlaceholder: m.concept_reader_contrib_problem_type_placeholder({}, opt),
 			contribMethodLabel: m.concept_reader_contrib_method_label({}, opt),
-			contribMethodPlaceholder: m.concept_reader_contrib_method_placeholder(
-				{},
-				opt
-			),
+			contribMethodPlaceholder: m.concept_reader_contrib_method_placeholder({}, opt),
 			contribWhenLabel: m.concept_reader_contrib_when_label({}, opt),
 			contribWhenPlaceholder: m.concept_reader_contrib_when_placeholder({}, opt),
 			contribStepsLabel: m.concept_reader_contrib_steps_label({}, opt),
-			contribStepsPlaceholder: m.concept_reader_contrib_steps_placeholder(
-				{},
-				opt
-			),
+			contribStepsPlaceholder: m.concept_reader_contrib_steps_placeholder({}, opt),
 			contribPendingBannerFormat: (label) =>
 				m.concept_reader_contrib_pending_banner({ label }, opt),
 			methodsWorkspaceAria: m.concept_reader_methods_workspace_aria({}, opt),
-			practiceShortAriaPrefix: m.concept_reader_practice_short_aria_prefix(
-				{},
-				opt
-			)
+			practiceShortAriaPrefix: m.concept_reader_practice_short_aria_prefix({}, opt)
 		},
 		stepper: {
 			sectionAria: m.stepper_section_aria({}, opt),
@@ -1411,10 +1544,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			unansweredLabel: m.exam_unanswered_label({}, opt),
 			cancelSubmitButton: m.exam_cancel_submit_button({}, opt),
 			submitStatsSummaryFormat: (answered, total, unanswered, flagged) =>
-				m.exam_submit_stats_summary(
-					{ answered, total, unanswered, flagged },
-					opt
-				),
+				m.exam_submit_stats_summary({ answered, total, unanswered, flagged }, opt),
 			modeLockedHint: m.exam_mode_locked_hint({}, opt),
 			answeredProgressFormat: (answered, total) =>
 				m.exam_answered_progress({ answered, total }, opt),
@@ -1431,7 +1561,87 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			whiteboardToggleShow: m.exam_whiteboard_toggle_show({}, opt),
 			whiteboardToggleHide: m.exam_whiteboard_toggle_hide({}, opt),
 			starterNoticeGuest: m.exam_starter_notice_guest({}, opt),
-			noOfficialAnswerKeyBadge: m.exam_no_official_answer_key_badge({}, opt)
+			noOfficialAnswerKeyBadge: m.exam_no_official_answer_key_badge({}, opt),
+			modePractice: m.exam_mode_practice({}, opt),
+			modeChallenge: m.exam_mode_challenge({}, opt),
+			modeAria: m.exam_mode_aria({}, opt),
+			challengeNotice: m.exam_challenge_notice({}, opt),
+			flaggedCountFormat: (count) => m.exam_flagged_count({ count }, opt),
+			timeRemainingAria: m.exam_time_remaining_aria({}, opt),
+			paperSubtitleFormat: (subject, minutes, count) =>
+				m.exam_paper_subtitle_format({ subject, minutes, count }, opt),
+			part1ScoringHint: m.exam_part1_scoring_hint({}, opt),
+			part2ScoringHint: m.exam_part2_scoring_hint({}, opt),
+			part3ScoringHint: m.exam_part3_scoring_hint({}, opt),
+			whiteboardSheetTitle: m.exam_whiteboard_sheet_title({}, opt),
+			whiteboardSheetHint: m.exam_whiteboard_sheet_hint({}, opt),
+			whiteboardSheetClose: m.exam_whiteboard_sheet_close({}, opt),
+			whiteboardQuestionCounterFormat: (current, total) =>
+				m.exam_whiteboard_question_counter({ current, total }, opt),
+			paletteLegendCurrent: m.exam_palette_legend_current({}, opt),
+			paletteLegendAnswered: m.exam_palette_legend_answered({}, opt),
+			paletteLegendFlagged: m.exam_palette_legend_flagged({}, opt),
+			paletteUnansweredCountFormat: (count) => m.exam_palette_unanswered_count({ count }, opt),
+			strategyPanelTitle: m.exam_strategy_panel_title({}, opt),
+			strategyShowSources: m.exam_strategy_show_sources({}, opt),
+			strategyHideSources: m.exam_strategy_hide_sources({}, opt),
+			strategyPhaseFirstLabel: m.exam_strategy_phase_first_label({}, opt),
+			strategyPhaseFirstBody: m.exam_strategy_phase_first_body({}, opt),
+			strategyPhaseSecondLabel: m.exam_strategy_phase_second_label({}, opt),
+			strategyPhaseSecondBody: m.exam_strategy_phase_second_body({}, opt),
+			strategyPhaseFinalLabel: m.exam_strategy_phase_final_label({}, opt),
+			strategyPhaseFinalBody: m.exam_strategy_phase_final_body({}, opt),
+			strategyTwoPassTitle: m.exam_strategy_two_pass_title({}, opt),
+			strategyTwoPassSummary: m.exam_strategy_two_pass_summary({}, opt),
+			strategyTwoPassEvidence: m.exam_strategy_two_pass_evidence({}, opt),
+			strategyTwoPassCitation: m.exam_strategy_two_pass_citation({}, opt),
+			strategyIncubationTitle: m.exam_strategy_incubation_title({}, opt),
+			strategyIncubationSummary: m.exam_strategy_incubation_summary({}, opt),
+			strategyIncubationEvidence: m.exam_strategy_incubation_evidence({}, opt),
+			strategyIncubationCitation: m.exam_strategy_incubation_citation({}, opt),
+			strategyOffloadTitle: m.exam_strategy_offload_title({}, opt),
+			strategyOffloadSummary: m.exam_strategy_offload_summary({}, opt),
+			strategyOffloadEvidence: m.exam_strategy_offload_evidence({}, opt),
+			strategyOffloadCitation: m.exam_strategy_offload_citation({}, opt),
+			strategyRevisionTitle: m.exam_strategy_revision_title({}, opt),
+			strategyRevisionSummary: m.exam_strategy_revision_summary({}, opt),
+			strategyRevisionEvidence: m.exam_strategy_revision_evidence({}, opt),
+			strategyRevisionCitation: m.exam_strategy_revision_citation({}, opt),
+			strategyReappraisalTitle: m.exam_strategy_reappraisal_title({}, opt),
+			strategyReappraisalSummary: m.exam_strategy_reappraisal_summary({}, opt),
+			strategyReappraisalEvidence: m.exam_strategy_reappraisal_evidence({}, opt),
+			strategyReappraisalCitation: m.exam_strategy_reappraisal_citation({}, opt),
+			strategyThptScoringTitle: m.exam_strategy_thpt_scoring_title({}, opt),
+			strategyThptScoringSummary: m.exam_strategy_thpt_scoring_summary({}, opt),
+			strategyThptScoringEvidence: m.exam_strategy_thpt_scoring_evidence({}, opt),
+			strategyThptScoringCitation: m.exam_strategy_thpt_scoring_citation({}, opt),
+			contributeCta: m.exam_contribute_cta({}, opt),
+			contributeBackToExam: m.exam_contribute_back_to_exam({}, opt),
+			contributeTitle: m.exam_contribute_title({}, opt),
+			contributeSubtitle: m.exam_contribute_subtitle({}, opt),
+			contributeCoverageFormat: (covered, total, votes) =>
+				m.exam_contribute_coverage({ covered, total, votes }, opt),
+			contributeFilterAll: m.exam_contribute_filter_all({}, opt),
+			contributeFilterPart1: m.exam_contribute_filter_part1({}, opt),
+			contributeFilterPart2: m.exam_contribute_filter_part2({}, opt),
+			contributeFilterPart3: m.exam_contribute_filter_part3({}, opt),
+			contributeFilterUnproposed: m.exam_contribute_filter_unproposed({}, opt),
+			contributeFilterAria: m.exam_contribute_filter_aria({}, opt),
+			contributeCommunityHeadingFormat: (votes) =>
+				m.exam_contribute_community_heading({ votes }, opt),
+			contributeLeadingLabelFormat: (answer, percent) =>
+				m.exam_contribute_leading_label({ answer, percent }, opt),
+			contributeEmptyQuestion: m.exam_contribute_empty_question({}, opt),
+			contributeAnswerPrefixFormat: (answer) => m.exam_contribute_answer_prefix({ answer }, opt),
+			contributeAuthorByFormat: (author) => m.exam_contribute_author_by({ author }, opt),
+			contributeVoteBtnFormat: (count) => m.exam_contribute_vote_btn({ count }, opt),
+			contributeVotedBtnFormat: (count) => m.exam_contribute_voted_btn({ count }, opt),
+			contributeSubmitBtn: m.exam_contribute_submit_btn({}, opt),
+			contributeShortPlaceholder: m.exam_contribute_short_placeholder({}, opt),
+			contributeTfPlaceholder: m.exam_contribute_tf_placeholder({}, opt),
+			contributeNoMatches: m.exam_contribute_no_matches({}, opt),
+			contributeLobbyHint: m.exam_contribute_lobby_hint({}, opt),
+			contributeCompletedCta: m.exam_contribute_completed_cta({}, opt)
 		},
 		progress: {
 			sectionAria: m.progress_section_aria({}, opt),
@@ -1452,21 +1662,16 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			openLessonButton: m.progress_open_lesson_button({}, opt),
 			durationMinutesSecondsFormat: (minutes, seconds) =>
 				m.progress_duration_minutes_seconds({ minutes, seconds }, opt),
-			durationSecondsOnlyFormat: (seconds) =>
-				m.progress_duration_seconds_only({ seconds }, opt),
+			durationSecondsOnlyFormat: (seconds) => m.progress_duration_seconds_only({ seconds }, opt),
 			avatarStudioSummary: m.progress_avatar_studio_summary({}, opt),
 			badgesSectionTitle: m.progress_badges_section_title({}, opt),
 			emptyMasteryTitle: m.progress_empty_mastery_title({}, opt),
 			emptyMasteryDescription: m.progress_empty_mastery_description({}, opt),
 			emptyMasteryCta: m.progress_empty_mastery_cta({}, opt),
 			emptyLeaderboardTitle: m.progress_empty_leaderboard_title({}, opt),
-			emptyLeaderboardDescription: m.progress_empty_leaderboard_description(
-				{},
-				opt
-			),
+			emptyLeaderboardDescription: m.progress_empty_leaderboard_description({}, opt),
 			emptyLeaderboardCta: m.progress_empty_leaderboard_cta({}, opt),
-			undoRepairedBannerFormat: (title) =>
-				m.progress_undo_repaired_banner({ title }, opt),
+			undoRepairedBannerFormat: (title) => m.progress_undo_repaired_banner({ title }, opt),
 			undoRepairedAction: m.progress_undo_repaired_action({}, opt),
 			xpRulesSummary: m.progress_xp_rules_summary({}, opt),
 			repairHeading: m.progress_repair_heading({}, opt),
@@ -1500,22 +1705,16 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			greetingGuest: m.home_greeting_guest({}, opt),
 			heroIllustrationAlt: m.home_hero_illustration_alt({}, opt),
 			countdownEyebrow: m.home_countdown_eyebrow({}, opt),
-			countdownDaysLeftFormat: (days) =>
-				m.home_countdown_days_left({ days }, opt),
+			countdownDaysLeftFormat: (days) => m.home_countdown_days_left({ days }, opt),
 			countdownToday: m.home_countdown_today({}, opt),
 			countdownPassed: m.home_countdown_passed({}, opt),
-			countdownExamDateFormat: (date) =>
-				m.home_countdown_exam_date({ date }, opt),
+			countdownExamDateFormat: (date) => m.home_countdown_exam_date({ date }, opt),
 			countdownChangeButton: m.home_countdown_change_button({}, opt),
 			countdownResetMilestone: m.home_countdown_reset_milestone({}, opt),
 			countdownPromptTitle: m.home_countdown_prompt_title({}, opt),
-			countdownPromptSubtitleFormat: (grade) =>
-				m.home_countdown_prompt_subtitle({ grade }, opt),
+			countdownPromptSubtitleFormat: (grade) => m.home_countdown_prompt_subtitle({ grade }, opt),
 			countdownGuestPromptTitle: m.home_countdown_guest_prompt_title({}, opt),
-			countdownGuestPromptSubtitle: m.home_countdown_guest_prompt_subtitle(
-				{},
-				opt
-			),
+			countdownGuestPromptSubtitle: m.home_countdown_guest_prompt_subtitle({}, opt),
 			countdownCustomButton: m.home_countdown_custom_button({}, opt),
 			countdownDialogTitle: m.home_countdown_dialog_title({}, opt),
 			countdownDialogDescription: m.home_countdown_dialog_description({}, opt),
@@ -1528,17 +1727,14 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			countdownClearButton: m.home_countdown_clear_button({}, opt),
 			countdownCancelButton: m.home_countdown_cancel_button({}, opt),
 			adviceEyebrow: m.home_advice_eyebrow({}, opt),
-			adviceRepairTitleFormat: (count, title) =>
-				m.home_advice_repair_title({ count, title }, opt),
+			adviceRepairTitleFormat: (count, title) => m.home_advice_repair_title({ count, title }, opt),
 			adviceRepairCta: m.home_advice_repair_cta({}, opt),
 			adviceFlashcardsTitleFormat: (count, title) =>
 				m.home_advice_flashcards_title({ count, title }, opt),
 			adviceFlashcardsCta: m.home_advice_flashcards_cta({}, opt),
-			adviceNextConceptTitleFormat: (title) =>
-				m.home_advice_next_concept_title({ title }, opt),
+			adviceNextConceptTitleFormat: (title) => m.home_advice_next_concept_title({ title }, opt),
 			adviceNextConceptCta: m.home_advice_next_concept_cta({}, opt),
-			adviceStarterTitleFormat: (title) =>
-				m.home_advice_starter_title({ title }, opt),
+			adviceStarterTitleFormat: (title) => m.home_advice_starter_title({ title }, opt),
 			adviceStarterSubtitle: m.home_advice_starter_subtitle({}, opt),
 			adviceStarterCta: m.home_advice_starter_cta({}, opt),
 			pulseMastered: m.home_pulse_mastered({}, opt),
@@ -1553,8 +1749,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			focusEditPrefs: m.home_focus_edit_prefs({}, opt),
 			focusSearchResultsHeadingFormat: (count) =>
 				m.home_focus_search_results_heading({ count }, opt),
-			focusExerciseCountFormat: (count) =>
-				m.home_focus_exercise_count({ count }, opt),
+			focusExerciseCountFormat: (count) => m.home_focus_exercise_count({ count }, opt),
 			focusOpenLesson: m.home_focus_open_lesson({}, opt),
 			trendingHeading: m.home_trending_heading({}, opt),
 			trendingSubtitle: m.home_trending_subtitle({}, opt),
@@ -1619,13 +1814,9 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			colHelpfulVotes: m.community_col_helpful_votes({}, opt),
 			colApprovedAnalogies: m.community_col_approved_analogies({}, opt),
 			colReplies: m.community_col_replies({}, opt),
-			pendingReviewBannerFormat: (title) =>
-				m.community_pending_review_banner({ title }, opt),
+			pendingReviewBannerFormat: (title) => m.community_pending_review_banner({ title }, opt),
 			analogiesEmptyTitle: m.community_analogies_empty_title({}, opt),
-			analogiesEmptyDescription: m.community_analogies_empty_description(
-				{},
-				opt
-			),
+			analogiesEmptyDescription: m.community_analogies_empty_description({}, opt),
 			memberDefaultBadge: m.community_member_default_badge({}, opt),
 			categoryConcept: m.community_category_concept({}, opt),
 			categoryExam: m.community_category_exam({}, opt),
@@ -1635,10 +1826,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			emptyThreadsTitle: m.community_empty_threads_title({}, opt),
 			emptyThreadsDescription: m.community_empty_threads_description({}, opt),
 			emptyExplainersTitle: m.community_empty_explainers_title({}, opt),
-			emptyExplainersDescription: m.community_empty_explainers_description(
-				{},
-				opt
-			),
+			emptyExplainersDescription: m.community_empty_explainers_description({}, opt),
 			cancelButton: m.community_cancel_button({}, opt)
 		},
 		byok: {
@@ -1650,8 +1838,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			questionLabel: m.byok_question_label({}, opt),
 			questionPlaceholder: m.byok_question_placeholder({}, opt),
 			defaultPromptPlaceholder: m.byok_default_prompt_placeholder({}, opt),
-			missingKeyErrorFormat: (providerLabel) =>
-				m.byok_missing_key_error({ providerLabel }, opt),
+			missingKeyErrorFormat: (providerLabel) => m.byok_missing_key_error({ providerLabel }, opt),
 			missingQuestionError: m.byok_missing_question_error({}, opt),
 			generatingButton: m.byok_generating_button({}, opt),
 			generateButton: m.byok_generate_button({}, opt),
@@ -1671,13 +1858,11 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			intakeFileButton: m.byok_intake_file_button({}, opt),
 			intakeManualButton: m.byok_intake_manual_button({}, opt),
 			addQueueSlotButton: m.byok_add_queue_slot_button({}, opt),
-			pickerDetectedHeadingFormat: (count) =>
-				m.byok_picker_detected_heading({ count }, opt),
+			pickerDetectedHeadingFormat: (count) => m.byok_picker_detected_heading({ count }, opt),
 			pickerDescription: m.byok_picker_description({}, opt),
 			pickerImportSelectedButtonFormat: (count) =>
 				m.byok_picker_import_selected_button({ count }, opt),
-			pickerImportAllButtonFormat: (count) =>
-				m.byok_picker_import_all_button({ count }, opt),
+			pickerImportAllButtonFormat: (count) => m.byok_picker_import_all_button({ count }, opt),
 			pickerCancelButton: m.byok_picker_cancel_button({}, opt),
 			pickerFilterPlaceholder: m.byok_picker_filter_placeholder({}, opt),
 			pickerSolveSingleButton: m.byok_picker_solve_single_button({}, opt),
@@ -1717,14 +1902,10 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			localBaseUrlLabel: m.byok_local_base_url_label({}, opt),
 			localBaseUrlHint: m.byok_local_base_url_hint({}, opt),
 			localKeylessBadge: m.byok_local_keyless_badge({}, opt),
-			defaultQuestionLabelFormat: (index) =>
-				m.byok_default_question_label({ index }, opt),
+			defaultQuestionLabelFormat: (index) => m.byok_default_question_label({ index }, opt),
 			examSectionLabel: m.byok_exam_section_label({}, opt),
 			customSectionLabel: m.byok_custom_section_label({}, opt),
-			singleQuestionDetectedStatus: m.byok_single_question_detected_status(
-				{},
-				opt
-			),
+			singleQuestionDetectedStatus: m.byok_single_question_detected_status({}, opt),
 			multiQuestionDetectedStatusFormat: (count) =>
 				m.byok_multi_question_detected_status({ count }, opt),
 			singleFileLoadedStatusFormat: (fileName) =>
@@ -1738,36 +1919,26 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			customModelTooLongError: m.byok_custom_model_too_long_error({}, opt),
 			customModelBuiltinError: m.byok_custom_model_builtin_error({}, opt),
 			customModelDuplicateError: m.byok_custom_model_duplicate_error({}, opt),
-			removeCustomModelAriaFormat: (slug) =>
-				m.byok_remove_custom_model_aria({ slug }, opt),
+			removeCustomModelAriaFormat: (slug) => m.byok_remove_custom_model_aria({ slug }, opt),
 			fileInputAriaLabel: m.byok_file_input_aria_label({}, opt),
 			manualTypeMcqLabel: m.byok_manual_type_mcq_label({}, opt),
 			manualTypeTfLabel: m.byok_manual_type_tf_label({}, opt),
 			manualTypeShortLabel: m.byok_manual_type_short_label({}, opt),
-			manualChoicePlaceholderFormat: (letter) =>
-				m.byok_manual_choice_placeholder({ letter }, opt),
+			manualChoicePlaceholderFormat: (letter) => m.byok_manual_choice_placeholder({ letter }, opt),
 			manualStatementPlaceholderFormat: (letter) =>
 				m.byok_manual_statement_placeholder({ letter }, opt),
-			manualExpectedNumericPlaceholder:
-				m.byok_manual_expected_numeric_placeholder({}, opt),
+			manualExpectedNumericPlaceholder: m.byok_manual_expected_numeric_placeholder({}, opt),
 			manualTolerancePlaceholder: m.byok_manual_tolerance_placeholder({}, opt),
-			manualExplanationPlaceholder: m.byok_manual_explanation_placeholder(
-				{},
-				opt
-			),
+			manualExplanationPlaceholder: m.byok_manual_explanation_placeholder({}, opt),
 			forwardStepLabelFormat: (stepNumber, description) =>
 				m.byok_forward_step_label({ stepNumber, description }, opt),
-			coachingPromptEli5Format: (questionId) =>
-				m.byok_coaching_prompt_eli5({ questionId }, opt),
+			coachingPromptEli5Format: (questionId) => m.byok_coaching_prompt_eli5({ questionId }, opt),
 			coachingPromptStepHintFormat: (questionId) =>
 				m.byok_coaching_prompt_step_hint({ questionId }, opt),
 			coachingPromptDeepFormulaFormat: (questionId) =>
 				m.byok_coaching_prompt_deep_formula({ questionId }, opt),
 			followupSuggestionsLabel: m.byok_followup_suggestions_label({}, opt),
-			followupSuggestionInsertButton: m.byok_followup_suggestion_insert_button(
-				{},
-				opt
-			),
+			followupSuggestionInsertButton: m.byok_followup_suggestion_insert_button({}, opt),
 			followupDefaultSuggestion1: m.byok_followup_default_suggestion_1({}, opt),
 			followupDefaultSuggestion2: m.byok_followup_default_suggestion_2({}, opt),
 			followupDefaultSuggestion3: m.byok_followup_default_suggestion_3({}, opt),
@@ -1776,10 +1947,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			followupMinimapNextButton: m.byok_followup_minimap_next_button({}, opt),
 			followupMinimapTurnLabelFormat: (turnNumber) =>
 				m.byok_followup_minimap_turn_label({ turnNumber }, opt),
-			followupMinimapAwaitingReply: m.byok_followup_minimap_awaiting_reply(
-				{},
-				opt
-			),
+			followupMinimapAwaitingReply: m.byok_followup_minimap_awaiting_reply({}, opt),
 			followupRewindButton: m.byok_followup_rewind_button({}, opt),
 			followupHistoryHint: m.byok_followup_history_hint({}, opt),
 			freeKeyGuideToggle: m.byok_free_key_guide_toggle({}, opt),
@@ -1791,20 +1959,13 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			ollamaCorsCommandHint: m.byok_ollama_cors_command_hint({}, opt),
 			testConnectionButton: m.byok_test_connection_button({}, opt),
 			testingConnectionButton: m.byok_testing_connection_button({}, opt),
-			connectionReadyBadgeFormat: (latencyMs) =>
-				m.byok_connection_ready_badge({ latencyMs }, opt),
-			connectionUnauthenticatedBadge: m.byok_connection_unauthenticated_badge(
-				{},
-				opt
-			),
+			connectionReadyBadgeFormat: (latencyMs) => m.byok_connection_ready_badge({ latencyMs }, opt),
+			connectionUnauthenticatedBadge: m.byok_connection_unauthenticated_badge({}, opt),
 			connectionRateLimitedBadge: m.byok_connection_rate_limited_badge({}, opt),
 			connectionModelMissingBadgeFormat: (model) =>
 				m.byok_connection_model_missing_badge({ model }, opt),
 			connectionUnreachableBadge: m.byok_connection_unreachable_badge({}, opt),
-			connectionInvalidEndpointBadge: m.byok_connection_invalid_endpoint_badge(
-				{},
-				opt
-			),
+			connectionInvalidEndpointBadge: m.byok_connection_invalid_endpoint_badge({}, opt),
 			connectionErrorBadge: m.byok_connection_error_badge({}, opt),
 			discoveredModelsLabel: m.byok_discovered_models_label({}, opt),
 			rememberKeyLabel: m.byok_remember_key_label({}, opt),
@@ -1814,17 +1975,12 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			streamingIndicator: m.byok_streaming_indicator({}, opt),
 			errorInvalidApiKey: m.byok_error_invalid_api_key({}, opt),
 			errorRateLimited: m.byok_error_rate_limited({}, opt),
-			errorModelNotFoundFormat: (model) =>
-				m.byok_error_model_not_found({ model }, opt),
+			errorModelNotFoundFormat: (model) => m.byok_error_model_not_found({ model }, opt),
 			errorEndpointBlocked: m.byok_error_endpoint_blocked({}, opt),
 			errorLocalUnreachable: m.byok_error_local_unreachable({}, opt),
 			errorContextOverflow: m.byok_error_context_overflow({}, opt),
-			attachmentTooManyErrorFormat: (max) =>
-				m.byok_attachment_too_many_error({ max }, opt),
-			attachmentUnsupportedMimeError: m.byok_attachment_unsupported_mime_error(
-				{},
-				opt
-			),
+			attachmentTooManyErrorFormat: (max) => m.byok_attachment_too_many_error({ max }, opt),
+			attachmentUnsupportedMimeError: m.byok_attachment_unsupported_mime_error({}, opt),
 			attachmentTooLargeError: m.byok_attachment_too_large_error({}, opt),
 			canvasActionWhiteboardDrawnFormat: (count) =>
 				m.byok_canvas_action_whiteboard_drawn({ count }, opt),
@@ -1837,98 +1993,65 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 		},
 		tutorWorkspace: {
 			backToHomeLabel: m.tutor_workspace_back_to_home_label({}, opt),
-			conversationTreeHeading: m.tutor_workspace_conversation_tree_heading(
-				{},
-				opt
-			),
+			conversationTreeHeading: m.tutor_workspace_conversation_tree_heading({}, opt),
 			settledThreadsHeading: m.tutor_workspace_settled_threads_heading({}, opt),
 			otherLessonsHeading: m.tutor_workspace_other_lessons_heading({}, opt),
 			sourceLessonLabel: m.tutor_workspace_source_lesson_label({}, opt),
-			providerSetupToggleLabel: m.tutor_workspace_provider_setup_toggle_label(
-				{},
-				opt
-			),
+			providerSetupToggleLabel: m.tutor_workspace_provider_setup_toggle_label({}, opt),
 			composerSkillHint: m.tutor_workspace_composer_skill_hint({}, opt),
 			emptyChatHeading: m.tutor_workspace_empty_chat_heading({}, opt),
 			emptyChatHint: m.tutor_workspace_empty_chat_hint({}, opt),
-			modelSearchPlaceholder: m.tutor_workspace_model_search_placeholder(
-				{},
-				opt
-			),
+			modelSearchPlaceholder: m.tutor_workspace_model_search_placeholder({}, opt),
 			modelSearchEmpty: m.tutor_workspace_model_search_empty({}, opt),
-			configReadyLocalUnchecked:
-				m.tutor_workspace_config_ready_local_unchecked({}, opt),
-			configReadyCloudKeyPresent:
-				m.tutor_workspace_config_ready_cloud_key_present({}, opt),
-			configMissingCloudKey: m.tutor_workspace_config_missing_cloud_key(
-				{},
-				opt
-			),
-			configOpenSetupAction: m.tutor_workspace_config_open_setup_action(
-				{},
-				opt
-			),
+			configReadyLocalUnchecked: m.tutor_workspace_config_ready_local_unchecked({}, opt),
+			configReadyCloudKeyPresent: m.tutor_workspace_config_ready_cloud_key_present({}, opt),
+			configMissingCloudKey: m.tutor_workspace_config_missing_cloud_key({}, opt),
+			configOpenSetupAction: m.tutor_workspace_config_open_setup_action({}, opt),
 			skillMenuTitle: m.tutor_workspace_skill_menu_title({}, opt),
-			skillKindCoachingBadge: m.tutor_workspace_skill_kind_coaching_badge(
-				{},
-				opt
-			),
+			skillKindCoachingBadge: m.tutor_workspace_skill_kind_coaching_badge({}, opt),
 			skillKindStudioBadge: m.tutor_workspace_skill_kind_studio_badge({}, opt),
 			emptyThreadsHeading: m.tutor_workspace_empty_threads_heading({}, opt),
 			emptyThreadsHint: m.tutor_workspace_empty_threads_hint({}, opt),
 			newChatAction: m.tutor_workspace_new_chat_action({}, opt),
 			deleteThreadAria: m.tutor_workspace_delete_thread_aria({}, opt),
 			providerDialogTitle: m.tutor_workspace_provider_dialog_title({}, opt),
-			providerDialogDescription:
-				m.tutor_workspace_provider_dialog_description({}, opt),
-			refreshAllProvidersAction:
-				m.tutor_workspace_refresh_all_providers_action({}, opt),
-			refreshingProvidersLabel: m.tutor_workspace_refreshing_providers_label(
-				{},
-				opt
-			),
+			providerDialogDescription: m.tutor_workspace_provider_dialog_description({}, opt),
+			refreshAllProvidersAction: m.tutor_workspace_refresh_all_providers_action({}, opt),
+			refreshingProvidersLabel: m.tutor_workspace_refreshing_providers_label({}, opt),
 			checkedJustNowLabel: m.tutor_workspace_checked_just_now_label({}, opt),
-			providerStatusDisabled: m.tutor_workspace_provider_status_disabled(
-				{},
-				opt
-			),
+			providerStatusDisabled: m.tutor_workspace_provider_status_disabled({}, opt),
 			providerStatusReady: m.tutor_workspace_provider_status_ready({}, opt),
-			providerStatusKeySaved: m.tutor_workspace_provider_status_key_saved(
-				{},
-				opt
-			),
-			providerStatusMissingKey: m.tutor_workspace_provider_status_missing_key(
-				{},
-				opt
-			),
+			providerStatusKeySaved: m.tutor_workspace_provider_status_key_saved({}, opt),
+			providerStatusMissingKey: m.tutor_workspace_provider_status_missing_key({}, opt),
 			providerStatusLocal: m.tutor_workspace_provider_status_local({}, opt),
 			providerStatusError: m.tutor_workspace_provider_status_error({}, opt),
 			providerFreeBadge: m.tutor_workspace_provider_free_badge({}, opt),
 			providerLocalBadge: m.tutor_workspace_provider_local_badge({}, opt),
-			providerConnectionSectionHeading:
-				m.tutor_workspace_provider_connection_section_heading({}, opt),
+			providerConnectionSectionHeading: m.tutor_workspace_provider_connection_section_heading(
+				{},
+				opt
+			),
 			providerModelsHeading: m.tutor_workspace_provider_models_heading({}, opt),
-			providerSearchModelsPlaceholder:
-				m.tutor_workspace_provider_search_models_placeholder({}, opt),
-			providerEnabledToggleAria:
-				m.tutor_workspace_provider_enabled_toggle_aria({}, opt),
-			providerOpenRouterFreeGuideTitle:
-				m.tutor_workspace_provider_openrouter_free_guide_title({}, opt),
-			providerOpenRouterFreeGuideBody:
-				m.tutor_workspace_provider_openrouter_free_guide_body({}, opt),
+			providerSearchModelsPlaceholder: m.tutor_workspace_provider_search_models_placeholder(
+				{},
+				opt
+			),
+			providerEnabledToggleAria: m.tutor_workspace_provider_enabled_toggle_aria({}, opt),
+			providerOpenRouterFreeGuideTitle: m.tutor_workspace_provider_openrouter_free_guide_title(
+				{},
+				opt
+			),
+			providerOpenRouterFreeGuideBody: m.tutor_workspace_provider_openrouter_free_guide_body(
+				{},
+				opt
+			),
 			attachMenuAria: m.tutor_workspace_attach_menu_aria({}, opt),
 			attachMenuTitle: m.tutor_workspace_attach_menu_title({}, opt),
 			attachImageAction: m.tutor_workspace_attach_image_action({}, opt),
 			importFileAction: m.tutor_workspace_import_file_action({}, opt),
 			manualBuilderAction: m.tutor_workspace_manual_builder_action({}, opt),
-			analyzeBreakdownAction: m.tutor_workspace_analyze_breakdown_action(
-				{},
-				opt
-			),
-			closeExerciseToolsAction: m.tutor_workspace_close_exercise_tools_action(
-				{},
-				opt
-			),
+			analyzeBreakdownAction: m.tutor_workspace_analyze_breakdown_action({}, opt),
+			closeExerciseToolsAction: m.tutor_workspace_close_exercise_tools_action({}, opt),
 			generalSubjectLabel: m.tutor_workspace_general_subject_label({}, opt),
 			subjectTreeHeading: m.tutor_workspace_subject_tree_heading({}, opt),
 			newChatInSubjectAriaFormat: (subject) =>
@@ -1938,34 +2061,19 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			detachLessonAria: m.tutor_workspace_detach_lesson_aria({}, opt),
 			lessonPickerTitle: m.tutor_workspace_lesson_picker_title({}, opt),
 			noLessonLinked: m.tutor_workspace_no_lesson_linked({}, opt),
-			setupPromptMissingKeyTitle:
-				m.tutor_workspace_setup_prompt_missing_key_title({}, opt),
+			setupPromptMissingKeyTitle: m.tutor_workspace_setup_prompt_missing_key_title({}, opt),
 			setupPromptMissingKeyBodyFormat: (provider, model) =>
-				m.tutor_workspace_setup_prompt_missing_key_body(
-					{ provider, model },
-					opt
-				),
-			setupPromptLocalUnverifiedTitle:
-				m.tutor_workspace_setup_prompt_local_unverified_title({}, opt),
+				m.tutor_workspace_setup_prompt_missing_key_body({ provider, model }, opt),
+			setupPromptLocalUnverifiedTitle: m.tutor_workspace_setup_prompt_local_unverified_title(
+				{},
+				opt
+			),
 			setupPromptLocalUnverifiedBodyFormat: (provider, model, endpoint) =>
-				m.tutor_workspace_setup_prompt_local_unverified_body(
-					{ provider, model, endpoint },
-					opt
-				),
-			setupPromptFailedTitle: m.tutor_workspace_setup_prompt_failed_title(
-				{},
-				opt
-			),
-			setupPromptConfigureAction:
-				m.tutor_workspace_setup_prompt_configure_action({}, opt),
-			setupPromptTestAction: m.tutor_workspace_setup_prompt_test_action(
-				{},
-				opt
-			),
-			setupPromptRetryAction: m.tutor_workspace_setup_prompt_retry_action(
-				{},
-				opt
-			),
+				m.tutor_workspace_setup_prompt_local_unverified_body({ provider, model, endpoint }, opt),
+			setupPromptFailedTitle: m.tutor_workspace_setup_prompt_failed_title({}, opt),
+			setupPromptConfigureAction: m.tutor_workspace_setup_prompt_configure_action({}, opt),
+			setupPromptTestAction: m.tutor_workspace_setup_prompt_test_action({}, opt),
+			setupPromptRetryAction: m.tutor_workspace_setup_prompt_retry_action({}, opt),
 			jumpToLatestLabel: m.tutor_workspace_jump_to_latest({}, opt),
 			starterPrompt1: m.tutor_workspace_starter_prompt_1({}, opt),
 			starterPrompt2: m.tutor_workspace_starter_prompt_2({}, opt),
@@ -1975,10 +2083,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			freeOpenRouterTitle: m.tutor_workspace_free_openrouter_title({}, opt),
 			freeOpenRouterSteps: m.tutor_workspace_free_openrouter_steps({}, opt),
 			deleteConfirmTitle: m.tutor_workspace_delete_confirm_title({}, opt),
-			deleteConfirmDescription: m.tutor_workspace_delete_confirm_description(
-				{},
-				opt
-			),
+			deleteConfirmDescription: m.tutor_workspace_delete_confirm_description({}, opt),
 			deleteConfirmAction: m.tutor_workspace_delete_confirm_action({}, opt),
 			deleteCancelAction: m.tutor_workspace_delete_cancel_action({}, opt)
 		},
@@ -2007,7 +2112,156 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			guardUnauthenticatedBadge: m.admin_guard_unauthenticated_badge({}, opt),
 			lessonSaveArchivedBtn: m.admin_lesson_save_archived_btn({}, opt),
 			lessonArchivedBannerFormat: (title, conceptId) =>
-				m.admin_lesson_archived_banner({ title, conceptId }, opt)
+				m.admin_lesson_archived_banner({ title, conceptId }, opt),
+			tableSearchPlaceholder: m.admin_table_search_placeholder({}, opt),
+			tableClearSearch: m.admin_table_clear_search({}, opt),
+			tableNoResultsTitle: m.admin_table_no_results_title({}, opt),
+			tableNoResultsDescription: m.admin_table_no_results_description({}, opt),
+			tableRowsPerPage: m.admin_table_rows_per_page({}, opt),
+			tablePrevPage: m.admin_table_prev_page({}, opt),
+			tableNextPage: m.admin_table_next_page({}, opt),
+			tableShowingRangeFormat: (start, end, total) =>
+				m.admin_table_showing_range({ start, end, total }, opt),
+			tablePageIndicatorFormat: (page, pageCount) =>
+				m.admin_table_page_indicator({ page, pageCount }, opt),
+			lessonsTitle: m.admin_lessons_title({}, opt),
+			lessonsDescription: m.admin_lessons_description({}, opt),
+			lessonsCreateBtn: m.admin_lessons_create_btn({}, opt),
+			lessonsSearchPlaceholder: m.admin_lessons_search_placeholder({}, opt),
+			lessonsFilterAllSubjects: m.admin_lessons_filter_all_subjects({}, opt),
+			lessonsFilterAllStatuses: m.admin_lessons_filter_all_statuses({}, opt),
+			lessonsStatusPublished: m.admin_lessons_status_published({}, opt),
+			lessonsStatusDraft: m.admin_lessons_status_draft({}, opt),
+			lessonsStatusArchived: m.admin_lessons_status_archived({}, opt),
+			lessonsColLesson: m.admin_lessons_col_lesson({}, opt),
+			lessonsColSubjectGrade: m.admin_lessons_col_subject_grade({}, opt),
+			lessonsColStatus: m.admin_lessons_col_status({}, opt),
+			lessonsColContent: m.admin_lessons_col_content({}, opt),
+			lessonsColVersion: m.admin_lessons_col_version({}, opt),
+			lessonsColActions: m.admin_lessons_col_actions({}, opt),
+			lessonsContentSummaryFormat: (problemTypes, exercises) =>
+				m.admin_lessons_content_summary({ problemTypes, exercises }, opt),
+			lessonsActionEdit: m.admin_lessons_action_edit({}, opt),
+			lessonsActionPreview: m.admin_lessons_action_preview({}, opt),
+			lessonsActionDelete: m.admin_lessons_action_delete({}, opt),
+			lessonsEmptyTitle: m.admin_lessons_empty_title({}, opt),
+			lessonsEmptyDescription: m.admin_lessons_empty_description({}, opt),
+			lessonsBreadcrumbCreate: m.admin_lessons_breadcrumb_create({}, opt),
+			lessonsBreadcrumbEdit: m.admin_lessons_breadcrumb_edit({}, opt),
+			lessonsBackToList: m.admin_lessons_back_to_list({}, opt),
+			lessonsTabOverview: m.admin_lessons_tab_overview({}, opt),
+			lessonsTabPractice: m.admin_lessons_tab_practice({}, opt),
+			lessonsTabJson: m.admin_lessons_tab_json({}, opt),
+			lessonsNotFoundTitle: m.admin_lessons_not_found_title({}, opt),
+			lessonsNotFoundDescriptionFormat: (conceptId) =>
+				m.admin_lessons_not_found_description({ conceptId }, opt),
+			lessonsLoadingEditor: m.admin_lessons_loading_editor({}, opt),
+			examsTitle: m.admin_exams_title({}, opt),
+			examsDescription: m.admin_exams_description({}, opt),
+			examsTabLibrary: m.admin_exams_tab_library({}, opt),
+			examsTabEditor: m.admin_exams_tab_editor({}, opt),
+			examsNewBtn: m.admin_exams_new_btn({}, opt),
+			examsSearchPlaceholder: m.admin_exams_search_placeholder({}, opt),
+			examsColExam: m.admin_exams_col_exam({}, opt),
+			examsColSubject: m.admin_exams_col_subject({}, opt),
+			examsColStructure: m.admin_exams_col_structure({}, opt),
+			examsColStatus: m.admin_exams_col_status({}, opt),
+			examsColActions: m.admin_exams_col_actions({}, opt),
+			examsStructureSummaryFormat: (count, version) =>
+				m.admin_exams_structure_summary({ count, version }, opt),
+			examsStatusPublic: m.admin_exams_status_public({}, opt),
+			examsStatusSaved: m.admin_exams_status_saved({}, opt),
+			examsActionOpenPublic: m.admin_exams_action_open_public({}, opt),
+			examsActionActivate: m.admin_exams_action_activate({}, opt),
+			examsActionEdit: m.admin_exams_action_edit({}, opt),
+			examsActionDelete: m.admin_exams_action_delete({}, opt),
+			examsEmptyTitle: m.admin_exams_empty_title({}, opt),
+			examsEmptyDescription: m.admin_exams_empty_description({}, opt),
+			examsEmptyCta: m.admin_exams_empty_cta({}, opt),
+			moderationTitle: m.admin_moderation_title({}, opt),
+			moderationDescription: m.admin_moderation_description({}, opt),
+			moderationTabThreads: m.admin_moderation_tab_threads({}, opt),
+			moderationTabUsers: m.admin_moderation_tab_users({}, opt),
+			moderationTabTeachers: m.admin_moderation_tab_teachers({}, opt),
+			moderationSearchThreads: m.admin_moderation_search_threads({}, opt),
+			moderationSearchUsers: m.admin_moderation_search_users({}, opt),
+			moderationSearchTeachers: m.admin_moderation_search_teachers({}, opt),
+			moderationColPost: m.admin_moderation_col_post({}, opt),
+			moderationColAuthor: m.admin_moderation_col_author({}, opt),
+			moderationColStatus: m.admin_moderation_col_status({}, opt),
+			moderationColActions: m.admin_moderation_col_actions({}, opt),
+			moderationColAccount: m.admin_moderation_col_account({}, opt),
+			moderationColEmail: m.admin_moderation_col_email({}, opt),
+			moderationColReason: m.admin_moderation_col_reason({}, opt),
+			moderationColTeacher: m.admin_moderation_col_teacher({}, opt),
+			moderationColSchoolSubject: m.admin_moderation_col_school_subject({}, opt),
+			moderationColEvidence: m.admin_moderation_col_evidence({}, opt),
+			moderationThreadHidden: m.admin_moderation_thread_hidden({}, opt),
+			moderationThreadVisible: m.admin_moderation_thread_visible({}, opt),
+			moderationThreadApproveBtn: m.admin_moderation_thread_approve_btn({}, opt),
+			moderationThreadHideBtn: m.admin_moderation_thread_hide_btn({}, opt),
+			moderationThreadsEmptyTitle: m.admin_moderation_threads_empty_title({}, opt),
+			moderationThreadsEmptyDesc: m.admin_moderation_threads_empty_desc({}, opt),
+			moderationBanUserIdLabel: m.admin_moderation_ban_user_id_label({}, opt),
+			moderationBanUserIdPlaceholder: m.admin_moderation_ban_user_id_placeholder({}, opt),
+			moderationBanReasonLabel: m.admin_moderation_ban_reason_label({}, opt),
+			moderationBanReasonPlaceholder: m.admin_moderation_ban_reason_placeholder({}, opt),
+			moderationBanHidePostsLabel: m.admin_moderation_ban_hide_posts_label({}, opt),
+			moderationBanSubmitBtn: m.admin_moderation_ban_submit_btn({}, opt),
+			moderationUnbanBtn: m.admin_moderation_unban_btn({}, opt),
+			moderationUserBanned: m.admin_moderation_user_banned({}, opt),
+			moderationUserActive: m.admin_moderation_user_active({}, opt),
+			moderationUsersEmptyTitle: m.admin_moderation_users_empty_title({}, opt),
+			moderationUsersEmptyDesc: m.admin_moderation_users_empty_desc({}, opt),
+			moderationTeacherVerified: m.admin_moderation_teacher_verified({}, opt),
+			moderationTeacherRejected: m.admin_moderation_teacher_rejected({}, opt),
+			moderationTeacherPending: m.admin_moderation_teacher_pending({}, opt),
+			moderationTeacherApproveBtn: m.admin_moderation_teacher_approve_btn({}, opt),
+			moderationTeacherRejectBtn: m.admin_moderation_teacher_reject_btn({}, opt),
+			moderationTeachersEmptyTitle: m.admin_moderation_teachers_empty_title({}, opt),
+			moderationTeachersEmptyDesc: m.admin_moderation_teachers_empty_desc({}, opt),
+			moderationStatusThreadApprovedFormat: (threadId) =>
+				m.admin_moderation_status_thread_approved({ threadId }, opt),
+			moderationStatusThreadHiddenFormat: (threadId) =>
+				m.admin_moderation_status_thread_hidden({ threadId }, opt),
+			moderationStatusUserBannedFormat: (userId) =>
+				m.admin_moderation_status_user_banned({ userId }, opt),
+			moderationStatusUserUnbannedFormat: (userId) =>
+				m.admin_moderation_status_user_unbanned({ userId }, opt),
+			moderationStatusTeacherApprovedFormat: (name) =>
+				m.admin_moderation_status_teacher_approved({ name }, opt),
+			moderationStatusTeacherRejectedFormat: (name) =>
+				m.admin_moderation_status_teacher_rejected({ name }, opt),
+			moderationStatusFailed: m.admin_moderation_status_failed({}, opt),
+			moderationDefaultBanReason: m.admin_moderation_default_ban_reason({}, opt),
+			moderationDefaultRejectNote: m.admin_moderation_default_reject_note({}, opt),
+			moderationDefaultApproveNote: m.admin_moderation_default_approve_note({}, opt),
+			jsonPreviewHeading: m.admin_json_preview_heading({}, opt),
+			jsonPreviewStatusLive: m.admin_json_preview_status_live({}, opt),
+			jsonPreviewStatusStaleSyntax: m.admin_json_preview_status_stale_syntax({}, opt),
+			jsonPreviewStatusStaleSchema: m.admin_json_preview_status_stale_schema({}, opt),
+			jsonPreviewSectionEli5: m.admin_json_preview_section_eli5({}, opt),
+			jsonPreviewSectionRealWorld: m.admin_json_preview_section_real_world({}, opt),
+			jsonPreviewSectionArticle: m.admin_json_preview_section_article({}, opt),
+			jsonPreviewSectionAnalogy: m.admin_json_preview_section_analogy({}, opt),
+			jsonPreviewSectionLab: m.admin_json_preview_section_lab({}, opt),
+			jsonPreviewSectionBackwardTreeFormat: (count) =>
+				m.admin_json_preview_section_backward_tree({ count }, opt),
+			jsonPreviewSectionForwardFormat: (count) =>
+				m.admin_json_preview_section_forward({ count }, opt),
+			jsonPreviewFinalAnswer: m.admin_json_preview_final_answer({}, opt),
+			jsonPreviewSectionProblemTypesFormat: (count) =>
+				m.admin_json_preview_section_problem_types({ count }, opt),
+			jsonPreviewSignalsLabel: m.admin_json_preview_signals_label({}, opt),
+			jsonPreviewTrapsLabel: m.admin_json_preview_traps_label({}, opt),
+			jsonPreviewCasioLabel: m.admin_json_preview_casio_label({}, opt),
+			jsonPreviewMethodsLabelFormat: (count) => m.admin_json_preview_methods_label({ count }, opt),
+			jsonPreviewExercisesLabelFormat: (count) =>
+				m.admin_json_preview_exercises_label({ count }, opt),
+			jsonPreviewGoalNode: m.admin_json_preview_goal_node({}, opt),
+			jsonPreviewRuleNode: m.admin_json_preview_rule_node({}, opt),
+			jsonPreviewFactNode: m.admin_json_preview_fact_node({}, opt),
+			jsonPreviewStepPrefixFormat: (step) => m.admin_json_preview_step_prefix({ step }, opt)
 		},
 		examParse: {
 			unsupportedFormat: m.exam_parse_unsupported_format({}, opt),
@@ -2021,10 +2275,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 					case "MISSING_DOCUMENT_XML":
 						return m.exam_parse_missing_document_xml({}, opt)
 					case "DECOMPRESSION_FAILED":
-						return m.exam_parse_decompression_failed(
-							{ format: error.format },
-							opt
-						)
+						return m.exam_parse_decompression_failed({ format: error.format }, opt)
 					case "NO_QUESTIONS_FOUND":
 						return error.format === "docx"
 							? m.exam_parse_no_questions_docx({}, opt)
@@ -2082,14 +2333,9 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			schoolLabel: m.settings_school_label({}, opt),
 			schoolPlaceholder: m.settings_school_placeholder({}, opt),
 			targetSchoolLabel: m.settings_target_school_label({}, opt),
-			targetSchoolPlaceholderMiddle:
-				m.onboarding_target_school_placeholder_middle({}, opt),
-			targetSchoolPlaceholderHigh: m.onboarding_target_school_placeholder_high(
-				{},
-				opt
-			),
-			targetSchoolPlaceholderUniversity:
-				m.onboarding_target_school_placeholder_university({}, opt),
+			targetSchoolPlaceholderMiddle: m.onboarding_target_school_placeholder_middle({}, opt),
+			targetSchoolPlaceholderHigh: m.onboarding_target_school_placeholder_high({}, opt),
+			targetSchoolPlaceholderUniversity: m.onboarding_target_school_placeholder_university({}, opt),
 			focusSubjectsPrefix: m.settings_focus_subjects_prefix({}, opt),
 			saveAcademicButton: m.settings_save_academic_button({}, opt),
 			savedAcademicStatusFormat: (name, grade, school) =>
@@ -2103,43 +2349,24 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			teacherEmailLabel: m.settings_teacher_email_label({}, opt),
 			teacherEmailPlaceholder: m.settings_teacher_email_placeholder({}, opt),
 			teacherCredentialLabel: m.settings_teacher_credential_label({}, opt),
-			teacherCredentialPlaceholder: m.settings_teacher_credential_placeholder(
-				{},
-				opt
-			),
-			teacherDefaultCredentialNote: m.settings_teacher_default_credential_note(
-				{},
-				opt
-			),
+			teacherCredentialPlaceholder: m.settings_teacher_credential_placeholder({}, opt),
+			teacherDefaultCredentialNote: m.settings_teacher_default_credential_note({}, opt),
 			teacherEndorsementHint: m.settings_teacher_endorsement_hint({}, opt),
 			teacherSubmitButton: m.settings_teacher_submit_button({}, opt),
-			teacherSubmittedStatusFormat: (name) =>
-				m.settings_teacher_submitted_status({ name }, opt),
+			teacherSubmittedStatusFormat: (name) => m.settings_teacher_submitted_status({ name }, opt),
 			preferencesCardTitle: m.settings_preferences_card_title({}, opt),
-			preferencesCardDescription: m.settings_preferences_card_description(
-				{},
-				opt
-			),
-			preferencesAutoApplyLabel: m.settings_preferences_auto_apply_label(
-				{},
-				opt
-			),
+			preferencesCardDescription: m.settings_preferences_card_description({}, opt),
+			preferencesAutoApplyLabel: m.settings_preferences_auto_apply_label({}, opt),
 			preferencesSaveButton: m.settings_preferences_save_button({}, opt),
 			preferencesSavedStatusFormat: (grade, subjects) =>
 				m.settings_preferences_saved_status({ grade, subjects }, opt),
 			appearanceCardTitle: m.settings_appearance_card_title({}, opt),
-			appearanceCardDescription: m.settings_appearance_card_description(
-				{},
-				opt
-			),
+			appearanceCardDescription: m.settings_appearance_card_description({}, opt),
 			themeDescription: m.settings_theme_description({}, opt),
 			languageDescription: m.settings_language_description({}, opt),
 			teacherDisclosureSummary: m.settings_teacher_disclosure_summary({}, opt),
 			signOutConfirmTitle: m.settings_signout_confirm_title({}, opt),
-			signOutConfirmDescription: m.settings_signout_confirm_description(
-				{},
-				opt
-			),
+			signOutConfirmDescription: m.settings_signout_confirm_description({}, opt),
 			signOutConfirmAction: m.settings_signout_confirm_action({}, opt),
 			signOutCancelAction: m.settings_signout_cancel_action({}, opt),
 			birthDateLabel: m.settings_birth_date_label({}, opt),
@@ -2154,14 +2381,10 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			avatarUploadedStatus: m.settings_avatar_uploaded_status({}, opt),
 			avatarRemovedStatus: m.settings_avatar_removed_status({}, opt),
 			avatarErrorEmpty: m.settings_avatar_error_empty({}, opt),
-			avatarErrorUnsupportedType: m.settings_avatar_error_unsupported_type(
-				{},
-				opt
-			),
+			avatarErrorUnsupportedType: m.settings_avatar_error_unsupported_type({}, opt),
 			avatarErrorTooLarge: m.settings_avatar_error_too_large({}, opt),
 			avatarErrorDecodeFailed: m.settings_avatar_error_decode_failed({}, opt),
-			avatarErrorStorageUnavailable:
-				m.settings_avatar_error_storage_unavailable({}, opt)
+			avatarErrorStorageUnavailable: m.settings_avatar_error_storage_unavailable({}, opt)
 		},
 		studio: {
 			sectionTitle: m.studio_section_title({}, opt),
@@ -2285,12 +2508,9 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			gridRecurringBadge: m.schedule_grid_recurring_badge({}, opt),
 			gridOverrideBadge: m.schedule_grid_override_badge({}, opt),
 			monthGridAria: m.schedule_month_grid_aria({}, opt),
-			monthMoreEventsFormat: (count) =>
-				m.schedule_month_more_events({ count }, opt),
-			monthCreateOnDateAriaFormat: (date) =>
-				m.schedule_month_create_on_date_aria({ date }, opt),
-			monthOpenDayAriaFormat: (date) =>
-				m.schedule_month_open_day_aria({ date }, opt),
+			monthMoreEventsFormat: (count) => m.schedule_month_more_events({ count }, opt),
+			monthCreateOnDateAriaFormat: (date) => m.schedule_month_create_on_date_aria({ date }, opt),
+			monthOpenDayAriaFormat: (date) => m.schedule_month_open_day_aria({ date }, opt),
 			dialogCreateTitle: m.schedule_dialog_create_title({}, opt),
 			dialogEditTitle: m.schedule_dialog_edit_title({}, opt),
 			dialogDescription: m.schedule_dialog_description({}, opt),
@@ -2311,45 +2531,33 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				m.schedule_dialog_time_quick_pick_aria({ label }, opt),
 			dialogDurationMinutesFormat: (minutes) =>
 				m.schedule_dialog_duration_minutes({ minutes }, opt),
-			dialogDurationHoursFormat: (hours) =>
-				m.schedule_dialog_duration_hours({ hours }, opt),
+			dialogDurationHoursFormat: (hours) => m.schedule_dialog_duration_hours({ hours }, opt),
 			dialogDurationHoursMinutesFormat: (hours, minutes) =>
 				m.schedule_dialog_duration_hours_minutes({ hours, minutes }, opt),
 			dialogTeacherLabel: m.schedule_dialog_teacher_label({}, opt),
 			dialogTeacherPlaceholder: m.schedule_dialog_teacher_placeholder({}, opt),
 			dialogLocationLabel: m.schedule_dialog_location_label({}, opt),
-			dialogLocationPlaceholder: m.schedule_dialog_location_placeholder(
-				{},
-				opt
-			),
+			dialogLocationPlaceholder: m.schedule_dialog_location_placeholder({}, opt),
 			dialogNotesLabel: m.schedule_dialog_notes_label({}, opt),
 			dialogNotesPlaceholder: m.schedule_dialog_notes_placeholder({}, opt),
 			dialogTitleRequiredError: m.schedule_dialog_title_required_error({}, opt),
-			dialogWeekdaysRequiredError: m.schedule_dialog_weekdays_required_error(
-				{},
-				opt
-			),
+			dialogWeekdaysRequiredError: m.schedule_dialog_weekdays_required_error({}, opt),
 			dialogTimeRangeError: m.schedule_dialog_time_range_error({}, opt),
 			dialogSaveButton: m.schedule_dialog_save_button({}, opt),
 			dialogDeleteButton: m.schedule_dialog_delete_button({}, opt),
 			dialogCancelButton: m.schedule_dialog_cancel_button({}, opt),
 			scopeDialogTitle: m.schedule_scope_dialog_title({}, opt),
-			scopeMoveDescriptionFormat: (date) =>
-				m.schedule_scope_move_description({ date }, opt),
-			scopeResizeDescriptionFormat: (date) =>
-				m.schedule_scope_resize_description({ date }, opt),
-			scopeEditDescriptionFormat: (date) =>
-				m.schedule_scope_edit_description({ date }, opt),
-			scopeDeleteDescriptionFormat: (date) =>
-				m.schedule_scope_delete_description({ date }, opt),
+			scopeMoveDescriptionFormat: (date) => m.schedule_scope_move_description({ date }, opt),
+			scopeResizeDescriptionFormat: (date) => m.schedule_scope_resize_description({ date }, opt),
+			scopeEditDescriptionFormat: (date) => m.schedule_scope_edit_description({ date }, opt),
+			scopeDeleteDescriptionFormat: (date) => m.schedule_scope_delete_description({ date }, opt),
 			scopeOnlyThisDate: m.schedule_scope_only_this_date({}, opt),
 			scopeEveryWeek: m.schedule_scope_every_week({}, opt),
 			scopeCancel: m.schedule_scope_cancel({}, opt)
 		},
 		auth: {
 			magicLinkCheckInboxTitle: m.auth_magic_link_check_inbox_title({}, opt),
-			magicLinkCheckInboxBodyFormat: (email) =>
-				m.auth_magic_link_check_inbox_body({ email }, opt),
+			magicLinkCheckInboxBodyFormat: (email) => m.auth_magic_link_check_inbox_body({ email }, opt),
 			magicLinkResendBtn: m.auth_magic_link_resend_btn({}, opt),
 			magicLinkDevPreviewBtn: m.auth_magic_link_dev_preview_btn({}, opt),
 			magicLinkDevPreviewHint: m.auth_magic_link_dev_preview_hint({}, opt),
@@ -2375,28 +2583,18 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			roleTeacherTitle: m.onboarding_role_teacher_title({}, opt),
 			roleTeacherDesc: m.onboarding_role_teacher_desc({}, opt),
 			displayNameLabel: m.onboarding_display_name_label({}, opt),
-			displayNamePlaceholderStudent:
-				m.onboarding_display_name_placeholder_student({}, opt),
-			displayNamePlaceholderTeacher:
-				m.onboarding_display_name_placeholder_teacher({}, opt),
+			displayNamePlaceholderStudent: m.onboarding_display_name_placeholder_student({}, opt),
+			displayNamePlaceholderTeacher: m.onboarding_display_name_placeholder_teacher({}, opt),
 			gradeLabel: m.onboarding_grade_label({}, opt),
 			stagePreviewHintFormat: (stage, subjects) =>
 				m.onboarding_stage_preview_hint({ stage, subjects }, opt),
 			studentSchoolLabel: m.onboarding_student_school_label({}, opt),
 			schoolPlaceholder: m.onboarding_school_placeholder({}, opt),
-			studentTargetSchoolLabel: m.onboarding_student_target_school_label(
-				{},
-				opt
-			),
+			studentTargetSchoolLabel: m.onboarding_student_target_school_label({}, opt),
 			studentTargetSchoolHint: m.onboarding_student_target_school_hint({}, opt),
-			targetSchoolPlaceholderMiddle:
-				m.onboarding_target_school_placeholder_middle({}, opt),
-			targetSchoolPlaceholderHigh: m.onboarding_target_school_placeholder_high(
-				{},
-				opt
-			),
-			targetSchoolPlaceholderUniversity:
-				m.onboarding_target_school_placeholder_university({}, opt),
+			targetSchoolPlaceholderMiddle: m.onboarding_target_school_placeholder_middle({}, opt),
+			targetSchoolPlaceholderHigh: m.onboarding_target_school_placeholder_high({}, opt),
+			targetSchoolPlaceholderUniversity: m.onboarding_target_school_placeholder_university({}, opt),
 			teacherPrivacyTitle: m.onboarding_teacher_privacy_title({}, opt),
 			teacherPrivacyBody: m.onboarding_teacher_privacy_body({}, opt),
 			teacherSchoolLabel: m.onboarding_teacher_school_label({}, opt),
@@ -2407,43 +2605,23 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			teacherDeptLabel: m.onboarding_teacher_dept_label({}, opt),
 			teacherDeptPlaceholder: m.onboarding_teacher_dept_placeholder({}, opt),
 			teacherEmailEduLabel: m.onboarding_teacher_email_edu_label({}, opt),
-			teacherEmailContactLabel: m.onboarding_teacher_email_contact_label(
-				{},
-				opt
-			),
-			teacherEmailEduPlaceholder: m.onboarding_teacher_email_edu_placeholder(
-				{},
-				opt
-			),
-			teacherEmailContactPlaceholder:
-				m.onboarding_teacher_email_contact_placeholder({}, opt),
+			teacherEmailContactLabel: m.onboarding_teacher_email_contact_label({}, opt),
+			teacherEmailEduPlaceholder: m.onboarding_teacher_email_edu_placeholder({}, opt),
+			teacherEmailContactPlaceholder: m.onboarding_teacher_email_contact_placeholder({}, opt),
 			teacherPortfolioLabel: m.onboarding_teacher_portfolio_label({}, opt),
-			teacherPortfolioPlaceholder: m.onboarding_teacher_portfolio_placeholder(
-				{},
-				opt
-			),
+			teacherPortfolioPlaceholder: m.onboarding_teacher_portfolio_placeholder({}, opt),
 			teacherNoteLabel: m.onboarding_teacher_note_label({}, opt),
 			teacherNotePlaceholder: m.onboarding_teacher_note_placeholder({}, opt),
 			subjectsHeadingStudent: m.onboarding_subjects_heading_student({}, opt),
 			subjectsHeadingTeacher: m.onboarding_subjects_heading_teacher({}, opt),
 			subjectsHelper: m.onboarding_subjects_helper({}, opt),
-			summaryStudentFormat: (grade, count) =>
-				m.onboarding_summary_student({ grade, count }, opt),
+			summaryStudentFormat: (grade, count) => m.onboarding_summary_student({ grade, count }, opt),
 			summaryStudentWithTargetFormat: (grade, count, targetSchool) =>
-				m.onboarding_summary_student_with_target(
-					{ grade, count, targetSchool },
-					opt
-				),
-			summaryTeacherFormat: (school, count) =>
-				m.onboarding_summary_teacher({ school, count }, opt),
-			errorTeacherSchoolRequired: m.onboarding_error_teacher_school_required(
-				{},
-				opt
-			),
-			errorTeacherEduEmailRequired:
-				m.onboarding_error_teacher_edu_email_required({}, opt),
-			errorTeacherPortfolioRequired:
-				m.onboarding_error_teacher_portfolio_required({}, opt),
+				m.onboarding_summary_student_with_target({ grade, count, targetSchool }, opt),
+			summaryTeacherFormat: (school, count) => m.onboarding_summary_teacher({ school, count }, opt),
+			errorTeacherSchoolRequired: m.onboarding_error_teacher_school_required({}, opt),
+			errorTeacherEduEmailRequired: m.onboarding_error_teacher_edu_email_required({}, opt),
+			errorTeacherPortfolioRequired: m.onboarding_error_teacher_portfolio_required({}, opt),
 			skipButton: m.onboarding_skip_button({}, opt),
 			backButton: m.onboarding_back_button({}, opt),
 			nextButton: m.onboarding_next_button({}, opt),
@@ -2459,37 +2637,30 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			examSaveQuestionBtn: m.editor_exam_save_question_btn({}, opt),
 			examCancelEditBtn: m.editor_exam_cancel_edit_btn({}, opt),
 			examQuestionPromptLabel: m.editor_exam_question_prompt_label({}, opt),
-			examQuestionExplanationLabel: m.editor_exam_question_explanation_label(
-				{},
-				opt
-			),
-			examOptionLabelFormat: (letter) =>
-				m.editor_exam_option_label({ letter }, opt),
-			examStatementLabelFormat: (letter) =>
-				m.editor_exam_statement_label({ letter }, opt),
+			examQuestionExplanationLabel: m.editor_exam_question_explanation_label({}, opt),
+			examOptionLabelFormat: (letter) => m.editor_exam_option_label({ letter }, opt),
+			examStatementLabelFormat: (letter) => m.editor_exam_statement_label({ letter }, opt),
 			examExpectedNumericLabel: m.editor_exam_expected_numeric_label({}, opt),
 			examToleranceLabel: m.editor_exam_tolerance_label({}, opt),
 			examShortNumericInvalid: m.editor_exam_short_numeric_invalid({}, opt),
 			examShortToleranceInvalid: m.editor_exam_short_tolerance_invalid({}, opt),
 			examAnswerKeyShortInvalidFormat: (questionNumber) =>
-				m.editor_exam_answer_key_short_invalid(
-					{ number: String(questionNumber) },
-					opt
-				),
+				m.editor_exam_answer_key_short_invalid({ number: String(questionNumber) }, opt),
 			examQuestionSavedBanner: m.editor_exam_question_saved_banner({}, opt),
-			examProposalExplanationAria: m.editor_exam_proposal_explanation_aria(
-				{},
-				opt
-			),
-			examProposalExplanationPlaceholder:
-				m.editor_exam_proposal_explanation_placeholder({}, opt),
+			examProposalExplanationAria: m.editor_exam_proposal_explanation_aria({}, opt),
+			examProposalExplanationPlaceholder: m.editor_exam_proposal_explanation_placeholder({}, opt),
 			lessonMcqOptionsLabel: m.editor_lesson_mcq_options_label({}, opt),
 			lessonTfStatementsLabel: m.editor_lesson_tf_statements_label({}, opt),
 			paletteSearchPlaceholder: m.editor_palette_search_placeholder({}, opt),
 			paletteSearchAria: m.editor_palette_search_aria({}, opt),
 			paletteCategoryAria: m.editor_palette_category_aria({}, opt),
 			paletteRecentLabel: m.editor_palette_recent_label({}, opt),
-			paletteEmptyLabel: m.editor_palette_empty_label({}, opt)
+			paletteEmptyLabel: m.editor_palette_empty_label({}, opt),
+			jsonFormatButton: m.editor_json_format_button({}, opt),
+			jsonValidLabel: m.editor_json_valid_label({}, opt),
+			jsonInvalidLabel: m.editor_json_invalid_label({}, opt),
+			jsonEmptyLabel: m.editor_json_empty_label({}, opt),
+			jsonErrorPositionFormat: (line, column) => m.editor_json_error_position({ line, column }, opt)
 		},
 		whiteboard: {
 			tools: {
@@ -2575,9 +2746,7 @@ export function AhademyI18nProvider({
 }) {
 	const hasParentProvider = useContext(AhademyI18nProvidedContext)
 	const isPassthrough =
-		hasParentProvider &&
-		initialLocale === undefined &&
-		onLocaleChange === undefined
+		hasParentProvider && initialLocale === undefined && onLocaleChange === undefined
 	const [localeState, setLocaleState] = useState<{
 		readonly locale: AhademyLocale
 		readonly prevInitialLocale: AhademyLocale | undefined
@@ -2586,8 +2755,7 @@ export function AhademyI18nProvider({
 		prevInitialLocale: initialLocale
 	}))
 	const locale =
-		initialLocale !== undefined &&
-		initialLocale !== localeState.prevInitialLocale
+		initialLocale !== undefined && initialLocale !== localeState.prevInitialLocale
 			? initialLocale
 			: localeState.locale
 
@@ -2597,10 +2765,7 @@ export function AhademyI18nProvider({
 	useLayoutEffect(() => {
 		onLocaleChangeRef.current = onLocaleChange
 		initialLocaleRef.current = initialLocale
-		if (
-			initialLocale !== undefined &&
-			initialLocale !== localeState.prevInitialLocale
-		) {
+		if (initialLocale !== undefined && initialLocale !== localeState.prevInitialLocale) {
 			setLocaleState({
 				locale: initialLocale,
 				prevInitialLocale: initialLocale
@@ -2645,15 +2810,11 @@ export function AhademyI18nProvider({
 
 	return (
 		<AhademyI18nProvidedContext.Provider value={true}>
-			<AhademyI18nContext.Provider value={contextValue}>
-				{children}
-			</AhademyI18nContext.Provider>
+			<AhademyI18nContext.Provider value={contextValue}>{children}</AhademyI18nContext.Provider>
 		</AhademyI18nProvidedContext.Provider>
 	)
 }
 
-export const useI18n = (): AhademyI18nContextValue =>
-	useContext(AhademyI18nContext)
+export const useI18n = (): AhademyI18nContextValue => useContext(AhademyI18nContext)
 
-export const useHasAhademyI18nProvider = (): boolean =>
-	useContext(AhademyI18nProvidedContext)
+export const useHasAhademyI18nProvider = (): boolean => useContext(AhademyI18nProvidedContext)

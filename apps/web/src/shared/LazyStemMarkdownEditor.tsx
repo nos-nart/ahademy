@@ -2,24 +2,15 @@ import { Input, Textarea } from "@ahademy/ui"
 import type { StemMarkdownEditorProps } from "@ahademy/ui/editor"
 import { useAtom } from "@effect/atom-react"
 import { Atom } from "effect/reactivity"
-import { lazy, Suspense, useMemo, useSyncExternalStore } from "react"
+import { lazy, Suspense, useMemo } from "react"
 import { useI18n } from "../i18n"
+import { useIsHydratedClient } from "./use-is-hydrated-client"
 
 const AsyncStemMarkdownEditor = lazy(() =>
 	import("@ahademy/ui/editor").then((mod) => ({
 		default: mod.StemMarkdownEditor
 	}))
 )
-
-const EMPTY_SUBSCRIBE = () => () => {}
-
-function useIsHydratedClient(): boolean {
-	return useSyncExternalStore(
-		EMPTY_SUBSCRIBE,
-		() => true,
-		() => false
-	)
-}
 
 export interface LazyStemMarkdownEditorProps extends StemMarkdownEditorProps {
 	readonly dataSlot?: string | undefined
@@ -58,28 +49,19 @@ function EditorFallbackInput({
 	}
 	if (variant === "composer") {
 		return (
-			<div
-				className="flex flex-col overflow-hidden rounded border-2 border-border bg-background"
+			<Textarea
+				variant="outline"
+				aria-label={ariaLabel}
+				placeholder={placeholder}
+				readOnly={readOnly}
+				rows={fallbackRows}
+				value={value}
+				onFocus={onActivate}
 				onPointerDown={onActivate}
-			>
-				{!readOnly ? (
-					<div className="h-[42px] shrink-0 border-b border-border/70 bg-muted/25" />
-				) : null}
-				<Textarea
-					aria-label={ariaLabel}
-					placeholder={placeholder}
-					readOnly={readOnly}
-					rows={fallbackRows}
-					value={value}
-					onFocus={onActivate}
-					onChange={(event) => onChange(event.currentTarget.value)}
-					onBlur={onBlur}
-					className={
-						className ??
-						"min-h-[96px] rounded-none border-0 shadow-none focus-visible:ring-0"
-					}
-				/>
-			</div>
+				onChange={(event) => onChange(event.currentTarget.value)}
+				onBlur={onBlur}
+				className={className ?? "min-h-[96px]"}
+			/>
 		)
 	}
 	return (
@@ -99,12 +81,7 @@ function EditorFallbackInput({
 }
 
 export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
-	const {
-		dataSlot,
-		fallbackRows,
-		deferUntilFocus,
-		...editorProps
-	} = props
+	const { dataSlot, fallbackRows, deferUntilFocus, ...editorProps } = props
 	const { t } = useI18n()
 	const shouldDefer = deferUntilFocus ?? props.variant === "inline"
 	const activatedAtom = useMemo(() => Atom.make(false), [])
@@ -117,14 +94,7 @@ export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
 	return (
 		<div data-slot={dataSlot} className="min-w-0">
 			{showLiveEditor ? (
-				<Suspense
-					fallback={
-						<EditorFallbackInput
-							{...editorProps}
-							fallbackRows={fallbackRows}
-						/>
-					}
-				>
+				<Suspense fallback={<EditorFallbackInput {...editorProps} fallbackRows={fallbackRows} />}>
 					<AsyncStemMarkdownEditor
 						{...editorProps}
 						paletteClearSearchAriaLabel={
@@ -134,11 +104,7 @@ export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
 					/>
 				</Suspense>
 			) : (
-				<EditorFallbackInput
-					{...editorProps}
-					fallbackRows={fallbackRows}
-					onActivate={activate}
-				/>
+				<EditorFallbackInput {...editorProps} fallbackRows={fallbackRows} onActivate={activate} />
 			)}
 		</div>
 	)

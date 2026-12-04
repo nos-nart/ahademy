@@ -4,6 +4,7 @@ import {
 	parseStemMathTemplate,
 	Popover,
 	recordRecentFormulaId,
+	STEM_MATH_CATEGORY_ACCENT,
 	STEM_MATH_CATEGORY_LABELS,
 	STEM_MATH_CATEGORY_ORDER,
 	STEM_MATH_COMMANDS,
@@ -64,7 +65,8 @@ export function InlineMathQuickPicker({
 		() =>
 			QUICK_MATH_CATEGORIES.map((id) => ({
 				id,
-				label: categoryLabels[id]
+				label: categoryLabels[id],
+				accentClassName: STEM_MATH_CATEGORY_ACCENT[id]
 			})),
 		[categoryLabels]
 	)
@@ -133,7 +135,7 @@ export function InlineMathQuickPicker({
 				side={side}
 				align="start"
 				sideOffset={6}
-				className="w-[min(388px,calc(100vw-24px))] p-3"
+				className="w-[min(500px,calc(100vw-24px))] p-3"
 			>
 				<UiMathPalette
 					categories={categories}
@@ -156,11 +158,15 @@ export function InlineMathQuickPicker({
 					categoryAriaLabel={t.editor.paletteCategoryAria}
 					recentLabel={t.editor.paletteRecentLabel}
 					emptyLabel={t.editor.paletteEmptyLabel}
+					columns={2}
 					renderItemContent={(item) => {
 						const cmd = getStemMathCommandById(item.id)
 						return (
-							<span className="flex w-full min-w-0 flex-col items-start gap-1">
-								<span className="flex h-5 items-center text-foreground">
+							<>
+								<span
+									data-slot="inline-math-glyph-box"
+									className="flex h-9 w-[5rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/60 bg-muted/35 px-1.5 text-foreground"
+								>
 									{cmd !== undefined ? (
 										<StemMathPreviewGlyph command={cmd} />
 									) : (
@@ -169,10 +175,17 @@ export function InlineMathQuickPicker({
 										</span>
 									)}
 								</span>
-								<span className="line-clamp-1 w-full text-[11px] font-medium leading-tight text-muted-foreground">
-									{item.label}
+								<span className="min-w-0 flex-1">
+									<span className="block truncate text-[13px] font-semibold leading-snug text-foreground">
+										{item.label}
+									</span>
+									{item.description ? (
+										<span className="mt-0.5 block truncate font-mono text-xs leading-tight text-muted-foreground">
+											{item.description}
+										</span>
+									) : null}
 								</span>
-							</span>
+							</>
 						)
 					}}
 				/>
