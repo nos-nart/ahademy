@@ -20,6 +20,7 @@
 	"scripts": {
 		"db:generate": "drizzle-kit generate",
 		"db:push": "drizzle-kit push",
+		"db:studio": "drizzle-kit studio",
 		"db:promote-admin": "node src/promote-admin.ts",
 		"typecheck": "tsc --noEmit",
 		"test": "vp test run"

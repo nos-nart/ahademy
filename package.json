@@ -7,6 +7,7 @@
 		"dev:web": "vp run --filter @ahademy/web dev",
 		"dev:server": "vp run --filter @ahademy/server dev",
 		"db:push": "vp run --filter @ahademy/database db:push",
+		"db:studio": "pnpm --filter @ahademy/database run db:studio",
 		"db:promote-admin": "pnpm --filter @ahademy/database run db:promote-admin",
 		"build": "vp run -r build",
 		"typecheck": "vp run -r typecheck",
