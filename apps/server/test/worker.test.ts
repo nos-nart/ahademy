@@ -12,6 +12,7 @@ import workerDefault, {
 	resolveWorkerOptionsFromEnv,
 	rewriteAuthRedirectResponseForOrigins
 } from "../src/worker"
+import serverViteConfig from "../vite.config"
 
 describe("Cloudflare Worker HTTP entrypoint", () => {
 	it.effect("responds to GET /health with service status", () =>
@@ -227,6 +228,24 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 					)
 					expect(preflight.headers.get("vary")).toContain("Origin")
 
+					const authUpdateUserPreflight = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request("http://localhost:3000/api/auth/update-user", {
+								method: "OPTIONS",
+								headers: {
+									Origin: "http://localhost:3001"
+								}
+							})
+						)
+					)
+					expect(authUpdateUserPreflight.status).toBe(204)
+					expect(authUpdateUserPreflight.headers.get("access-control-allow-origin")).toBe(
+						"http://localhost:3001"
+					)
+					expect(authUpdateUserPreflight.headers.get("access-control-allow-credentials")).toBe(
+						"true"
+					)
+
 					const untrustedPreflight = yield* Effect.promise(() =>
 						worker.fetch(
 							new Request("http://localhost:3000/rpc", {
@@ -270,6 +289,10 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 			})
 	)
+
+	it("disables Vite built-in dev server CORS middleware so worker CORS headers handle preflight requests", () => {
+		expect(serverViteConfig.server?.cors).toBe(false)
+	})
 
 	it("defaults Cloudflare Worker runtime env to production and fails closed on missing or development BETTER_AUTH_SECRET", () => {
 		expect(() => resolveWorkerOptionsFromEnv({})).toThrow(/BETTER_AUTH_SECRET/)
