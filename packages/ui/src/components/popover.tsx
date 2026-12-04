@@ -1,9 +1,89 @@
+import * as React from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { cn } from "../lib/utils";
-import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
+import {
+	PortalProvider,
+	usePortalContainer,
+	type PortalContainer,
+} from "../lib/portal-provider";
 
-function Popover(props: BasePopover.Root.Props) {
-	return <BasePopover.Root data-slot="popover" {...props} />;
+const PopoverPortalNodeContext =
+	React.createContext<React.RefObject<HTMLDivElement | null> | null>(null);
+
+function assignRef<T>(
+	ref: React.Ref<T> | undefined,
+	value: T | null,
+): (() => void) | undefined {
+	if (typeof ref === "function") {
+		const cleanup = ref(value);
+		return typeof cleanup === "function" ? cleanup : undefined;
+	}
+	if (ref !== null && ref !== undefined) {
+		ref.current = value;
+	}
+	return undefined;
+}
+
+function isEventInsidePopoverPortal(
+	portalNode: HTMLDivElement | null,
+	eventDetails: BasePopover.Root.ChangeEventDetails,
+): boolean {
+	if (portalNode === null) {
+		return false;
+	}
+	if (eventDetails.reason === "outside-press") {
+		const { event } = eventDetails;
+		return (
+			(typeof event.composedPath === "function" && event.composedPath().includes(portalNode)) ||
+			(event.target instanceof Node && portalNode.contains(event.target))
+		);
+	}
+	if (eventDetails.reason === "focus-out") {
+		const { event } = eventDetails;
+		return (
+			"relatedTarget" in event &&
+			event.relatedTarget instanceof Node &&
+			portalNode.contains(event.relatedTarget)
+		);
+	}
+	return false;
+}
+
+function stopEscapeNativePropagation(
+	nextOpen: boolean,
+	eventDetails: BasePopover.Root.ChangeEventDetails,
+): void {
+	// Base UI stops synthetic Escape propagation; stop native propagation so enclosing dialogs stay open.
+	if (
+		!nextOpen &&
+		eventDetails.reason === "escape-key" &&
+		!eventDetails.isCanceled &&
+		!eventDetails.isPropagationAllowed
+	) {
+		eventDetails.event.stopImmediatePropagation();
+	}
+}
+
+function Popover({ onOpenChange, ...props }: BasePopover.Root.Props) {
+	const portalNodeRef = React.useRef<HTMLDivElement | null>(null);
+	const handleOpenChange = React.useCallback(
+		(nextOpen: boolean, eventDetails: BasePopover.Root.ChangeEventDetails) => {
+			// @tanstack/redact uses native DOM listeners, so nested portal events do not bubble synthetically into Popover.Popup.
+			if (!nextOpen && isEventInsidePopoverPortal(portalNodeRef.current, eventDetails)) {
+				eventDetails.cancel();
+				return;
+			}
+			onOpenChange?.(nextOpen, eventDetails);
+			stopEscapeNativePropagation(nextOpen, eventDetails);
+		},
+		[onOpenChange],
+	);
+
+	return (
+		<PopoverPortalNodeContext.Provider value={portalNodeRef}>
+			<BasePopover.Root data-slot="popover" {...props} onOpenChange={handleOpenChange} />
+		</PopoverPortalNodeContext.Provider>
+	);
 }
 
 function PopoverTrigger({ className, ...props }: BasePopover.Trigger.Props) {
@@ -12,11 +92,48 @@ function PopoverTrigger({ className, ...props }: BasePopover.Trigger.Props) {
 
 function PopoverPortal({
 	container: containerProp,
+	ref,
+	children,
 	...props
 }: BasePopover.Portal.Props & { container?: PortalContainer }) {
 	const contextContainer = usePortalContainer();
 	const container = containerProp ?? contextContainer ?? undefined;
-	return <BasePopover.Portal container={container} data-slot="popover-portal" {...props} />;
+	const portalNodeRef = React.useContext(PopoverPortalNodeContext);
+	const mergedRef = React.useCallback(
+		(node: HTMLDivElement | null) => {
+			if (portalNodeRef !== null) {
+				portalNodeRef.current = node;
+			}
+			const cleanup = assignRef(ref, node);
+			if (cleanup !== undefined) {
+				return () => {
+					if (portalNodeRef !== null) {
+						portalNodeRef.current = null;
+					}
+					cleanup();
+				};
+			}
+			return undefined;
+		},
+		[portalNodeRef, ref],
+	);
+	const portalChildren =
+		portalNodeRef !== null && container !== undefined ? (
+			<PortalProvider container={portalNodeRef}>{children}</PortalProvider>
+		) : (
+			children
+		);
+
+	return (
+		<BasePopover.Portal
+			ref={mergedRef}
+			container={container}
+			data-slot="popover-portal"
+			{...props}
+		>
+			{portalChildren}
+		</BasePopover.Portal>
+	);
 }
 
 function PopoverPositioner({ className, ...props }: BasePopover.Positioner.Props) {
@@ -57,11 +174,8 @@ function PopoverContent({
 	Pick<BasePopover.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset"> & {
 		container?: PortalContainer;
 	}) {
-	const contextContainer = usePortalContainer();
-	const container = containerProp ?? contextContainer ?? undefined;
-
 	return (
-		<BasePopover.Portal container={container} data-slot="popover-portal">
+		<PopoverPortal container={containerProp}>
 			<BasePopover.Positioner
 				align={align}
 				alignOffset={alignOffset}
@@ -71,7 +185,7 @@ function PopoverContent({
 			>
 				<PopoverPopup className={className} {...props} />
 			</BasePopover.Positioner>
-		</BasePopover.Portal>
+		</PopoverPortal>
 	);
 }
 

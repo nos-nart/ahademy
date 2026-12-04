@@ -5,10 +5,34 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
-function Root<Value, Multiple extends boolean | undefined = false>(
-	props: React.ComponentProps<typeof SelectPrimitive.Root<Value, Multiple>>,
-) {
-	return <SelectPrimitive.Root<Value, Multiple> {...props} />;
+function stopEscapeNativePropagation(
+	nextOpen: boolean,
+	eventDetails: SelectPrimitive.Root.OpenChangeEventDetails,
+): void {
+	// Base UI stops synthetic Escape propagation; stop native propagation so parent popovers and dialogs stay open.
+	if (
+		!nextOpen &&
+		eventDetails.reason === "escape-key" &&
+		!eventDetails.isCanceled &&
+		!eventDetails.isPropagationAllowed
+	) {
+		eventDetails.event.stopImmediatePropagation();
+	}
+}
+
+function Root<Value, Multiple extends boolean | undefined = false>({
+	onOpenChange,
+	...props
+}: React.ComponentProps<typeof SelectPrimitive.Root<Value, Multiple>>) {
+	const handleOpenChange = React.useCallback(
+		(nextOpen: boolean, eventDetails: SelectPrimitive.Root.OpenChangeEventDetails) => {
+			onOpenChange?.(nextOpen, eventDetails);
+			stopEscapeNativePropagation(nextOpen, eventDetails);
+		},
+		[onOpenChange],
+	);
+
+	return <SelectPrimitive.Root<Value, Multiple> {...props} onOpenChange={handleOpenChange} />;
 }
 
 export type SelectTriggerVariant = "default" | "outline";
@@ -111,6 +135,7 @@ function Popup({ className, ...props }: React.ComponentProps<typeof SelectPrimit
 		<SelectPrimitive.Popup
 			className={cn(
 				"min-w-(--anchor-width) rounded",
+				"max-h-[min(var(--available-height,16rem),16rem)] overflow-y-auto overscroll-contain scroll-py-1",
 				"border-2 border-border",
 				"elevate",
 				"bg-popover text-popover-foreground",
@@ -142,6 +167,7 @@ function Item({ className, ...props }: React.ComponentProps<typeof SelectPrimiti
 				"px-3 py-1.5 text-sm cursor-pointer select-none",
 				"outline-none transition-colors duration-150 ease-out",
 				"data-highlighted:bg-accent data-highlighted:text-accent-foreground",
+				"data-disabled:pointer-events-none data-disabled:opacity-50",
 				className,
 			)}
 			{...props}

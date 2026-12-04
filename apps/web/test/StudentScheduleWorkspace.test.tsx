@@ -1017,11 +1017,16 @@ describe("StudentScheduleWorkspace", () => {
 		expect(sidebarBirthdayPicker).not.toBeNull()
 		expect(sidebarBirthdayPicker.textContent).toContain("25/11/2009")
 
-		const miniMonthDropdown = scheduleView.container.querySelector<HTMLSelectElement>(
-			'[data-slot="schedule-mini-calendar"] select[aria-label="Chọn tháng"]'
+		expect(
+			scheduleView.container.querySelectorAll(
+				'[data-slot="schedule-mini-calendar"] select'
+			)
+		).toHaveLength(0)
+		const miniMonthDropdown = scheduleView.container.querySelector<HTMLElement>(
+			'[data-slot="schedule-mini-calendar"] [role="combobox"][aria-label="Chọn tháng"]'
 		)
-		const miniYearDropdown = scheduleView.container.querySelector<HTMLSelectElement>(
-			'[data-slot="schedule-mini-calendar"] select[aria-label="Chọn năm"]'
+		const miniYearDropdown = scheduleView.container.querySelector<HTMLElement>(
+			'[data-slot="schedule-mini-calendar"] [role="combobox"][aria-label="Chọn năm"]'
 		)
 		expect(miniMonthDropdown).not.toBeNull()
 		expect(miniYearDropdown).not.toBeNull()
@@ -1030,23 +1035,46 @@ describe("StudentScheduleWorkspace", () => {
 		await waitFor(() => {
 			expect(
 				document.body.querySelector(
-					'[data-slot="popover-popup"] select[aria-label="Chọn năm"]'
+					'[data-slot="popover-popup"] [role="combobox"][aria-label="Chọn năm"]'
 				)
 			).not.toBeNull()
 		})
-		const birthdayYearSelect = document.body.querySelector<HTMLSelectElement>(
-			'[data-slot="popover-popup"] select[aria-label="Chọn năm"]'
-		)
-		const birthdayMonthSelect = document.body.querySelector<HTMLSelectElement>(
-			'[data-slot="popover-popup"] select[aria-label="Chọn tháng"]'
-		)
-		expect(birthdayYearSelect).not.toBeNull()
-		expect(birthdayMonthSelect).not.toBeNull()
 		expect(
-			Array.from(birthdayYearSelect?.options ?? []).some(
-				(opt) => opt.value === "2008"
+			document.body.querySelectorAll('[data-slot="popover-popup"] select')
+		).toHaveLength(0)
+		const birthdayYearCombobox = document.body.querySelector<HTMLElement>(
+			'[data-slot="popover-popup"] [role="combobox"][aria-label="Chọn năm"]'
+		)
+		const birthdayMonthCombobox = document.body.querySelector<HTMLElement>(
+			'[data-slot="popover-popup"] [role="combobox"][aria-label="Chọn tháng"]'
+		)
+		expect(birthdayYearCombobox).not.toBeNull()
+		expect(birthdayMonthCombobox).not.toBeNull()
+
+		fireEvent.click(birthdayYearCombobox!)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector(
+					'[data-slot="calendar-dropdown-popup"][data-open]'
+				)
+			).not.toBeNull()
+		})
+		const birthdayYearOptions = Array.from(
+			document.body.querySelectorAll<HTMLElement>(
+				'[data-slot="calendar-dropdown-popup"][data-open] [role="option"]'
 			)
+		)
+		expect(
+			birthdayYearOptions.some((opt) => opt.textContent?.trim() === "2008")
 		).toBe(true)
+		fireEvent.click(birthdayYearCombobox!)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector(
+					'[data-slot="calendar-dropdown-popup"][data-open]'
+				)
+			).toBeNull()
+		})
 		fireEvent.click(sidebarBirthdayPicker)
 
 		const sidebarClearBtn = scheduleView.container.querySelector(
@@ -1430,10 +1458,10 @@ describe("StudentScheduleWorkspace", () => {
 		fireEvent.click(nextMonthBtn)
 
 		await waitFor(() => {
-			const monthDropdown = miniCalendar.querySelector<HTMLSelectElement>(
-				'select[aria-label="Choose month"]'
+			const monthDropdown = miniCalendar.querySelector<HTMLElement>(
+				'[role="combobox"][aria-label="Choose month"]'
 			)
-			expect(monthDropdown?.value).toBe("11")
+			expect(monthDropdown?.textContent?.trim()).toBe("Dec")
 		})
 
 		// Main grid anchorDate must NOT shift to 2026-12-01 while browsing months

@@ -7,12 +7,16 @@ import {
 	resolveSpecialDaysInRange,
 	ScheduleEntryId
 } from "@ahademy/domain"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import {
 	Calendar,
 	DatePicker,
 	DateRangePicker,
+	Dialog,
+	Field,
+	PortalProvider,
 	ScheduleMonthGrid,
 	type ScheduleMonthGridCopy
 } from "../src"
@@ -164,7 +168,7 @@ describe("DatePicker & Calendar upgrades", () => {
 		expect(firstWeekRow?.className).toContain("mt-1")
 	})
 
-	it("renders month and year dropdowns by default in DatePicker and jumps directly to any birth year", () => {
+	it("renders month and year Select comboboxes by default in DatePicker and jumps directly to any birth year", () => {
 		const onChange = vi.fn()
 		render(
 			<DatePicker
@@ -190,15 +194,54 @@ describe("DatePicker & Calendar upgrades", () => {
 			fireEvent.click(trigger)
 		}
 
-		const monthSelect = screen.getByLabelText("Chọn tháng") as HTMLSelectElement
-		const yearSelect = screen.getByLabelText("Chọn năm") as HTMLSelectElement
-		expect(monthSelect.tagName).toBe("SELECT")
-		expect(yearSelect.tagName).toBe("SELECT")
-		expect(yearSelect.options[0]?.value).toBe("2026")
-		expect(yearSelect.options[yearSelect.options.length - 1]?.value).toBe("1950")
+		expect(document.querySelectorAll("select")).toHaveLength(0)
 
-		fireEvent.change(yearSelect, { target: { value: "2009" } })
-		fireEvent.change(monthSelect, { target: { value: "4" } })
+		const monthCombobox = screen.getByRole("combobox", { name: "Chọn tháng" })
+		const yearCombobox = screen.getByRole("combobox", { name: "Chọn năm" })
+
+		fireEvent.click(yearCombobox)
+		const yearPopup = document.querySelector<HTMLElement>(
+			'[data-slot="calendar-dropdown-popup"]'
+		)
+		expect(yearPopup).not.toBeNull()
+		const yearOptions = Array.from(
+			yearPopup?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+		)
+		expect(yearOptions[0]?.textContent?.trim()).toBe("2026")
+		expect(yearOptions[yearOptions.length - 1]?.textContent?.trim()).toBe("1950")
+
+		const option2009 = yearOptions.find(
+			(option) => option.textContent?.trim() === "2009"
+		)
+		expect(option2009).toBeDefined()
+		if (option2009 !== undefined) {
+			fireEvent.pointerDown(option2009)
+			fireEvent.click(option2009)
+		}
+
+		expect(document.querySelector('[data-slot="popover-popup"]')).not.toBeNull()
+		expect(yearCombobox.textContent?.trim()).toBe("2009")
+
+		fireEvent.click(monthCombobox)
+		const monthPopup = document.querySelector<HTMLElement>(
+			'[data-slot="calendar-dropdown-popup"][data-open]'
+		)
+		expect(monthPopup).not.toBeNull()
+		const monthOptions = Array.from(
+			monthPopup?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+		)
+		const expectedMayLabel = new Date(2009, 4, 1).toLocaleString("default", {
+			month: "short"
+		})
+		const mayOption = monthOptions[4]
+		expect(mayOption?.textContent?.trim()).toBe(expectedMayLabel)
+		if (mayOption !== undefined) {
+			fireEvent.pointerDown(mayOption)
+			fireEvent.click(mayOption)
+		}
+
+		expect(document.querySelector('[data-slot="popover-popup"]')).not.toBeNull()
+		expect(monthCombobox.textContent?.trim()).toBe(expectedMayLabel)
 
 		const day15Button = Array.from(
 			document.querySelectorAll<HTMLButtonElement>(
@@ -220,6 +263,355 @@ describe("DatePicker & Calendar upgrades", () => {
 		expect(pickedDate?.getMonth()).toBe(4)
 		expect(pickedDate?.getDate()).toBe(15)
 	})
+
+	it("layers Escape across Select -> DatePicker -> Dialog and isolates dropdown labels from enclosing Field.Root", async () => {
+		const user = userEvent.setup()
+		render(
+			<Dialog defaultOpen>
+				<Dialog.Content>
+					<Dialog.Title>Lịch thi</Dialog.Title>
+					<Field.Root>
+						<Field.Label>Ngày thi dự kiến</Field.Label>
+						<DatePicker
+							defaultMonth={new Date(2026, 10, 1)}
+							startMonth={new Date(2020, 0)}
+							endMonth={new Date(2030, 11)}
+							ariaLabel="Ngày thi"
+							dataSlot="dialog-field-date-picker"
+							labels={{
+								labelMonthDropdown: () => "Chọn tháng",
+								labelYearDropdown: () => "Chọn năm"
+							}}
+						/>
+					</Field.Root>
+				</Dialog.Content>
+			</Dialog>
+		)
+
+		expect(screen.getByRole("dialog", { name: "Lịch thi" })).not.toBeNull()
+
+		const pickerTrigger = document.querySelector<HTMLButtonElement>(
+			'[data-slot="dialog-field-date-picker"]'
+		)
+		expect(pickerTrigger).not.toBeNull()
+		if (pickerTrigger !== null) {
+			await user.click(pickerTrigger)
+		}
+
+		expect(document.querySelector('[data-slot="popover-popup"]')).not.toBeNull()
+		expect(screen.getByRole("combobox", { name: "Chọn tháng" })).not.toBeNull()
+		const yearCombobox = screen.getByRole("combobox", { name: "Chọn năm" })
+
+		await user.click(yearCombobox)
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="calendar-dropdown-popup"][data-open]')
+			).not.toBeNull()
+		})
+
+		// Dispatch a standard KeyboardEvent; userEvent.keyboard defines non-enumerable own `key`, which @tanstack/redact omits.
+		fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
+		expect(
+			document.querySelector('[data-slot="calendar-dropdown-popup"][data-open]')
+		).toBeNull()
+		expect(
+			document.querySelector('[data-slot="popover-popup"][data-open]')
+		).not.toBeNull()
+		expect(
+			screen.getByRole("dialog", { name: "Lịch thi" }).hasAttribute("data-open")
+		).toBe(true)
+
+		await waitFor(() => {
+			expect(
+				document
+					.querySelector('[data-slot="popover-popup"][data-open]')
+					?.contains(document.activeElement)
+			).toBe(true)
+		})
+
+		fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
+		expect(
+			document.querySelector('[data-slot="popover-popup"][data-open]')
+		).toBeNull()
+		await waitFor(() => {
+			expect(document.querySelector('[data-slot="popover-popup"]')).toBeNull()
+		})
+		expect(
+			screen.getByRole("dialog", { name: "Lịch thi" }).hasAttribute("data-open")
+		).toBe(true)
+	})
+
+	it("marks out-of-range month options as disabled and ignores clicks on them", () => {
+		const onMonthChange = vi.fn<(month: Date) => void>()
+		render(
+			<Calendar
+				mode="single"
+				captionLayout="dropdown"
+				defaultMonth={new Date(2026, 5, 1)}
+				startMonth={new Date(2026, 3, 1)}
+				endMonth={new Date(2026, 7, 31)}
+				onMonthChange={onMonthChange}
+				labels={{
+					labelMonthDropdown: () => "Chọn tháng",
+					labelYearDropdown: () => "Chọn năm"
+				}}
+			/>
+		)
+
+		const monthCombobox = screen.getByRole("combobox", { name: "Chọn tháng" })
+		const initialLabel = monthCombobox.textContent?.trim()
+
+		fireEvent.click(monthCombobox)
+		const popup = document.querySelector<HTMLElement>(
+			'[data-slot="calendar-dropdown-popup"]'
+		)
+		expect(popup).not.toBeNull()
+
+		const options = Array.from(
+			popup?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+		)
+		const disabledJanOption = options[0]
+		expect(disabledJanOption).toBeDefined()
+		expect(disabledJanOption?.getAttribute("aria-disabled")).toBe("true")
+		expect(disabledJanOption?.hasAttribute("data-disabled")).toBe(true)
+
+		if (disabledJanOption !== undefined) {
+			fireEvent.pointerDown(disabledJanOption)
+			fireEvent.click(disabledJanOption)
+		}
+
+		expect(onMonthChange).not.toHaveBeenCalled()
+		expect(monthCombobox.textContent?.trim()).toBe(initialLabel)
+
+		const enabledJulOption = options[6]
+		expect(enabledJulOption).toBeDefined()
+		expect(enabledJulOption?.getAttribute("aria-disabled")).not.toBe("true")
+		if (enabledJulOption !== undefined) {
+			fireEvent.pointerDown(enabledJulOption)
+			fireEvent.click(enabledJulOption)
+		}
+
+		expect(onMonthChange).toHaveBeenCalledTimes(1)
+		const navigatedMonth = onMonthChange.mock.calls[0]?.[0]
+		expect(navigatedMonth?.getFullYear()).toBe(2026)
+		expect(navigatedMonth?.getMonth()).toBe(6)
+	})
+
+	it("updates the targeted month panel in DateRangePicker with numberOfMonths={2}", () => {
+		render(
+			<DateRangePicker
+				numberOfMonths={2}
+				startMonth={new Date(2024, 0)}
+				endMonth={new Date(2028, 11)}
+				placeholder="Chọn khoảng ngày"
+				value={{
+					from: new Date(2026, 10, 10),
+					to: new Date(2026, 10, 15)
+				}}
+			/>
+		)
+
+		const trigger = screen.getByRole("button", { name: /Nov 10, 2026/i })
+		fireEvent.click(trigger)
+
+		const popup = document.querySelector<HTMLElement>(
+			'[data-slot="popover-popup"]'
+		)
+		expect(popup).not.toBeNull()
+		expect(popup?.querySelector("select")).toBeNull()
+
+		const comboboxes = Array.from(
+			popup?.querySelectorAll<HTMLElement>('[role="combobox"]') ?? []
+		)
+		expect(comboboxes).toHaveLength(4)
+
+		const secondPanelYearCombobox = comboboxes[3]
+		expect(secondPanelYearCombobox).toBeDefined()
+		if (secondPanelYearCombobox !== undefined) {
+			fireEvent.click(secondPanelYearCombobox)
+		}
+
+		const yearPopup = document.querySelector<HTMLElement>(
+			'[data-slot="calendar-dropdown-popup"]'
+		)
+		expect(yearPopup).not.toBeNull()
+		const option2025 = Array.from(
+			yearPopup?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+		).find((option) => option.textContent?.trim() === "2025")
+		expect(option2025).toBeDefined()
+		if (option2025 !== undefined) {
+			fireEvent.pointerDown(option2025)
+			fireEvent.click(option2025)
+		}
+
+		const updatedComboboxes = Array.from(
+			popup?.querySelectorAll<HTMLElement>('[role="combobox"]') ?? []
+		)
+		expect(updatedComboboxes[1]?.textContent?.trim()).toBe("2025")
+		expect(updatedComboboxes[3]?.textContent?.trim()).toBe("2025")
+	})
+
+	it.each([
+		{ label: "default body portal", useCustomPortal: false },
+		{ label: "PortalProvider container", useCustomPortal: true }
+	])(
+		"keeps DatePicker open after macrotask when selecting year and month via Select in $label, then closes on day click or outside press",
+		async ({ useCustomPortal }) => {
+			const onChange = vi.fn<(date: Date | undefined) => void>()
+			const customRoot = useCustomPortal ? document.createElement("div") : null
+			if (customRoot !== null) {
+				document.body.append(customRoot)
+			}
+
+			try {
+				const picker = (
+					<DatePicker
+						onChange={onChange}
+						defaultMonth={new Date(2026, 10, 1)}
+						startMonth={new Date(1950, 0)}
+						endMonth={new Date(2026, 11)}
+						reverseYears
+						ariaLabel="Ngày sinh"
+						dataSlot="real-timing-date-picker"
+						labels={{
+							labelMonthDropdown: () => "Chọn tháng",
+							labelYearDropdown: () => "Chọn năm"
+						}}
+					/>
+				)
+
+				render(
+					<div>
+						<button type="button">Outside target</button>
+						{customRoot !== null ? (
+							<PortalProvider container={customRoot}>{picker}</PortalProvider>
+						) : (
+							picker
+						)}
+					</div>
+				)
+
+				const trigger = document.querySelector<HTMLButtonElement>(
+					'[data-slot="real-timing-date-picker"]'
+				)
+				expect(trigger).not.toBeNull()
+				if (trigger !== null) {
+					fireEvent.click(trigger)
+				}
+
+				const openPopover = document.querySelector<HTMLElement>(
+					'[data-slot="popover-popup"][data-open]'
+				)
+				expect(openPopover).not.toBeNull()
+				if (customRoot !== null) {
+					expect(customRoot.contains(openPopover)).toBe(true)
+				}
+
+				const monthCombobox = screen.getByRole("combobox", { name: "Chọn tháng" })
+				const yearCombobox = screen.getByRole("combobox", { name: "Chọn năm" })
+
+				fireEvent.click(yearCombobox)
+				await new Promise((resolve) => setTimeout(resolve, 10))
+
+				const yearPopup = document.querySelector<HTMLElement>(
+					'[data-slot="calendar-dropdown-popup"][data-open]'
+				)
+				expect(yearPopup).not.toBeNull()
+				if (customRoot !== null) {
+					expect(customRoot.contains(yearPopup)).toBe(true)
+				}
+				const option2009 = Array.from(
+					yearPopup?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+				).find((option) => option.textContent?.trim() === "2009")
+				const option2009Text = option2009?.firstElementChild ?? null
+				expect(option2009Text).not.toBeNull()
+				if (option2009Text !== null) {
+					fireEvent.pointerDown(option2009Text, { button: 0 })
+					fireEvent.click(option2009Text)
+				}
+
+				expect(
+					document.querySelector('[data-slot="popover-popup"][data-open]')
+				).not.toBeNull()
+				expect(yearCombobox.textContent?.trim()).toBe("2009")
+
+				fireEvent.click(monthCombobox)
+				await new Promise((resolve) => setTimeout(resolve, 10))
+
+				const monthPopup = document.querySelector<HTMLElement>(
+					'[data-slot="calendar-dropdown-popup"][data-open]'
+				)
+				expect(monthPopup).not.toBeNull()
+				const expectedMayLabel = new Date(2009, 4, 1).toLocaleString("default", {
+					month: "short"
+				})
+				const mayOption = Array.from(
+					monthPopup?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
+				)[4]
+				expect(mayOption?.textContent?.trim()).toBe(expectedMayLabel)
+				const mayOptionText = mayOption?.firstElementChild ?? null
+				expect(mayOptionText).not.toBeNull()
+				if (mayOptionText !== null) {
+					fireEvent.pointerDown(mayOptionText, { button: 0 })
+					fireEvent.click(mayOptionText)
+				}
+
+				expect(
+					document.querySelector('[data-slot="popover-popup"][data-open]')
+				).not.toBeNull()
+				expect(monthCombobox.textContent?.trim()).toBe(expectedMayLabel)
+
+				const day15Button = Array.from(
+					document.querySelectorAll<HTMLButtonElement>(
+						'[data-slot="calendar"] tbody button[data-day]'
+					)
+				).find(
+					(btn) =>
+						btn.textContent?.trim() === "15" &&
+						btn.getAttribute("data-outside") !== "true"
+				)
+				expect(day15Button).toBeDefined()
+				if (day15Button !== undefined) {
+					fireEvent.click(day15Button)
+				}
+
+				expect(onChange).toHaveBeenCalledTimes(1)
+				const pickedDate = onChange.mock.calls[0]?.[0]
+				expect(pickedDate).toBeInstanceOf(Date)
+				expect(pickedDate?.getFullYear()).toBe(2009)
+				expect(pickedDate?.getMonth()).toBe(4)
+				expect(pickedDate?.getDate()).toBe(15)
+				await waitFor(() => {
+					expect(
+						document.querySelector('[data-slot="popover-popup"]')
+					).toBeNull()
+				})
+
+				if (trigger !== null) {
+					fireEvent.click(trigger)
+				}
+				expect(
+					document.querySelector('[data-slot="popover-popup"][data-open]')
+				).not.toBeNull()
+
+				await new Promise((resolve) => setTimeout(resolve, 10))
+				const outsideButton = screen.getByRole("button", {
+					name: "Outside target"
+				})
+				fireEvent.pointerDown(outsideButton, { button: 0 })
+				fireEvent.click(outsideButton)
+
+				await waitFor(() => {
+					expect(
+						document.querySelector('[data-slot="popover-popup"]')
+					).toBeNull()
+				})
+			} finally {
+				cleanup()
+				customRoot?.remove()
+			}
+		}
+	)
 })
 
 describe("ScheduleMonthGrid", () => {
@@ -484,6 +876,7 @@ describe("ScheduleMonthGrid", () => {
 		const popup = document.querySelector<HTMLElement>('[data-slot="popover-popup"]')
 		expect(popup).not.toBeNull()
 		expect(popup?.querySelector("select")).toBeNull()
+		expect(popup?.querySelector('[role="combobox"]')).toBeNull()
 	})
 
 	it("supports arrow-key, Home, and End roving tabIndex navigation across ScheduleMonthGrid gridcells", () => {

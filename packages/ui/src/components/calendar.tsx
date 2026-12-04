@@ -1,11 +1,224 @@
 "use client";
 
 import * as React from "react";
-import { DayPicker, getDefaultClassNames, type DayButton } from "react-day-picker";
+import { Field as FieldPrimitive } from "@base-ui/react/field";
+import {
+	DayPicker,
+	getDefaultClassNames,
+	type CustomComponents,
+	type DayButton,
+	type DropdownOption,
+	type DropdownProps,
+} from "react-day-picker";
 
-import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button, buttonVariants } from "./button";
+import { Select } from "./select";
 import { cn } from "../lib/utils";
+
+interface CalendarDropdownItem {
+	readonly value: string;
+	readonly label: string;
+	readonly disabled: boolean;
+}
+
+function normalizeCalendarDropdownOptions(
+	options: ReadonlyArray<DropdownOption> | undefined,
+): ReadonlyArray<CalendarDropdownItem> {
+	if (options === undefined) {
+		return [];
+	}
+	return options.map((option) => ({
+		value: String(option.value),
+		label: option.label,
+		disabled: option.disabled,
+	}));
+}
+
+function normalizeCalendarDropdownValue(value: DropdownProps["value"]): string | null {
+	if (typeof value === "number") {
+		return String(value);
+	}
+	if (typeof value === "string") {
+		return value;
+	}
+	if (Array.isArray(value)) {
+		const firstValue: unknown = value[0];
+		return typeof firstValue === "string" ? firstValue : null;
+	}
+	return null;
+}
+
+function createSelectChangeEvent(nextValue: string): React.ChangeEvent<HTMLSelectElement> {
+	const selectElement = document.createElement("select");
+	const optionElement = document.createElement("option");
+	// A detached <select> ignores `.value` assignment unless a matching <option> is attached first.
+	optionElement.value = nextValue;
+	selectElement.append(optionElement);
+	selectElement.value = nextValue;
+	const nativeEvent = new Event("change", { bubbles: true });
+	let propagationStopped = false;
+
+	return {
+		nativeEvent,
+		currentTarget: selectElement,
+		target: selectElement,
+		bubbles: nativeEvent.bubbles,
+		cancelable: nativeEvent.cancelable,
+		defaultPrevented: nativeEvent.defaultPrevented,
+		eventPhase: nativeEvent.eventPhase,
+		isTrusted: nativeEvent.isTrusted,
+		preventDefault: () => {
+			nativeEvent.preventDefault();
+		},
+		isDefaultPrevented: () => nativeEvent.defaultPrevented,
+		stopPropagation: () => {
+			propagationStopped = true;
+			nativeEvent.stopPropagation();
+		},
+		isPropagationStopped: () => propagationStopped,
+		persist: () => {},
+		timeStamp: nativeEvent.timeStamp,
+		type: nativeEvent.type,
+	};
+}
+
+function CalendarDropdown(props: DropdownProps) {
+	const {
+		options,
+		className,
+		classNames,
+		value,
+		onChange,
+		disabled,
+		id,
+		title,
+		style,
+		"aria-label": ariaLabel,
+		"aria-labelledby": ariaLabelledBy,
+		"aria-describedby": ariaDescribedBy,
+	} = props;
+	const items = React.useMemo(() => normalizeCalendarDropdownOptions(options), [options]);
+	const selectedValue = normalizeCalendarDropdownValue(value);
+	const selectedItem = items.find((item) => item.value === selectedValue);
+	const isDisabled = Boolean(disabled) || items.length === 0;
+
+	const handleValueChange = (nextValue: string | null) => {
+		if (
+			nextValue === null ||
+			nextValue === selectedValue ||
+			onChange === undefined ||
+			typeof document === "undefined"
+		) {
+			return;
+		}
+		const targetItem = items.find((item) => item.value === nextValue);
+		if (targetItem === undefined || targetItem.disabled) {
+			return;
+		}
+		onChange(createSelectChangeEvent(nextValue));
+	};
+
+	return (
+		// Isolate from any enclosing Field.Root so outer form labels do not override dropdown aria-label.
+		<FieldPrimitive.Root
+			disabled={isDisabled}
+			render={<span data-slot="calendar-dropdown" className={cn(classNames?.dropdown_root)} />}
+		>
+			<Select.Root<string>
+				value={selectedValue}
+				items={items}
+				disabled={isDisabled}
+				modal={false}
+				onValueChange={handleValueChange}
+			>
+				<Select.Trigger
+					variant="outline"
+					data-slot="calendar-dropdown-trigger"
+					id={id}
+					title={title}
+					style={style}
+					aria-label={ariaLabel}
+					aria-labelledby={ariaLabelledBy}
+					aria-describedby={ariaDescribedBy}
+					className={cn(
+						"h-(--cell-size) min-w-0 shrink gap-1 rounded-(--cell-radius) py-0 pl-2 pr-1.5 text-xs font-semibold tabular-nums",
+						classNames?.dropdown,
+						className,
+					)}
+				>
+					<Select.Value>
+						{selectedItem !== undefined ? selectedItem.label : (selectedValue ?? "")}
+					</Select.Value>
+					<Select.Icon className="size-3.5">
+						<ChevronDownIcon className="size-3.5" aria-hidden="true" />
+					</Select.Icon>
+				</Select.Trigger>
+				<Select.Portal>
+					<Select.Positioner collisionPadding={8}>
+						<Select.Popup
+							data-slot="calendar-dropdown-popup"
+							className="w-max min-w-(--anchor-width)"
+						>
+							<Select.List>
+								{items.map((item) => (
+									<Select.Item
+										key={item.value}
+										value={item.value}
+										disabled={item.disabled}
+										className="gap-1.5 px-2.5 py-1.5 text-xs tabular-nums whitespace-nowrap"
+									>
+										<Select.ItemText>{item.label}</Select.ItemText>
+										<Select.ItemIndicator className="size-3.5">
+											<CheckIcon className="size-3.5" aria-hidden="true" />
+										</Select.ItemIndicator>
+									</Select.Item>
+								))}
+							</Select.List>
+						</Select.Popup>
+					</Select.Positioner>
+				</Select.Portal>
+			</Select.Root>
+		</FieldPrimitive.Root>
+	);
+}
+
+function CalendarRoot({
+	className,
+	rootRef,
+	...props
+}: React.ComponentProps<CustomComponents["Root"]>) {
+	return <div data-slot="calendar" ref={rootRef} className={cn(className)} {...props} />;
+}
+
+function CalendarChevron({
+	className,
+	orientation,
+	...props
+}: React.ComponentProps<CustomComponents["Chevron"]>) {
+	if (orientation === "left") {
+		return <ChevronLeftIcon className={cn("size-4", className)} {...props} />;
+	}
+
+	if (orientation === "right") {
+		return <ChevronRightIcon className={cn("size-4", className)} {...props} />;
+	}
+
+	return <ChevronDownIcon className={cn("size-4", className)} {...props} />;
+}
+
+function CalendarWeekNumber({
+	children,
+	...props
+}: React.ComponentProps<CustomComponents["WeekNumber"]>) {
+	return (
+		<td {...props}>
+			<div className="flex size-(--cell-size) items-center justify-center text-center">
+				{children}
+			</div>
+		</td>
+	);
+}
 
 function Calendar({
 	className,
@@ -58,30 +271,25 @@ function Calendar({
 					classNames?.button_next,
 				),
 				month_caption: cn(
-					"flex items-center justify-center h-(--cell-size) w-full px-(--cell-size)",
+					"flex items-center justify-center h-(--cell-size) w-full px-[calc(var(--cell-size)+0.25rem)]",
 					defaultClassNames.month_caption,
 					classNames?.month_caption,
 				),
 				dropdowns: cn(
-					"relative z-10 w-full flex items-center text-sm font-medium justify-center h-(--cell-size) gap-1.5",
+					"relative z-10 w-full min-w-0 flex items-center text-sm font-medium justify-center h-(--cell-size) gap-1.5",
 					defaultClassNames.dropdowns,
 					classNames?.dropdowns,
 				),
 				dropdown_root: cn(
-					"relative rounded-(--cell-radius) border border-border bg-background transition-colors hover:bg-muted/60 has-focus:border-primary-border has-focus:ring-2 has-focus:ring-ring",
+					"relative inline-flex min-w-0",
 					defaultClassNames.dropdown_root,
 					classNames?.dropdown_root,
 				),
-				dropdown: cn(
-					"absolute inset-0 cursor-pointer bg-popover opacity-0",
-					defaultClassNames.dropdown,
-					classNames?.dropdown,
-				),
+				dropdown: cn(defaultClassNames.dropdown, classNames?.dropdown),
+				months_dropdown: cn("min-w-0", defaultClassNames.months_dropdown, classNames?.months_dropdown),
+				years_dropdown: cn("shrink-0", defaultClassNames.years_dropdown, classNames?.years_dropdown),
 				caption_label: cn(
-					"select-none font-medium",
-					captionLayout === "label"
-						? "text-sm"
-						: "flex h-(--cell-size) items-center gap-1 rounded-(--cell-radius) pr-1.5 pl-2 text-xs font-semibold text-foreground [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
+					"select-none font-medium text-sm",
 					defaultClassNames.caption_label,
 					classNames?.caption_label,
 				),
@@ -141,30 +349,11 @@ function Calendar({
 				hidden: cn("invisible", defaultClassNames.hidden, classNames?.hidden),
 			}}
 			components={{
-				Root: ({ className, rootRef, ...props }) => {
-					return <div data-slot="calendar" ref={rootRef} className={cn(className)} {...props} />;
-				},
-				Chevron: ({ className, orientation, ...props }) => {
-					if (orientation === "left") {
-						return <ChevronLeftIcon className={cn("size-4", className)} {...props} />;
-					}
-
-					if (orientation === "right") {
-						return <ChevronRightIcon className={cn("size-4", className)} {...props} />;
-					}
-
-					return <ChevronDownIcon className={cn("size-4", className)} {...props} />;
-				},
+				Root: CalendarRoot,
+				Chevron: CalendarChevron,
 				DayButton: CalendarDayButton,
-				WeekNumber: ({ children, ...props }) => {
-					return (
-						<td {...props}>
-							<div className="flex size-(--cell-size) items-center justify-center text-center">
-								{children}
-							</div>
-						</td>
-					);
-				},
+				Dropdown: CalendarDropdown,
+				WeekNumber: CalendarWeekNumber,
 				...components,
 			}}
 			{...props}

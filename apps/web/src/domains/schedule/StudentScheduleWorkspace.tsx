@@ -202,7 +202,9 @@ function isEditableElementFocused(target: EventTarget | null): boolean {
 		tagName === "INPUT" ||
 		tagName === "TEXTAREA" ||
 		tagName === "SELECT" ||
-		target.isContentEditable
+		target.isContentEditable ||
+		target.closest('[role="combobox"], [role="listbox"], [role="option"]') !==
+			null
 	)
 }
 
