@@ -2135,8 +2135,14 @@ export function RealWorldApplicationsView({
 			? initialSelectedConceptId
 			: selectedArticleConceptIdState
 	const selectArticleConceptId = (nextArticleId: string | undefined) => {
+		if (nextArticleId === selectedArticleConceptId) {
+			return
+		}
+		if (onNavigateArticle !== undefined) {
+			onNavigateArticle(nextArticleId)
+			return
+		}
 		setSelectedArticleConceptIdState(nextArticleId)
-		onNavigateArticle?.(nextArticleId)
 	}
 	const [fetchedPacksState, setFetchedPacksState] = useState<FetchedPacksState>(
 		() => ({ locale, isAdmin, byId: {} })

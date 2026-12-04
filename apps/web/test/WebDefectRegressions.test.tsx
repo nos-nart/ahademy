@@ -16,6 +16,7 @@ import {
 	STUDENT_SCHEDULE_STORAGE_KEY,
 	TUTOR_THREADS_STORAGE_KEY
 } from "@ahademy/domain"
+import { RouterProvider } from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -57,6 +58,7 @@ import {
 	studentProgressAtom
 } from "../src/domains/progress/atoms"
 import { AhademyI18nProvider, MESSAGES } from "../src/i18n"
+import { createAhademyMemoryRouter } from "../src/router"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
 import { ProviderConfigMachineAtom } from "../src/shared/atom-runtime"
 import {
@@ -1187,6 +1189,333 @@ describe("Web security, BYOK sign-out isolation, banned-admin UI, and studio nav
 			})
 			view.unmount()
 		} finally {
+			registry.dispose()
+		}
+	})
+
+	it("switches subject tabs on /applications without router navigation, ViewTransition flicker, or scroll-to-top while preserving article and invalid-URL navigation", async () => {
+		const router = createAhademyMemoryRouter("/applications", "vi")
+		await router.load()
+		const navigateSpy = vi.spyOn(router, "navigate")
+		const scrollToSpy = vi.spyOn(window, "scrollTo").mockImplementation(() => {})
+		let viewTransitionCalls = 0
+		const originalDescriptor = Object.getOwnPropertyDescriptor(
+			document,
+			"startViewTransition"
+		)
+		Object.defineProperty(document, "startViewTransition", {
+			configurable: true,
+			writable: true,
+			value(this: Document, callback: () => Promise<void> | void) {
+				viewTransitionCalls += 1
+				const done = Promise.resolve().then(() => callback())
+				return {
+					updateCallbackDone: done,
+					ready: done,
+					finished: done,
+					skipTransition: () => {}
+				}
+			}
+		})
+		const registry = AtomRegistry.make()
+		try {
+			const view = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<RouterProvider router={router} />
+				</AhademyAtomRegistryProvider>
+			)
+
+			await waitFor(() => {
+				expect(
+					view.container.querySelector('[data-slot="applications-subject-filter"]')
+				).not.toBeNull()
+			})
+
+			navigateSpy.mockClear()
+			scrollToSpy.mockClear()
+			viewTransitionCalls = 0
+
+			const mathTab = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="applications-subject-tab"][data-subject="math"]'
+			)
+			const physicsTab = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="applications-subject-tab"][data-subject="physics"]'
+			)
+			const allTab = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="applications-subject-tab"]:not([data-subject])'
+			)
+			expect(mathTab).not.toBeNull()
+			expect(physicsTab).not.toBeNull()
+			expect(allTab).not.toBeNull()
+
+			fireEvent.click(mathTab!)
+			await act(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 20))
+			})
+			expect(mathTab?.getAttribute("data-active")).toBe("true")
+			expect(navigateSpy).not.toHaveBeenCalled()
+			expect(viewTransitionCalls).toBe(0)
+			expect(scrollToSpy).not.toHaveBeenCalled()
+
+			fireEvent.click(physicsTab!)
+			await act(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 20))
+			})
+			expect(physicsTab?.getAttribute("data-active")).toBe("true")
+			expect(navigateSpy).not.toHaveBeenCalled()
+			expect(viewTransitionCalls).toBe(0)
+			expect(scrollToSpy).not.toHaveBeenCalled()
+
+			fireEvent.click(allTab!)
+			await act(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 20))
+			})
+			expect(allTab?.getAttribute("data-active")).toBe("true")
+			expect(navigateSpy).not.toHaveBeenCalled()
+			expect(viewTransitionCalls).toBe(0)
+			expect(scrollToSpy).not.toHaveBeenCalled()
+
+			const activeNavApplicationsLink =
+				view.container.querySelector<HTMLAnchorElement>(
+					'[data-slot="navigation-menu-link"][aria-current="page"]'
+				)
+			expect(activeNavApplicationsLink).not.toBeNull()
+			fireEvent.click(activeNavApplicationsLink!)
+			await act(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 20))
+			})
+			expect(navigateSpy).not.toHaveBeenCalled()
+			expect(viewTransitionCalls).toBe(0)
+
+			const firstArticleBtn = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="open-application-article-btn"], [data-slot="application-card-title-btn"]'
+			)
+			expect(firstArticleBtn).not.toBeNull()
+			fireEvent.click(firstArticleBtn!)
+			await waitFor(() => {
+				expect(router.state.location.pathname).toMatch(/^\/applications\/.+/)
+			})
+			expect(navigateSpy).toHaveBeenCalledTimes(1)
+
+			view.unmount()
+
+			const invalidRouter = createAhademyMemoryRouter(
+				"/applications/nonexistent-article-id",
+				"vi"
+			)
+			await invalidRouter.load()
+			const invalidView = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<RouterProvider router={invalidRouter} />
+				</AhademyAtomRegistryProvider>
+			)
+			await waitFor(() => {
+				expect(
+					invalidView.container.querySelector(
+						'[data-slot="applications-subject-tab"][data-subject="math"]'
+					)
+				).not.toBeNull()
+			})
+			fireEvent.click(
+				invalidView.container.querySelector<HTMLButtonElement>(
+					'[data-slot="applications-subject-tab"][data-subject="math"]'
+				)!
+			)
+			await waitFor(() => {
+				expect(invalidRouter.state.location.pathname).toBe("/applications")
+			})
+			invalidView.unmount()
+
+			const enRouter = createAhademyMemoryRouter("/en/applications", "en")
+			await enRouter.load()
+			const enNavigateSpy = vi.spyOn(enRouter, "navigate")
+			viewTransitionCalls = 0
+			const enView = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<RouterProvider router={enRouter} />
+				</AhademyAtomRegistryProvider>
+			)
+			await waitFor(() => {
+				expect(
+					enView.container.querySelector(
+						'[data-slot="applications-subject-tab"][data-subject="chemistry"]'
+					)
+				).not.toBeNull()
+			})
+			enNavigateSpy.mockClear()
+			fireEvent.click(
+				enView.container.querySelector<HTMLButtonElement>(
+					'[data-slot="applications-subject-tab"][data-subject="chemistry"]'
+				)!
+			)
+			await act(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 20))
+			})
+			expect(enRouter.state.location.publicHref).toBe("/en/applications")
+			expect(enNavigateSpy).not.toHaveBeenCalled()
+			expect(viewTransitionCalls).toBe(0)
+			enView.unmount()
+		} finally {
+			if (originalDescriptor !== undefined) {
+				Object.defineProperty(
+					document,
+					"startViewTransition",
+					originalDescriptor
+				)
+			} else {
+				Reflect.deleteProperty(document, "startViewTransition")
+			}
+			navigateSpy.mockRestore()
+			scrollToSpy.mockRestore()
+			registry.dispose()
+		}
+	})
+
+	it("skips document.startViewTransition on direct same-location router.navigate and preserves standalone RealWorldApplicationsView navigation", async () => {
+		const router = createAhademyMemoryRouter("/applications", "vi")
+		await router.load()
+		let viewTransitionCalls = 0
+		const originalDescriptor = Object.getOwnPropertyDescriptor(
+			document,
+			"startViewTransition"
+		)
+		Object.defineProperty(document, "startViewTransition", {
+			configurable: true,
+			writable: true,
+			value(this: Document, callback: () => Promise<void> | void) {
+				viewTransitionCalls += 1
+				const done = Promise.resolve().then(() => callback())
+				return {
+					updateCallbackDone: done,
+					ready: done,
+					finished: done,
+					skipTransition: () => {}
+				}
+			}
+		})
+		const registry = AtomRegistry.make()
+		try {
+			await router.navigate({ to: "/applications", viewTransition: true })
+			expect(viewTransitionCalls).toBe(0)
+			expect(router.state.location.pathname).toBe("/applications")
+
+			await router.navigate({ to: "/exam", viewTransition: true })
+			expect(viewTransitionCalls).toBe(1)
+			expect(router.state.location.pathname).toBe("/exam")
+
+			const standaloneView = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<AhademyI18nProvider initialLocale="vi">
+						<RealWorldApplicationsView
+							packs={HIGH_SCHOOL_SEED_PACKS}
+							locale="vi"
+							onOpenConceptLesson={() => {}}
+						/>
+					</AhademyI18nProvider>
+				</AhademyAtomRegistryProvider>
+			)
+
+			const mathTab = standaloneView.container.querySelector<HTMLButtonElement>(
+				'[data-slot="applications-subject-tab"][data-subject="math"]'
+			)
+			const allTab = standaloneView.container.querySelector<HTMLButtonElement>(
+				'[data-slot="applications-subject-tab"]:not([data-subject])'
+			)
+			expect(mathTab).not.toBeNull()
+			expect(allTab).not.toBeNull()
+
+			fireEvent.click(mathTab!)
+			expect(mathTab?.getAttribute("data-active")).toBe("true")
+			fireEvent.click(allTab!)
+			expect(allTab?.getAttribute("data-active")).toBe("true")
+
+			const openArticleBtn =
+				standaloneView.container.querySelector<HTMLButtonElement>(
+					'[data-slot="open-application-article-btn"], [data-slot="application-card-title-btn"]'
+				)
+			expect(openArticleBtn).not.toBeNull()
+			fireEvent.click(openArticleBtn!)
+			expect(
+				standaloneView.container.querySelector(
+					'[data-slot="application-full-page-article"]'
+				)
+			).not.toBeNull()
+
+			const backToListBtn =
+				standaloneView.container.querySelector<HTMLButtonElement>(
+					'[data-slot="back-to-applications-list-btn"]'
+				)
+			expect(backToListBtn).not.toBeNull()
+			fireEvent.click(backToListBtn!)
+			expect(
+				standaloneView.container.querySelector(
+					'[data-slot="application-full-page-article"]'
+				)
+			).toBeNull()
+			expect(
+				standaloneView.container.querySelector(
+					'[data-slot="applications-subject-filter"]'
+				)
+			).not.toBeNull()
+			standaloneView.unmount()
+
+			const deferredPack = HIGH_SCHOOL_SEED_PACKS[0]!
+			const initialPacksWithoutDeferred = HIGH_SCHOOL_SEED_PACKS.slice(1)
+			const invalidStandaloneView = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<AhademyI18nProvider initialLocale="vi">
+						<RealWorldApplicationsView
+							packs={initialPacksWithoutDeferred}
+							locale="vi"
+							initialSelectedConceptId={deferredPack.conceptId}
+							onOpenConceptLesson={() => {}}
+						/>
+					</AhademyI18nProvider>
+				</AhademyAtomRegistryProvider>
+			)
+			const invalidMathTab =
+				invalidStandaloneView.container.querySelector<HTMLButtonElement>(
+					'[data-slot="applications-subject-tab"][data-subject="math"]'
+				)
+			expect(invalidMathTab).not.toBeNull()
+			fireEvent.click(invalidMathTab!)
+			expect(invalidMathTab?.getAttribute("data-active")).toBe("true")
+
+			invalidStandaloneView.rerender(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<AhademyI18nProvider initialLocale="vi">
+						<RealWorldApplicationsView
+							packs={HIGH_SCHOOL_SEED_PACKS}
+							locale="vi"
+							initialSelectedConceptId={deferredPack.conceptId}
+							onOpenConceptLesson={() => {}}
+						/>
+					</AhademyI18nProvider>
+				</AhademyAtomRegistryProvider>
+			)
+			expect(
+				invalidStandaloneView.container.querySelector(
+					'[data-slot="application-full-page-article"]'
+				)
+			).toBeNull()
+			expect(
+				invalidStandaloneView.container
+					.querySelector<HTMLButtonElement>(
+						'[data-slot="applications-subject-tab"][data-subject="math"]'
+					)
+					?.getAttribute("data-active")
+			).toBe("true")
+			invalidStandaloneView.unmount()
+		} finally {
+			if (originalDescriptor !== undefined) {
+				Object.defineProperty(
+					document,
+					"startViewTransition",
+					originalDescriptor
+				)
+			} else {
+				Reflect.deleteProperty(document, "startViewTransition")
+			}
 			registry.dispose()
 		}
 	})

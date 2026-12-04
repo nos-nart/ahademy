@@ -10,9 +10,9 @@ import {
 	createRouter,
 	Outlet,
 	redirect,
+	type ToOptions,
 	useLocation,
 	useMatch,
-	useNavigate,
 	useRouter
 } from "@tanstack/react-router"
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
@@ -202,37 +202,115 @@ export const ADMIN_SECTION_TO_PATH: Record<
 	moderation: "/admin/moderation"
 }
 
-function RootRouteComponent() {
+function trimTrailingSlashes(pathname: string): string {
+	if (pathname.length <= 1) {
+		return pathname
+	}
+	const trimmed = pathname.replace(/\/+$/, "")
+	return trimmed.length === 0 ? "/" : trimmed
+}
+
+function normalizeComparableHref(href: string): string {
+	const queryIndex = href.indexOf("?")
+	const hashIndex = href.indexOf("#")
+	const splitIndex =
+		queryIndex === -1
+			? hashIndex
+			: hashIndex === -1
+				? queryIndex
+				: Math.min(queryIndex, hashIndex)
+	if (splitIndex === -1) {
+		return trimTrailingSlashes(href)
+	}
+	const pathname = trimTrailingSlashes(href.slice(0, splitIndex))
+	return `${pathname}${href.slice(splitIndex)}`
+}
+
+function isSameRouterHref(currentHref: string, nextHref: string): boolean {
+	return (
+		normalizeComparableHref(currentHref) === normalizeComparableHref(nextHref)
+	)
+}
+
+function navigateIfLocationChanged<const TTo extends string>(
+	router: AhademyRouter,
+	target: ToOptions<AhademyRouter, string, TTo>,
+	viewTransition: boolean
+): void {
+	const nextLocation = router.buildLocation<
+		AhademyRouter,
+		TTo,
+		string,
+		string,
+		"."
+	>(Object.assign({}, target, { _includeValidateSearch: true }))
+	if (isSameRouterHref(router.latestLocation.href, nextLocation.href)) {
+		return
+	}
+	void router.navigate<AhademyRouter, TTo, string, string, ".">(
+		Object.assign({}, target, { viewTransition })
+	)
+}
+
+function navigateInternalPathIfChanged(
+	router: AhademyRouter,
+	targetPath: string
+): void {
+	const safePath = sanitizeInternalRedirectPath(targetPath)
+	const parsedUrl = new URL(safePath, router.origin || "http://localhost")
+	const nextLocation = router.parseLocation({
+		href: safePath,
+		pathname: parsedUrl.pathname,
+		search: parsedUrl.search,
+		hash: parsedUrl.hash,
+		state: router.latestLocation.state
+	})
+	if (isSameRouterHref(router.latestLocation.href, nextLocation.href)) {
+		return
+	}
+	void router.navigate({
+		href: safePath,
+		viewTransition: true
+	})
+}
+
+function RootRouteComponent(): ReactElement {
 	const router = useRouter()
-	const location = useLocation()
-	const { locale: contextLocale, onLocaleChange } = rootRoute.useRouteContext()
+	const publicHref = useLocation({
+		select: (location) => location.publicHref
+	})
+	const contextLocale = rootRoute.useRouteContext({
+		select: (context) => context.locale
+	})
+	const onLocaleChange = rootRoute.useRouteContext({
+		select: (context) => context.onLocaleChange
+	})
 	const localeManuallyChangedAtom = useMemo(() => Atom.make(false), [])
 	const localeManuallyChanged = useAtomValue(localeManuallyChangedAtom)
 	const setLocaleManuallyChanged = useAtomSet(localeManuallyChangedAtom)
-	const initialPublicHrefRef = useRef<string>(location.publicHref)
-	const prevPublicHrefRef = useRef<string>(location.publicHref)
+	const initialPublicHrefRef = useRef<string>(publicHref)
+	const prevPublicHrefRef = useRef<string>(publicHref)
 
 	const hasUrlOrLocaleChanged = localeManuallyChanged
-	const explicitUrlLocale = extractLocaleFromPathname(location.publicHref)
+	const explicitUrlLocale = extractLocaleFromPathname(publicHref)
 	const resolvedUrlLocale = hasUrlOrLocaleChanged
 		? (explicitUrlLocale ?? DEFAULT_LOCALE)
 		: (explicitUrlLocale ?? contextLocale)
 
 	useLayoutEffect(() => {
-		const urlChangedFromInitial =
-			location.publicHref !== initialPublicHrefRef.current
+		const urlChangedFromInitial = publicHref !== initialPublicHrefRef.current
 		if (urlChangedFromInitial && !localeManuallyChanged) {
 			setLocaleManuallyChanged(true)
 			return
 		}
-		if (prevPublicHrefRef.current !== location.publicHref) {
-			prevPublicHrefRef.current = location.publicHref
+		if (prevPublicHrefRef.current !== publicHref) {
+			prevPublicHrefRef.current = publicHref
 			onLocaleChange?.(resolvedUrlLocale)
 		}
 	}, [
 		localeManuallyChanged,
-		location.publicHref,
 		onLocaleChange,
+		publicHref,
 		resolvedUrlLocale,
 		setLocaleManuallyChanged
 	])
@@ -242,12 +320,13 @@ function RootRouteComponent() {
 			setLocaleManuallyChanged(true)
 			onLocaleChange?.(nextLocale)
 			const localized = localizeUrl(
-				new URL(router.state.location.href, "http://localhost"),
+				new URL(router.latestLocation.href, "http://localhost"),
 				{ locale: nextLocale }
 			)
-			router.history.replace(
-				`${localized.pathname}${localized.search}${localized.hash}`
-			)
+			const nextPublicHref = `${localized.pathname}${localized.search}${localized.hash}`
+			if (nextPublicHref !== router.latestLocation.publicHref) {
+				router.history.replace(nextPublicHref)
+			}
 		},
 		[onLocaleChange, router, setLocaleManuallyChanged]
 	)
@@ -284,23 +363,90 @@ function RoutedAhademyShell({
 		| "forbidden_role"
 		| "banned"
 		| undefined
-}) {
-	const navigate = useNavigate()
-	const { auth } = rootRoute.useRouteContext()
-	const adminMatch = useMatch({
-		from: adminRoute.id,
-		shouldThrow: false
+}): ReactElement {
+	const router = useRouter()
+	const auth = rootRoute.useRouteContext({
+		select: (context) => context.auth
 	})
-	const onboardingMatch = useMatch({
+	const adminResolvedAuth = useMatch({
+		from: adminRoute.id,
+		shouldThrow: false,
+		select: (match) => match.context.resolvedAuth
+	})
+	const onboardingResolvedAuth = useMatch({
 		from: onboardingRoute.id,
-		shouldThrow: false
+		shouldThrow: false,
+		select: (match) => match.context.resolvedOnboardingAuth
 	})
 	const effectiveAdminGuardActor =
-		adminMatch?.context.resolvedAuth ??
-		onboardingMatch?.context.resolvedOnboardingAuth ??
-		auth
-	const verifiedOnboardingAuth =
-		onboardingMatch?.context.resolvedOnboardingAuth !== undefined
+		adminResolvedAuth ?? onboardingResolvedAuth ?? auth
+	const verifiedOnboardingAuth = onboardingResolvedAuth !== undefined
+
+	const handleNavigateTab = useCallback(
+		(tab: AhademyNavTab) => {
+			navigateIfLocationChanged(router, { to: TAB_TO_PATH[tab] }, true)
+		},
+		[router]
+	)
+	const handleNavigateInternalPath = useCallback(
+		(targetPath: string) => {
+			navigateInternalPathIfChanged(router, targetPath)
+		},
+		[router]
+	)
+	const handleNavigateStudioTool = useCallback(
+		(tool: StudyStudioTab) => {
+			navigateIfLocationChanged(
+				router,
+				{
+					to: "/studio/$tool",
+					params: { tool }
+				},
+				false
+			)
+		},
+		[router]
+	)
+	const handleNavigateConcept = useCallback(
+		(conceptId: string) => {
+			navigateIfLocationChanged(
+				router,
+				{
+					to: "/learn/$conceptId",
+					params: { conceptId }
+				},
+				true
+			)
+		},
+		[router]
+	)
+	const handleNavigateArticle = useCallback(
+		(articleId: string | undefined) => {
+			if (articleId !== undefined) {
+				navigateIfLocationChanged(
+					router,
+					{
+						to: "/applications/$articleId",
+						params: { articleId }
+					},
+					true
+				)
+			} else {
+				navigateIfLocationChanged(router, { to: "/applications" }, true)
+			}
+		},
+		[router]
+	)
+	const handleNavigateAdminSection = useCallback(
+		(section: AdminWorkspaceSection) => {
+			navigateIfLocationChanged(
+				router,
+				{ to: ADMIN_SECTION_TO_PATH[section] },
+				true
+			)
+		},
+		[router]
+	)
 
 	return (
 		<LazyAhademyAppShell
@@ -312,47 +458,12 @@ function RoutedAhademyShell({
 			adminDeniedReason={adminDeniedReason}
 			adminGuardActor={effectiveAdminGuardActor}
 			verifiedOnboardingAuth={verifiedOnboardingAuth}
-			onNavigateTab={(tab) => {
-				void navigate({ to: TAB_TO_PATH[tab], viewTransition: true })
-			}}
-			onNavigateInternalPath={(targetPath) => {
-				const safePath = sanitizeInternalRedirectPath(targetPath)
-				void navigate({ href: safePath, viewTransition: true })
-			}}
-			onNavigateStudioTool={(tool) => {
-				void navigate({
-					to: "/studio/$tool",
-					params: { tool },
-					viewTransition: false
-				})
-			}}
-			onNavigateConcept={(conceptId) => {
-				void navigate({
-					to: "/learn/$conceptId",
-					params: { conceptId },
-					viewTransition: true
-				})
-			}}
-			onNavigateArticle={(articleId) => {
-				if (articleId !== undefined) {
-					void navigate({
-						to: "/applications/$articleId",
-						params: { articleId },
-						viewTransition: true
-					})
-				} else {
-					void navigate({
-						to: "/applications",
-						viewTransition: true
-					})
-				}
-			}}
-			onNavigateAdminSection={(section) => {
-				void navigate({
-					to: ADMIN_SECTION_TO_PATH[section],
-					viewTransition: true
-				})
-			}}
+			onNavigateTab={handleNavigateTab}
+			onNavigateInternalPath={handleNavigateInternalPath}
+			onNavigateStudioTool={handleNavigateStudioTool}
+			onNavigateConcept={handleNavigateConcept}
+			onNavigateArticle={handleNavigateArticle}
+			onNavigateAdminSection={handleNavigateAdminSection}
 		/>
 	)
 }
@@ -361,8 +472,10 @@ const learnRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/",
 	validateSearch: validateLearnRouteSearch,
-	component: () => {
-		const { adminDenied } = learnRoute.useSearch()
+	component: (): ReactElement => {
+		const adminDenied = learnRoute.useSearch({
+			select: (search) => search.adminDenied
+		})
 		return (
 			<RoutedAhademyShell
 				initialTab="learn"
@@ -375,8 +488,10 @@ const learnRoute = createRoute({
 const learnConceptRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/learn/$conceptId",
-	component: () => {
-		const { conceptId } = learnConceptRoute.useParams()
+	component: (): ReactElement => {
+		const conceptId = learnConceptRoute.useParams({
+			select: (params) => params.conceptId
+		})
 		return (
 			<RoutedAhademyShell
 				initialTab="learn"
@@ -395,8 +510,10 @@ const applicationsRoute = createRoute({
 const applicationArticleRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/applications/$articleId",
-	component: () => {
-		const { articleId } = applicationArticleRoute.useParams()
+	component: (): ReactElement => {
+		const articleId = applicationArticleRoute.useParams({
+			select: (params) => params.articleId
+		})
 		return (
 			<RoutedAhademyShell
 				initialTab="applications"
@@ -425,11 +542,12 @@ const communityRoute = createRoute({
 })
 
 function StudioLayoutRouteComponent(): ReactElement {
-	const toolMatch = useMatch({
+	const rawStudioTool = useMatch({
 		from: studioToolRoute.id,
-		shouldThrow: false
+		shouldThrow: false,
+		select: (match) => match.params.tool
 	})
-	const activeStudioTool = normalizeStudioToolRouteParam(toolMatch?.params.tool)
+	const activeStudioTool = normalizeStudioToolRouteParam(rawStudioTool)
 	return (
 		<>
 			<RoutedAhademyShell
@@ -528,7 +646,7 @@ const loginRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/login",
 	validateSearch: validateLoginRouteSearch,
-	beforeLoad: ({ location, search }) => {
+	beforeLoad: ({ location, search }): void => {
 		const rawRedirect = (location.search as Record<string, unknown>)["redirect"]
 		if (
 			typeof rawRedirect === "string" &&
@@ -545,8 +663,10 @@ const loginRoute = createRoute({
 			})
 		}
 	},
-	component: () => {
-		const { redirect: loginRedirect } = loginRoute.useSearch()
+	component: (): ReactElement => {
+		const loginRedirect = loginRoute.useSearch({
+			select: (search) => search.redirect
+		})
 		return (
 			<RoutedAhademyShell
 				initialTab="login"
@@ -560,7 +680,12 @@ const onboardingRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/onboarding",
 	validateSearch: validateLoginRouteSearch,
-	beforeLoad: async ({ context, search }) => {
+	beforeLoad: async ({
+		context,
+		search
+	}): Promise<{
+		readonly resolvedOnboardingAuth: AdminGuardActor | undefined
+	}> => {
 		if (context.auth !== undefined) {
 			return { resolvedOnboardingAuth: context.auth }
 		}
@@ -578,8 +703,10 @@ const onboardingRoute = createRoute({
 		}
 		return { resolvedOnboardingAuth: undefined }
 	},
-	component: () => {
-		const { redirect: onboardingRedirect } = onboardingRoute.useSearch()
+	component: (): ReactElement => {
+		const onboardingRedirect = onboardingRoute.useSearch({
+			select: (search) => search.redirect
+		})
 		return (
 			<RoutedAhademyShell
 				initialTab="onboarding"
@@ -628,9 +755,18 @@ function resolveRouterContext(
 	}
 }
 
+interface SafeViewTransitionLocation {
+	readonly href: string
+	readonly publicHref: string
+}
+
 interface SafeViewTransitionRouter {
 	isServer?: boolean | undefined
 	shouldViewTransition?: unknown
+	readonly latestLocation: SafeViewTransitionLocation
+	readonly state: {
+		readonly resolvedLocation?: SafeViewTransitionLocation | undefined
+	}
 	readonly options: {
 		readonly defaultViewTransition?: unknown
 	}
@@ -647,17 +783,24 @@ function isIgnorableViewTransitionAbort(cause: Error | DOMException): boolean {
 	return cause.name === "InvalidStateError" || cause.name === "AbortError"
 }
 
-function attachSafeViewTransition<TRouter extends SafeViewTransitionRouter>(
-	router: TRouter
-): TRouter {
+function attachSafeViewTransition(router: SafeViewTransitionRouter): void {
 	const baseStartViewTransition = router.startViewTransition.bind(router)
 	router.startViewTransition = (fn: () => Promise<void>): Promise<void> => {
 		const shouldViewTransition =
 			router.shouldViewTransition ?? router.options.defaultViewTransition
+		const resolvedLocation = router.state.resolvedLocation
+		const isSameCommittedLocation =
+			resolvedLocation !== undefined &&
+			isSameRouterHref(resolvedLocation.href, router.latestLocation.href) &&
+			isSameRouterHref(
+				resolvedLocation.publicHref,
+				router.latestLocation.publicHref
+			)
 		const doc = globalThis.document
 		if (
 			router.isServer === true ||
 			!shouldViewTransition ||
+			isSameCommittedLocation ||
 			doc === undefined ||
 			doc.visibilityState !== "visible" ||
 			doc.hidden ||
@@ -701,7 +844,6 @@ function attachSafeViewTransition<TRouter extends SafeViewTransitionRouter>(
 			doc.startViewTransition = originalDocStart
 		}
 	}
-	return router
 }
 
 export const createAhademyBrowserRouter = (
@@ -709,30 +851,30 @@ export const createAhademyBrowserRouter = (
 	options?: AhademyRouterOptions
 ) => {
 	let activeRouterLocale: AhademyLocale | undefined = locale
-	return attachSafeViewTransition(
-		createRouter({
-			routeTree: ahademyRouteTree,
-			context: resolveRouterContext(
-				locale ?? DEFAULT_LOCALE,
-				options,
-				() => activeRouterLocale ?? DEFAULT_LOCALE,
-				(nextLocale) => {
-					activeRouterLocale = nextLocale
-				}
-			),
-			defaultViewTransition: true,
-			rewrite: {
-				input: ({ url }) => deLocalizeUrl(url),
-				output: ({ url }) =>
-					localizeUrl(
-						url,
-						activeRouterLocale !== undefined
-							? { locale: activeRouterLocale }
-							: undefined
-					)
+	const router = createRouter({
+		routeTree: ahademyRouteTree,
+		context: resolveRouterContext(
+			locale ?? DEFAULT_LOCALE,
+			options,
+			() => activeRouterLocale ?? DEFAULT_LOCALE,
+			(nextLocale) => {
+				activeRouterLocale = nextLocale
 			}
-		})
-	)
+		),
+		defaultViewTransition: true,
+		rewrite: {
+			input: ({ url }) => deLocalizeUrl(url),
+			output: ({ url }) =>
+				localizeUrl(
+					url,
+					activeRouterLocale !== undefined
+						? { locale: activeRouterLocale }
+						: undefined
+				)
+		}
+	})
+	attachSafeViewTransition(router)
+	return router
 }
 
 export const createAhademyMemoryRouter = (
@@ -742,29 +884,29 @@ export const createAhademyMemoryRouter = (
 	options?: AhademyRouterOptions
 ) => {
 	let activeRouterLocale: AhademyLocale = locale
-	return attachSafeViewTransition(
-		createRouter({
-			routeTree: ahademyRouteTree,
-			context: resolveRouterContext(
-				locale,
-				options,
-				() => activeRouterLocale,
-				(nextLocale) => {
-					activeRouterLocale = nextLocale
-				}
-			),
-			isServer: false,
-			origin: "http://localhost",
-			defaultViewTransition: true,
-			history: createMemoryHistory({
-				initialEntries: [initialPath]
-			}),
-			rewrite: {
-				input: ({ url }) => deLocalizeUrl(url),
-				output: ({ url }) => localizeUrl(url, { locale: activeRouterLocale })
+	const router = createRouter({
+		routeTree: ahademyRouteTree,
+		context: resolveRouterContext(
+			locale,
+			options,
+			() => activeRouterLocale,
+			(nextLocale) => {
+				activeRouterLocale = nextLocale
 			}
-		})
-	)
+		),
+		isServer: false,
+		origin: "http://localhost",
+		defaultViewTransition: true,
+		history: createMemoryHistory({
+			initialEntries: [initialPath]
+		}),
+		rewrite: {
+			input: ({ url }) => deLocalizeUrl(url),
+			output: ({ url }) => localizeUrl(url, { locale: activeRouterLocale })
+		}
+	})
+	attachSafeViewTransition(router)
+	return router
 }
 
 export type AhademyRouter = ReturnType<typeof createAhademyBrowserRouter>
