@@ -1,5 +1,9 @@
 import { assertProductionAuthSecret } from "@ahademy/auth"
-import { createAhademyEdgeFetchEffect, type R2BucketLike } from "@ahademy/server"
+import {
+	createAhademyEdgeFetchEffect,
+	type R2BucketLike,
+	toDefinedR2HttpMetadata
+} from "@ahademy/server"
 import * as Alchemy from "alchemy"
 import * as Cloudflare from "alchemy/Cloudflare"
 import * as Drizzle from "alchemy/Drizzle/Postgres"
@@ -31,8 +35,14 @@ const adaptAlchemyR2Bucket = (
 			const rawBucket = await Effect.runPromise(readRaw)
 			return rawBucket.get(key)
 		},
-		put: async (key, value) => {
+		put: async (key, value, options) => {
 			const rawBucket = await Effect.runPromise(readRaw)
+			if (options?.httpMetadata !== undefined) {
+				await rawBucket.put(key, value, {
+					httpMetadata: toDefinedR2HttpMetadata(options.httpMetadata)
+				})
+				return
+			}
 			await rawBucket.put(key, value)
 		},
 		delete: async (key) => {

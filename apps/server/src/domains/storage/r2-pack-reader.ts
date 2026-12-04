@@ -11,14 +11,71 @@ import { Context, Effect, Layer, Option, Schema } from "effect"
 
 export type { ExamUpsertInput }
 
+export interface R2HttpMetadataLike {
+	readonly contentType?: string | undefined
+	readonly cacheControl?: string | undefined
+	readonly contentDisposition?: string | undefined
+	readonly contentEncoding?: string | undefined
+	readonly contentLanguage?: string | undefined
+}
+
+export interface DefinedR2HttpMetadata {
+	contentType?: string
+	cacheControl?: string
+	contentDisposition?: string
+	contentEncoding?: string
+	contentLanguage?: string
+}
+
+export const toDefinedR2HttpMetadata = (
+	httpMetadata: R2HttpMetadataLike
+): DefinedR2HttpMetadata => {
+	const defined: DefinedR2HttpMetadata = {}
+	if (httpMetadata.contentType !== undefined) {
+		defined.contentType = httpMetadata.contentType
+	}
+	if (httpMetadata.cacheControl !== undefined) {
+		defined.cacheControl = httpMetadata.cacheControl
+	}
+	if (httpMetadata.contentDisposition !== undefined) {
+		defined.contentDisposition = httpMetadata.contentDisposition
+	}
+	if (httpMetadata.contentEncoding !== undefined) {
+		defined.contentEncoding = httpMetadata.contentEncoding
+	}
+	if (httpMetadata.contentLanguage !== undefined) {
+		defined.contentLanguage = httpMetadata.contentLanguage
+	}
+	return defined
+}
+
+export interface R2PutOptionsLike {
+	readonly httpMetadata?: R2HttpMetadataLike | undefined
+}
+
+export type R2PutValueLike = string | Uint8Array | ArrayBuffer
+
+export interface R2ObjectSummaryLike {
+	readonly key: string
+}
+
 export interface R2ObjectBodyLike {
 	readonly text: () => Promise<string>
+	readonly arrayBuffer?: (() => Promise<ArrayBuffer>) | undefined
+	readonly httpMetadata?: R2HttpMetadataLike | undefined
+	readonly etag?: string | undefined
+	readonly httpEtag?: string | undefined
+	readonly size?: number | undefined
 }
 
 export interface R2BucketLike {
-	readonly get: (key: string) => Promise<R2ObjectBodyLike | null>
-	readonly put?: ((key: string, value: string) => Promise<void>) | undefined
-	readonly delete?: ((key: string) => Promise<void>) | undefined
+	get(key: string): Promise<R2ObjectBodyLike | null>
+	put?(
+		key: string,
+		value: R2PutValueLike,
+		options?: R2PutOptionsLike | undefined
+	): Promise<R2ObjectSummaryLike | null | void>
+	delete?(key: string): Promise<void>
 }
 
 export interface R2ContentPackReader {
@@ -60,10 +117,56 @@ const encodeExamPackJson = Schema.encodeSync(
 	Schema.fromJsonString(ExamUpsertInput)
 )
 
+interface InMemoryR2ObjectEntry {
+	readonly bytes: Uint8Array
+	readonly etag: string
+	readonly httpMetadata?: R2HttpMetadataLike | undefined
+}
+
+const r2TextEncoder = new TextEncoder()
+const r2TextDecoder = new TextDecoder()
+
+const isStringPutValue = (value: R2PutValueLike): value is string =>
+	typeof value === "string"
+
+const toCopiedR2Bytes = (value: R2PutValueLike): Uint8Array => {
+	if (isStringPutValue(value)) {
+		return r2TextEncoder.encode(value)
+	}
+	if (value instanceof Uint8Array) {
+		return value.slice()
+	}
+	return new Uint8Array(value.slice(0))
+}
+
+const toFreshArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
+	const copy = new Uint8Array(bytes.byteLength)
+	copy.set(bytes)
+	return copy.buffer
+}
+
+const computeDeterministicFnv1aHex = (bytes: Uint8Array): string => {
+	let hash = 0xcbf29ce484222325n
+	const prime = 0x100000001b3n
+	const mask = 0xffffffffffffffffn
+	for (const byte of bytes) {
+		hash ^= BigInt(byte)
+		hash = (hash * prime) & mask
+	}
+	return hash.toString(16).padStart(16, "0")
+}
+
 export const makeInMemoryR2Bucket = (
-	initialObjects: Readonly<Record<string, string>> = {}
+	initialObjects: Readonly<Record<string, string | Uint8Array>> = {}
 ): R2BucketLike => {
-	const objects = new Map<string, string>(Object.entries(initialObjects))
+	const objects = new Map<string, InMemoryR2ObjectEntry>()
+	for (const [key, value] of Object.entries(initialObjects)) {
+		const bytes = toCopiedR2Bytes(value)
+		objects.set(key, {
+			bytes,
+			etag: computeDeterministicFnv1aHex(bytes)
+		})
+	}
 	return {
 		get: async (key) => {
 			const found = objects.get(key)
@@ -71,11 +174,28 @@ export const makeInMemoryR2Bucket = (
 				return null
 			}
 			return {
-				text: async () => found
+				text: async () => r2TextDecoder.decode(found.bytes),
+				arrayBuffer: async () => toFreshArrayBuffer(found.bytes),
+				etag: found.etag,
+				httpEtag: `"${found.etag}"`,
+				size: found.bytes.byteLength,
+				...(found.httpMetadata !== undefined
+					? { httpMetadata: { ...found.httpMetadata } }
+					: {})
 			}
 		},
-		put: async (key, value) => {
-			objects.set(key, value)
+		put: async (key, value, options) => {
+			const bytes = toCopiedR2Bytes(value)
+			const etag = computeDeterministicFnv1aHex(bytes)
+			const httpMetadata =
+				options?.httpMetadata !== undefined
+					? { ...options.httpMetadata }
+					: undefined
+			objects.set(key, {
+				bytes,
+				etag,
+				...(httpMetadata !== undefined ? { httpMetadata } : {})
+			})
 		},
 		delete: async (key) => {
 			objects.delete(key)

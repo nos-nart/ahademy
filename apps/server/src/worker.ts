@@ -59,7 +59,23 @@ import { ProgressRpcHandlersLive } from "./domains/progress/progress-store"
 import { BackedScheduleStoreLive } from "./domains/schedule/backed-schedule-store"
 import { makeInMemoryScheduleStoreLayer } from "./domains/schedule/in-memory-schedule-store"
 import { ScheduleRpcHandlersLive } from "./domains/schedule/schedule-store"
-import type { R2BucketLike, R2ObjectBodyLike } from "./domains/storage/r2-pack-reader"
+import {
+	type AvatarAuthBridge,
+	isAvatarHttpRoutePath,
+	makeBetterAuthUpdateUserImage,
+	readServerRequestBodyBytesWithLimit,
+	readWebRequestBodyBytesWithLimit,
+	tryHandleAvatarHttpRoute
+} from "./domains/storage/avatar-http-routes"
+import { makeR2AvatarStorage } from "./domains/storage/r2-avatar-storage"
+import {
+	makeInMemoryR2Bucket,
+	type R2BucketLike,
+	type R2ObjectBodyLike,
+	type R2PutOptionsLike,
+	type R2PutValueLike,
+	toDefinedR2HttpMetadata
+} from "./domains/storage/r2-pack-reader"
 import { paraglideMiddleware } from "./paraglide/server"
 
 export interface AhademyRpcPersistenceOptions {
@@ -75,6 +91,13 @@ export interface AhademyWorkerOptions extends AhademyRpcPersistenceOptions {
 	readonly mailLayer?: Layer.Layer<MailService> | undefined
 	readonly resolveSessionActor?:
 		| ((headers: Headers) => Effect.Effect<Option.Option<AuthUserActor>>)
+		| undefined
+	readonly updateSessionUserImage?:
+		| ((
+				actor: AuthUserActor,
+				headers: Headers,
+				nextImage: string | null
+			) => Effect.Effect<Response>)
 		| undefined
 }
 
@@ -626,6 +649,22 @@ export const makeAhademyWorkerHandler = (
 				Effect.map(Option.map((record) => record.user))
 			))
 
+	const effectiveAvatarBucket =
+		options.r2Bucket ??
+		(effectiveAuthConfig.NODE_ENV !== "production" ? makeInMemoryR2Bucket() : undefined)
+	const avatarStorage =
+		effectiveAvatarBucket !== undefined ? makeR2AvatarStorage(effectiveAvatarBucket) : undefined
+	const defaultUpdateUserImage = makeBetterAuthUpdateUserImage(auth, betterAuthOrigin)
+	const customUpdateSessionUserImage = options.updateSessionUserImage
+	const avatarAuthBridge: AvatarAuthBridge = {
+		resolveSessionActor: resolveActor,
+		updateUserImage:
+			customUpdateSessionUserImage !== undefined
+				? (actor, headers, nextImage) =>
+						customUpdateSessionUserImage(actor, headers, nextImage)
+				: defaultUpdateUserImage
+	}
+
 	const rpcWebHandler = HttpRouter.toWebHandler(
 		makeAhademyRpcRouterLayer(
 			makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveActor), {
@@ -681,6 +720,26 @@ export const makeAhademyWorkerHandler = (
 					isDevelopment,
 					(email) => mailer.getLatestDevPreview(email)
 				)
+			}
+
+			if (isAvatarHttpRoutePath(url.pathname)) {
+				const avatarResponseOpt = await Effect.runPromise(
+					tryHandleAvatarHttpRoute({
+						method: normalizedRequest.method,
+						url,
+						headers: normalizedRequest.headers,
+						readBodyBytes: (maxBytes) =>
+							readWebRequestBodyBytesWithLimit(normalizedRequest, maxBytes),
+						betterAuthOrigin,
+						trustedOrigins,
+						matchedOrigin,
+						avatarStorage,
+						withAuthBridge: (run) => run(avatarAuthBridge)
+					})
+				)
+				if (Option.isSome(avatarResponseOpt)) {
+					return avatarResponseOpt.value
+				}
 			}
 
 			if (isApiAuthPath(url.pathname)) {
@@ -754,17 +813,24 @@ const applyCorsToServerResponse = (
 	})
 }
 
+const toWebHeadersFromServerRequestHeaders = (
+	rawHeaders: HttpServerRequest.HttpServerRequest["headers"]
+): Headers => {
+	const headers = new Headers()
+	for (const [key, value] of Object.entries(rawHeaders)) {
+		if (value !== undefined) {
+			headers.set(key, value)
+		}
+	}
+	return headers
+}
+
 const toWebRequestFromServerRequest = (
 	serverRequest: HttpServerRequest.HttpServerRequest,
 	targetUrl: string
 ) =>
 	Effect.gen(function* () {
-		const headers = new Headers()
-		for (const [key, value] of Object.entries(serverRequest.headers)) {
-			if (value !== undefined) {
-				headers.set(key, value)
-			}
-		}
+		const headers = toWebHeadersFromServerRequestHeaders(serverRequest.headers)
 		if (serverRequest.method === "GET" || serverRequest.method === "HEAD") {
 			return new Request(targetUrl, {
 				method: serverRequest.method,
@@ -825,6 +891,9 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 				)
 			)
 		})
+
+	const edgeAvatarStorage =
+		options.r2Bucket !== undefined ? makeR2AvatarStorage(options.r2Bucket) : undefined
 
 	return Effect.gen(function* () {
 		// Build the stateless RPC router once per isolate; each request still
@@ -901,6 +970,37 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 				)
 			}
 
+			if (isAvatarHttpRoutePath(parsedUrl.pathname)) {
+				const webHeaders = toWebHeadersFromServerRequestHeaders(serverRequest.headers)
+				const avatarResponseOpt = yield* tryHandleAvatarHttpRoute({
+					method: serverRequest.method,
+					url: parsedUrl,
+					headers: webHeaders,
+					readBodyBytes: (maxBytes) =>
+						readServerRequestBodyBytesWithLimit(serverRequest, maxBytes),
+					betterAuthOrigin: publicOrigin,
+					trustedOrigins,
+					matchedOrigin,
+					avatarStorage: edgeAvatarStorage,
+					withAuthBridge: (run) =>
+						Effect.gen(function* () {
+							const databaseUrl = yield* options.getDatabaseUrl
+							return yield* withEdgeRequestAuth(databaseUrl, authConfig, sendMail, (auth) =>
+								run({
+									resolveSessionActor: (headers) =>
+										resolveAuthSessionFromHeaders(auth, headers, authConfig.BETTER_AUTH_URL).pipe(
+											Effect.map(Option.map((record) => record.user))
+										),
+									updateUserImage: makeBetterAuthUpdateUserImage(auth, publicOrigin)
+								})
+							)
+						})
+				})
+				if (Option.isSome(avatarResponseOpt)) {
+					return HttpServerResponse.fromWeb(avatarResponseOpt.value)
+				}
+			}
+
 			if (isApiAuthPath(parsedUrl.pathname)) {
 				const webRequest = yield* toWebRequestFromServerRequest(
 					serverRequest,
@@ -945,11 +1045,13 @@ export interface WorkerR2ObjectSummary {
 }
 
 export interface WorkerR2BucketBinding {
-	readonly get: (key: string) => Promise<R2ObjectBodyLike | null>
-	readonly put?:
-		| ((key: string, value: string) => Promise<WorkerR2ObjectSummary | null | void>)
-		| undefined
-	readonly delete?: ((key: string) => Promise<void>) | undefined
+	get(key: string): Promise<R2ObjectBodyLike | null>
+	put?(
+		key: string,
+		value: R2PutValueLike,
+		options?: R2PutOptionsLike | undefined
+	): Promise<WorkerR2ObjectSummary | null | void>
+	delete?(key: string): Promise<void>
 }
 
 export interface AhademyWorkerEnv {
@@ -1054,11 +1156,26 @@ export const resolveWorkerOptionsFromEnv = (
 	}
 }
 
+const buildDefinedR2PutOptions = (
+	options: R2PutOptionsLike | undefined
+): R2PutOptionsLike | undefined => {
+	const rawMeta = options?.httpMetadata
+	if (rawMeta === undefined) {
+		return undefined
+	}
+	return { httpMetadata: toDefinedR2HttpMetadata(rawMeta) }
+}
+
 const adaptWorkerR2Bucket = (bucket: WorkerR2BucketBinding): R2BucketLike => ({
 	get: (key) => bucket.get(key),
 	...(bucket.put !== undefined
 		? {
-				put: async (key, value) => {
+				put: async (key, value, options) => {
+					const normalizedOptions = buildDefinedR2PutOptions(options)
+					if (normalizedOptions !== undefined) {
+						await bucket.put?.(key, value, normalizedOptions)
+						return
+					}
 					await bucket.put?.(key, value)
 				}
 			}
