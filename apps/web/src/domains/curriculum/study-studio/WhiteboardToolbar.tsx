@@ -60,10 +60,7 @@ const TOOL_BUTTONS: ReadonlyArray<{
 
 const STROKE_WIDTH_OPTIONS = [1, 2, 4] as const
 
-function resolveBackgroundLabel(
-	background: WhiteboardBackground,
-	copy: WhiteboardCopy
-): string {
+function resolveBackgroundLabel(background: WhiteboardBackground, copy: WhiteboardCopy): string {
 	switch (background) {
 		case "dots":
 			return copy.backgroundDots
@@ -108,9 +105,7 @@ function WhiteboardClearAction({
 			</UiAlertDialog.Trigger>
 			<UiAlertDialog.Content>
 				<UiAlertDialog.Title>{copy.clearConfirmTitle}</UiAlertDialog.Title>
-				<UiAlertDialog.Description>
-					{copy.clearConfirmDescription}
-				</UiAlertDialog.Description>
+				<UiAlertDialog.Description>{copy.clearConfirmDescription}</UiAlertDialog.Description>
 				<UiAlertDialog.Footer>
 					<UiAlertDialog.Close value="cancel" variant="secondary">
 						{copy.clearCancelAction}
@@ -129,9 +124,7 @@ function WhiteboardClearAction({
 	)
 }
 
-function parseWhiteboardStrokeStyle(
-	value: string | null
-): WhiteboardStrokeStyle | undefined {
+function parseWhiteboardStrokeStyle(value: string | null): WhiteboardStrokeStyle | undefined {
 	if (value === "solid" || value === "dashed" || value === "dotted") {
 		return value
 	}
@@ -167,18 +160,10 @@ function StrokeStyleControl({
 					key={style}
 					value={style}
 					dataItemId={`whiteboard-stroke-style-${style}`}
-					title={
-						style === "dashed"
-							? `${copy.strokeStyles[style]} (D)`
-							: copy.strokeStyles[style]
-					}
+					title={style === "dashed" ? `${copy.strokeStyles[style]} (D)` : copy.strokeStyles[style]}
 					className="h-full px-2"
 				>
-					<svg
-						viewBox="0 0 18 14"
-						className="h-3.5 w-4.5"
-						aria-hidden="true"
-					>
+					<svg viewBox="0 0 18 14" className="h-3.5 w-4.5" aria-hidden="true">
 						<line
 							x1="1.5"
 							y1="7"
@@ -188,11 +173,7 @@ function StrokeStyleControl({
 							strokeWidth="2"
 							strokeLinecap="round"
 							strokeDasharray={
-								style === "dashed"
-									? "4 3.5"
-									: style === "dotted"
-										? "1 3.5"
-										: undefined
+								style === "dashed" ? "4 3.5" : style === "dotted" ? "1 3.5" : undefined
 							}
 						/>
 					</svg>
@@ -463,12 +444,7 @@ function WhiteboardCanvasViewportControls({
 				>
 					<Redo2 className="size-3.5" aria-hidden="true" />
 				</Button>
-				<WhiteboardClearAction
-					copy={copy}
-					variant="secondary"
-					iconOnly={true}
-					onClear={onClear}
-				/>
+				<WhiteboardClearAction copy={copy} variant="secondary" iconOnly={true} onClear={onClear} />
 				{onExportJson !== undefined ? (
 					<Button
 						type="button"
@@ -548,16 +524,13 @@ function WhiteboardCanvasDockToolbar({
 	return (
 		<div
 			data-slot="whiteboard-bottom-dock"
-			className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3"
+			className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3"
 		>
-			<div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2">
-				<UiToolbar.Root
-					aria-label={copy.toolbarAria}
-					className="max-w-full justify-center gap-2"
-				>
+			<div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5">
+				<UiToolbar.Root aria-label={copy.toolbarAria} className="max-w-full justify-center gap-1.5">
 					<div
 						data-slot="whiteboard-toolbar"
-						className="flex max-w-full flex-wrap items-center justify-center gap-2"
+						className="flex max-w-full flex-wrap items-center justify-center gap-1.5"
 					>
 						<ButtonGroup>
 							<WhiteboardToolButtons
@@ -734,12 +707,7 @@ function WhiteboardEmbeddedHistoryAndExportActions({
 			>
 				<Redo2 className="size-3.5" aria-hidden="true" />
 			</Button>
-			<WhiteboardClearAction
-				copy={copy}
-				variant="outline"
-				iconOnly={false}
-				onClear={onClear}
-			/>
+			<WhiteboardClearAction copy={copy} variant="outline" iconOnly={false} onClear={onClear} />
 			{onExportJson !== undefined ? (
 				<Button
 					type="button"
@@ -886,20 +854,8 @@ export function WhiteboardToolbar(props: WhiteboardToolbarProps) {
 	const bgLabel = resolveBackgroundLabel(props.background, props.copy)
 
 	if (props.surface === "canvas") {
-		return (
-			<WhiteboardCanvasDockToolbar
-				{...props}
-				bgLabel={bgLabel}
-				zoomPercent={zoomPercent}
-			/>
-		)
+		return <WhiteboardCanvasDockToolbar {...props} bgLabel={bgLabel} zoomPercent={zoomPercent} />
 	}
 
-	return (
-		<WhiteboardEmbeddedToolbar
-			{...props}
-			bgLabel={bgLabel}
-			zoomPercent={zoomPercent}
-		/>
-	)
+	return <WhiteboardEmbeddedToolbar {...props} bgLabel={bgLabel} zoomPercent={zoomPercent} />
 }
