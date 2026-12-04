@@ -1013,5 +1013,17 @@
 	"whiteboard_color_green": "Xanh lá",
 	"whiteboard_color_blue": "Xanh dương",
 	"whiteboard_color_amber": "Vàng cam",
-	"whiteboard_color_violet": "Tím"
+	"whiteboard_color_violet": "Tím",
+	"settings_avatar_upload_button": "Đổi ảnh đại diện",
+	"settings_avatar_uploading_button": "Đang tải lên...",
+	"settings_avatar_remove_button": "Xóa ảnh",
+	"settings_avatar_removing_button": "Đang xóa...",
+	"settings_avatar_file_input_aria": "Chọn ảnh đại diện (PNG, JPEG hoặc WebP)",
+	"settings_avatar_uploaded_status": "Đã cập nhật ảnh đại diện của bạn.",
+	"settings_avatar_removed_status": "Đã xóa ảnh đại diện của bạn.",
+	"settings_avatar_error_empty": "Tệp ảnh vừa chọn bị trống. Vui lòng chọn ảnh khác.",
+	"settings_avatar_error_unsupported_type": "Chỉ hỗ trợ ảnh định dạng PNG, JPEG hoặc WebP cho ảnh đại diện.",
+	"settings_avatar_error_too_large": "Ảnh đại diện vượt quá giới hạn 2 MB. Vui lòng chọn ảnh nhẹ hơn.",
+	"settings_avatar_error_decode_failed": "Không thể xử lý tệp ảnh vừa chọn. Vui lòng thử tệp PNG, JPEG hoặc WebP khác.",
+	"settings_avatar_error_storage_unavailable": "Kho lưu trữ ảnh đại diện tạm thời chưa sẵn sàng. Vui lòng thử lại sau."
 }

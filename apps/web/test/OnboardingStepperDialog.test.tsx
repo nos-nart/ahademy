@@ -6,7 +6,7 @@ import {
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
-import { afterEach, describe, expect, it } from "vite-plus/test"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { AhademyAppShell } from "../src/AhademyAppShell"
 import {
 	advanceOnboardingStep,
@@ -468,7 +468,7 @@ describe("Onboarding Stepper Dialog", () => {
 		).toBeNull()
 	})
 
-	it("reopens the onboarding stepper dialog over Home from Settings", async () => {
+	it("reopens the onboarding stepper dialog directly over Settings and stays on Settings when closed or completed", async () => {
 		const registry = AtomRegistry.make()
 		signInUserInAtoms(registry, {
 			email: "returning@school.edu.vn",
@@ -483,8 +483,13 @@ describe("Onboarding Stepper Dialog", () => {
 			focusSubjects: ["math", "physics"]
 		})
 
+		const onNavigateTab = vi.fn()
 		const view = render(
-			<AhademyAppShell initialTab="settings" atomRegistry={registry} />
+			<AhademyAppShell
+				initialTab="settings"
+				atomRegistry={registry}
+				onNavigateTab={onNavigateTab}
+			/>
 		)
 		expect(
 			document.querySelector('[data-slot="onboarding-wizard-screen"]')
@@ -500,12 +505,76 @@ describe("Onboarding Stepper Dialog", () => {
 
 		await waitFor(() => {
 			expect(
-				view.container.querySelector('[data-slot="learn-hero-section"]')
+				view.container.querySelector('[data-slot="academic-profile-settings-card"]')
 			).toBeTruthy()
+			expect(
+				view.container.querySelector('[data-slot="learn-hero-section"]')
+			).toBeNull()
 			expect(
 				document.querySelector('[data-slot="onboarding-wizard-screen"]')
 			).toBeTruthy()
 		})
+		expect(onNavigateTab).not.toHaveBeenCalled()
+
+		const skipBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-skip-btn"]'
+		)
+		expect(skipBtn).toBeTruthy()
+		if (skipBtn !== null) {
+			fireEvent.click(skipBtn)
+		}
+
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="onboarding-wizard-screen"]')
+			).toBeNull()
+			expect(
+				view.container.querySelector('[data-slot="academic-profile-settings-card"]')
+			).toBeTruthy()
+		})
+		expect(onNavigateTab).not.toHaveBeenCalled()
+
+		const reopenAgainBtn = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="settings-reopen-onboarding-button"]'
+		)
+		expect(reopenAgainBtn).toBeTruthy()
+		if (reopenAgainBtn !== null) {
+			fireEvent.click(reopenAgainBtn)
+		}
+
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="onboarding-wizard-screen"]')
+			).toBeTruthy()
+		})
+
+		for (let step = 0; step < 2; step += 1) {
+			const nextBtn = document.querySelector<HTMLButtonElement>(
+				'[data-slot="onboarding-next-btn"]'
+			)
+			expect(nextBtn).toBeTruthy()
+			if (nextBtn !== null) {
+				fireEvent.click(nextBtn)
+			}
+		}
+
+		const submitBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-submit-btn"]'
+		)
+		expect(submitBtn).toBeTruthy()
+		if (submitBtn !== null) {
+			fireEvent.click(submitBtn)
+		}
+
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="onboarding-wizard-screen"]')
+			).toBeNull()
+			expect(
+				view.container.querySelector('[data-slot="academic-profile-settings-card"]')
+			).toBeTruthy()
+		})
+		expect(onNavigateTab).not.toHaveBeenCalled()
 	})
 
 	it("switches Step 2 target school picker by grade track, shows it in Step 3 summary, and edits/clears it in Settings", async () => {

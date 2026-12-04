@@ -1013,5 +1013,17 @@
 	"whiteboard_color_green": "Green",
 	"whiteboard_color_blue": "Blue",
 	"whiteboard_color_amber": "Amber",
-	"whiteboard_color_violet": "Violet"
+	"whiteboard_color_violet": "Violet",
+	"settings_avatar_upload_button": "Change photo",
+	"settings_avatar_uploading_button": "Uploading...",
+	"settings_avatar_remove_button": "Remove",
+	"settings_avatar_removing_button": "Removing...",
+	"settings_avatar_file_input_aria": "Choose profile photo (PNG, JPEG, or WebP)",
+	"settings_avatar_uploaded_status": "Updated your profile photo.",
+	"settings_avatar_removed_status": "Removed your profile photo.",
+	"settings_avatar_error_empty": "The selected image file is empty. Please choose another photo.",
+	"settings_avatar_error_unsupported_type": "Only PNG, JPEG, and WebP images are supported for profile photos.",
+	"settings_avatar_error_too_large": "Profile photo exceeds the 2 MB size limit. Please choose a smaller image.",
+	"settings_avatar_error_decode_failed": "Could not process the selected image. Please try another PNG, JPEG, or WebP file.",
+	"settings_avatar_error_storage_unavailable": "Avatar storage is temporarily unavailable. Please try again later."
 }

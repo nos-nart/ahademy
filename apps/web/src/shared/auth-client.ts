@@ -1,6 +1,7 @@
 import {
 	isBrowserFetchAvailable,
-	makeFetchHttpClient
+	makeFetchHttpClient,
+	normalizeOptionalAvatarUrl
 } from "@ahademy/domain"
 import { Effect, Option, Schema } from "effect"
 import {
@@ -93,6 +94,23 @@ const UpdateUserResponseSchema = Schema.Struct({
 	status: Schema.optional(Schema.Boolean)
 })
 
+export const AvatarImageContentTypeSchema = Schema.Literals([
+	"image/png",
+	"image/jpeg",
+	"image/webp"
+])
+export type AvatarImageContentType = typeof AvatarImageContentTypeSchema.Type
+
+const AvatarUploadResponseSchema = Schema.Struct({
+	avatarUrl: Schema.String,
+	contentType: AvatarImageContentTypeSchema,
+	byteLength: Schema.Number
+})
+
+const AvatarDeleteResponseSchema = Schema.Struct({
+	avatarUrl: Schema.Null
+})
+
 const SignInEmailRequestSchema = Schema.Struct({
 	email: Schema.String,
 	password: Schema.String,
@@ -125,7 +143,7 @@ const SocialSignInRequestSchema = Schema.Struct({
 
 const UpdateUserRequestSchema = Schema.Struct({
 	name: Schema.optional(Schema.String),
-	image: Schema.optional(Schema.String),
+	image: Schema.optional(Schema.NullOr(Schema.String)),
 	gradeOrTrack: Schema.optional(Schema.String),
 	schoolName: Schema.optional(Schema.String),
 	targetSchoolName: Schema.optional(Schema.String),
@@ -181,6 +199,12 @@ const decodeUpdateUserResponse = Schema.decodeUnknownEffect(
 const decodeSignOutResponse = Schema.decodeUnknownEffect(
 	Schema.fromJsonString(SignOutResponseSchema)
 )
+const decodeAvatarUploadResponse = Schema.decodeUnknownEffect(
+	Schema.fromJsonString(AvatarUploadResponseSchema)
+)
+const decodeAvatarDeleteResponse = Schema.decodeUnknownEffect(
+	Schema.fromJsonString(AvatarDeleteResponseSchema)
+)
 
 export interface AuthApiClientOptions {
 	readonly baseUrl?: string | undefined
@@ -226,7 +250,7 @@ export interface GoogleSignInRedirectResult {
 
 export interface UpdateUserProfileInput {
 	readonly name?: string | undefined
-	readonly image?: string | undefined
+	readonly image?: string | null | undefined
 	readonly gradeOrTrack?: string | undefined
 	readonly schoolName?: string | undefined
 	readonly targetSchoolName?: string | undefined
@@ -236,6 +260,21 @@ export interface UpdateUserProfileInput {
 
 export interface UpdateUserProfileResult {
 	readonly status: boolean
+}
+
+export interface UploadUserAvatarInput {
+	readonly bytes: Uint8Array
+	readonly contentType: AvatarImageContentType
+}
+
+export interface UploadUserAvatarResult {
+	readonly avatarUrl: string
+	readonly contentType: AvatarImageContentType
+	readonly byteLength: number
+}
+
+export interface RemoveUserAvatarResult {
+	readonly avatarUrl: null
 }
 
 export interface SignOutResult {
@@ -259,6 +298,27 @@ export const resolveAuthEndpoint = (
 	return path
 }
 
+export const resolveAvatarDisplayUrl = (
+	rawUrl: string | null | undefined,
+	options?: AuthApiClientOptions | undefined,
+	envServerUrl?: string | undefined
+): string | undefined => {
+	const normalized = normalizeOptionalAvatarUrl(rawUrl)
+	if (normalized === undefined) {
+		return undefined
+	}
+	if (normalized.startsWith("/api/avatars/")) {
+		return resolveAuthEndpoint(normalized, options, envServerUrl)
+	}
+	return normalized
+}
+
+interface AuthRequestInit {
+	readonly method?: string | undefined
+	readonly headers?: HeadersInit | undefined
+	readonly body?: string | Uint8Array | undefined
+}
+
 interface AuthHttpResponse {
 	readonly status: number
 	readonly ok: boolean
@@ -267,7 +327,7 @@ interface AuthHttpResponse {
 
 const buildAuthHttpRequest = (
 	endpoint: string,
-	init: RequestInit
+	init: AuthRequestInit
 ): HttpClientRequest.HttpClientRequest => {
 	const method = (init.method ?? "GET").toUpperCase()
 	const headers: Record<string, string> = {}
@@ -294,7 +354,14 @@ const buildAuthHttpRequest = (
 						headers["Content-Type"] ??
 						"application/json"
 				})
-			: undefined
+			: init.body instanceof Uint8Array
+				? HttpBody.uint8Array(
+						init.body,
+						headers["content-type"] ??
+							headers["Content-Type"] ??
+							"application/octet-stream"
+					)
+				: undefined
 	const baseRequest =
 		method === "POST"
 			? HttpClientRequest.post(endpoint, { headers })
@@ -312,7 +379,7 @@ const buildAuthHttpRequest = (
 
 const executeAuthFetch = (
 	path: string,
-	init: RequestInit,
+	init: AuthRequestInit,
 	options?: AuthApiClientOptions | undefined
 ): Effect.Effect<AuthHttpResponse, AuthApiError> =>
 	Effect.gen(function* () {
@@ -669,6 +736,71 @@ export const AuthApiClient = {
 			)
 		)
 		return { status: decoded.status ?? true }
+	}),
+
+	uploadUserAvatar: Effect.fn("AuthApiClient.uploadUserAvatar")(function*(
+		input: UploadUserAvatarInput,
+		options?: AuthApiClientOptions | undefined
+	): Effect.fn.Return<UploadUserAvatarResult, AuthApiError> {
+		const response = yield* executeAuthFetch(
+			"/api/profile/avatar",
+			{
+				method: "POST",
+				headers: {
+					"content-type": input.contentType,
+					accept: "application/json"
+				},
+				body: input.bytes
+			},
+			options
+		)
+		const rawText = yield* readResponseText(response)
+		if (!response.ok) {
+			return yield* failWithHttpError(response.status, rawText)
+		}
+		const decoded = yield* decodeAvatarUploadResponse(rawText).pipe(
+			Effect.mapError((cause) =>
+				mapDecodeError(response.status, "/api/profile/avatar", cause)
+			)
+		)
+		const normalizedUrl = normalizeOptionalAvatarUrl(decoded.avatarUrl)
+		if (normalizedUrl === undefined) {
+			return yield* mapDecodeError(
+				response.status,
+				"/api/profile/avatar",
+				"Invalid avatar URL returned by server."
+			)
+		}
+		return {
+			avatarUrl: normalizedUrl,
+			contentType: decoded.contentType,
+			byteLength: decoded.byteLength
+		}
+	}),
+
+	removeUserAvatar: Effect.fn("AuthApiClient.removeUserAvatar")(function*(
+		options?: AuthApiClientOptions | undefined
+	): Effect.fn.Return<RemoveUserAvatarResult, AuthApiError> {
+		const response = yield* executeAuthFetch(
+			"/api/profile/avatar",
+			{
+				method: "DELETE",
+				headers: {
+					accept: "application/json"
+				}
+			},
+			options
+		)
+		const rawText = yield* readResponseText(response)
+		if (!response.ok) {
+			return yield* failWithHttpError(response.status, rawText)
+		}
+		yield* decodeAvatarDeleteResponse(rawText).pipe(
+			Effect.mapError((cause) =>
+				mapDecodeError(response.status, "/api/profile/avatar", cause)
+			)
+		)
+		return { avatarUrl: null }
 	}),
 
 	signOut: Effect.fn("AuthApiClient.signOut")(function*(

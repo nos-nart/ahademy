@@ -28,6 +28,7 @@ import {
 	type MockExam,
 	MultipleChoiceAnswer,
 	normalizeAvatarFrameId,
+	normalizeOptionalAvatarUrl,
 	normalizeOptionalSchoolName,
 	QuestionId,
 	reconcileHomeSearchCriteriaWithProfile,
@@ -1535,5 +1536,67 @@ describe("Learning Loop Domain Model", () => {
 		expect(firstTryState.xpCounters?.passedMethodRecognitionConceptIds).toEqual([
 			`${SAMPLE_PACK.conceptId}:type-kc-ice`
 		])
+	})
+
+	it("validates and normalizes optional avatar URLs on UserAcademicProfile while blocking unsafe schemes and path traversal", () => {
+		expect(
+			normalizeOptionalAvatarUrl("/api/avatars/user-123/a1b2c3d4.webp")
+		).toBe("/api/avatars/user-123/a1b2c3d4.webp")
+		expect(
+			normalizeOptionalAvatarUrl("  /api/avatars/user_A9/1234abcd.png  ")
+		).toBe("/api/avatars/user_A9/1234abcd.png")
+		expect(
+			normalizeOptionalAvatarUrl("/api/avatars/user1/deadbeef99.jpg")
+		).toBe("/api/avatars/user1/deadbeef99.jpg")
+		expect(
+			normalizeOptionalAvatarUrl("https://lh3.googleusercontent.com/a/photo=s96-c")
+		).toBe("https://lh3.googleusercontent.com/a/photo=s96-c")
+		expect(
+			normalizeOptionalAvatarUrl("http://localhost:3000/api/avatars/u1/abcd1234.webp")
+		).toBe("http://localhost:3000/api/avatars/u1/abcd1234.webp")
+		expect(
+			normalizeOptionalAvatarUrl("http://127.0.0.1:3000/api/avatars/u1/abcd1234.png")
+		).toBe("http://127.0.0.1:3000/api/avatars/u1/abcd1234.png")
+
+		expect(normalizeOptionalAvatarUrl(undefined)).toBeUndefined()
+		expect(normalizeOptionalAvatarUrl(null)).toBeUndefined()
+		expect(normalizeOptionalAvatarUrl("   ")).toBeUndefined()
+		expect(normalizeOptionalAvatarUrl("javascript:alert(1)")).toBeUndefined()
+		expect(
+			normalizeOptionalAvatarUrl("data:image/png;base64,iVBORw0KGgo=")
+		).toBeUndefined()
+		expect(
+			normalizeOptionalAvatarUrl("blob:https://ahademy.vn/1234-5678")
+		).toBeUndefined()
+		expect(normalizeOptionalAvatarUrl("//evil.example/avatar.png")).toBeUndefined()
+		expect(
+			normalizeOptionalAvatarUrl("http://evil.example/avatar.png")
+		).toBeUndefined()
+		expect(
+			normalizeOptionalAvatarUrl("https://user:pass@cdn.example.com/a.png")
+		).toBeUndefined()
+		expect(
+			normalizeOptionalAvatarUrl("/api/avatars/u1/../u2/abcd1234.png")
+		).toBeUndefined()
+		expect(
+			normalizeOptionalAvatarUrl("/api/avatars/u1\\u2/abcd1234.png")
+		).toBeUndefined()
+		expect(
+			normalizeOptionalAvatarUrl("/api/avatars/u1/abcd1234.svg")
+		).toBeUndefined()
+		expect(
+			normalizeOptionalAvatarUrl("/api/avatars/u1/short.png")
+		).toBeUndefined()
+		expect(
+			normalizeOptionalAvatarUrl("https://cdn.example.com/a.png\nX-Evil: 1")
+		).toBeUndefined()
+
+		const decodedProfile = Schema.decodeUnknownSync(UserAcademicProfile)({
+			...createDefaultUserAcademicProfile(UserId.makeUnsafe("user-avatar-1")),
+			avatarUrl: "/api/avatars/user-avatar-1/a1b2c3d4.webp"
+		})
+		expect(decodedProfile.avatarUrl).toBe(
+			"/api/avatars/user-avatar-1/a1b2c3d4.webp"
+		)
 	})
 })

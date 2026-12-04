@@ -1,17 +1,37 @@
 // @vitest-environment jsdom
-import { createDefaultUserAcademicProfile, UserId } from "@ahademy/domain"
+import {
+	createDefaultUserAcademicProfile,
+	IsoDateString,
+	UserId
+} from "@ahademy/domain"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
-import { AtomRegistry } from "effect/reactivity"
+import { Effect, Result } from "effect"
+import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { AhademyAppShell } from "../src/AhademyAppShell"
 import {
 	hydrateAuthenticatedSessionInAtoms,
+	pendingAvatarPreviewAtom,
+	removeUserAvatarOptimistically,
+	saveAcademicProfileOptimistically,
+	saveLearningPreferencesOptimistically,
+	signOutSessionWithServer,
 	syncOnboardingProfileToAuthServer,
+	updateUserBirthDateInAtoms,
+	uploadUserAvatarOptimistically,
 	wipeUserScopedSessionState
 } from "../src/domains/identity/atoms"
 import { UserSettingsScreen } from "../src/domains/identity/UserSettingsScreen"
+import { DressedAvatar } from "../src/domains/progress/AvatarDressingAndBadges"
+import {
+	EMPTY_PROGRESS_VIEW_DATA,
+	STUDENT_PROGRESS_STORAGE_KEY,
+	studentProgressAtom
+} from "../src/domains/progress/atoms"
 import { AhademyI18nProvider, useI18n } from "../src/i18n"
 import * as paraglideRuntime from "../src/paraglide/runtime"
+import { AuthApiError } from "../src/shared/auth-client"
+import { prepareAvatarUploadEffect } from "../src/shared/file-import"
 import { InlineMathQuickPicker } from "../src/shared/InlineMathQuickPicker"
 import { LazyStemMarkdownEditor } from "../src/shared/LazyStemMarkdownEditor"
 
@@ -426,4 +446,464 @@ describe("Web core & identity regressions", () => {
 		}
 		}
 	)
+
+	it("rolls back failed optimistic academic & preferences saves slice-safely and honors session generation fences on sign-out", async () => {
+		const registry = AtomRegistry.make()
+		try {
+			hydrateAuthenticatedSessionInAtoms(registry, {
+				id: "user-rollback-1",
+				email: "rollback@ahademy.vn",
+				name: "Minh Original",
+				image: "/api/avatars/user-rollback-1/orig1234.webp",
+				role: "user",
+				gradeOrTrack: "grade_11",
+				schoolName: "THPT Chu Văn An",
+				targetSchoolName: "Đại học Bách khoa Hà Nội",
+				focusSubjectsJson: ["math"],
+				onboardingCompleted: true
+			})
+			updateUserBirthDateInAtoms(registry, IsoDateString.makeUnsafe("2009-05-12"))
+
+			let resolveFailedSave: ((res: Response) => void) | undefined
+			const deferredFailFetch: typeof fetch = () =>
+				new Promise<Response>((resolve) => {
+					resolveFailedSave = resolve
+				})
+
+			const academicPromise = saveAcademicProfileOptimistically(
+				registry,
+				{
+					displayName: "Minh Optimistic",
+					gradeOrTrack: "grade_11",
+					schoolName: "THPT Mới",
+					targetSchoolName: "Đại học Ngoại thương",
+					focusSubjects: ["math"]
+				},
+				{ fetchImpl: deferredFailFetch }
+			)
+
+			const midState = AsyncResult.getOrElse(
+				registry.get(studentProgressAtom),
+				() => EMPTY_PROGRESS_VIEW_DATA
+			)
+			expect(midState.profile?.displayName).toBe("Minh Optimistic")
+			expect(midState.profile?.schoolName).toBe("THPT Mới")
+
+			// Mutate an unrelated slice while the academic save is still in flight
+			updateUserBirthDateInAtoms(registry, IsoDateString.makeUnsafe("2009-08-20"))
+
+			resolveFailedSave?.(
+				jsonResp(JSON.stringify({ message: "Database rejected update" }), 500)
+			)
+			const academicResult = await academicPromise
+			expect(academicResult.ok).toBe(false)
+
+			const afterAcademicRollback = AsyncResult.getOrElse(
+				registry.get(studentProgressAtom),
+				() => EMPTY_PROGRESS_VIEW_DATA
+			)
+			expect(afterAcademicRollback.profile?.displayName).toBe("Minh Original")
+			expect(afterAcademicRollback.profile?.schoolName).toBe("THPT Chu Văn An")
+			expect(afterAcademicRollback.profile?.targetSchoolName).toBe(
+				"Đại học Bách khoa Hà Nội"
+			)
+			expect(afterAcademicRollback.profile?.birthDate).toBe("2009-08-20")
+			expect(afterAcademicRollback.profile?.avatarUrl).toBe(
+				"/api/avatars/user-rollback-1/orig1234.webp"
+			)
+
+			// Preferences slice rollback preserves displayName and birthDate
+			const failedPrefs = await saveLearningPreferencesOptimistically(
+				registry,
+				{
+					gradeOrTrack: "grade_12",
+					focusSubjects: ["physics", "chemistry"],
+					focusedTopicSlugs: ["oscillations"],
+					preferredDifficulty: "advanced",
+					preferProfileFilterOnHome: true
+				},
+				{
+					fetchImpl: async () =>
+						jsonResp(JSON.stringify({ message: "Preferences failed" }), 500)
+				}
+			)
+			expect(failedPrefs.ok).toBe(false)
+			const afterPrefsRollback = AsyncResult.getOrElse(
+				registry.get(studentProgressAtom),
+				() => EMPTY_PROGRESS_VIEW_DATA
+			)
+			expect(afterPrefsRollback.profile?.gradeOrTrack).toBe("grade_11")
+			expect(afterPrefsRollback.profile?.focusSubjects).toEqual(["math"])
+			expect(afterPrefsRollback.profile?.displayName).toBe("Minh Original")
+			expect(afterPrefsRollback.profile?.birthDate).toBe("2009-08-20")
+
+			// Session generation fence: a failure arriving after sign-out must NOT resurrect the signed-out user
+			let resolvePostSignOutFail: ((res: Response) => void) | undefined
+			const postSignOutPromise = saveAcademicProfileOptimistically(
+				registry,
+				{
+					displayName: "Before SignOut",
+					gradeOrTrack: "grade_11",
+					schoolName: "THPT Chu Văn An",
+					focusSubjects: ["math"]
+				},
+				{
+					fetchImpl: () =>
+						new Promise<Response>((resolve) => {
+							resolvePostSignOutFail = resolve
+						})
+				}
+			)
+			await signOutSessionWithServer(registry, {
+				fetchImpl: async () => jsonResp(JSON.stringify({ success: true }))
+			})
+			resolvePostSignOutFail?.(
+				jsonResp(JSON.stringify({ message: "Unauthorized" }), 401)
+			)
+			await postSignOutPromise
+			const postSignOutState = AsyncResult.getOrElse(
+				registry.get(studentProgressAtom),
+				() => EMPTY_PROGRESS_VIEW_DATA
+			)
+			expect(String(postSignOutState.profile?.userId)).toBe("guest")
+			expect(postSignOutState.profile?.authStatus).toBe("guest")
+		} finally {
+			registry.dispose()
+		}
+	})
+
+	it("hydrates and clears user.image, manages transient blob preview without persisting to localStorage, and rolls back failed avatar upload/remove", async () => {
+		const registry = AtomRegistry.make()
+		const revokedUrls: Array<string> = []
+		const originalRevoke = globalThis.URL.revokeObjectURL
+		Object.defineProperty(globalThis.URL, "revokeObjectURL", {
+			configurable: true,
+			value: (url: string) => {
+				revokedUrls.push(url)
+			}
+		})
+
+		try {
+			const hydratedWithImage = hydrateAuthenticatedSessionInAtoms(registry, {
+				id: "user-avatar-1",
+				email: "avatar@ahademy.vn",
+				name: "Lan Avatar",
+				image: "https://lh3.googleusercontent.com/a/avatar-1",
+				role: "user",
+				onboardingCompleted: true
+			})
+			expect(hydratedWithImage.profile?.avatarUrl).toBe(
+				"https://lh3.googleusercontent.com/a/avatar-1"
+			)
+
+			const hydratedPreserved = hydrateAuthenticatedSessionInAtoms(registry, {
+				id: "user-avatar-1",
+				email: "avatar@ahademy.vn",
+				name: "Lan Avatar",
+				role: "user",
+				onboardingCompleted: true
+			})
+			expect(hydratedPreserved.profile?.avatarUrl).toBe(
+				"https://lh3.googleusercontent.com/a/avatar-1"
+			)
+
+			const hydratedCleared = hydrateAuthenticatedSessionInAtoms(registry, {
+				id: "user-avatar-1",
+				email: "avatar@ahademy.vn",
+				name: "Lan Avatar",
+				image: null,
+				role: "user",
+				onboardingCompleted: true
+			})
+			expect(hydratedCleared.profile?.avatarUrl).toBeUndefined()
+
+			const samplePngBytes = new Uint8Array([
+				0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d
+			])
+			let resolveUpload: ((res: Response) => void) | undefined
+			const uploadPromise = uploadUserAvatarOptimistically(
+				registry,
+				{
+					bytes: samplePngBytes,
+					contentType: "image/png",
+					byteLength: samplePngBytes.byteLength,
+					previewObjectUrl: "blob:https://ahademy.vn/preview-1"
+				},
+				{
+					fetchImpl: () =>
+						new Promise<Response>((resolve) => {
+							resolveUpload = resolve
+						})
+				}
+			)
+
+			expect(registry.get(pendingAvatarPreviewAtom)).toEqual({
+				userId: UserId.makeUnsafe("user-avatar-1"),
+				previewUrl: "blob:https://ahademy.vn/preview-1"
+			})
+			expect(
+				window.localStorage.getItem(STUDENT_PROGRESS_STORAGE_KEY) ?? ""
+			).not.toContain("blob:")
+
+			resolveUpload?.(
+				jsonResp(
+					JSON.stringify({
+						avatarUrl: "/api/avatars/user-avatar-1/abc12345.png",
+						contentType: "image/png",
+						byteLength: samplePngBytes.byteLength
+					})
+				)
+			)
+			const uploadOk = await uploadPromise
+			expect(uploadOk).toEqual({
+				ok: true,
+				avatarUrl: "/api/avatars/user-avatar-1/abc12345.png"
+			})
+			expect(registry.get(pendingAvatarPreviewAtom)).toBeNull()
+			expect(revokedUrls).toContain("blob:https://ahademy.vn/preview-1")
+			expect(
+				AsyncResult.getOrElse(
+					registry.get(studentProgressAtom),
+					() => EMPTY_PROGRESS_VIEW_DATA
+				).profile?.avatarUrl
+			).toBe("/api/avatars/user-avatar-1/abc12345.png")
+
+			// Failed upload reverts preview and keeps prior persisted avatarUrl
+			const failedUpload = await uploadUserAvatarOptimistically(
+				registry,
+				{
+					bytes: samplePngBytes,
+					contentType: "image/png",
+					byteLength: samplePngBytes.byteLength,
+					previewObjectUrl: "blob:https://ahademy.vn/preview-fail"
+				},
+				{
+					fetchImpl: async () =>
+						jsonResp(JSON.stringify({ message: "R2 upload failed" }), 503)
+				}
+			)
+			expect(failedUpload.ok).toBe(false)
+			expect(registry.get(pendingAvatarPreviewAtom)).toBeNull()
+			expect(revokedUrls).toContain("blob:https://ahademy.vn/preview-fail")
+			expect(
+				AsyncResult.getOrElse(
+					registry.get(studentProgressAtom),
+					() => EMPTY_PROGRESS_VIEW_DATA
+				).profile?.avatarUrl
+			).toBe("/api/avatars/user-avatar-1/abc12345.png")
+
+			// Failed remove rolls back prior avatarUrl
+			const failedRemove = await removeUserAvatarOptimistically(registry, {
+				fetchImpl: async () =>
+					jsonResp(JSON.stringify({ message: "Delete failed" }), 500)
+			})
+			expect(failedRemove.ok).toBe(false)
+			expect(
+				AsyncResult.getOrElse(
+					registry.get(studentProgressAtom),
+					() => EMPTY_PROGRESS_VIEW_DATA
+				).profile?.avatarUrl
+			).toBe("/api/avatars/user-avatar-1/abc12345.png")
+
+			// Successful remove clears avatarUrl
+			const okRemove = await removeUserAvatarOptimistically(registry, {
+				fetchImpl: async () => jsonResp(JSON.stringify({ avatarUrl: null }))
+			})
+			expect(okRemove).toEqual({ ok: true, avatarUrl: undefined })
+			expect(
+				AsyncResult.getOrElse(
+					registry.get(studentProgressAtom),
+					() => EMPTY_PROGRESS_VIEW_DATA
+				).profile?.avatarUrl
+			).toBeUndefined()
+		} finally {
+			Object.defineProperty(globalThis.URL, "revokeObjectURL", {
+				configurable: true,
+				value: originalRevoke
+			})
+			registry.dispose()
+		}
+	})
+
+	it("validates avatar files in prepareAvatarUploadEffect, renders DressedAvatar image with error fallback, and wires UserSettingsScreen avatar upload/remove UI", async () => {
+		const svgFile = new File(["<svg></svg>"], "bad.svg", {
+			type: "image/svg+xml"
+		})
+		const svgRes = await Effect.runPromise(
+			Effect.result(prepareAvatarUploadEffect(svgFile))
+		)
+		expect(Result.isFailure(svgRes)).toBe(true)
+		if (Result.isFailure(svgRes)) {
+			expect(svgRes.failure.code).toBe("UNSUPPORTED_TYPE")
+		}
+
+		const emptyFile = new File([], "empty.png", { type: "image/png" })
+		const emptyRes = await Effect.runPromise(
+			Effect.result(prepareAvatarUploadEffect(emptyFile))
+		)
+		expect(Result.isFailure(emptyRes)).toBe(true)
+		if (Result.isFailure(emptyRes)) {
+			expect(emptyRes.failure.code).toBe("EMPTY_FILE")
+		}
+
+		const pngBytes = new Uint8Array([
+			0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d
+		])
+		const validPng = new File([pngBytes], "avatar.png", { type: "image/png" })
+		const pngRes = await Effect.runPromise(
+			Effect.result(prepareAvatarUploadEffect(validPng))
+		)
+		expect(Result.isSuccess(pngRes)).toBe(true)
+		if (Result.isSuccess(pngRes)) {
+			expect(pngRes.success.contentType).toBe("image/png")
+			expect(pngRes.success.byteLength).toBe(pngBytes.byteLength)
+		}
+
+		// DressedAvatar renders image inside circular clip (outer div NOT overflow-hidden), falls back on error, recovers on new avatarUrl
+		const avatarView = render(
+			<DressedAvatar
+				displayName="Nguyễn Minh Anh"
+				avatarUrl="/api/avatars/user-1/abc12345.webp"
+				frameId="rank-gold"
+				accessoryId="victory-crown"
+				size="lg"
+			/>
+		)
+		const outerAvatar = avatarView.container.querySelector(
+			'[data-slot="dressed-avatar"]'
+		)
+		expect(outerAvatar?.className).not.toContain("overflow-hidden")
+		const imgEl = avatarView.container.querySelector<HTMLImageElement>(
+			'[data-slot="dressed-avatar-image"]'
+		)
+		expect(imgEl).not.toBeNull()
+		expect(imgEl?.getAttribute("src")).toBe("/api/avatars/user-1/abc12345.webp")
+
+		fireEvent.error(imgEl!)
+		expect(
+			avatarView.container.querySelector('[data-slot="dressed-avatar-image"]')
+		).toBeNull()
+		expect(
+			avatarView.container.querySelector('[data-slot="dressed-avatar-initials"]')
+				?.textContent
+		).toBe("NM")
+
+		avatarView.rerender(
+			<DressedAvatar
+				displayName="Nguyễn Minh Anh"
+				avatarUrl="/api/avatars/user-1/def67890.webp"
+				frameId="rank-gold"
+				accessoryId="victory-crown"
+				size="lg"
+			/>
+		)
+		expect(
+			avatarView.container
+				.querySelector('[data-slot="dressed-avatar-image"]')
+				?.getAttribute("src")
+		).toBe("/api/avatars/user-1/def67890.webp")
+		avatarView.unmount()
+
+		// UserSettingsScreen avatar controls
+		const profileWithoutAvatar = {
+			...createDefaultUserAcademicProfile(UserId.makeUnsafe("user-ui-avatar-1")),
+			displayName: "Minh Anh",
+			email: "minhanh@ahademy.vn",
+			authStatus: "authenticated" as const,
+			onboardingCompleted: true
+		}
+		const onUploadAvatar = vi.fn(async () => ({
+			ok: true as const,
+			avatarUrl: "/api/avatars/user-ui-avatar-1/abc12345.png"
+		}))
+		const onRemoveAvatar = vi.fn(async () => ({
+			ok: false as const,
+			error: new AuthApiError({
+				status: 503,
+				code: "AVATAR_STORAGE_UNAVAILABLE",
+				message: "Storage offline"
+			})
+		}))
+
+		const settingsView = render(
+			<AhademyI18nProvider initialLocale="en">
+				<UserSettingsScreen
+					locale="en"
+					theme="light"
+					profile={profileWithoutAvatar}
+					onSaveAcademicProfile={vi.fn()}
+					onUploadAvatar={onUploadAvatar}
+					onRemoveAvatar={onRemoveAvatar}
+					onSubmitTeacherVerification={vi.fn()}
+					onSelectLocale={vi.fn()}
+					onSelectTheme={vi.fn()}
+					onOpenByokDrawer={vi.fn()}
+				/>
+			</AhademyI18nProvider>
+		)
+		expect(
+			settingsView.container.querySelector(
+				'[data-slot="settings-avatar-upload-button"]'
+			)
+		).not.toBeNull()
+		expect(
+			settingsView.container.querySelector(
+				'[data-slot="settings-avatar-remove-button"]'
+			)
+		).toBeNull()
+
+		const fileInput = settingsView.container.querySelector<HTMLInputElement>(
+			'[data-slot="profile-avatar-file-input"]'
+		)!
+		fireEvent.change(fileInput, { target: { files: [svgFile] } })
+		await waitFor(() => {
+			const errBanner = settingsView.container.querySelector(
+				'[data-slot="academic-profile-error-banner"]'
+			)
+			expect(errBanner?.textContent).toContain("PNG, JPEG, and WebP")
+		})
+		expect(onUploadAvatar).not.toHaveBeenCalled()
+
+		fireEvent.change(fileInput, { target: { files: [validPng] } })
+		await waitFor(() => {
+			expect(onUploadAvatar).toHaveBeenCalledTimes(1)
+			const okBanner = settingsView.container.querySelector(
+				'[data-slot="academic-profile-saved-banner"]'
+			)
+			expect(okBanner?.textContent).toContain("Updated your profile photo")
+		})
+
+		settingsView.rerender(
+			<AhademyI18nProvider initialLocale="en">
+				<UserSettingsScreen
+					locale="en"
+					theme="light"
+					profile={{
+						...profileWithoutAvatar,
+						avatarUrl: "/api/avatars/user-ui-avatar-1/abc12345.png"
+					}}
+					onSaveAcademicProfile={vi.fn()}
+					onUploadAvatar={onUploadAvatar}
+					onRemoveAvatar={onRemoveAvatar}
+					onSubmitTeacherVerification={vi.fn()}
+					onSelectLocale={vi.fn()}
+					onSelectTheme={vi.fn()}
+					onOpenByokDrawer={vi.fn()}
+				/>
+			</AhademyI18nProvider>
+		)
+		const removeBtn = settingsView.container.querySelector<HTMLButtonElement>(
+			'[data-slot="settings-avatar-remove-button"]'
+		)
+		expect(removeBtn).not.toBeNull()
+		fireEvent.click(removeBtn!)
+		await waitFor(() => {
+			expect(onRemoveAvatar).toHaveBeenCalledTimes(1)
+			const errBanner = settingsView.container.querySelector(
+				'[data-slot="academic-profile-error-banner"]'
+			)
+			expect(errBanner?.textContent).toContain("temporarily unavailable")
+		})
+		settingsView.unmount()
+	})
 })

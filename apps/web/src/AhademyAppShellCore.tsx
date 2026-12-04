@@ -120,13 +120,17 @@ import {
 	loadStoredCustomConceptPacks,
 	markMistakeRepairedInAtoms,
 	mergeConceptCatalogWithSeeds,
+	pendingAvatarPreviewAtom,
 	publishExamToAtoms,
 	removeExamFromAtoms,
+	removeUserAvatarOptimistically,
 	reopenMistakeInAtoms,
 	replyToCommunityThreadInAtoms,
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
+	saveAcademicProfileOptimistically,
 	saveLearningPreferencesInAtoms,
+	saveLearningPreferencesOptimistically,
 	selectActiveExamInAtoms,
 	signInUserInAtoms,
 	signOutSessionWithServer,
@@ -139,6 +143,7 @@ import {
 	updateUserAcademicProfileInAtoms,
 	updateUserBirthDateInAtoms,
 	updateUserCustomExamCountdownInAtoms,
+	uploadUserAvatarOptimistically,
 	upsertConceptPackInAtoms,
 	useAhademyAtomRegistry,
 	useCommunityStateResult,
@@ -302,15 +307,6 @@ interface ConceptCatalogHydrationQuery {
 	subject?: Subject
 	query?: string
 	includeUnpublished?: boolean
-}
-
-interface MutableAuthProfileSyncPayload {
-	name: string
-	gradeOrTrack: StudentGradeTrack
-	schoolName: string
-	targetSchoolName?: string
-	focusSubjectsJson?: ReadonlyArray<string>
-	onboardingCompleted: boolean
 }
 
 type MutableGamificationStateInput = {
@@ -1343,6 +1339,7 @@ function ShellAppHeader({
 	activeConceptId,
 	isGuestUser,
 	displayName,
+	avatarUrl,
 	headerGamification,
 	onSelectTab,
 	onOpenConceptLesson
@@ -1354,6 +1351,7 @@ function ShellAppHeader({
 	readonly activeConceptId: string
 	readonly isGuestUser: boolean
 	readonly displayName: string
+	readonly avatarUrl?: string | undefined
 	readonly headerGamification: ReturnType<
 		typeof computeStudentGamificationState
 	> | null
@@ -1473,6 +1471,7 @@ function ShellAppHeader({
 						) : (
 							<DressedAvatar
 								displayName={displayName}
+								avatarUrl={avatarUrl}
 								frameId={headerGamification.activeFrameId}
 								accessoryId={headerGamification.activeAccessoryId}
 								pinnedBadgeId={headerGamification.activePinnedBadgeId}
@@ -1559,21 +1558,20 @@ function ShellLearnHomeView({
 					onSetSelectedConceptId(undefined)
 				}}
 				onSaveDefaultPreferences={(patch) => {
-					const nextLoop = saveLearningPreferencesInAtoms(registry, patch)
-					if (
-						!isGuestUser &&
-						(patch.gradeOrTrack !== undefined ||
-							patch.focusSubjects !== undefined)
-					) {
-						void syncOnboardingProfileToAuthServer({
-							...(patch.gradeOrTrack !== undefined
-								? { gradeOrTrack: patch.gradeOrTrack }
-								: {}),
-							...(patch.focusSubjects !== undefined
-								? { focusSubjectsJson: patch.focusSubjects }
-								: {})
-						})
+					if (!isGuestUser) {
+						void saveLearningPreferencesOptimistically(registry, patch)
+						const latestProgress = AsyncResult.getOrElse(
+							registry.get(studentProgressAtom),
+							() => EMPTY_PROGRESS_VIEW_DATA
+						)
+						onSetHomeSearchState((prev) => ({
+							...prev,
+							isUsingPreferences: true,
+							syncedProfile: latestProgress.profile ?? prev.syncedProfile
+						}))
+						return
 					}
+					const nextLoop = saveLearningPreferencesInAtoms(registry, patch)
 					onSetHomeSearchState((prev) => ({
 						...prev,
 						isUsingPreferences: true,
@@ -1847,6 +1845,7 @@ function ShellProgressTabView({
 	studentProgress,
 	studentProgressResult,
 	studentVisiblePacks,
+	effectiveAvatarUrl,
 	onOpenConceptLesson,
 	onOpenStudioFlashcards,
 	onSetSelectedConceptId,
@@ -1857,6 +1856,7 @@ function ShellProgressTabView({
 	readonly studentProgress: ShellStudentProgressData
 	readonly studentProgressResult: ReturnType<typeof useStudentProgressResult>
 	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly effectiveAvatarUrl?: string | undefined
 	readonly onOpenConceptLesson: (conceptId: string) => void
 	readonly onOpenStudioFlashcards: (targetConceptId?: string) => void
 	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
@@ -1873,6 +1873,7 @@ function ShellProgressTabView({
 				spacedReviews={studentProgress.spacedReviews}
 				conceptCatalog={studentVisiblePacks}
 				profile={studentProgress.profile}
+				avatarUrl={effectiveAvatarUrl}
 				xpCounters={studentProgress.xpCounters}
 				isLoading={isAsyncResultLoading(studentProgressResult)}
 				onOpenConceptRepair={(conceptId) => {
@@ -1966,10 +1967,12 @@ function ShellSettingsTabView({
 	locale,
 	theme,
 	activeProfile,
+	effectiveAvatarUrl,
 	studentProgress,
 	studentVisiblePacks,
 	isGuestUser,
 	onSelectTab,
+	onOpenOnboarding,
 	onSetLocale,
 	onSetTheme,
 	onSetActiveAiRequest,
@@ -1980,10 +1983,12 @@ function ShellSettingsTabView({
 	readonly locale: AhademyLocale
 	readonly theme: AhademyTheme
 	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly effectiveAvatarUrl?: string | undefined
 	readonly studentProgress: ShellStudentProgressData
 	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
 	readonly isGuestUser: boolean
 	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onOpenOnboarding: () => void
 	readonly onSetLocale: (next: AhademyLocale) => void
 	readonly onSetTheme: (next: AhademyTheme) => void
 	readonly onSetActiveAiRequest: (req: QuestionAiCoachingRequest | null) => void
@@ -1996,43 +2001,33 @@ function ShellSettingsTabView({
 				locale={locale}
 				theme={theme}
 				profile={activeProfile}
+				avatarUrl={effectiveAvatarUrl}
 				xpCounters={studentProgress.xpCounters}
 				availableCatalogPacks={studentVisiblePacks}
 				onSaveAcademicProfile={(patch) => {
-					updateUserAcademicProfileInAtoms(registry, patch)
 					if (!isGuestUser) {
-						const syncPayload: MutableAuthProfileSyncPayload = {
-							name: patch.displayName,
-							gradeOrTrack: patch.gradeOrTrack,
-							schoolName: patch.schoolName,
-							focusSubjectsJson: patch.focusSubjects,
-							onboardingCompleted: true
-						}
-						if (patch.targetSchoolName !== undefined) {
-							syncPayload.targetSchoolName = patch.targetSchoolName ?? ""
-						}
-						return syncOnboardingProfileToAuthServer(syncPayload)
+						return saveAcademicProfileOptimistically(registry, patch)
 					}
+					updateUserAcademicProfileInAtoms(registry, patch)
 					return undefined
 				}}
 				onSaveLearningPreferences={(patch) => {
-					saveLearningPreferencesInAtoms(registry, patch)
-					if (
-						!isGuestUser &&
-						(patch.gradeOrTrack !== undefined ||
-							patch.focusSubjects !== undefined)
-					) {
-						return syncOnboardingProfileToAuthServer({
-							...(patch.gradeOrTrack !== undefined
-								? { gradeOrTrack: patch.gradeOrTrack }
-								: {}),
-							...(patch.focusSubjects !== undefined
-								? { focusSubjectsJson: patch.focusSubjects }
-								: {})
-						})
+					if (!isGuestUser) {
+						return saveLearningPreferencesOptimistically(registry, patch)
 					}
+					saveLearningPreferencesInAtoms(registry, patch)
 					return undefined
 				}}
+				onUploadAvatar={
+					!isGuestUser
+						? (prepared) => uploadUserAvatarOptimistically(registry, prepared)
+						: undefined
+				}
+				onRemoveAvatar={
+					!isGuestUser
+						? () => removeUserAvatarOptimistically(registry)
+						: undefined
+				}
 				onSaveBirthDate={(birthDate) =>
 					updateUserBirthDateInAtoms(registry, birthDate)
 				}
@@ -2040,7 +2035,7 @@ function ShellSettingsTabView({
 					requestTeacherVerificationInAtoms(registry, input)
 				}
 				onOpenLogin={() => onSelectTab("login")}
-				onOpenOnboarding={() => onSelectTab("onboarding")}
+				onOpenOnboarding={onOpenOnboarding}
 				onSignOut={() => {
 					void signOutSessionWithServer(registry)
 				}}
@@ -2065,6 +2060,7 @@ function ShellMainTabContent({
 	activeConcept,
 	studentVisiblePacks,
 	activeProfile,
+	effectiveAvatarUrl,
 	isGuestUser,
 	isAdminActor,
 	publishedExam,
@@ -2082,6 +2078,7 @@ function ShellMainTabContent({
 	onOpenConceptLesson,
 	onOpenStudioFlashcards,
 	onSelectTab,
+	onOpenOnboarding,
 	onNavigateInternalPath,
 	onSetSelectedConceptId,
 	onOpenAdminSection,
@@ -2099,6 +2096,7 @@ function ShellMainTabContent({
 	readonly activeConcept: ConceptPack
 	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
 	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly effectiveAvatarUrl?: string | undefined
 	readonly isGuestUser: boolean
 	readonly isAdminActor: boolean
 	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
@@ -2122,6 +2120,7 @@ function ShellMainTabContent({
 	readonly onOpenConceptLesson: (conceptId: string) => void
 	readonly onOpenStudioFlashcards: (targetConceptId?: string) => void
 	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onOpenOnboarding: () => void
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
 	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
 	readonly onOpenAdminSection: (section: AdminWorkspaceSection) => void
@@ -2190,6 +2189,7 @@ function ShellMainTabContent({
 					studentProgress={studentProgress}
 					studentProgressResult={studentProgressResult}
 					studentVisiblePacks={studentVisiblePacks}
+					effectiveAvatarUrl={effectiveAvatarUrl}
 					onOpenConceptLesson={onOpenConceptLesson}
 					onOpenStudioFlashcards={onOpenStudioFlashcards}
 					onSetSelectedConceptId={onSetSelectedConceptId}
@@ -2220,10 +2220,12 @@ function ShellMainTabContent({
 					locale={locale}
 					theme={theme}
 					activeProfile={activeProfile}
+					effectiveAvatarUrl={effectiveAvatarUrl}
 					studentProgress={studentProgress}
 					studentVisiblePacks={studentVisiblePacks}
 					isGuestUser={isGuestUser}
 					onSelectTab={onSelectTab}
+					onOpenOnboarding={onOpenOnboarding}
 					onSetLocale={onSetLocale}
 					onSetTheme={onSetTheme}
 					onSetActiveAiRequest={onSetActiveAiRequest}
@@ -2242,7 +2244,9 @@ function ShellOnboardingModal({
 	activeProfile,
 	isGuestUser,
 	activeTab,
+	isManualOnboardingOpen,
 	loginRedirectTarget,
+	onCloseManualOnboarding,
 	onSelectTab,
 	onNavigateInternalPath
 }: {
@@ -2252,7 +2256,9 @@ function ShellOnboardingModal({
 	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
 	readonly isGuestUser: boolean
 	readonly activeTab: AhademyNavTab
+	readonly isManualOnboardingOpen: boolean
 	readonly loginRedirectTarget: InternalRedirectPath | undefined
+	readonly onCloseManualOnboarding: () => void
 	readonly onSelectTab: (tab: AhademyNavTab) => void
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
 }) {
@@ -2275,11 +2281,14 @@ function ShellOnboardingModal({
 						focusSubjectsJson: input.focusSubjects,
 						onboardingCompleted: true
 					})
-					navigateAfterPostAuthRedirect(
-						loginRedirectTarget,
-						onSelectTab,
-						onNavigateInternalPath
-					)
+					onCloseManualOnboarding()
+					if (!isManualOnboardingOpen) {
+						navigateAfterPostAuthRedirect(
+							loginRedirectTarget,
+							onSelectTab,
+							onNavigateInternalPath
+						)
+					}
 				}}
 				onCompleteTeacherOnboarding={(input) => {
 					completeUserOnboardingInAtoms(registry, {
@@ -2292,20 +2301,26 @@ function ShellOnboardingModal({
 						focusSubjectsJson: input.focusSubjects,
 						onboardingCompleted: true
 					})
-					navigateAfterPostAuthRedirect(
-						loginRedirectTarget,
-						onSelectTab,
-						onNavigateInternalPath
-					)
+					onCloseManualOnboarding()
+					if (!isManualOnboardingOpen) {
+						navigateAfterPostAuthRedirect(
+							loginRedirectTarget,
+							onSelectTab,
+							onNavigateInternalPath
+						)
+					}
 				}}
 				onSkipOnboarding={() => {
-					dismissUserOnboardingInAtoms(registry)
-					if (!isGuestUser) {
-						void syncOnboardingProfileToAuthServer({
-							onboardingCompleted: true
-						})
+					onCloseManualOnboarding()
+					if (activeProfile.onboardingCompleted !== true) {
+						dismissUserOnboardingInAtoms(registry)
+						if (!isGuestUser) {
+							void syncOnboardingProfileToAuthServer({
+								onboardingCompleted: true
+							})
+						}
 					}
-					if (activeTab === "onboarding") {
+					if (!isManualOnboardingOpen && activeTab === "onboarding") {
 						navigateAfterPostAuthRedirect(
 							loginRedirectTarget,
 							onSelectTab,
@@ -2693,6 +2708,7 @@ interface ShellFullChromeLayoutProps {
 	readonly isGuestUser: boolean
 	readonly isAdminActor: boolean
 	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly effectiveAvatarUrl?: string | undefined
 	readonly headerGamification: ReturnType<
 		typeof computeStudentGamificationState
 	> | null
@@ -2723,6 +2739,7 @@ interface ShellFullChromeLayoutProps {
 	readonly initialSelectedConceptId: string | undefined
 	readonly standaloneArticleId: string | undefined
 	readonly isOnboardingDialogOpen: boolean
+	readonly isManualOnboardingOpen: boolean
 	readonly loginRedirectTarget: InternalRedirectPath | undefined
 	readonly isByokDrawerOpen: boolean
 	readonly byokDrawerMode: "closed" | "chat" | "settings"
@@ -2740,6 +2757,8 @@ interface ShellFullChromeLayoutProps {
 	readonly onSetStandaloneArticleId: (articleId: string | undefined) => void
 	readonly onSetActiveTabState: (tab: AhademyNavTab) => void
 	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onOpenOnboarding: () => void
+	readonly onCloseManualOnboarding: () => void
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
 	readonly onOpenStudioFlashcards: (targetConceptId?: string) => void
 	readonly onOpenAdminSection: (section: AdminWorkspaceSection) => void
@@ -2766,6 +2785,7 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 		isGuestUser,
 		isAdminActor,
 		activeProfile,
+		effectiveAvatarUrl,
 		headerGamification,
 		isHomeFeedView,
 		selectedConceptId,
@@ -2786,6 +2806,7 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 		initialSelectedConceptId,
 		standaloneArticleId,
 		isOnboardingDialogOpen,
+		isManualOnboardingOpen,
 		loginRedirectTarget,
 		isByokDrawerOpen,
 		byokDrawerMode,
@@ -2799,6 +2820,8 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 		onSetStandaloneArticleId,
 		onSetActiveTabState,
 		onSelectTab,
+		onOpenOnboarding,
+		onCloseManualOnboarding,
 		onNavigateInternalPath,
 		onOpenStudioFlashcards,
 		onOpenAdminSection,
@@ -2838,6 +2861,7 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 				activeConceptId={activeConcept.conceptId}
 				isGuestUser={isGuestUser}
 				displayName={activeProfile.displayName}
+				avatarUrl={effectiveAvatarUrl}
 				headerGamification={headerGamification}
 				onSelectTab={onSelectTab}
 				onOpenConceptLesson={onOpenConceptLesson}
@@ -2904,6 +2928,7 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 							activeConcept={activeConcept}
 							studentVisiblePacks={studentVisiblePacks}
 							activeProfile={activeProfile}
+							effectiveAvatarUrl={effectiveAvatarUrl}
 							isGuestUser={isGuestUser}
 							isAdminActor={isAdminActor}
 							publishedExam={publishedExam}
@@ -2921,6 +2946,7 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 							onOpenConceptLesson={onOpenConceptLesson}
 							onOpenStudioFlashcards={onOpenStudioFlashcards}
 							onSelectTab={onSelectTab}
+							onOpenOnboarding={onOpenOnboarding}
 							onNavigateInternalPath={onNavigateInternalPath}
 							onSetSelectedConceptId={onSetSelectedConceptId}
 							onOpenAdminSection={onOpenAdminSection}
@@ -2949,7 +2975,9 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 					activeProfile={activeProfile}
 					isGuestUser={isGuestUser}
 					activeTab={activeTab}
+					isManualOnboardingOpen={isManualOnboardingOpen}
 					loginRedirectTarget={loginRedirectTarget}
+					onCloseManualOnboarding={onCloseManualOnboarding}
 					onSelectTab={onSelectTab}
 					onNavigateInternalPath={onNavigateInternalPath}
 				/>
@@ -3124,6 +3152,12 @@ function AhademyAppShellBody({
 	const activeProfile =
 		studentProgress.profile ??
 		createDefaultUserAcademicProfile(studentProgress.summary.userId)
+	const pendingAvatarPreview = useAtomValue(pendingAvatarPreviewAtom)
+	const effectiveAvatarUrl =
+		pendingAvatarPreview !== null &&
+		String(pendingAvatarPreview.userId) === String(activeProfile.userId)
+			? pendingAvatarPreview.previewUrl
+			: activeProfile.avatarUrl
 
 	const hydratedAdminGuardActor = useAtomValue(hydratedAdminGuardActorAtom)
 	const resolvedAdminGuardActor = adminGuardActor ?? hydratedAdminGuardActor
@@ -3181,12 +3215,21 @@ function AhademyAppShellBody({
 		[activeProfile, isGuestUser, locale, studentProgress]
 	)
 
+	const manualOnboardingOpenAtom = useMemo(
+		() => Atom.make(false),
+		[activeProfile.userId, nav.activeTab]
+	)
+	const [isManualOnboardingOpen, setIsManualOnboardingOpen] = useAtom(
+		manualOnboardingOpenAtom
+	)
+
 	const isHomeFeedView =
 		(nav.activeTab === "learn" || nav.activeTab === "onboarding") &&
 		nav.selectedConceptId === undefined
 	const isOnboardingDialogOpen =
 		!isGuestUser &&
-		(nav.activeTab === "onboarding" ||
+		(isManualOnboardingOpen ||
+			nav.activeTab === "onboarding" ||
 			(nav.activeTab === "learn" && activeProfile.onboardingCompleted !== true))
 
 	if (isStandaloneShellTab(nav.activeTab)) {
@@ -3248,6 +3291,7 @@ function AhademyAppShellBody({
 			isGuestUser={isGuestUser}
 			isAdminActor={isAdminActor}
 			activeProfile={activeProfile}
+			effectiveAvatarUrl={effectiveAvatarUrl}
 			headerGamification={headerGamification}
 			isHomeFeedView={isHomeFeedView}
 			selectedConceptId={nav.selectedConceptId}
@@ -3268,6 +3312,7 @@ function AhademyAppShellBody({
 			initialSelectedConceptId={initialSelectedConceptId}
 			standaloneArticleId={nav.standaloneArticleId}
 			isOnboardingDialogOpen={isOnboardingDialogOpen}
+			isManualOnboardingOpen={isManualOnboardingOpen}
 			loginRedirectTarget={loginRedirectTarget}
 			isByokDrawerOpen={isByokDrawerOpen}
 			byokDrawerMode={byokDrawerMode}
@@ -3281,6 +3326,8 @@ function AhademyAppShellBody({
 			onSetStandaloneArticleId={nav.setStandaloneArticleId}
 			onSetActiveTabState={nav.setActiveTabState}
 			onSelectTab={nav.selectTab}
+			onOpenOnboarding={() => setIsManualOnboardingOpen(true)}
+			onCloseManualOnboarding={() => setIsManualOnboardingOpen(false)}
 			onNavigateInternalPath={onNavigateInternalPath}
 			onOpenStudioFlashcards={nav.openStudioFlashcards}
 			onOpenAdminSection={nav.openAdminSection}

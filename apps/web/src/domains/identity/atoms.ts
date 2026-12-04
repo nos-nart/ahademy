@@ -9,6 +9,7 @@ import {
 	createEmptyLearningLoopState,
 	isActorCurrentlyBanned,
 	type IsoDateString,
+	normalizeOptionalAvatarUrl,
 	normalizeOptionalSchoolName,
 	ProviderConfigEvents,
 	StudentGradeTrack,
@@ -34,6 +35,10 @@ import {
 	type AuthSessionUser
 } from "../../shared/auth-client"
 import { clearByokBrowserStorage } from "../../shared/byok-storage"
+import {
+	type PreparedAvatarUpload,
+	revokeObjectUrlSafe
+} from "../../shared/file-import"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
 import {
 	clearUserScopedStorageManifest,
@@ -61,9 +66,97 @@ export const hydratedAdminGuardActorAtom = Atom.make<
 	AdminGuardActor | undefined
 >(undefined)
 
+export interface PendingAvatarPreview {
+	readonly userId: UserId
+	readonly previewUrl: string
+}
+
+export const pendingAvatarPreviewAtom =
+	Atom.make<PendingAvatarPreview | null>(null).pipe(
+		Atom.keepAlive,
+		Atom.withLabel("ahademy:pending-avatar-preview")
+	)
+
+type ProfileSyncSlice = "academic" | "preferences" | "avatar"
+
+const profileSliceSeqByRegistry = new WeakMap<
+	AtomRegistry.AtomRegistry,
+	Record<ProfileSyncSlice, number>
+>()
+
+const getProfileSliceSeq = (
+	registry: AtomRegistry.AtomRegistry,
+	slice: ProfileSyncSlice
+): number => profileSliceSeqByRegistry.get(registry)?.[slice] ?? 0
+
+const bumpProfileSliceSeq = (
+	registry: AtomRegistry.AtomRegistry,
+	slice: ProfileSyncSlice
+): number => {
+	const existing = profileSliceSeqByRegistry.get(registry) ?? {
+		academic: 0,
+		preferences: 0,
+		avatar: 0
+	}
+	const nextSeq = existing[slice] + 1
+	profileSliceSeqByRegistry.set(registry, {
+		...existing,
+		[slice]: nextSeq
+	})
+	return nextSeq
+}
+
+const bumpAllProfileSliceSeqs = (registry: AtomRegistry.AtomRegistry): void => {
+	const existing = profileSliceSeqByRegistry.get(registry) ?? {
+		academic: 0,
+		preferences: 0,
+		avatar: 0
+	}
+	profileSliceSeqByRegistry.set(registry, {
+		academic: existing.academic + 1,
+		preferences: existing.preferences + 1,
+		avatar: existing.avatar + 1
+	})
+}
+
+const clearPendingAvatarPreview = (
+	registry: AtomRegistry.AtomRegistry,
+	expectedPreviewUrl?: string | undefined
+): void => {
+	const existing = registry.get(pendingAvatarPreviewAtom)
+	if (existing === null) {
+		if (expectedPreviewUrl !== undefined) {
+			revokeObjectUrlSafe(expectedPreviewUrl)
+		}
+		return
+	}
+	if (
+		expectedPreviewUrl !== undefined &&
+		existing.previewUrl !== expectedPreviewUrl
+	) {
+		revokeObjectUrlSafe(expectedPreviewUrl)
+		return
+	}
+	registry.set(pendingAvatarPreviewAtom, null)
+	revokeObjectUrlSafe(existing.previewUrl)
+}
+
+const setPendingAvatarPreview = (
+	registry: AtomRegistry.AtomRegistry,
+	next: PendingAvatarPreview
+): void => {
+	const existing = registry.get(pendingAvatarPreviewAtom)
+	if (existing !== null && existing.previewUrl !== next.previewUrl) {
+		revokeObjectUrlSafe(existing.previewUrl)
+	}
+	registry.set(pendingAvatarPreviewAtom, next)
+}
+
 export function wipeUserScopedSessionState(
 	registry: AtomRegistry.AtomRegistry
 ): void {
+	bumpAllProfileSliceSeqs(registry)
+	clearPendingAvatarPreview(registry)
 	clearByokBrowserStorage()
 	clearUserScopedStorageManifest()
 	resetConceptCatalogInAtoms(registry)
@@ -138,6 +231,7 @@ interface AcademicProfilePatch {
 	readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
 	readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
 	readonly preferProfileFilterOnHome?: boolean | undefined
+	readonly avatarUrl?: string | null | undefined
 	readonly avatarFrameId?: AvatarFrameId | undefined
 	readonly avatarAccessoryId?: AvatarAccessoryId | undefined
 	readonly pinnedBadgeId?: string | undefined
@@ -159,6 +253,7 @@ function applyAcademicProfilePatch(
 		birthDate: prevBirthDate,
 		customExamCountdown: prevCustomExamCountdown,
 		targetSchoolName: prevTargetSchoolName,
+		avatarUrl: prevAvatarUrl,
 		...restProfile
 	} = prevProfile
 	const nextBirthDate =
@@ -179,6 +274,12 @@ function applyAcademicProfilePatch(
 			: patch.targetSchoolName !== undefined
 				? normalizeOptionalSchoolName(patch.targetSchoolName)
 				: prevTargetSchoolName
+	const nextAvatarUrl =
+		patch.avatarUrl === null
+			? undefined
+			: patch.avatarUrl !== undefined
+				? normalizeOptionalAvatarUrl(patch.avatarUrl)
+				: prevAvatarUrl
 	const nextProfile: MutableAcademicProfile = {
 		...restProfile,
 		...overrides
@@ -212,6 +313,9 @@ function applyAcademicProfilePatch(
 	}
 	if (patch.preferProfileFilterOnHome !== undefined) {
 		nextProfile.preferProfileFilterOnHome = patch.preferProfileFilterOnHome
+	}
+	if (nextAvatarUrl !== undefined) {
+		nextProfile.avatarUrl = nextAvatarUrl
 	}
 	if (patch.avatarFrameId !== undefined) {
 		nextProfile.avatarFrameId = patch.avatarFrameId
@@ -426,12 +530,19 @@ export function hydrateAuthenticatedSessionInAtoms(
 				: baseProfile.schoolName
 		const {
 			targetSchoolName: prevTargetSchoolName,
+			avatarUrl: prevAvatarUrl,
 			...restBaseProfile
 		} = baseProfile
 		const nextTargetSchoolName =
 			user.targetSchoolName !== undefined && user.targetSchoolName !== null
 				? normalizeOptionalSchoolName(user.targetSchoolName)
 				: prevTargetSchoolName
+		const nextAvatarUrl =
+			user.image === null || user.image === ""
+				? undefined
+				: user.image !== undefined
+					? normalizeOptionalAvatarUrl(user.image)
+					: prevAvatarUrl
 		const nextAccountRole = resolveAccountRoleFromSessionUser(
 			user,
 			baseProfile.accountRole
@@ -456,6 +567,9 @@ export function hydrateAuthenticatedSessionInAtoms(
 		if (nextTargetSchoolName !== undefined) {
 			nextProfile.targetSchoolName = nextTargetSchoolName
 		}
+		if (nextAvatarUrl !== undefined) {
+			nextProfile.avatarUrl = nextAvatarUrl
+		}
 		return {
 			...baseState,
 			summary: {
@@ -469,6 +583,10 @@ export function hydrateAuthenticatedSessionInAtoms(
 
 export type AuthProfileSyncResult =
 	| { readonly ok: true }
+	| { readonly ok: false; readonly error: AuthApiError }
+
+export type AvatarSyncResult =
+	| { readonly ok: true; readonly avatarUrl: string | undefined }
 	| { readonly ok: false; readonly error: AuthApiError }
 
 export function syncOnboardingProfileToAuthServer(
@@ -490,6 +608,359 @@ export function syncOnboardingProfileToAuthServer(
 			})
 		)
 	)
+}
+
+export interface SaveAcademicProfileOptimisticPatch {
+	readonly displayName: string
+	readonly gradeOrTrack: StudentGradeTrack
+	readonly schoolName: string
+	readonly targetSchoolName?: string | null | undefined
+	readonly focusSubjects: ReadonlyArray<Subject>
+	readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
+	readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
+	readonly preferProfileFilterOnHome?: boolean | undefined
+}
+
+export async function saveAcademicProfileOptimistically(
+	registry: AtomRegistry.AtomRegistry,
+	patch: SaveAcademicProfileOptimisticPatch,
+	options?: AuthApiClientOptions | undefined
+): Promise<AuthProfileSyncResult> {
+	const beforeProgress = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const prevProfile =
+		beforeProgress.profile ??
+		createDefaultUserAcademicProfile(beforeProgress.summary.userId)
+	const userIdAtStart = prevProfile.userId
+	const snapshot = {
+		displayName: prevProfile.displayName,
+		gradeOrTrack: prevProfile.gradeOrTrack,
+		schoolName: prevProfile.schoolName,
+		targetSchoolName: prevProfile.targetSchoolName,
+		focusSubjects: [...prevProfile.focusSubjects],
+		focusedTopicSlugs:
+			prevProfile.focusedTopicSlugs !== undefined
+				? [...prevProfile.focusedTopicSlugs]
+				: undefined,
+		preferredDifficulty: prevProfile.preferredDifficulty,
+		preferProfileFilterOnHome: prevProfile.preferProfileFilterOnHome,
+		authStatus: prevProfile.authStatus,
+		onboardingCompleted: prevProfile.onboardingCompleted
+	}
+	const sessionGenAtStart = sessionGenerationByRegistry.get(registry) ?? 0
+	const academicSeqAtStart = bumpProfileSliceSeq(registry, "academic")
+	const preferencesSeqAtStart = getProfileSliceSeq(registry, "preferences")
+
+	updateUserAcademicProfileInAtoms(registry, patch)
+
+	const syncPayload: {
+		name: string
+		gradeOrTrack: StudentGradeTrack
+		schoolName: string
+		targetSchoolName?: string
+		focusSubjectsJson: ReadonlyArray<string>
+		onboardingCompleted: boolean
+	} = {
+		name: patch.displayName,
+		gradeOrTrack: patch.gradeOrTrack,
+		schoolName: patch.schoolName,
+		focusSubjectsJson: patch.focusSubjects,
+		onboardingCompleted: true
+	}
+	if (patch.targetSchoolName !== undefined) {
+		syncPayload.targetSchoolName = patch.targetSchoolName ?? ""
+	}
+
+	const result = await syncOnboardingProfileToAuthServer(syncPayload, options)
+	if (
+		!result.ok &&
+		(sessionGenerationByRegistry.get(registry) ?? 0) === sessionGenAtStart &&
+		getProfileSliceSeq(registry, "academic") === academicSeqAtStart
+	) {
+		const shouldRestorePreferencesOverlap =
+			getProfileSliceSeq(registry, "preferences") === preferencesSeqAtStart
+		updateStudentLearningLoopAtom(registry, (current) => {
+			if (
+				current.profile === undefined ||
+				String(current.profile.userId) !== String(userIdAtStart)
+			) {
+				return current
+			}
+			const {
+				targetSchoolName: _curTargetSchoolName,
+				authStatus: _curAuthStatus,
+				onboardingCompleted: _curOnboardingCompleted,
+				...restCurrent
+			} = current.profile
+			const restored: MutableAcademicProfile = {
+				...restCurrent,
+				displayName: snapshot.displayName,
+				schoolName: snapshot.schoolName
+			}
+			if (snapshot.targetSchoolName !== undefined) {
+				restored.targetSchoolName = snapshot.targetSchoolName
+			}
+			if (snapshot.authStatus !== undefined) {
+				restored.authStatus = snapshot.authStatus
+			}
+			if (snapshot.onboardingCompleted !== undefined) {
+				restored.onboardingCompleted = snapshot.onboardingCompleted
+			}
+			if (shouldRestorePreferencesOverlap) {
+				restored.gradeOrTrack = snapshot.gradeOrTrack
+				restored.focusSubjects = [...snapshot.focusSubjects]
+				if (snapshot.focusedTopicSlugs !== undefined) {
+					restored.focusedTopicSlugs = [...snapshot.focusedTopicSlugs]
+				} else {
+					delete restored.focusedTopicSlugs
+				}
+				if (snapshot.preferredDifficulty !== undefined) {
+					restored.preferredDifficulty = snapshot.preferredDifficulty
+				} else {
+					delete restored.preferredDifficulty
+				}
+				if (snapshot.preferProfileFilterOnHome !== undefined) {
+					restored.preferProfileFilterOnHome = snapshot.preferProfileFilterOnHome
+				} else {
+					delete restored.preferProfileFilterOnHome
+				}
+			}
+			return {
+				...current,
+				profile: restored
+			}
+		})
+	}
+	return result
+}
+
+export async function saveLearningPreferencesOptimistically(
+	registry: AtomRegistry.AtomRegistry,
+	patch: Pick<
+		AcademicProfilePatch,
+		| "gradeOrTrack"
+		| "focusSubjects"
+		| "focusedTopicSlugs"
+		| "preferredDifficulty"
+		| "preferProfileFilterOnHome"
+	>,
+	options?: AuthApiClientOptions | undefined
+): Promise<AuthProfileSyncResult> {
+	const beforeProgress = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const prevProfile =
+		beforeProgress.profile ??
+		createDefaultUserAcademicProfile(beforeProgress.summary.userId)
+	const userIdAtStart = prevProfile.userId
+	const snapshot = {
+		gradeOrTrack: prevProfile.gradeOrTrack,
+		focusSubjects: [...prevProfile.focusSubjects],
+		focusedTopicSlugs:
+			prevProfile.focusedTopicSlugs !== undefined
+				? [...prevProfile.focusedTopicSlugs]
+				: undefined,
+		preferredDifficulty: prevProfile.preferredDifficulty,
+		preferProfileFilterOnHome: prevProfile.preferProfileFilterOnHome
+	}
+	const sessionGenAtStart = sessionGenerationByRegistry.get(registry) ?? 0
+	const preferencesSeqAtStart = bumpProfileSliceSeq(registry, "preferences")
+
+	saveLearningPreferencesInAtoms(registry, patch)
+
+	if (patch.gradeOrTrack === undefined && patch.focusSubjects === undefined) {
+		return { ok: true }
+	}
+
+	const syncPayload: {
+		gradeOrTrack?: StudentGradeTrack
+		focusSubjectsJson?: ReadonlyArray<string>
+	} = {}
+	if (patch.gradeOrTrack !== undefined) {
+		syncPayload.gradeOrTrack = patch.gradeOrTrack
+	}
+	if (patch.focusSubjects !== undefined) {
+		syncPayload.focusSubjectsJson = patch.focusSubjects
+	}
+
+	const result = await syncOnboardingProfileToAuthServer(syncPayload, options)
+	if (
+		!result.ok &&
+		(sessionGenerationByRegistry.get(registry) ?? 0) === sessionGenAtStart &&
+		getProfileSliceSeq(registry, "preferences") === preferencesSeqAtStart
+	) {
+		updateStudentLearningLoopAtom(registry, (current) => {
+			if (
+				current.profile === undefined ||
+				String(current.profile.userId) !== String(userIdAtStart)
+			) {
+				return current
+			}
+			const {
+				focusedTopicSlugs: _curTopics,
+				preferredDifficulty: _curDiff,
+				preferProfileFilterOnHome: _curPreferHome,
+				...restCurrent
+			} = current.profile
+			const restored: MutableAcademicProfile = {
+				...restCurrent,
+				gradeOrTrack: snapshot.gradeOrTrack,
+				focusSubjects: [...snapshot.focusSubjects]
+			}
+			if (snapshot.focusedTopicSlugs !== undefined) {
+				restored.focusedTopicSlugs = [...snapshot.focusedTopicSlugs]
+			}
+			if (snapshot.preferredDifficulty !== undefined) {
+				restored.preferredDifficulty = snapshot.preferredDifficulty
+			}
+			if (snapshot.preferProfileFilterOnHome !== undefined) {
+				restored.preferProfileFilterOnHome = snapshot.preferProfileFilterOnHome
+			}
+			return {
+				...current,
+				profile: restored
+			}
+		})
+	}
+	return result
+}
+
+export async function uploadUserAvatarOptimistically(
+	registry: AtomRegistry.AtomRegistry,
+	prepared: PreparedAvatarUpload,
+	options?: AuthApiClientOptions | undefined
+): Promise<AvatarSyncResult> {
+	const beforeProgress = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const prevProfile =
+		beforeProgress.profile ??
+		createDefaultUserAcademicProfile(beforeProgress.summary.userId)
+	const userIdAtStart = prevProfile.userId
+	const sessionGenAtStart = sessionGenerationByRegistry.get(registry) ?? 0
+	const avatarSeqAtStart = bumpProfileSliceSeq(registry, "avatar")
+
+	if (prepared.previewObjectUrl !== undefined) {
+		setPendingAvatarPreview(registry, {
+			userId: userIdAtStart,
+			previewUrl: prepared.previewObjectUrl
+		})
+	}
+
+	const result = await Effect.runPromise(
+		AuthApiClient.uploadUserAvatar(
+			{
+				bytes: prepared.bytes,
+				contentType: prepared.contentType
+			},
+			options
+		).pipe(
+			Effect.match({
+				onFailure: (error): AvatarSyncResult => ({ ok: false, error }),
+				onSuccess: (uploaded): AvatarSyncResult => ({
+					ok: true,
+					avatarUrl: normalizeOptionalAvatarUrl(uploaded.avatarUrl)
+				})
+			})
+		)
+	)
+
+	if (
+		result.ok &&
+		(sessionGenerationByRegistry.get(registry) ?? 0) === sessionGenAtStart &&
+		getProfileSliceSeq(registry, "avatar") === avatarSeqAtStart
+	) {
+		updateStudentLearningLoopAtom(registry, (current) => {
+			if (
+				current.profile === undefined ||
+				String(current.profile.userId) !== String(userIdAtStart)
+			) {
+				return current
+			}
+			return {
+				...current,
+				profile: applyAcademicProfilePatch(current.profile, {
+					avatarUrl: result.avatarUrl ?? null
+				})
+			}
+		})
+	}
+
+	clearPendingAvatarPreview(registry, prepared.previewObjectUrl)
+	return result
+}
+
+export async function removeUserAvatarOptimistically(
+	registry: AtomRegistry.AtomRegistry,
+	options?: AuthApiClientOptions | undefined
+): Promise<AvatarSyncResult> {
+	const beforeProgress = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const prevProfile =
+		beforeProgress.profile ??
+		createDefaultUserAcademicProfile(beforeProgress.summary.userId)
+	const userIdAtStart = prevProfile.userId
+	const prevAvatarUrl = prevProfile.avatarUrl
+	const sessionGenAtStart = sessionGenerationByRegistry.get(registry) ?? 0
+	const avatarSeqAtStart = bumpProfileSliceSeq(registry, "avatar")
+
+	clearPendingAvatarPreview(registry)
+
+	updateStudentLearningLoopAtom(registry, (current) => {
+		if (
+			current.profile === undefined ||
+			String(current.profile.userId) !== String(userIdAtStart)
+		) {
+			return current
+		}
+		return {
+			...current,
+			profile: applyAcademicProfilePatch(current.profile, {
+				avatarUrl: null
+			})
+		}
+	})
+
+	const result = await Effect.runPromise(
+		AuthApiClient.removeUserAvatar(options).pipe(
+			Effect.match({
+				onFailure: (error): AvatarSyncResult => ({ ok: false, error }),
+				onSuccess: (): AvatarSyncResult => ({
+					ok: true,
+					avatarUrl: undefined
+				})
+			})
+		)
+	)
+
+	if (
+		!result.ok &&
+		(sessionGenerationByRegistry.get(registry) ?? 0) === sessionGenAtStart &&
+		getProfileSliceSeq(registry, "avatar") === avatarSeqAtStart
+	) {
+		updateStudentLearningLoopAtom(registry, (current) => {
+			if (
+				current.profile === undefined ||
+				String(current.profile.userId) !== String(userIdAtStart)
+			) {
+				return current
+			}
+			return {
+				...current,
+				profile: applyAcademicProfilePatch(current.profile, {
+					avatarUrl: prevAvatarUrl ?? null
+				})
+			}
+		})
+	}
+
+	return result
 }
 
 const hydratedSessionCompletedRegistries = new WeakSet<AtomRegistry.AtomRegistry>()

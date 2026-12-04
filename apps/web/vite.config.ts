@@ -4,6 +4,8 @@ import tailwindcss from "@tailwindcss/vite"
 import { varlockVitePlugin } from "@varlock/vite-integration"
 import { defineConfig, lazyPlugins } from "vite-plus"
 
+const apiProxyTarget = "http://127.0.0.1:3000"
+
 export default defineConfig({
 	plugins: lazyPlugins(() => [
 		...ahademyRedactPlugins(),
@@ -69,15 +71,23 @@ export default defineConfig({
 		port: 3001,
 		proxy: {
 			"/api/auth": {
-				target: "http://127.0.0.1:3000",
+				target: apiProxyTarget,
+				changeOrigin: false
+			},
+			"/api/profile": {
+				target: apiProxyTarget,
+				changeOrigin: false
+			},
+			"/api/avatars": {
+				target: apiProxyTarget,
 				changeOrigin: false
 			},
 			"/rpc": {
-				target: "http://127.0.0.1:3000",
+				target: apiProxyTarget,
 				changeOrigin: false
 			},
 			"/health": {
-				target: "http://127.0.0.1:3000",
+				target: apiProxyTarget,
 				changeOrigin: false
 			}
 		}

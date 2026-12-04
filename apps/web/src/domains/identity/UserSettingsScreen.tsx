@@ -38,8 +38,16 @@ import {
 } from "@ahademy/ui"
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useForm } from "@tanstack/react-form"
+import { Effect, Result } from "effect"
 import { Atom } from "effect/reactivity"
-import { useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Camera, Loader2, Trash2 } from "lucide-react"
+import {
+	type ChangeEvent,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState
+} from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 import type { AuthApiError } from "../../shared/auth-client"
 import {
@@ -48,9 +56,14 @@ import {
 	localDateToIsoDate,
 	resolveCalendarYearRangeBounds
 } from "../../shared/calendar-locale"
+import {
+	type AvatarPrepareError,
+	type PreparedAvatarUpload,
+	prepareAvatarUploadEffect
+} from "../../shared/file-import"
 import { DressedAvatar } from "../progress/AvatarDressingAndBadges"
 import { EMPTY_PROGRESS_VIEW_DATA } from "../progress/atoms"
-import type { AuthProfileSyncResult } from "./atoms"
+import type { AuthProfileSyncResult, AvatarSyncResult } from "./atoms"
 
 export type AhademyTheme = "light" | "dark" | "system"
 
@@ -296,6 +309,53 @@ function formatProfileSyncErrorMessage(
 	return trimmed
 }
 
+function formatAvatarPrepareErrorMessage(
+	error: AvatarPrepareError,
+	settings: I18nMessages["settings"]
+): string {
+	switch (error.code) {
+		case "EMPTY_FILE":
+			return settings.avatarErrorEmpty
+		case "FILE_TOO_LARGE":
+			return settings.avatarErrorTooLarge
+		case "UNSUPPORTED_TYPE":
+			return settings.avatarErrorUnsupportedType
+		case "DECODE_FAILED":
+		case "READ_FAILED":
+			return settings.avatarErrorDecodeFailed
+	}
+}
+
+function formatAvatarSyncErrorMessage(
+	error: AuthApiError,
+	settings: I18nMessages["settings"],
+	authMessages: I18nMessages["auth"]
+): string {
+	const codeUpper = error.code.toUpperCase()
+	if (
+		error.status === 413 ||
+		codeUpper === "AVATAR_TOO_LARGE" ||
+		codeUpper === "PAYLOAD_TOO_LARGE"
+	) {
+		return settings.avatarErrorTooLarge
+	}
+	if (
+		error.status === 415 ||
+		codeUpper === "UNSUPPORTED_AVATAR_TYPE" ||
+		codeUpper === "UNSUPPORTED_MEDIA_TYPE"
+	) {
+		return settings.avatarErrorUnsupportedType
+	}
+	if (
+		error.status === 503 ||
+		codeUpper === "AVATAR_STORAGE_UNAVAILABLE" ||
+		codeUpper === "SERVICE_UNAVAILABLE"
+	) {
+		return settings.avatarErrorStorageUnavailable
+	}
+	return formatProfileSyncErrorMessage(error, authMessages)
+}
+
 function useLearningPreferencesForm({
 	locale,
 	profile,
@@ -442,28 +502,133 @@ function GuestAccountCard({
 
 function AuthenticatedAccountHeader({
 	profile,
+	effectiveAvatarUrl,
 	gamification,
 	identityBadge,
 	settings,
+	authMessages,
+	onUploadAvatar,
+	onRemoveAvatar,
+	setProfileStatusMessage,
 	onOpenOnboarding,
 	onRequestSignOut
 }: {
 	readonly profile: UserAcademicProfile
+	readonly effectiveAvatarUrl: string | undefined
 	readonly gamification: ReturnType<typeof computeStudentGamificationState>
 	readonly identityBadge: string
 	readonly settings: I18nMessages["settings"]
+	readonly authMessages: I18nMessages["auth"]
+	readonly onUploadAvatar:
+		| ((prepared: PreparedAvatarUpload) => Promise<AvatarSyncResult>)
+		| undefined
+	readonly onRemoveAvatar: (() => Promise<AvatarSyncResult>) | undefined
+	readonly setProfileStatusMessage: (
+		message: ProfileStatusNotice | null
+	) => void
 	readonly onOpenOnboarding: (() => void) | undefined
 	readonly onRequestSignOut: (() => void) | undefined
 }) {
+	const fileInputRef = useRef<HTMLInputElement | null>(null)
+	const avatarActionStateAtom = useMemo(
+		() => Atom.make<"idle" | "uploading" | "removing">("idle"),
+		[profile.userId]
+	)
+	const avatarActionState = useAtomValue(avatarActionStateAtom)
+	const setAvatarActionState = useAtomSet(avatarActionStateAtom)
+	const isAvatarBusy = avatarActionState !== "idle"
+	const hasPersistedAvatar = profile.avatarUrl !== undefined
+
+	const handleAvatarFileSelected = async (file: File) => {
+		if (onUploadAvatar === undefined || isAvatarBusy) {
+			return
+		}
+		setAvatarActionState("uploading")
+		try {
+			const preparedResult = await Effect.runPromise(
+				Effect.result(prepareAvatarUploadEffect(file))
+			)
+			if (Result.isFailure(preparedResult)) {
+				setProfileStatusMessage({
+					kind: "error",
+					message: formatAvatarPrepareErrorMessage(
+						preparedResult.failure,
+						settings
+					)
+				})
+				return
+			}
+			const syncResult = await onUploadAvatar(preparedResult.success)
+			if (!syncResult.ok) {
+				setProfileStatusMessage({
+					kind: "error",
+					message: formatAvatarSyncErrorMessage(
+						syncResult.error,
+						settings,
+						authMessages
+					)
+				})
+				return
+			}
+			setProfileStatusMessage({
+				kind: "success",
+				message: settings.avatarUploadedStatus
+			})
+		} finally {
+			setAvatarActionState("idle")
+		}
+	}
+
+	const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+		const picked = event.currentTarget.files?.[0]
+		event.currentTarget.value = ""
+		if (picked === undefined) {
+			return
+		}
+		void handleAvatarFileSelected(picked)
+	}
+
+	const handleRemoveAvatar = async () => {
+		if (onRemoveAvatar === undefined || isAvatarBusy) {
+			return
+		}
+		setAvatarActionState("removing")
+		try {
+			const syncResult = await onRemoveAvatar()
+			if (!syncResult.ok) {
+				setProfileStatusMessage({
+					kind: "error",
+					message: formatAvatarSyncErrorMessage(
+						syncResult.error,
+						settings,
+						authMessages
+					)
+				})
+				return
+			}
+			setProfileStatusMessage({
+				kind: "success",
+				message: settings.avatarRemovedStatus
+			})
+		} finally {
+			setAvatarActionState("idle")
+		}
+	}
+
 	const isVerifiedTeacher =
 		profile.accountRole === "teacher" &&
 		profile.teacherVerificationStatus === "verified"
 	const emailPrefix = profile.email.length > 0 ? `${profile.email} • ` : ""
+	const showAvatarControls =
+		onUploadAvatar !== undefined ||
+		(hasPersistedAvatar && onRemoveAvatar !== undefined)
+
 	return (
 		<CardHeader className="flex flex-wrap items-center justify-between gap-4">
 			<div className="flex items-center gap-4">
 				<DressedAvatar
 					displayName={profile.displayName}
+					avatarUrl={effectiveAvatarUrl}
 					frameId={gamification.activeFrameId}
 					accessoryId={gamification.activeAccessoryId}
 					pinnedBadgeId={gamification.activePinnedBadgeId}
@@ -487,6 +652,74 @@ function AuthenticatedAccountHeader({
 						{emailPrefix}
 						{settings.authenticatedDescription}
 					</CardDescription>
+					{showAvatarControls ? (
+						<div
+							data-slot="settings-avatar-actions"
+							className="flex flex-wrap items-center gap-2 pt-1"
+						>
+							{onUploadAvatar !== undefined ? (
+								<>
+									<input
+										ref={fileInputRef}
+										type="file"
+										accept="image/png,image/jpeg,image/webp"
+										aria-label={settings.avatarFileInputAria}
+										data-slot="profile-avatar-file-input"
+										className="sr-only"
+										onChange={handleFileInputChange}
+									/>
+									<Button
+										type="button"
+										size="xs"
+										variant="secondary"
+										data-slot="settings-avatar-upload-button"
+										disabled={isAvatarBusy}
+										onClick={() => fileInputRef.current?.click()}
+									>
+										{avatarActionState === "uploading" ? (
+											<Loader2
+												className="size-3.5 animate-spin"
+												aria-hidden="true"
+											/>
+										) : (
+											<Camera className="size-3.5" aria-hidden="true" />
+										)}
+										<span>
+											{avatarActionState === "uploading"
+												? settings.avatarUploadingButton
+												: settings.avatarUploadButton}
+										</span>
+									</Button>
+								</>
+							) : null}
+							{hasPersistedAvatar && onRemoveAvatar !== undefined ? (
+								<Button
+									type="button"
+									size="xs"
+									variant="ghost"
+									data-slot="settings-avatar-remove-button"
+									disabled={isAvatarBusy}
+									onClick={() => {
+										void handleRemoveAvatar()
+									}}
+								>
+									{avatarActionState === "removing" ? (
+										<Loader2
+											className="size-3.5 animate-spin"
+											aria-hidden="true"
+										/>
+									) : (
+										<Trash2 className="size-3.5" aria-hidden="true" />
+									)}
+									<span>
+										{avatarActionState === "removing"
+											? settings.avatarRemovingButton
+											: settings.avatarRemoveButton}
+									</span>
+								</Button>
+							) : null}
+						</div>
+					) : null}
 				</div>
 			</div>
 
@@ -1301,11 +1534,14 @@ export function UserSettingsScreen({
 	locale,
 	theme,
 	profile,
+	avatarUrl,
 	xpCounters,
 	availableCatalogPacks = [],
 	onSaveAcademicProfile,
 	onSaveLearningPreferences,
 	onSaveBirthDate,
+	onUploadAvatar,
+	onRemoveAvatar,
 	onSubmitTeacherVerification,
 	onSelectLocale,
 	onSelectTheme,
@@ -1317,6 +1553,7 @@ export function UserSettingsScreen({
 	readonly locale: AhademyLocale
 	readonly theme: AhademyTheme
 	readonly profile: UserAcademicProfile
+	readonly avatarUrl?: string | undefined
 	readonly xpCounters?: XpActivityCounterState | undefined
 	readonly availableCatalogPacks?: ReadonlyArray<ConceptPack> | undefined
 	readonly onSaveAcademicProfile: (
@@ -1328,6 +1565,10 @@ export function UserSettingsScreen({
 	readonly onSaveBirthDate?:
 		| ((birthDate: IsoDateString | undefined) => void)
 		| undefined
+	readonly onUploadAvatar?:
+		| ((prepared: PreparedAvatarUpload) => Promise<AvatarSyncResult>)
+		| undefined
+	readonly onRemoveAvatar?: (() => Promise<AvatarSyncResult>) | undefined
 	readonly onSubmitTeacherVerification: (input: {
 		readonly displayName: string
 		readonly email: string
@@ -1344,6 +1585,7 @@ export function UserSettingsScreen({
 }) {
 	const { t } = useI18n()
 	const isGuest = isGuestAcademicProfile(profile)
+	const effectiveAvatarUrl = avatarUrl ?? profile.avatarUrl
 	const calendarConfig = useMemo(
 		() => createLocalizedCalendarConfig(locale, t.schedule),
 		[locale, t.schedule]
@@ -1452,9 +1694,14 @@ export function UserSettingsScreen({
 				<Card data-slot="authenticated-account-card">
 					<AuthenticatedAccountHeader
 						profile={profile}
+						effectiveAvatarUrl={effectiveAvatarUrl}
 						gamification={gamification}
 						identityBadge={identityBadge}
 						settings={t.settings}
+						authMessages={t.auth}
+						onUploadAvatar={onUploadAvatar}
+						onRemoveAvatar={onRemoveAvatar}
+						setProfileStatusMessage={setProfileStatusMessage}
 						onOpenOnboarding={onOpenOnboarding}
 						onRequestSignOut={
 							onSignOut !== undefined

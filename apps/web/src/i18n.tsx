@@ -867,6 +867,18 @@ export interface I18nMessages {
 		readonly birthDateHelper: string
 		readonly birthDatePlaceholder: string
 		readonly birthDateClearAria: string
+		readonly avatarUploadButton: string
+		readonly avatarUploadingButton: string
+		readonly avatarRemoveButton: string
+		readonly avatarRemovingButton: string
+		readonly avatarFileInputAria: string
+		readonly avatarUploadedStatus: string
+		readonly avatarRemovedStatus: string
+		readonly avatarErrorEmpty: string
+		readonly avatarErrorUnsupportedType: string
+		readonly avatarErrorTooLarge: string
+		readonly avatarErrorDecodeFailed: string
+		readonly avatarErrorStorageUnavailable: string
 	}
 	readonly studio: {
 		readonly sectionTitle: string
@@ -2133,7 +2145,23 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			birthDateLabel: m.settings_birth_date_label({}, opt),
 			birthDateHelper: m.settings_birth_date_helper({}, opt),
 			birthDatePlaceholder: m.settings_birth_date_placeholder({}, opt),
-			birthDateClearAria: m.settings_birth_date_clear_aria({}, opt)
+			birthDateClearAria: m.settings_birth_date_clear_aria({}, opt),
+			avatarUploadButton: m.settings_avatar_upload_button({}, opt),
+			avatarUploadingButton: m.settings_avatar_uploading_button({}, opt),
+			avatarRemoveButton: m.settings_avatar_remove_button({}, opt),
+			avatarRemovingButton: m.settings_avatar_removing_button({}, opt),
+			avatarFileInputAria: m.settings_avatar_file_input_aria({}, opt),
+			avatarUploadedStatus: m.settings_avatar_uploaded_status({}, opt),
+			avatarRemovedStatus: m.settings_avatar_removed_status({}, opt),
+			avatarErrorEmpty: m.settings_avatar_error_empty({}, opt),
+			avatarErrorUnsupportedType: m.settings_avatar_error_unsupported_type(
+				{},
+				opt
+			),
+			avatarErrorTooLarge: m.settings_avatar_error_too_large({}, opt),
+			avatarErrorDecodeFailed: m.settings_avatar_error_decode_failed({}, opt),
+			avatarErrorStorageUnavailable:
+				m.settings_avatar_error_storage_unavailable({}, opt)
 		},
 		studio: {
 			sectionTitle: m.studio_section_title({}, opt),

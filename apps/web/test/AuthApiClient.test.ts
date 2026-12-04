@@ -1,6 +1,9 @@
 import { Effect, Option } from "effect"
 import { describe, expect, it, vi } from "vite-plus/test"
-import { AuthApiClient } from "../src/shared/auth-client"
+import {
+	AuthApiClient,
+	resolveAvatarDisplayUrl
+} from "../src/shared/auth-client"
 import {
 	callAhademyRpc,
 	callAhademyRpcExit,
@@ -380,5 +383,101 @@ describe("AuthApiClient", () => {
 			_tag: "Success",
 			value: ["math-10"]
 		})
+	})
+
+	it("uploads and removes profile avatars via binary POST/DELETE, allows clearing image via updateUserProfile, and resolves safe avatar display URLs", async () => {
+		const sampleWebp = new Uint8Array([
+			0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50
+		])
+		let uploadedMethod: string | undefined
+		let uploadedContentType: string | null = null
+		let uploadedCredentials: RequestCredentials | undefined
+		let uploadedBytesLength = 0
+		let deletedMethod: string | undefined
+		let deletedCredentials: RequestCredentials | undefined
+		let clearedImagePayload: Record<string, unknown> | undefined
+
+		const avatarFetch: typeof fetch = async (input, init) => {
+			const url = String(input)
+			if (url.endsWith("/api/profile/avatar") && init?.method === "POST") {
+				uploadedMethod = init.method
+				uploadedCredentials = init.credentials
+				uploadedContentType = new Headers(init.headers).get("content-type")
+				if (init.body instanceof Uint8Array) {
+					uploadedBytesLength = init.body.byteLength
+				} else if (init.body instanceof ArrayBuffer) {
+					uploadedBytesLength = init.body.byteLength
+				}
+				return jsonResp(
+					JSON.stringify({
+						avatarUrl: "/api/avatars/user-123/a1b2c3d4.webp",
+						contentType: "image/webp",
+						byteLength: sampleWebp.byteLength
+					})
+				)
+			}
+			if (url.endsWith("/api/profile/avatar") && init?.method === "DELETE") {
+				deletedMethod = init.method
+				deletedCredentials = init.credentials
+				return jsonResp(JSON.stringify({ avatarUrl: null }))
+			}
+			if (url.endsWith("/api/auth/update-user")) {
+				clearedImagePayload = JSON.parse(String(init?.body ?? "{}")) as Record<
+					string,
+					unknown
+				>
+				return jsonResp(JSON.stringify({ status: true }))
+			}
+			return jsonResp(JSON.stringify({ message: "Not found" }), 404)
+		}
+
+		const uploaded = await Effect.runPromise(
+			AuthApiClient.uploadUserAvatar(
+				{ bytes: sampleWebp, contentType: "image/webp" },
+				{ fetchImpl: avatarFetch }
+			)
+		)
+		expect(uploadedMethod).toBe("POST")
+		expect(uploadedCredentials).toBe("include")
+		expect(uploadedContentType).toBe("image/webp")
+		expect(uploadedBytesLength).toBe(sampleWebp.byteLength)
+		expect(uploaded).toEqual({
+			avatarUrl: "/api/avatars/user-123/a1b2c3d4.webp",
+			contentType: "image/webp",
+			byteLength: sampleWebp.byteLength
+		})
+
+		const removed = await Effect.runPromise(
+			AuthApiClient.removeUserAvatar({ fetchImpl: avatarFetch })
+		)
+		expect(deletedMethod).toBe("DELETE")
+		expect(deletedCredentials).toBe("include")
+		expect(removed).toEqual({ avatarUrl: null })
+
+		await Effect.runPromise(
+			AuthApiClient.updateUserProfile({ image: null }, { fetchImpl: avatarFetch })
+		)
+		expect(clearedImagePayload).toEqual({ image: null })
+
+		expect(
+			resolveAvatarDisplayUrl("/api/avatars/user-123/a1b2c3d4.webp")
+		).toBe("/api/avatars/user-123/a1b2c3d4.webp")
+		expect(
+			resolveAvatarDisplayUrl("/api/avatars/user-123/a1b2c3d4.webp", {
+				baseUrl: "http://127.0.0.1:3000/"
+			})
+		).toBe("http://127.0.0.1:3000/api/avatars/user-123/a1b2c3d4.webp")
+		expect(
+			resolveAvatarDisplayUrl("https://lh3.googleusercontent.com/a/photo=s96-c")
+		).toBe("https://lh3.googleusercontent.com/a/photo=s96-c")
+		expect(
+			resolveAvatarDisplayUrl("blob:https://ahademy.vn/temp-preview")
+		).toBeUndefined()
+		expect(
+			resolveAvatarDisplayUrl("javascript:alert(1)")
+		).toBeUndefined()
+		expect(
+			resolveAvatarDisplayUrl("data:image/png;base64,abc")
+		).toBeUndefined()
 	})
 })

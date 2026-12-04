@@ -136,6 +136,7 @@ export const UserAcademicProfile = Schema.Struct({
 	verifiedByAdminId: Schema.optional(UserId),
 	verifiedAtEpochMs: Schema.optional(Schema.Int),
 	rejectionReason: Schema.optional(Schema.String),
+	avatarUrl: Schema.optional(Schema.String),
 	avatarFrameId: Schema.optional(AvatarFrameId),
 	avatarAccessoryId: Schema.optional(AvatarAccessoryId),
 	pinnedBadgeId: Schema.optional(Schema.String),
@@ -155,6 +156,57 @@ export function normalizeOptionalSchoolName(
 	}
 	const trimmed = value.trim()
 	return trimmed.length > 0 ? trimmed : undefined
+}
+
+const RELATIVE_AVATAR_URL_PATTERN =
+	/^\/api\/avatars\/[A-Za-z0-9][A-Za-z0-9_-]{0,127}\/[a-z0-9][a-z0-9_-]{7,63}\.(?:png|jpg|webp)$/
+
+const hasAsciiControlChar = (value: string): boolean => {
+	for (let index = 0; index < value.length; index += 1) {
+		const code = value.charCodeAt(index)
+		if (code <= 0x1f || code === 0x7f) {
+			return true
+		}
+	}
+	return false
+}
+
+export function normalizeOptionalAvatarUrl(
+	value: string | null | undefined
+): string | undefined {
+	if (value === undefined || value === null) {
+		return undefined
+	}
+	const trimmed = value.trim()
+	if (
+		trimmed.length === 0 ||
+		hasAsciiControlChar(trimmed) ||
+		trimmed.includes("\\") ||
+		trimmed.includes("..")
+	) {
+		return undefined
+	}
+	if (trimmed.startsWith("/")) {
+		return RELATIVE_AVATAR_URL_PATTERN.test(trimmed) ? trimmed : undefined
+	}
+	const parsed = URL.parse(trimmed)
+	if (
+		parsed === null ||
+		parsed.username.length > 0 ||
+		parsed.password.length > 0
+	) {
+		return undefined
+	}
+	if (parsed.protocol === "https:") {
+		return trimmed
+	}
+	if (
+		parsed.protocol === "http:" &&
+		(parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+	) {
+		return trimmed
+	}
+	return undefined
 }
 
 export function isGuestAcademicProfile(

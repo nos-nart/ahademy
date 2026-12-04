@@ -206,6 +206,7 @@ function StudentProgressLoadingSkeleton({
 
 function StudentProgressHeader({
 	resolvedProfile,
+	avatarUrl,
 	gamification,
 	identityBadgeText,
 	summary,
@@ -213,6 +214,7 @@ function StudentProgressHeader({
 	t
 }: {
 	readonly resolvedProfile: UserAcademicProfile
+	readonly avatarUrl?: string | undefined
 	readonly gamification: GamificationState
 	readonly identityBadgeText: string
 	readonly summary: StudentProgressSummary
@@ -242,6 +244,7 @@ function StudentProgressHeader({
 					<div className="flex items-center gap-6 py-2.5 pl-3">
 						<DressedAvatar
 							displayName={resolvedProfile.displayName}
+							avatarUrl={avatarUrl}
 							frameId={gamification.activeFrameId}
 							accessoryId={gamification.activeAccessoryId}
 							pinnedBadgeId={gamification.activePinnedBadgeId}
@@ -859,6 +862,7 @@ function AchievementBadgesGrid({
 
 function AvatarDressingLiveStage({
 	resolvedProfile,
+	avatarUrl,
 	stageFrameId,
 	stageAccessoryId,
 	activePinnedBadgeId,
@@ -870,6 +874,7 @@ function AvatarDressingLiveStage({
 	onResetPreview
 }: {
 	readonly resolvedProfile: UserAcademicProfile
+	readonly avatarUrl?: string | undefined
 	readonly stageFrameId: AvatarFrameId
 	readonly stageAccessoryId: AvatarAccessoryId
 	readonly activePinnedBadgeId: AchievementBadgeId | undefined
@@ -895,6 +900,7 @@ function AvatarDressingLiveStage({
 				<div className="py-4">
 					<DressedAvatar
 						displayName={resolvedProfile.displayName}
+						avatarUrl={avatarUrl}
 						frameId={stageFrameId}
 						accessoryId={stageAccessoryId}
 						pinnedBadgeId={activePinnedBadgeId}
@@ -1027,7 +1033,7 @@ function AvatarFramePickerSection({
 							<AvatarFramePreviewSwatch
 								frameId={frame.frameId}
 								initials={avatarInitials}
-								unlocked={frame.unlocked}
+								unlocked={frame.unlocked || isPreviewing}
 							/>
 							<div className="min-w-0 flex-1 space-y-0.5">
 								<div className="flex items-center justify-between gap-1.5">
@@ -1242,6 +1248,7 @@ function AvatarPinPickerSection({
 
 function ProgressCustomizationAccordion({
 	resolvedProfile,
+	avatarUrl,
 	gamification,
 	previewDressing,
 	t,
@@ -1251,6 +1258,7 @@ function ProgressCustomizationAccordion({
 	onSelectPin
 }: {
 	readonly resolvedProfile: UserAcademicProfile
+	readonly avatarUrl?: string | undefined
 	readonly gamification: GamificationState
 	readonly previewDressing: PreviewDressingState | null
 	readonly t: ProgressMessages
@@ -1331,6 +1339,7 @@ function ProgressCustomizationAccordion({
 					>
 						<AvatarDressingLiveStage
 							resolvedProfile={resolvedProfile}
+							avatarUrl={avatarUrl}
 							stageFrameId={stageFrameId}
 							stageAccessoryId={stageAccessoryId}
 							activePinnedBadgeId={gamification.activePinnedBadgeId}
@@ -1445,6 +1454,7 @@ export function StudentProgressDashboard({
 	spacedReviews,
 	conceptCatalog,
 	profile,
+	avatarUrl,
 	xpCounters,
 	isLoading = false,
 	onOpenConceptRepair,
@@ -1462,6 +1472,7 @@ export function StudentProgressDashboard({
 	readonly spacedReviews?: ReadonlyArray<SpacedReviewCardState> | undefined
 	readonly conceptCatalog?: ReadonlyArray<ConceptPack> | undefined
 	readonly profile?: UserAcademicProfile | undefined
+	readonly avatarUrl?: string | undefined
 	readonly xpCounters?: XpActivityCounterState | undefined
 	readonly isLoading?: boolean | undefined
 	readonly onOpenConceptRepair?:
@@ -1507,6 +1518,7 @@ export function StudentProgressDashboard({
 		isControlledDressing,
 		uncontrolledDressing
 	)
+	const effectiveAvatarUrl = avatarUrl ?? resolvedProfile.avatarUrl
 
 	const applyAvatarDressingPatch = (patch: AvatarDressingPatch) => {
 		if (isControlledDressing) {
@@ -1579,6 +1591,7 @@ export function StudentProgressDashboard({
 		<section aria-label={t.progress.sectionAria} className="space-y-10">
 			<StudentProgressHeader
 				resolvedProfile={resolvedProfile}
+				avatarUrl={effectiveAvatarUrl}
 				gamification={gamification}
 				identityBadgeText={identityBadgeText}
 				summary={summary}
@@ -1649,6 +1662,7 @@ export function StudentProgressDashboard({
 
 				<ProgressCustomizationAccordion
 					resolvedProfile={resolvedProfile}
+					avatarUrl={effectiveAvatarUrl}
 					gamification={gamification}
 					previewDressing={previewDressing}
 					t={t}

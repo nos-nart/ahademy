@@ -252,6 +252,59 @@ describe("Wave 3 Connected Student Momentum, Plain Copy, and Friendly Tutor", ()
 		)
 		expect(frameSvgs.length).toBeGreaterThanOrEqual(9)
 
+		const wreathFrameIds = [
+			"rank-bronze",
+			"rank-silver",
+			"rank-gold",
+			"rank-platinum",
+			"rank-diamond",
+			"rank-master",
+			"verified-educator-seal"
+		] as const
+		for (const frameId of wreathFrameIds) {
+			const svg = view.container.querySelector(
+				`[data-slot="avatar-frame-option"][data-frame-id="${frameId}"] [data-slot="avatar-frame-svg"]`
+			)
+			expect(svg).not.toBeNull()
+			const layers = svg!.querySelectorAll(
+				'[data-slot="wreath-layer"], [data-slot="wreath-outer"], [data-slot="wreath-inner"]'
+			)
+			expect(layers.length).toBeGreaterThanOrEqual(1)
+			for (const layer of layers) {
+				const leaves = Array.from(
+					layer.querySelectorAll('[data-slot="wreath-leaf-pair"]')
+				).map((el) => ({
+					angle: Number(el.getAttribute("data-angle")),
+					length: Number(el.getAttribute("data-length")),
+					width: Number(el.getAttribute("data-width"))
+				}))
+				expect(leaves.length).toBeGreaterThanOrEqual(3)
+				leaves.sort((a, b) => a.angle - b.angle)
+				for (let i = 1; i < leaves.length; i++) {
+					expect(leaves[i]!.length).toBeLessThan(leaves[i - 1]!.length)
+					expect(leaves[i]!.width).toBeLessThan(leaves[i - 1]!.width)
+				}
+			}
+		}
+
+		const platinumMarkup =
+			view.container.querySelector(
+				'[data-slot="avatar-frame-option"][data-frame-id="rank-platinum"] [data-slot="avatar-frame-svg"]'
+			)?.innerHTML ?? ""
+		expect(platinumMarkup).not.toMatch(/2DD4BF|0F766E|042F2E|CCFBF1|14B8A6/i)
+
+		const diamondMarkup =
+			view.container.querySelector(
+				'[data-slot="avatar-frame-option"][data-frame-id="rank-diamond"] [data-slot="avatar-frame-svg"]'
+			)?.innerHTML ?? ""
+		expect(diamondMarkup).not.toMatch(/0F172A|1E3A8A/i)
+
+		const ironMarkup =
+			view.container.querySelector(
+				'[data-slot="avatar-frame-option"][data-frame-id="rank-iron"] [data-slot="avatar-frame-svg"]'
+			)?.innerHTML ?? ""
+		expect(ironMarkup).not.toMatch(/E2E8F0/i)
+
 		// Click locked Gold Rank frame -> live stage previews it without equipping
 		const lockedGoldBtn = view.container.querySelector<HTMLButtonElement>(
 			'[data-slot="avatar-frame-option"][data-frame-id="rank-gold"]'
