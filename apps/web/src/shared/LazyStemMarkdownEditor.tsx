@@ -3,6 +3,7 @@ import type { StemMarkdownEditorProps } from "@ahademy/ui/editor"
 import { useAtom } from "@effect/atom-react"
 import { Atom } from "effect/reactivity"
 import { lazy, Suspense, useMemo, useSyncExternalStore } from "react"
+import { useI18n } from "../i18n"
 
 const AsyncStemMarkdownEditor = lazy(() =>
 	import("@ahademy/ui/editor").then((mod) => ({
@@ -104,6 +105,7 @@ export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
 		deferUntilFocus,
 		...editorProps
 	} = props
+	const { t } = useI18n()
 	const shouldDefer = deferUntilFocus ?? props.variant === "inline"
 	const activatedAtom = useMemo(() => Atom.make(false), [])
 	const isHydratedClient = useIsHydratedClient()
@@ -125,6 +127,9 @@ export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
 				>
 					<AsyncStemMarkdownEditor
 						{...editorProps}
+						paletteClearSearchAriaLabel={
+							editorProps.paletteClearSearchAriaLabel ?? t.learnHero.searchClear
+						}
 						autoFocus={editorProps.autoFocus ?? (shouldDefer && activated)}
 					/>
 				</Suspense>

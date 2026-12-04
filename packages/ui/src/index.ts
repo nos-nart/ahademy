@@ -725,6 +725,7 @@ export {
 	type MathCompletionTriggerKind,
 	type MathCompletionMatch,
 } from "./stem/stem-math-catalog";
+export { StemMathPreviewGlyph } from "./stem/stem-math-preview-glyph";
 export {
 	STEM_LATEX_SYMBOL_MAP,
 	STEM_BIG_OP_GLYPHS,

@@ -107,7 +107,7 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 		).toBe(0)
 	})
 
-	it("filters UiEditorCommandMenu items via search and triggers onAction + onClose", () => {
+	it("filters UiEditorCommandMenu items via search, supports clear button + codeHint + renderBadge, and triggers onAction + onClose", () => {
 		const onAction = vi.fn()
 		const onClose = vi.fn()
 
@@ -117,35 +117,59 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 				inline
 				ariaLabel="Lệnh chuyển đổi toán học"
 				searchPlaceholder="Tìm lệnh..."
+				clearSearchAriaLabel="Xóa từ khóa"
 				emptyLabel="Không tìm thấy lệnh"
 				items={[
 					{
 						id: "box",
 						label: "Đóng khung kết quả",
+						codeHint: "\\boxed",
 						group: "Nhấn mạnh",
 						keywords: ["boxed", "khung"],
-						badge: "□"
+						badge: "□",
+						shortcut: "Alt+B"
 					},
 					{
 						id: "cancel",
 						label: "Gạch rút gọn",
+						codeHint: "\\cancel",
 						group: "Nhấn mạnh",
 						keywords: ["cancel", "rut gon"],
 						badge: "̸x"
 					}
 				]}
+				renderBadge={(item) => (
+					<span data-testid={`custom-badge-${item.id}`}>{item.id}</span>
+				)}
 				onAction={onAction}
 				onClose={onClose}
 			/>
 		)
 
 		const input = screen.getByPlaceholderText("Tìm lệnh...")
+		expect(screen.queryByRole("button", { name: "Xóa từ khóa" })).toBeNull()
+		expect(screen.getByTestId("custom-badge-box")).toBeTruthy()
+		expect(screen.getByText("\\boxed")).toBeTruthy()
+		const shortcutKbd = screen.getByText("Alt+B")
+		expect(shortcutKbd.tagName).toBe("KBD")
+		expect(shortcutKbd.className).not.toContain("elevate")
+
 		expect(screen.queryByText("Không tìm thấy lệnh")).toBeNull()
 		fireEvent.change(input, { target: { value: "rut gon" } })
 
 		expect(screen.getByText("Gạch rút gọn")).toBeTruthy()
 		expect(screen.queryByText("Đóng khung kết quả")).toBeNull()
 		expect(screen.queryByText("Không tìm thấy lệnh")).toBeNull()
+
+		const clearButton = screen.getByRole("button", { name: "Xóa từ khóa" })
+		fireEvent.click(clearButton)
+		expect((input as HTMLInputElement).value).toBe("")
+		expect(document.activeElement).toBe(input)
+		expect(screen.getByText("Đóng khung kết quả")).toBeTruthy()
+
+		fireEvent.change(input, { target: { value: "\\cancel" } })
+		expect(screen.getByText("Gạch rút gọn")).toBeTruthy()
+		expect(screen.queryByText("Đóng khung kết quả")).toBeNull()
 
 		fireEvent.click(screen.getByText("Gạch rút gọn"))
 		expect(onAction).toHaveBeenCalledWith("cancel")
@@ -295,6 +319,40 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 		})
 		expect(searchbox.getAttribute("data-slot")).toBe("input")
 		expect(searchbox.className).toContain("placeholder:text-muted-foreground")
+		expect(searchbox.className).not.toContain("elevate")
+
+		const categoryRoot = document.querySelector<HTMLElement>(
+			'[data-slot="segmented-control"]'
+		)
+		expect(categoryRoot?.getAttribute("data-variant")).toBe("subtle")
+		expect(categoryRoot?.className.split(/\s+/)).not.toContain("elevate")
+
+		const searchEntry = agent
+			.snapshot()
+			.find(
+				(entry) =>
+					!entry.offPage &&
+					entry.component === "input" &&
+					entry.label === "Tìm công thức toán học"
+			)
+		expect(searchEntry).toBeDefined()
+		if (searchEntry) {
+			const actResult = await agent.act({
+				steps: [
+					{ ref: searchEntry.ref, action: "setValue", args: ["tich phan"] }
+				]
+			})
+			expect(actResult.ok, actResult.error?.message).toBe(true)
+		}
+		expect(screen.getByText("Tích phân")).toBeTruthy()
+		expect(screen.queryByText("Phân số")).toBeNull()
+
+		const clearButton = screen.getByRole("button", { name: "Clear search" })
+		fireEvent.click(clearButton)
+		expect((searchbox as HTMLInputElement).value).toBe("")
+		expect(document.activeElement).toBe(searchbox)
+		expect(screen.getByText("Phân số")).toBeTruthy()
+
 		fireEvent.change(searchbox, { target: { value: "tich phan" } })
 		expect(screen.getByText("Tích phân")).toBeTruthy()
 		expect(screen.queryByText("Phân số")).toBeNull()
@@ -333,5 +391,48 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 		expect(container.querySelectorAll('[role="option"]')).toHaveLength(1)
 		expect(screen.getByText("Phân số")).toBeTruthy()
 		expect(screen.queryByText("Ma trận")).toBeNull()
+	})
+
+	it("flips UiEditorCommandMenu above anchorTop near viewport bottom and ignores pointerdown on triggerRef", () => {
+		const onClose = vi.fn()
+		const triggerButton = document.createElement("button")
+		document.body.appendChild(triggerButton)
+		const triggerRef = { current: triggerButton }
+
+		try {
+			render(
+				<UiEditorCommandMenu
+					open
+					dataTestId="transform-flip-menu"
+					position={{
+						top: window.innerHeight - 10,
+						left: 420,
+						anchorTop: window.innerHeight - 44
+					}}
+					triggerRef={triggerRef}
+					ariaLabel="Transform commands"
+					searchPlaceholder="Search transform..."
+					emptyLabel="No matching commands"
+					items={[{ id: "box", label: "Box result" }]}
+					onAction={() => {}}
+					onClose={onClose}
+				/>
+			)
+
+			const menu = screen.getByTestId("transform-flip-menu")
+			const topPx = Number.parseFloat(menu.style.top)
+			const leftPx = Number.parseFloat(menu.style.left)
+			expect(topPx).toBeLessThan(window.innerHeight - 44)
+			expect(topPx).toBeGreaterThanOrEqual(8)
+			expect(leftPx).toBeGreaterThanOrEqual(8)
+
+			fireEvent.pointerDown(triggerButton)
+			expect(onClose).not.toHaveBeenCalled()
+
+			fireEvent.pointerDown(document.body)
+			expect(onClose).toHaveBeenCalledTimes(1)
+		} finally {
+			triggerButton.remove()
+		}
 	})
 })

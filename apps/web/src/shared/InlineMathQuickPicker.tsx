@@ -1,11 +1,13 @@
 import {
 	getRecentFormulaIds,
+	getStemMathCommandById,
 	parseStemMathTemplate,
 	Popover,
 	recordRecentFormulaId,
 	STEM_MATH_CATEGORY_LABELS,
 	STEM_MATH_CATEGORY_ORDER,
 	STEM_MATH_COMMANDS,
+	StemMathPreviewGlyph,
 	UiMathPalette,
 	type UiMathPaletteItem
 } from "@ahademy/ui"
@@ -123,7 +125,7 @@ export function InlineMathQuickPicker({
 				data-slot={dataSlot}
 				aria-label={t.editor.insertMathAria}
 				title={t.editor.insertMathAria}
-				className="inline-flex h-9 min-w-9 sm:h-8 shrink-0 items-center justify-center gap-1 rounded border-2 border-transparent px-2.5 sm:px-2 font-serif text-xs font-semibold italic text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border data-popup-open:border-primary-border data-popup-open:bg-background data-popup-open:text-foreground"
+				className="inline-flex h-9 min-w-9 sm:h-8 shrink-0 items-center justify-center gap-1 rounded border-2 border-transparent px-2.5 sm:px-2 font-serif text-xs font-semibold italic text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border data-popup-open:border-primary-border data-popup-open:bg-primary/10 data-popup-open:text-foreground"
 			>
 				<span>{buttonLabel ?? "fx"}</span>
 			</Popover.Trigger>
@@ -131,7 +133,7 @@ export function InlineMathQuickPicker({
 				side={side}
 				align="start"
 				sideOffset={6}
-				className="w-[min(360px,calc(100vw-24px))] p-2.5"
+				className="w-[min(388px,calc(100vw-24px))] p-3"
 			>
 				<UiMathPalette
 					categories={categories}
@@ -150,9 +152,29 @@ export function InlineMathQuickPicker({
 					}
 					searchPlaceholder={t.editor.paletteSearchPlaceholder}
 					searchAriaLabel={t.editor.paletteSearchAria}
+					clearSearchAriaLabel={t.learnHero.searchClear}
 					categoryAriaLabel={t.editor.paletteCategoryAria}
 					recentLabel={t.editor.paletteRecentLabel}
 					emptyLabel={t.editor.paletteEmptyLabel}
+					renderItemContent={(item) => {
+						const cmd = getStemMathCommandById(item.id)
+						return (
+							<span className="flex w-full min-w-0 flex-col items-start gap-1">
+								<span className="flex h-5 items-center text-foreground">
+									{cmd !== undefined ? (
+										<StemMathPreviewGlyph command={cmd} />
+									) : (
+										<span className="font-serif text-sm font-semibold">
+											{item.badge}
+										</span>
+									)}
+								</span>
+								<span className="line-clamp-1 w-full text-[11px] font-medium leading-tight text-muted-foreground">
+									{item.label}
+								</span>
+							</span>
+						)
+					}}
 				/>
 			</Popover.Content>
 		</Popover.Root>

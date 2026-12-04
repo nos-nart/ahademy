@@ -22,18 +22,39 @@ type SegmentedControlHandle = UiSdkPrimitiveHandle<
 	ReturnType<typeof segmentedControl>["types"]["slots"]
 >
 
-const UiSegmentedControlContext =
-	React.createContext<SegmentedControlHandle | null>(null)
+type UiSegmentedControlVariant = "default" | "subtle"
 
-function useUiSegmentedControlContext(): SegmentedControlHandle {
-	const handle = React.useContext(UiSegmentedControlContext)
-	if (handle === null) {
+interface UiSegmentedControlContextValue {
+	readonly handle: SegmentedControlHandle
+	readonly variant: UiSegmentedControlVariant
+}
+
+const UiSegmentedControlContext =
+	React.createContext<UiSegmentedControlContextValue | null>(null)
+
+function useUiSegmentedControlContext(): UiSegmentedControlContextValue {
+	const context = React.useContext(UiSegmentedControlContext)
+	if (context === null) {
 		throw new Error(
 			"UiSegmentedControl.Item must be rendered inside UiSegmentedControl.Root"
 		)
 	}
-	return handle
+	return context
 }
+
+const SEGMENTED_ROOT_VARIANT_CLASSES = {
+	default:
+		"inline-flex items-center rounded border-2 border-border bg-secondary p-0.5 elevate data-[orientation=vertical]:flex-col",
+	subtle:
+		"inline-flex items-center gap-0.5 rounded-sm border border-border/80 bg-muted/75 p-0.5 data-[orientation=vertical]:flex-col"
+} as const satisfies Record<UiSegmentedControlVariant, string>
+
+const SEGMENTED_ITEM_VARIANT_CLASSES = {
+	default:
+		"inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-[checked]:bg-primary data-[checked]:text-primary-foreground data-[checked]:hover:bg-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+	subtle:
+		"inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-[color,background-color,box-shadow] duration-150 ease-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-[checked]:bg-background data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:ring-1 data-[checked]:ring-inset data-[checked]:ring-border/85 data-[checked]:[&_svg]:text-accent-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+} as const satisfies Record<UiSegmentedControlVariant, string>
 
 export interface UiSegmentedControlRootProps
 	extends Omit<React.HTMLAttributes<HTMLDivElement>, "defaultValue"> {
@@ -44,6 +65,7 @@ export interface UiSegmentedControlRootProps
 	readonly readOnly?: boolean | undefined
 	readonly loop?: boolean | undefined
 	readonly orientation?: SegmentedControlOrientation | undefined
+	readonly variant?: UiSegmentedControlVariant | undefined
 	readonly dataControlId?: string | undefined
 }
 
@@ -60,6 +82,7 @@ export const UiSegmentedControlRoot = React.forwardRef<
 			readOnly = false,
 			loop = true,
 			orientation = "horizontal",
+			variant = "default",
 			dataControlId,
 			className,
 			children,
@@ -93,19 +116,21 @@ export const UiSegmentedControlRoot = React.forwardRef<
 		const rootPart = useUiSdkPart(handle, "root")
 		const { ref: rootPartRef, ...rootRestProps } = rootPart.props
 		const mergedRef = useMergedUiSdkRef(rootPartRef, ref)
+		const contextValue = React.useMemo(
+			() => ({ handle, variant }),
+			[handle, variant]
+		)
 
 		return (
-			<UiSegmentedControlContext.Provider value={handle}>
+			<UiSegmentedControlContext.Provider value={contextValue}>
 				<div
 					{...mergeUiSdkPartProps(rootRestProps, {
 						...props,
+						"data-variant": variant,
 						...(dataControlId !== undefined
 							? { "data-control-id": dataControlId }
 							: {}),
-						className: cn(
-							"inline-flex items-center rounded border-2 border-border bg-secondary p-0.5 elevate data-[orientation=vertical]:flex-col",
-							className
-						)
+						className: cn(SEGMENTED_ROOT_VARIANT_CLASSES[variant], className)
 					})}
 					ref={mergedRef}
 				>
@@ -141,7 +166,7 @@ export const UiSegmentedControlItem = React.forwardRef<
 		},
 		ref
 	) => {
-		const handle = useUiSegmentedControlContext()
+		const { handle, variant } = useUiSegmentedControlContext()
 		const itemPart = useUiSdkPart(handle, "item", { value, disabled })
 		const { ref: itemPartRef, ...itemRestProps } = itemPart.props
 		const mergedRef = useMergedUiSdkRef(itemPartRef, ref)
@@ -160,10 +185,7 @@ export const UiSegmentedControlItem = React.forwardRef<
 						onClick?.(event)
 					},
 					onKeyDown,
-					className: cn(
-						"inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-[checked]:bg-primary data-[checked]:text-primary-foreground data-[checked]:hover:bg-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-						className
-					)
+					className: cn(SEGMENTED_ITEM_VARIANT_CLASSES[variant], className)
 				})}
 				ref={mergedRef}
 			>

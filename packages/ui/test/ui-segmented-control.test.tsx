@@ -314,4 +314,42 @@ describe("UiSegmentedControl (@ui-sdk/core/segmented-control)", () => {
 			.find((entry) => !entry.offPage && entry.label === "Stroke style")
 		expect(updatedEntry?.value).toBe("dashed")
 	})
+
+	it("supports subtle variant without elevate while preserving default elevated variant", () => {
+		const view = render(
+			<>
+				<UiSegmentedControl.Root
+					aria-label="Default mode"
+					defaultValue="a"
+					dataControlId="default-seg"
+				>
+					<UiSegmentedControl.Item value="a">A</UiSegmentedControl.Item>
+					<UiSegmentedControl.Item value="b">B</UiSegmentedControl.Item>
+				</UiSegmentedControl.Root>
+				<UiSegmentedControl.Root
+					variant="subtle"
+					aria-label="Subtle mode"
+					defaultValue="write"
+					dataControlId="subtle-seg"
+				>
+					<UiSegmentedControl.Item value="write">Write</UiSegmentedControl.Item>
+					<UiSegmentedControl.Item value="preview">
+						Preview
+					</UiSegmentedControl.Item>
+				</UiSegmentedControl.Root>
+			</>
+		)
+
+		const defaultRoot = view.container.querySelector<HTMLElement>(
+			'[data-control-id="default-seg"]'
+		)
+		const subtleRoot = view.container.querySelector<HTMLElement>(
+			'[data-control-id="subtle-seg"]'
+		)
+		expect(defaultRoot?.getAttribute("data-variant")).toBe("default")
+		expect(defaultRoot?.className.split(/\s+/)).toContain("elevate")
+
+		expect(subtleRoot?.getAttribute("data-variant")).toBe("subtle")
+		expect(subtleRoot?.className.split(/\s+/)).not.toContain("elevate")
+	})
 })

@@ -69,6 +69,10 @@ import {
 	renderFormattedLatexNodes,
 	StemMarkdownRenderer
 } from "./StemMarkdownRenderer"
+import {
+	StemContextActionGlyph,
+	StemMathPreviewGlyph
+} from "./stem-math-preview-glyph"
 import { stemEditorTheme, stemHighlightStyle } from "./stem-editor-theme"
 import {
 	applyMatrixTransform,
@@ -145,6 +149,7 @@ export interface StemMarkdownEditorProps {
 	readonly className?: string | undefined
 	readonly surfaceClassName?: string | undefined
 	readonly ariaLabel?: string | undefined
+	readonly paletteClearSearchAriaLabel?: string | undefined
 }
 
 interface EditorLocaleCopy {
@@ -407,19 +412,6 @@ function computePopupPosition(
 	return { left, top, width }
 }
 
-function DashedSlot({ tiny = false }: { readonly tiny?: boolean }) {
-	return (
-		<span
-			aria-hidden="true"
-			className={
-				tiny
-					? "inline-block h-1.5 w-1.5 rounded-[1px] border border-dashed border-muted-foreground/80 align-middle"
-					: "inline-block h-2.5 w-2.5 rounded-[2px] border border-dashed border-muted-foreground/80 align-middle"
-			}
-		/>
-	)
-}
-
 function renderToolbarSnippetLabel(snippet: StemMarkdownSnippet) {
 	if (snippet.id === "inline-math") {
 		return (
@@ -486,289 +478,6 @@ function renderToolbarSnippetLabel(snippet: StemMarkdownSnippet) {
 			{snippet.label}
 		</span>
 	)
-}
-
-function FractionOverPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
-	if (
-		command.id === "diff" ||
-		command.id === "ddx" ||
-		command.id === "partial"
-	) {
-		const parts = command.previewGlyph.split("/")
-		return (
-			<span
-				data-slot="stem-math-preview-glyph"
-				className="inline-flex max-w-full flex-col items-center whitespace-nowrap text-[9.5px] font-medium leading-[1.05] text-math-command"
-			>
-				<span className="border-b border-math-delim px-0.5 pb-px">
-					{parts[0] ?? "d"}
-				</span>
-				<span className="px-0.5 pt-px">{parts[1] ?? "dx"}</span>
-			</span>
-		)
-	}
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full flex-col items-center gap-0.5 leading-none"
-		>
-			<DashedSlot tiny={true} />
-			<span className="block h-px w-3.5 bg-math-delim" />
-			<DashedSlot tiny={true} />
-		</span>
-	)
-}
-
-function SuperscriptPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
-	const isGeneric = command.id === "exponent"
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-serif text-xs leading-none"
-		>
-			<DashedSlot />
-			<sup className="text-[9px] font-semibold leading-none text-math-num">
-				{isGeneric ? <DashedSlot tiny={true} /> : command.previewGlyph}
-			</sup>
-		</span>
-	)
-}
-
-function SubscriptPreviewGlyph() {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-baseline gap-0.5 whitespace-nowrap leading-none"
-		>
-			<DashedSlot />
-			<sub className="leading-none">
-				<DashedSlot tiny={true} />
-			</sub>
-		</span>
-	)
-}
-
-function BigOpLimitsPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap leading-none"
-		>
-			<span className="inline-flex flex-col items-center leading-none">
-				<DashedSlot tiny={true} />
-				<span
-					className={
-						command.id === "lim"
-							? "font-sans text-[9px] font-semibold leading-[1.05] text-math-command"
-							: "font-serif text-xs leading-none text-math-command"
-					}
-				>
-					{command.previewGlyph}
-				</span>
-				<DashedSlot tiny={true} />
-			</span>
-			<DashedSlot tiny={true} />
-		</span>
-	)
-}
-
-function BigOpSimplePreviewGlyph({ command }: { readonly command: StemMathCommand }) {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap font-serif text-xs leading-none"
-		>
-			<span className="text-math-command">{command.previewGlyph}</span>
-			<DashedSlot tiny={true} />
-		</span>
-	)
-}
-
-function RootPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-baseline whitespace-nowrap text-xs leading-none"
-		>
-			{command.previewKind === "nthroot" ? (
-				<sup className="-mr-0.5 text-[8px] leading-none text-math-var">n</sup>
-			) : null}
-			<span className="text-math-command">√</span>
-			<span className="border-t border-math-delim px-0.5 pt-px">
-				<DashedSlot tiny={true} />
-			</span>
-		</span>
-	)
-}
-
-function MatrixPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
-	const isSquare = command.previewKind === "bmatrix-2x2"
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
-		>
-			<span className="text-math-delim">{isSquare ? "[" : "("}</span>
-			<span className="inline-grid grid-cols-2 gap-0.5">
-				<DashedSlot tiny={true} />
-				<DashedSlot tiny={true} />
-				<DashedSlot tiny={true} />
-				<DashedSlot tiny={true} />
-			</span>
-			<span className="text-math-delim">{isSquare ? "]" : ")"}</span>
-		</span>
-	)
-}
-
-function VectorTuplePreviewGlyph({ command }: { readonly command: StemMathCommand }) {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
-		>
-			<span className="text-math-delim">(</span>
-			<span
-				className={
-					command.previewKind === "vec-row"
-						? "inline-flex items-center gap-0.5"
-						: "inline-flex flex-col items-center gap-0.5"
-				}
-			>
-				<DashedSlot tiny={true} />
-				<DashedSlot tiny={true} />
-			</span>
-			<span className="text-math-delim">)</span>
-		</span>
-	)
-}
-
-function CasesPreviewGlyph() {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
-		>
-			<span className="text-math-delim">{"{"}</span>
-			<span className="inline-flex flex-col gap-0.5">
-				<DashedSlot tiny={true} />
-				<DashedSlot tiny={true} />
-			</span>
-		</span>
-	)
-}
-
-function BinomialPreviewGlyph() {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
-		>
-			<span className="text-math-delim">(</span>
-			<span className="inline-flex flex-col gap-0.5">
-				<DashedSlot tiny={true} />
-				<DashedSlot tiny={true} />
-			</span>
-			<span className="text-math-delim">)</span>
-		</span>
-	)
-}
-
-function VecArrowPreviewGlyph() {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full flex-col items-center whitespace-nowrap leading-none"
-		>
-			<span className="text-[9px] leading-none text-math-command">→</span>
-			<DashedSlot tiny={true} />
-		</span>
-	)
-}
-
-function AbsPreviewGlyph() {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
-		>
-			<span className="text-math-delim">|</span>
-			<DashedSlot tiny={true} />
-			<span className="text-math-delim">|</span>
-		</span>
-	)
-}
-
-function FnArgPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
-	const glyphLen = command.previewGlyph.length
-	const sizeClass =
-		glyphLen >= 6
-			? "text-[9px] tracking-[-0.03em]"
-			: glyphLen >= 4
-				? "text-[10px] tracking-[-0.02em]"
-				: "text-[11px]"
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className={cn(
-				"inline-flex max-w-full items-center whitespace-nowrap font-sans font-semibold leading-none",
-				sizeClass
-			)}
-		>
-			<span className="text-math-fn">{command.previewGlyph}</span>
-			<span className="text-math-delim">(</span>
-			<DashedSlot tiny={true} />
-			<span className="text-math-delim">)</span>
-		</span>
-	)
-}
-
-function DefaultTextPreviewGlyph({ command }: { readonly command: StemMathCommand }) {
-	return (
-		<span
-			data-slot="stem-math-preview-glyph"
-			className={cn(
-				"max-w-full whitespace-nowrap font-mono font-semibold leading-none",
-				command.previewGlyph.length >= 4 ? "text-[10px]" : "text-xs"
-			)}
-		>
-			{command.previewGlyph}
-		</span>
-	)
-}
-
-type PreviewGlyphComponent = (props: {
-	readonly command: StemMathCommand
-}) => ReactNode
-
-const STEM_PREVIEW_GLYPH_MAP: Partial<
-	Record<StemMathCommand["previewKind"], PreviewGlyphComponent>
-> = {
-	"fraction-over": FractionOverPreviewGlyph,
-	superscript: SuperscriptPreviewGlyph,
-	subscript: SubscriptPreviewGlyph,
-	"big-op-limits": BigOpLimitsPreviewGlyph,
-	"big-op-simple": BigOpSimplePreviewGlyph,
-	sqrt: RootPreviewGlyph,
-	nthroot: RootPreviewGlyph,
-	"matrix-2x2": MatrixPreviewGlyph,
-	"bmatrix-2x2": MatrixPreviewGlyph,
-	"vec-row": VectorTuplePreviewGlyph,
-	"vec-col": VectorTuplePreviewGlyph,
-	cases: CasesPreviewGlyph,
-	binomial: BinomialPreviewGlyph,
-	vec: VecArrowPreviewGlyph,
-	abs: AbsPreviewGlyph,
-	"fn-arg": FnArgPreviewGlyph
-}
-
-function StemMathPreviewGlyph({
-	command
-}: {
-	readonly command: StemMathCommand
-}) {
-	const GlyphComponent =
-		STEM_PREVIEW_GLYPH_MAP[command.previewKind] ?? DefaultTextPreviewGlyph
-	return <GlyphComponent command={command} />
 }
 
 function buildAutocompleteKeymap(
@@ -1277,6 +986,19 @@ function syncContentDomAriaAttributes(
 	}
 }
 
+function resolveOverlayPositionFromRect(
+	rect: DOMRect | undefined
+): EditorOverlayPosition | null {
+	if (rect === undefined || (rect.width === 0 && rect.height === 0)) {
+		return null
+	}
+	return {
+		left: rect.left,
+		top: rect.bottom + 6,
+		anchorTop: rect.top
+	}
+}
+
 function useStemEditorController({
 	docId,
 	value,
@@ -1296,6 +1018,7 @@ function useStemEditorController({
 	isSplitPreviewOpen,
 	autocompleteBaseId,
 	listboxId,
+	contextMenuTriggerRef,
 	setRecentFormulaIds,
 	setIsFormulaPaletteOpen
 }: {
@@ -1317,6 +1040,7 @@ function useStemEditorController({
 	readonly isSplitPreviewOpen: boolean
 	readonly autocompleteBaseId: string
 	readonly listboxId: string
+	readonly contextMenuTriggerRef: RefObject<HTMLButtonElement | null>
 	readonly setRecentFormulaIds: (ids: ReadonlyArray<string>) => void
 	readonly setIsFormulaPaletteOpen: (open: boolean) => void
 }) {
@@ -1364,11 +1088,36 @@ function useStemEditorController({
 			return true
 		}
 		const coords = view.coordsAtPos(view.state.selection.main.head)
-		const rect = view.dom.getBoundingClientRect()
-		setContextMenuPosition({
-			left: coords?.left ?? rect.left + 16,
-			top: (coords?.bottom ?? rect.top + 36) + 6
-		})
+		const hasVisibleCoords =
+			coords !== null &&
+			(coords.left !== 0 || coords.top !== 0 || coords.bottom !== 0)
+		if (hasVisibleCoords) {
+			setContextMenuPosition({
+				left: coords.left,
+				top: coords.bottom + 6,
+				anchorTop: coords.top
+			})
+			return true
+		}
+		const editorRect = view.dom.getBoundingClientRect()
+		const hasVisibleEditorRect = editorRect.width > 0 || editorRect.height > 0
+		if (hasVisibleEditorRect) {
+			setContextMenuPosition({
+				left: editorRect.left + 16,
+				top: editorRect.top + 42,
+				anchorTop: editorRect.top + 12
+			})
+			return true
+		}
+		const triggerPosition = resolveOverlayPositionFromRect(
+			contextMenuTriggerRef.current?.getBoundingClientRect()
+		)
+		setContextMenuPosition(
+			triggerPosition ?? {
+				left: editorRect.left + 16,
+				top: editorRect.top + 42
+			}
+		)
 		return true
 	}
 	const openContextMenuRef = useRef(openContextMenuAtCursor)
@@ -1723,6 +1472,7 @@ function StemFormulaPalettePopover({
 	paletteCategory,
 	locale,
 	copy,
+	paletteClearSearchAriaLabel,
 	onOpenChange,
 	onCategoryChange,
 	onSelectCommand
@@ -1740,6 +1490,7 @@ function StemFormulaPalettePopover({
 	readonly paletteCategory: StemMathCategory
 	readonly locale: StemLocale
 	readonly copy: EditorLocaleCopy
+	readonly paletteClearSearchAriaLabel?: string | undefined
 	readonly onOpenChange: (nextOpen: boolean) => void
 	readonly onCategoryChange: (nextCategory: StemMathCategory) => void
 	readonly onSelectCommand: (command: StemMathCommand) => void
@@ -1780,6 +1531,7 @@ function StemFormulaPalettePopover({
 							onClose={() => onOpenChange(false)}
 							searchPlaceholder={copy.paletteSearchPlaceholder}
 							searchAriaLabel={copy.paletteSearchAriaLabel}
+							clearSearchAriaLabel={paletteClearSearchAriaLabel}
 							categoryAriaLabel={copy.formulasButton}
 							recentLabel={copy.paletteRecentLabel}
 							emptyLabel={copy.paletteEmptyLabel}
@@ -1833,6 +1585,7 @@ function StemFormulaPalettePopover({
 function StemLiveFormulaBar({
 	readOnly,
 	variant,
+	composerTab,
 	locale,
 	copy,
 	activeDiagnostic,
@@ -1840,26 +1593,40 @@ function StemLiveFormulaBar({
 }: {
 	readonly readOnly: boolean
 	readonly variant: StemEditorVariant
+	readonly composerTab: "write" | "preview"
 	readonly locale: StemLocale
 	readonly copy: EditorLocaleCopy
 	readonly activeDiagnostic: StemEditorDiagnostic | null
 	readonly renderedActiveFormula: ReadonlyArray<ReactNode> | null
 }) {
-	if (readOnly || (activeDiagnostic === null && renderedActiveFormula === null)) {
+	if (
+		readOnly ||
+		(activeDiagnostic === null && renderedActiveFormula === null) ||
+		(variant === "composer" &&
+			composerTab === "preview" &&
+			activeDiagnostic === null)
+	) {
 		return null
 	}
+
+	const isDockedComposer = variant === "composer"
 
 	return (
 		<div
 			data-slot="stem-live-formula-bar"
 			className={cn(
-				"pointer-events-none absolute z-20 flex flex-wrap items-center gap-2 rounded border-2 px-2.5 py-1 text-xs elevate",
-				variant === "document"
-					? "right-3 bottom-8 max-w-[min(92%,36rem)]"
-					: "top-full right-0 left-0 mt-1",
-				activeDiagnostic !== null
-					? "border-destructive bg-popover text-destructive"
-					: "border-primary-border bg-popover text-popover-foreground"
+				isDockedComposer
+					? "flex shrink-0 flex-wrap items-center gap-2 border-t px-3 py-1.5 text-xs"
+					: "pointer-events-none absolute z-20 flex flex-wrap items-center gap-2 rounded border-2 px-2.5 py-1 text-xs elevate",
+				variant === "document" && "right-3 bottom-8 max-w-[min(92%,36rem)]",
+				variant === "inline" && "top-full right-0 left-0 mt-1",
+				isDockedComposer
+					? activeDiagnostic !== null
+						? "border-destructive/40 bg-destructive/8 text-destructive"
+						: "border-primary-border/35 bg-primary/5 text-foreground"
+					: activeDiagnostic !== null
+						? "border-destructive bg-popover text-destructive"
+						: "border-primary-border bg-popover text-popover-foreground"
 			)}
 		>
 			{activeDiagnostic !== null ? (
@@ -1889,7 +1656,9 @@ function StemEditorToolbar({
 	enableSplitPreview,
 	isSplitPreviewOpen,
 	isFormulaPaletteOpen,
+	isContextMenuOpen,
 	paletteTriggerRef,
+	contextMenuTriggerRef,
 	onSnippetClick,
 	onOpenContextMenu,
 	onComposerTabChange,
@@ -1903,7 +1672,9 @@ function StemEditorToolbar({
 	readonly enableSplitPreview: boolean
 	readonly isSplitPreviewOpen: boolean
 	readonly isFormulaPaletteOpen: boolean
+	readonly isContextMenuOpen: boolean
 	readonly paletteTriggerRef: RefObject<HTMLButtonElement | null>
+	readonly contextMenuTriggerRef: RefObject<HTMLButtonElement | null>
 	readonly onSnippetClick: (snippet: StemMarkdownSnippet) => void
 	readonly onOpenContextMenu: () => void
 	readonly onComposerTabChange: (tab: "write" | "preview") => void
@@ -1913,7 +1684,10 @@ function StemEditorToolbar({
 	return (
 		<div
 			data-slot="stem-markdown-editor-toolbar"
-			className="flex shrink-0 items-center border-y border-border/70 bg-muted/25 px-2.5 py-1.5"
+			className={cn(
+				"flex shrink-0 items-center border-border/70 bg-muted/25 px-2.5 py-1.5",
+				variant === "document" ? "border-y" : "border-b"
+			)}
 		>
 			<UiToolbar.Root
 				orientation="horizontal"
@@ -1961,12 +1735,21 @@ function StemEditorToolbar({
 				) : null}
 
 				<UiToolbar.Button
+					ref={contextMenuTriggerRef}
 					dataSlot="stem-context-menu-trigger"
+					data-open={isContextMenuOpen ? "true" : "false"}
 					title={copy.contextMenuButtonTitle}
 					aria-label={copy.contextMenuButtonTitle}
+					aria-expanded={isContextMenuOpen}
+					aria-haspopup="dialog"
 					onMouseDown={(event) => event.preventDefault()}
 					onClick={onOpenContextMenu}
-					className="inline-flex h-9 w-9 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+					className={cn(
+						"inline-flex h-9 w-9 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-sm border px-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
+						isContextMenuOpen
+							? "border-primary-border bg-primary/12 text-foreground"
+							: "border-transparent text-muted-foreground hover:border-border/80 hover:bg-background hover:text-foreground"
+					)}
 				>
 					<Sparkles className="size-3.5" aria-hidden="true" />
 				</UiToolbar.Button>
@@ -1974,6 +1757,7 @@ function StemEditorToolbar({
 				<div className="ml-auto flex items-center gap-1.5">
 					{variant === "composer" ? (
 						<UiSegmentedControl.Root
+							variant="subtle"
 							aria-label={copy.previewTab}
 							value={composerTab}
 							onValueChange={(next) => {
@@ -1981,20 +1765,20 @@ function StemEditorToolbar({
 									onComposerTabChange(next)
 								}
 							}}
-							className="border border-border bg-background p-0.5 shadow-none"
+							className="h-9 sm:h-7"
 						>
 							<UiSegmentedControl.Item
 								value="write"
-								className="min-h-8 sm:min-h-6 px-2.5 py-0.5 text-[11px] sm:text-[10px]"
+								className="h-full px-2.5 py-0 text-[11px]"
 							>
-								<PenLine className="size-3 sm:size-2.5" aria-hidden="true" />
+								<PenLine className="size-3 shrink-0" aria-hidden="true" />
 								<span>{copy.writeTab}</span>
 							</UiSegmentedControl.Item>
 							<UiSegmentedControl.Item
 								value="preview"
-								className="min-h-8 sm:min-h-6 px-2.5 py-0.5 text-[11px] sm:text-[10px]"
+								className="h-full px-2.5 py-0 text-[11px]"
 							>
-								<Eye className="size-3 sm:size-2.5" aria-hidden="true" />
+								<Eye className="size-3 shrink-0" aria-hidden="true" />
 								<span>{copy.previewTab}</span>
 							</UiSegmentedControl.Item>
 						</UiSegmentedControl.Root>
@@ -2009,7 +1793,7 @@ function StemEditorToolbar({
 							onMouseDown={(event) => event.preventDefault()}
 							onClick={onToggleSplitPreview}
 							className={cn(
-								"inline-flex h-7 shrink-0 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
+								"inline-flex h-9 sm:h-7 shrink-0 items-center gap-1 rounded-sm border px-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
 								isSplitPreviewOpen
 									? "border-primary-border bg-primary/12 font-semibold text-foreground"
 									: "border-border/90 bg-background font-medium text-foreground hover:border-primary-border/60"
@@ -2030,7 +1814,7 @@ function StemEditorToolbar({
 						onMouseDown={(event) => event.preventDefault()}
 						onClick={onTogglePalette}
 						className={cn(
-							"inline-flex h-7 shrink-0 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
+							"inline-flex h-9 sm:h-7 shrink-0 items-center gap-1 rounded-sm border px-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
 							isFormulaPaletteOpen
 								? "border-primary-border bg-primary/12 font-semibold text-foreground"
 								: "border-border/90 bg-background font-medium text-foreground hover:border-primary-border/60 hover:bg-primary/6"
@@ -2146,6 +1930,7 @@ function StemMatrixControlsBar({
 				</button>
 
 				<UiSegmentedControl.Root
+					variant="subtle"
 					aria-label={copy.matrixBracketPrefix}
 					dataControlId="stem-matrix-brackets"
 					value={activeMatrix.env}
@@ -2157,7 +1942,7 @@ function StemMatrixControlsBar({
 							)
 						}
 					}}
-					className="border border-border bg-background p-0.5 shadow-none"
+					className="h-7 sm:h-6"
 				>
 					{MATRIX_BRACKET_OPTIONS.map((option) => (
 						<UiSegmentedControl.Item
@@ -2166,7 +1951,7 @@ function StemMatrixControlsBar({
 							dataItemId={`matrix-bracket-${option.env}`}
 							aria-label={`${copy.matrixBracketPrefix} ${option.label}`}
 							onMouseDown={(event) => event.preventDefault()}
-							className="min-h-7 sm:min-h-6 px-2 py-0.5 font-mono text-[11px] sm:text-[10px] font-medium text-muted-foreground hover:text-foreground data-[checked]:bg-primary/15 data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:hover:bg-primary/20"
+							className="h-full px-2 py-0 font-mono text-[11px] sm:text-[10px]"
 						>
 							{option.label}
 						</UiSegmentedControl.Item>
@@ -2516,18 +2301,51 @@ function StemEditorAutocompletePopup({
 	)
 }
 
+const CONTEXT_ACTION_CODE_HINTS: Partial<
+	Record<StemEditorContextActionId, string>
+> = {
+	"wrap-boxed": "\\boxed",
+	"wrap-cancel": "\\cancel",
+	"wrap-overline": "\\overline",
+	"wrap-widehat": "\\widehat",
+	"wrap-vec": "\\vec",
+	"wrap-sqrt": "\\sqrt",
+	"wrap-underbrace": "\\underbrace",
+	"wrap-inline-math": "$...$",
+	"wrap-display-math": "$$...$$",
+	"convert-aligned": "aligned",
+	"convert-cases": "cases",
+	"wrap-trap-alert": "::trap-alert",
+	"wrap-spoiler": "::spoiler",
+	"wrap-step-walkthrough": "::step-walkthrough"
+}
+
 function buildContextMenuItems(
 	locale: StemLocale
 ): ReadonlyArray<UiEditorCommandItem> {
-	return STEM_EDITOR_CONTEXT_ACTIONS.map((action) => ({
-		id: action.id,
-		group: action.group[locale],
-		label: action.label[locale],
-		description: action.description[locale],
-		badge: action.badge,
-		shortcut: action.shortcut,
-		keywords: action.keywords
-	}))
+	return STEM_EDITOR_CONTEXT_ACTIONS.map((action) => {
+		const rawLabel = action.label[locale]
+		const codeHint = CONTEXT_ACTION_CODE_HINTS[action.id]
+		const suffix = codeHint !== undefined ? ` (${codeHint})` : undefined
+		const cleanLabel =
+			suffix !== undefined && rawLabel.endsWith(suffix)
+				? rawLabel.slice(0, -suffix.length)
+				: rawLabel
+		return {
+			id: action.id,
+			group: action.group[locale],
+			label: cleanLabel,
+			codeHint,
+			description: action.description[locale],
+			badge: action.badge,
+			shortcut: action.shortcut,
+			keywords: [
+				rawLabel,
+				...(codeHint !== undefined ? [codeHint] : []),
+				...action.keywords
+			]
+		}
+	})
 }
 
 function buildPaletteCategories(
@@ -2616,7 +2434,8 @@ export function StemMarkdownEditor({
 	autoFocus = false,
 	className,
 	surfaceClassName,
-	ariaLabel
+	ariaLabel,
+	paletteClearSearchAriaLabel
 }: StemMarkdownEditorProps) {
 	const copy = EDITOR_COPY[locale]
 	const categoryLabels = STEM_MATH_CATEGORY_LABELS[locale]
@@ -2639,6 +2458,7 @@ export function StemMarkdownEditor({
 		enableSplitPreview && defaultSplitPreview
 	)
 	const paletteTriggerRef = useRef<HTMLButtonElement | null>(null)
+	const contextMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
 
 	const editor = useStemEditorController({
 		docId,
@@ -2659,6 +2479,7 @@ export function StemMarkdownEditor({
 		isSplitPreviewOpen,
 		autocompleteBaseId,
 		listboxId,
+		contextMenuTriggerRef,
 		setRecentFormulaIds,
 		setIsFormulaPaletteOpen
 	})
@@ -2747,11 +2568,23 @@ export function StemMarkdownEditor({
 					enableSplitPreview={enableSplitPreview}
 					isSplitPreviewOpen={isSplitPreviewOpen}
 					isFormulaPaletteOpen={isFormulaPaletteOpen}
+					isContextMenuOpen={editor.contextMenuPosition !== null}
 					paletteTriggerRef={paletteTriggerRef}
+					contextMenuTriggerRef={contextMenuTriggerRef}
 					onSnippetClick={handleSnippetClick}
 					onOpenContextMenu={() => {
+						if (editor.contextMenuPosition !== null) {
+							editor.setContextMenuPosition(null)
+							return
+						}
 						if (editor.viewRef.current) {
-							editor.openContextMenuAtCursor(editor.viewRef.current)
+							const triggerPosition = resolveOverlayPositionFromRect(
+								contextMenuTriggerRef.current?.getBoundingClientRect()
+							)
+							editor.openContextMenuAtCursor(
+								editor.viewRef.current,
+								triggerPosition ?? undefined
+							)
 						}
 					}}
 					onComposerTabChange={setComposerTab}
@@ -2770,18 +2603,10 @@ export function StemMarkdownEditor({
 				paletteCategory={paletteCategory}
 				locale={locale}
 				copy={copy}
+				paletteClearSearchAriaLabel={paletteClearSearchAriaLabel}
 				onOpenChange={setIsFormulaPaletteOpen}
 				onCategoryChange={setPaletteCategory}
 				onSelectCommand={handlePaletteInsert}
-			/>
-
-			<StemLiveFormulaBar
-				readOnly={readOnly}
-				variant={variant}
-				locale={locale}
-				copy={copy}
-				activeDiagnostic={editor.activeDiagnostic}
-				renderedActiveFormula={renderedActiveFormula}
 			/>
 
 			{!readOnly && editor.activeMatrix !== null ? (
@@ -2822,6 +2647,16 @@ export function StemMarkdownEditor({
 				}
 			/>
 
+			<StemLiveFormulaBar
+				readOnly={readOnly}
+				variant={variant}
+				composerTab={composerTab}
+				locale={locale}
+				copy={copy}
+				activeDiagnostic={editor.activeDiagnostic}
+				renderedActiveFormula={renderedActiveFormula}
+			/>
+
 			<StemMarkdownEditorFooter
 				footerExtra={footerExtra}
 				readOnly={readOnly}
@@ -2832,14 +2667,27 @@ export function StemMarkdownEditor({
 			<UiEditorCommandMenu
 				open={editor.contextMenuPosition !== null}
 				position={editor.contextMenuPosition ?? undefined}
+				triggerRef={contextMenuTriggerRef}
 				items={contextMenuItems}
 				ariaLabel={copy.contextMenuAriaLabel}
 				searchPlaceholder={copy.contextMenuPlaceholder}
+				clearSearchAriaLabel={paletteClearSearchAriaLabel}
 				emptyLabel={copy.contextMenuEmpty}
+				renderBadge={(item) =>
+					isContextActionId(item.id) ? (
+						<StemContextActionGlyph actionId={item.id} />
+					) : (
+						item.badge
+					)
+				}
 				onAction={handleContextMenuAction}
 				onClose={() => {
 					editor.setContextMenuPosition(null)
-					editor.viewRef.current?.focus()
+					if (variant === "composer" && composerTab === "preview") {
+						contextMenuTriggerRef.current?.focus()
+					} else {
+						editor.viewRef.current?.focus()
+					}
 				}}
 				dataTestId="stem-editor-context-menu"
 			/>

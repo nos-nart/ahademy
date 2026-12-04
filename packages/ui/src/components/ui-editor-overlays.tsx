@@ -1,8 +1,9 @@
 "use client"
 
 import { command, type CommandOptions } from "@ui-sdk/core/command"
+import { input, inputGroup, type InputOptions } from "@ui-sdk/core/input"
 import { listbox, type ListboxOptions } from "@ui-sdk/core/listbox"
-import { Search } from "lucide-react"
+import { Search, X } from "lucide-react"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { scoreEditorSearchCandidate } from "../lib/editor-search"
@@ -11,7 +12,6 @@ import {
 	usePortalContainer
 } from "../lib/portal-provider"
 import { cn } from "../lib/utils"
-import { Input } from "./input"
 import { Kbd } from "./kbd"
 import {
 	mergeUiSdkPartProps,
@@ -36,6 +36,7 @@ function toStableGroupId(label: string): string {
 export interface EditorOverlayPosition {
 	readonly top: number
 	readonly left: number
+	readonly anchorTop?: number | undefined
 }
 
 function clampOverlayPosition(
@@ -47,12 +48,18 @@ function clampOverlayPosition(
 		return position
 	}
 	const margin = 8
-	const maxLeft = Math.max(margin, window.innerWidth - width - margin)
+	const effectiveWidth = Math.min(
+		width,
+		Math.max(240, window.innerWidth - margin * 2)
+	)
+	const maxLeft = Math.max(margin, window.innerWidth - effectiveWidth - margin)
 	const left = Math.max(margin, Math.min(position.left, maxLeft))
 	const fitsBelow = position.top + estimatedHeight <= window.innerHeight - margin
-	const top = fitsBelow
-		? Math.max(margin, position.top)
-		: Math.max(margin, position.top - estimatedHeight - 28)
+	if (fitsBelow) {
+		return { top: Math.max(margin, position.top), left }
+	}
+	const flipBaseTop = position.anchorTop ?? position.top - 28
+	const top = Math.max(margin, flipBaseTop - estimatedHeight - 6)
 	return { top, left }
 }
 
@@ -91,6 +98,7 @@ function useUiEditorCommandContext(): CommandHandle {
 export interface UiEditorCommandItem {
 	readonly id: string
 	readonly label: string
+	readonly codeHint?: string | undefined
 	readonly description?: string | undefined
 	readonly group?: string | undefined
 	readonly keywords?: ReadonlyArray<string> | undefined
@@ -106,20 +114,25 @@ export interface UiEditorCommandMenuProps {
 	readonly onClose?: (() => void) | undefined
 	readonly ariaLabel: string
 	readonly searchPlaceholder: string
+	readonly clearSearchAriaLabel?: string | undefined
 	readonly emptyLabel: string
 	readonly position?: EditorOverlayPosition | undefined
+	readonly triggerRef?: React.RefObject<HTMLElement | null> | undefined
 	readonly inline?: boolean | undefined
 	readonly widthPx?: number | undefined
+	readonly renderBadge?: ((item: UiEditorCommandItem) => React.ReactNode) | undefined
 	readonly className?: string | undefined
 	readonly dataTestId?: string | undefined
 }
 
 function UiEditorCommandMenuItemRow({
 	item,
-	groupId
+	groupId,
+	renderBadge
 }: {
 	readonly item: UiEditorCommandItem
 	readonly groupId?: string | undefined
+	readonly renderBadge?: ((item: UiEditorCommandItem) => React.ReactNode) | undefined
 }) {
 	const handle = useUiEditorCommandContext()
 	const partProps: {
@@ -142,6 +155,11 @@ function UiEditorCommandMenuItemRow({
 		partProps.group = groupId
 	}
 	const itemPart = useUiSdkPart(handle, "item", partProps)
+	const badgeContent = renderBadge
+		? renderBadge(item)
+		: item.badge !== undefined
+			? item.badge
+			: null
 
 	return (
 		<div
@@ -155,26 +173,40 @@ function UiEditorCommandMenuItemRow({
 					}
 				},
 				className:
-					"flex cursor-pointer select-none items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-popover-foreground transition-colors hover:bg-muted/70 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+					"group flex cursor-pointer select-none items-center justify-between gap-2.5 rounded-sm border border-transparent px-2 py-1.5 text-left text-xs text-popover-foreground transition-colors duration-150 hover:bg-muted/55 data-[highlighted]:border-primary-border/75 data-[highlighted]:bg-primary/10 data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
 			})}
 		>
-			<div className="flex min-w-0 items-center gap-2">
-				{item.badge ? (
-					<span className="inline-flex min-w-[26px] shrink-0 items-center justify-center rounded-sm border border-border bg-secondary px-1 py-0.5 font-serif text-xs font-semibold text-secondary-foreground">
-						{item.badge}
+			<div className="flex min-w-0 flex-1 items-center gap-2.5">
+				{badgeContent !== null ? (
+					<span
+						data-slot="editor-command-badge"
+						className="inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-sm border border-border/70 bg-muted/35 font-serif text-xs font-semibold text-foreground transition-colors duration-150 group-data-[highlighted]:border-primary-border/60 group-data-[highlighted]:bg-background"
+					>
+						{badgeContent}
 					</span>
 				) : null}
-				<div className="min-w-0">
-					<div className="truncate font-semibold">{item.label}</div>
+				<div className="min-w-0 flex-1">
+					<div className="flex min-w-0 items-center gap-1.5">
+						<span className="truncate font-medium leading-tight text-foreground">
+							{item.label}
+						</span>
+						{item.codeHint ? (
+							<code className="shrink-0 rounded-sm bg-muted/65 px-1 py-px font-mono text-[10px] font-medium leading-tight text-muted-foreground transition-colors duration-150 group-data-[highlighted]:bg-background/85 group-data-[highlighted]:text-foreground/80">
+								{item.codeHint}
+							</code>
+						) : null}
+					</div>
 					{item.description ? (
-						<div className="truncate text-[11px] text-muted-foreground">
+						<div className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
 							{item.description}
 						</div>
 					) : null}
 				</div>
 			</div>
 			{item.shortcut ? (
-				<Kbd className="shrink-0 text-[10px]">{item.shortcut}</Kbd>
+				<kbd className="inline-flex h-5 shrink-0 items-center justify-center rounded-sm border border-border/80 bg-muted/45 px-1.5 font-mono text-[10px] font-medium leading-none text-muted-foreground transition-colors duration-150 group-data-[highlighted]:border-primary-border/60 group-data-[highlighted]:bg-background group-data-[highlighted]:text-foreground">
+					{item.shortcut}
+				</kbd>
 			) : null}
 		</div>
 	)
@@ -183,11 +215,13 @@ function UiEditorCommandMenuItemRow({
 function UiEditorCommandMenuGroup({
 	groupId,
 	label,
-	items
+	items,
+	renderBadge
 }: {
 	readonly groupId: string
 	readonly label: string
 	readonly items: ReadonlyArray<UiEditorCommandItem>
+	readonly renderBadge?: ((item: UiEditorCommandItem) => React.ReactNode) | undefined
 }) {
 	const handle = useUiEditorCommandContext()
 	const { groupPart, labelPart } = useTypedCommandGroupParts(handle, {
@@ -196,12 +230,17 @@ function UiEditorCommandMenuGroup({
 	})
 
 	return (
-		<div {...mergeUiSdkPartProps(groupPart.props, { className: "space-y-0.5 py-1" })}>
+		<div
+			{...mergeUiSdkPartProps(groupPart.props, {
+				className:
+					"space-y-0.5 py-1 first:pt-0.5 [&+&]:mt-1 [&+&]:border-t [&+&]:border-border/60 [&+&]:pt-2"
+			})}
+		>
 			{label ? (
 				<div
 					{...mergeUiSdkPartProps(labelPart.props, {
 						className:
-							"px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
+							"px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
 					})}
 				>
 					{label}
@@ -212,6 +251,7 @@ function UiEditorCommandMenuGroup({
 					key={item.id}
 					item={item}
 					groupId={groupId}
+					renderBadge={renderBadge}
 				/>
 			))}
 		</div>
@@ -224,10 +264,13 @@ function UiEditorCommandMenuSurface({
 	onClose,
 	ariaLabel,
 	searchPlaceholder,
+	clearSearchAriaLabel = "Clear search",
 	emptyLabel,
 	position,
+	triggerRef,
 	inline = false,
-	widthPx = 300,
+	widthPx = 356,
+	renderBadge,
 	className,
 	dataTestId
 }: Omit<UiEditorCommandMenuProps, "open">) {
@@ -235,6 +278,7 @@ function UiEditorCommandMenuSurface({
 	const inputElementRef = React.useRef<HTMLInputElement | null>(null)
 	const portalContainer = usePortalContainer()
 	const [query, setQuery] = React.useState("")
+	const [measuredHeight, setMeasuredHeight] = React.useState(336)
 
 	const handleSelectAction = React.useCallback(
 		(id: string) => {
@@ -255,6 +299,7 @@ function UiEditorCommandMenuSurface({
 				{
 					label: item.label,
 					keywords: [
+						...(item.codeHint ? [item.codeHint] : []),
 						...(item.description ? [item.description] : []),
 						...(item.keywords ?? [])
 					]
@@ -314,7 +359,8 @@ function UiEditorCommandMenuSurface({
 			if (
 				containerRef.current &&
 				target instanceof Node &&
-				!containerRef.current.contains(target)
+				!containerRef.current.contains(target) &&
+				!(triggerRef?.current?.contains(target) ?? false)
 			) {
 				onClose()
 			}
@@ -323,7 +369,7 @@ function UiEditorCommandMenuSurface({
 		return () => {
 			document.removeEventListener("pointerdown", handlePointerDown)
 		}
-	}, [inline, onClose])
+	}, [inline, onClose, triggerRef])
 
 	const groupedItems = React.useMemo(() => {
 		const groups = new Map<string, UiEditorCommandItem[]>()
@@ -339,14 +385,25 @@ function UiEditorCommandMenuSurface({
 		return Array.from(groups.entries())
 	}, [filteredItems])
 
+	useIsomorphicLayoutEffect(() => {
+		if (inline || position === undefined) {
+			return
+		}
+		const height = containerRef.current?.offsetHeight ?? 0
+		if (height > 0 && Math.abs(height - measuredHeight) > 1) {
+			setMeasuredHeight(height)
+		}
+	}, [inline, position, filteredItems.length, measuredHeight])
+
 	const clamped = position
-		? clampOverlayPosition(position, widthPx, 280)
+		? clampOverlayPosition(position, widthPx, measuredHeight)
 		: undefined
 
 	const content = (
 		<UiEditorCommandContext.Provider value={handle}>
 			<div
 				{...mergeUiSdkPartProps(rootRestProps, {
+					"data-slot": "editor-command-menu",
 					"aria-label": ariaLabel,
 					"data-open": "true",
 					"data-testid": dataTestId,
@@ -356,7 +413,7 @@ function UiEditorCommandMenuSurface({
 									position: "fixed",
 									top: clamped.top,
 									left: clamped.left,
-									width: widthPx,
+									width: `min(${widthPx}px, calc(100vw - 16px))`,
 									zIndex: 80
 								}
 							: undefined,
@@ -374,38 +431,57 @@ function UiEditorCommandMenuSurface({
 				})}
 				ref={mergedRootRef}
 			>
-				<div className="flex items-center gap-2 border-b-2 border-border px-2.5 py-1.5">
-					<Search
-						aria-hidden="true"
-						className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-					/>
-					<input
-						{...mergeUiSdkPartProps(inputRestProps, {
-							type: "text",
-							value: query,
-							onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-								setQuery(event.target.value)
-								inputPartOnChange?.(event)
-								inputPartOnInput?.(event)
-							},
-							placeholder: searchPlaceholder,
-							"aria-label": searchPlaceholder,
-							onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
-								if (event.key === "Escape") {
-									event.preventDefault()
-									event.stopPropagation()
-									onClose?.()
-								}
-							},
-							className:
-								"w-full bg-transparent text-xs text-popover-foreground placeholder:text-muted-foreground focus:outline-none"
-						})}
-						ref={mergedInputRef}
-					/>
+				<div className="border-b border-border/60 p-2.5 pb-2">
+					<div
+						data-slot="editor-command-search-group"
+						className="flex h-9 sm:h-8 w-full items-center gap-2 rounded-sm border border-border/90 bg-background px-2.5 transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-primary-border focus-within:ring-2 focus-within:ring-ring/25"
+					>
+						<Search
+							aria-hidden="true"
+							className="size-3.5 shrink-0 text-muted-foreground"
+						/>
+						<input
+							{...mergeUiSdkPartProps(inputRestProps, {
+								type: "text",
+								value: query,
+								onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+									setQuery(event.target.value)
+									inputPartOnChange?.(event)
+									inputPartOnInput?.(event)
+								},
+								placeholder: searchPlaceholder,
+								"aria-label": searchPlaceholder,
+								onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+									if (event.key === "Escape") {
+										event.preventDefault()
+										event.stopPropagation()
+										onClose?.()
+									}
+								},
+								className:
+									"h-full min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+							})}
+							ref={mergedInputRef}
+						/>
+						{query.length > 0 ? (
+							<button
+								type="button"
+								aria-label={clearSearchAriaLabel}
+								onMouseDown={(event) => event.preventDefault()}
+								onClick={() => {
+									setQuery("")
+									inputElementRef.current?.focus()
+								}}
+								className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							>
+								<X className="size-3" aria-hidden="true" />
+							</button>
+						) : null}
+					</div>
 				</div>
 				<div
 					{...mergeUiSdkPartProps(listPart.props, {
-						className: "max-h-60 overflow-y-auto p-1"
+						className: "max-h-[280px] overflow-y-auto p-1.5"
 					})}
 				>
 					{groupedItems.map(([groupLabel, groupEntries]) =>
@@ -415,11 +491,16 @@ function UiEditorCommandMenuSurface({
 								groupId={toStableGroupId(groupLabel)}
 								label={groupLabel}
 								items={groupEntries}
+								renderBadge={renderBadge}
 							/>
 						) : (
 							<div key="__ungrouped" className="space-y-0.5">
 								{groupEntries.map((item) => (
-									<UiEditorCommandMenuItemRow key={item.id} item={item} />
+									<UiEditorCommandMenuItemRow
+										key={item.id}
+										item={item}
+										renderBadge={renderBadge}
+									/>
 								))}
 							</div>
 						)
@@ -428,7 +509,7 @@ function UiEditorCommandMenuSurface({
 						<div
 							{...mergeUiSdkPartProps(emptyPart.props, {
 								className:
-									"px-3 py-4 text-center text-xs text-muted-foreground"
+									"m-1 rounded-sm border border-dashed border-border/80 px-3 py-5 text-center text-xs text-muted-foreground"
 							})}
 						>
 							{emptyLabel}
@@ -554,6 +635,7 @@ function UiTriggerListboxOptionRow<T>({
 export interface UiEditorTriggerListboxProps<T> {
 	readonly open: boolean
 	readonly position?: EditorOverlayPosition | undefined
+	readonly triggerRef?: React.RefObject<HTMLElement | null> | undefined
 	readonly inline?: boolean | undefined
 	readonly items: ReadonlyArray<T>
 	readonly activeIndex: number
@@ -864,6 +946,7 @@ export interface UiMathPaletteProps {
 	readonly onClose?: (() => void) | undefined
 	readonly searchPlaceholder: string
 	readonly searchAriaLabel: string
+	readonly clearSearchAriaLabel?: string | undefined
 	readonly categoryAriaLabel: string
 	readonly recentLabel: string
 	readonly emptyLabel: string
@@ -938,11 +1021,11 @@ function UiMathPaletteTile({
 				onKeyDown: onGridKeyDown,
 				onClick: () => onSelect(item),
 				className: cn(
-					"flex min-w-0 items-start gap-1.5 rounded-sm border border-border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-					renderItemContent ? "items-center" : "flex-col gap-0.5",
+					"flex min-w-0 items-start rounded-sm border px-2.5 py-2 text-left transition-[color,background-color,border-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+					renderItemContent ? "items-center gap-2" : "flex-col gap-1",
 					isHighlighted
-						? "bg-accent text-accent-foreground"
-						: "bg-background text-foreground hover:bg-muted/70"
+						? "border-primary-border/80 bg-primary/10 text-foreground"
+						: "border-border/60 bg-muted/25 text-foreground hover:border-border hover:bg-muted/65"
 				)
 			})}
 			ref={mergedRef}
@@ -952,14 +1035,14 @@ function UiMathPaletteTile({
 			) : (
 				<>
 					<div className="flex w-full items-center justify-between gap-1">
-						<span className="truncate font-serif text-sm font-semibold">
+						<span className="truncate font-serif text-[15px] leading-none font-semibold text-foreground">
 							{item.badge}
 						</span>
 						{item.shortcut ? (
 							<Kbd className="text-[9px]">{item.shortcut}</Kbd>
 						) : null}
 					</div>
-					<span className="line-clamp-1 text-[10px] font-medium opacity-85">
+					<span className="line-clamp-1 text-[11px] leading-tight font-medium text-muted-foreground">
 						{item.label}
 					</span>
 				</>
@@ -1069,6 +1152,7 @@ function UiMathPaletteSearchBar({
 	query,
 	searchPlaceholder,
 	searchAriaLabel,
+	clearSearchAriaLabel,
 	onQueryChange,
 	onKeyDown
 }: {
@@ -1077,29 +1161,80 @@ function UiMathPaletteSearchBar({
 	readonly query: string
 	readonly searchPlaceholder: string
 	readonly searchAriaLabel: string
+	readonly clearSearchAriaLabel: string
 	readonly onQueryChange: (nextQuery: string) => void
 	readonly onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
 }) {
+	const inputOptions: InputOptions = {
+		value: query,
+		onValueChange: (nextValue) => {
+			onQueryChange(nextValue)
+		}
+	}
+	const groupHandle = useUiSdkPrimitive(inputGroup, {})
+	const inputHandle = useUiSdkPrimitive(input, inputOptions)
+	const groupPart = useUiSdkPart(groupHandle, "group")
+	const clearPart = useUiSdkPart(groupHandle, "clear")
+	const inputPart = useUiSdkPart(inputHandle, "root")
+
+	const { ref: groupPartRef, ...groupRestProps } = groupPart.props
+	const { ref: clearPartRef, ...clearRestProps } = clearPart.props
+	const {
+		ref: inputPartRef,
+		onInput: inputPartOnInput,
+		onChange: inputPartOnChange,
+		...inputRestProps
+	} = inputPart.props
+	const mergedInputRef = useMergedUiSdkRef(inputPartRef, searchInputRef)
+
 	return (
-		<div className="flex items-center gap-2 rounded-sm border-2 border-border bg-background px-2 py-1">
+		<div
+			{...mergeUiSdkPartProps(groupRestProps, {
+				className:
+					"flex h-9 sm:h-8 w-full items-center gap-2 rounded-sm border border-border/90 bg-background px-2.5 transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-primary-border focus-within:ring-2 focus-within:ring-ring/25"
+			})}
+			ref={groupPartRef}
+		>
 			<Search
 				aria-hidden="true"
-				className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+				className="size-3.5 shrink-0 text-muted-foreground"
 			/>
-			<Input
-				ref={searchInputRef}
-				type="search"
-				role="searchbox"
-				{...(searchDataSlot !== undefined
-					? { "data-slot": searchDataSlot }
-					: {})}
-				value={query}
-				onChange={(event) => onQueryChange(event.target.value)}
-				onKeyDown={onKeyDown}
-				placeholder={searchPlaceholder}
-				aria-label={searchAriaLabel}
-				className="h-auto w-full rounded-none border-0 bg-transparent px-0 py-0 text-xs shadow-none focus:border-transparent focus:shadow-none"
+			<input
+				{...mergeUiSdkPartProps(inputRestProps, {
+					type: "search",
+					role: "searchbox",
+					...(searchDataSlot !== undefined
+						? { "data-slot": searchDataSlot }
+						: {}),
+					value: query,
+					onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+						onQueryChange(event.target.value)
+						inputPartOnChange?.(event)
+						inputPartOnInput?.(event)
+					},
+					onKeyDown,
+					placeholder: searchPlaceholder,
+					"aria-label": searchAriaLabel,
+					className:
+						"h-full min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+				})}
+				ref={mergedInputRef}
 			/>
+			{query.length > 0 ? (
+				<button
+					{...mergeUiSdkPartProps(clearRestProps, {
+						type: "button" as const,
+						"aria-label": clearSearchAriaLabel,
+						onMouseDown: (event: React.MouseEvent<HTMLButtonElement>) =>
+							event.preventDefault(),
+						className:
+							"inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					})}
+					ref={clearPartRef}
+				>
+					<X className="size-3" aria-hidden="true" />
+				</button>
+			) : null}
 		</div>
 	)
 }
@@ -1118,7 +1253,7 @@ function UiMathPaletteRecentRow({
 	}
 	return (
 		<div className="space-y-1">
-			<div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+			<div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
 				{recentLabel}
 			</div>
 			<div className="flex flex-wrap gap-1">
@@ -1129,7 +1264,7 @@ function UiMathPaletteRecentRow({
 						onMouseDown={(event) => event.preventDefault()}
 						onClick={() => onSelect(item)}
 						title={item.label}
-						className="inline-flex min-h-7 items-center gap-1 rounded-sm border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+						className="inline-flex h-7 items-center gap-1 rounded-sm border border-border/70 bg-muted/50 px-2 py-0 text-[11px] font-medium text-foreground transition-colors hover:border-primary-border/60 hover:bg-primary/10"
 					>
 						<span className="font-serif font-semibold">{item.badge}</span>
 						<span className="max-w-[96px] truncate">{item.label}</span>
@@ -1156,38 +1291,38 @@ function UiMathPaletteCategoryTabs({
 	readonly onCategoryChange: (categoryId: string) => void
 }) {
 	return (
-		<div className="overflow-x-auto pb-0.5">
-			<UiSegmentedControl.Root
-				aria-label={categoryAriaLabel}
-				dataControlId={categoryControlId}
-				value={activeCategory}
-				onValueChange={(next) => {
-					if (next) {
-						onCategoryChange(next)
-					}
-				}}
-				className="flex w-full flex-wrap gap-1"
-			>
-				{categories.map((category) => (
-					<UiSegmentedControl.Item
-						key={category.id}
-						value={category.id}
-						dataItemId={getCategoryDataItemId?.(category.id)}
-					>
-						{category.accentClassName ? (
-							<span
-								aria-hidden="true"
-								className={cn(
-									"mr-1 inline-block size-1.5 rounded-full",
-									category.accentClassName
-								)}
-							/>
-						) : null}
-						{category.label}
-					</UiSegmentedControl.Item>
-				))}
-			</UiSegmentedControl.Root>
-		</div>
+		<UiSegmentedControl.Root
+			variant="subtle"
+			aria-label={categoryAriaLabel}
+			dataControlId={categoryControlId}
+			value={activeCategory}
+			onValueChange={(next) => {
+				if (next) {
+					onCategoryChange(next)
+				}
+			}}
+			className="flex w-full flex-wrap items-center gap-1 border-0 bg-transparent p-0"
+		>
+			{categories.map((category) => (
+				<UiSegmentedControl.Item
+					key={category.id}
+					value={category.id}
+					dataItemId={getCategoryDataItemId?.(category.id)}
+					className="h-7 rounded-sm border border-transparent bg-muted/60 px-2.5 py-0 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[checked]:border-primary-border/80 data-[checked]:bg-primary/12 data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:ring-0"
+				>
+					{category.accentClassName ? (
+						<span
+							aria-hidden="true"
+							className={cn(
+								"inline-block size-1.5 rounded-full",
+								category.accentClassName
+							)}
+						/>
+					) : null}
+					{category.label}
+				</UiSegmentedControl.Item>
+			))}
+		</UiSegmentedControl.Root>
 	)
 }
 
@@ -1239,7 +1374,7 @@ function UiMathPaletteGrid({
 				style: {
 					gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
 				},
-				className: "grid max-h-56 gap-1.5 overflow-y-auto pr-0.5"
+				className: "grid max-h-64 gap-1.5 overflow-y-auto pr-0.5"
 			})}
 		>
 			{visibleItems.map((item, index) => (
@@ -1275,6 +1410,7 @@ export function UiMathPalette({
 	onClose,
 	searchPlaceholder,
 	searchAriaLabel,
+	clearSearchAriaLabel = "Clear search",
 	categoryAriaLabel,
 	recentLabel,
 	emptyLabel,
@@ -1429,6 +1565,7 @@ export function UiMathPalette({
 				query={query}
 				searchPlaceholder={searchPlaceholder}
 				searchAriaLabel={searchAriaLabel}
+				clearSearchAriaLabel={clearSearchAriaLabel}
 				onQueryChange={setQuery}
 				onKeyDown={(event) => handleGridKeyDown(event, true)}
 			/>
@@ -1452,22 +1589,24 @@ export function UiMathPalette({
 
 			{isQueryEmpty && pinnedHeader ? <div>{pinnedHeader}</div> : null}
 
-			<UiMathPaletteGrid
-				listboxHandle={listboxHandle}
-				listboxRootProps={listboxRootPart.props}
-				visibleItems={visibleItems}
-				activeIndex={activeIndex}
-				columns={columns}
-				searchAriaLabel={searchAriaLabel}
-				emptyLabel={emptyLabel}
-				itemDataSlot={itemDataSlot}
-				getItemDataSlot={getItemDataSlot}
-				renderItemContent={renderItemContent}
-				onTileRef={handleTileRef}
-				onFocusIndex={setActiveIndex}
-				onGridKeyDown={(event) => handleGridKeyDown(event, false)}
-				onSelect={onSelect}
-			/>
+			<div className="border-t border-border/60 pt-2">
+				<UiMathPaletteGrid
+					listboxHandle={listboxHandle}
+					listboxRootProps={listboxRootPart.props}
+					visibleItems={visibleItems}
+					activeIndex={activeIndex}
+					columns={columns}
+					searchAriaLabel={searchAriaLabel}
+					emptyLabel={emptyLabel}
+					itemDataSlot={itemDataSlot}
+					getItemDataSlot={getItemDataSlot}
+					renderItemContent={renderItemContent}
+					onTileRef={handleTileRef}
+					onFocusIndex={setActiveIndex}
+					onGridKeyDown={(event) => handleGridKeyDown(event, false)}
+					onSelect={onSelect}
+				/>
+			</div>
 		</div>
 	)
 }

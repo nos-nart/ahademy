@@ -59,6 +59,7 @@ import {
 	projectMath3DToSvg,
 	resolveChemInput,
 	sanitizeStemMarkdownUrl,
+	STEM_EDITOR_CONTEXT_ACTIONS,
 	STEM_MATH_COMMANDS,
 	StemMarkdownRenderer,
 	StemRenderCache,
@@ -3069,5 +3070,77 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(enHtml).not.toContain("Tin học")
 		expect(enHtml).not.toContain("Thứ tự duyệt")
 		expect(enHtml).not.toContain("Lỗi cú pháp")
+	})
+
+	it("docks composer formula preview in-flow, hides it on Preview tab, uses subtle Write/Preview control, and anchors Transform menu to its trigger button", () => {
+		const view = render(
+			<StemMarkdownEditor
+				docId="composer-polish-check"
+				variant="composer"
+				locale="en"
+				value=""
+				onChange={() => {}}
+			/>
+		)
+		const { container } = view
+
+		const segmentedRoot = container.querySelector<HTMLElement>(
+			'[data-slot="segmented-control"]'
+		)
+		expect(segmentedRoot?.getAttribute("data-variant")).toBe("subtle")
+		expect(segmentedRoot?.className.split(/\s+/)).not.toContain("elevate")
+
+		const inlineMathBtn = container.querySelector<HTMLButtonElement>(
+			'[data-slot="stem-snippet-power"]'
+		)
+		expect(inlineMathBtn).not.toBeNull()
+		if (inlineMathBtn !== null) {
+			fireEvent.click(inlineMathBtn)
+		}
+
+		const formulaBarWrite = container.querySelector<HTMLElement>(
+			'[data-slot="stem-live-formula-bar"]'
+		)
+		expect(formulaBarWrite).not.toBeNull()
+		expect(formulaBarWrite?.className).not.toContain("top-full")
+		expect(formulaBarWrite?.className).not.toContain("pointer-events-none")
+		expect(formulaBarWrite?.className).not.toContain("absolute")
+
+		const previewRadio = view.getByRole("radio", { name: "Preview" })
+		fireEvent.click(previewRadio)
+		expect(
+			container.querySelector('[data-slot="stem-live-formula-bar"]')
+		).toBeNull()
+
+		const transformBtn = container.querySelector<HTMLButtonElement>(
+			'[data-slot="stem-context-menu-trigger"]'
+		)
+		expect(transformBtn).not.toBeNull()
+		if (transformBtn !== null) {
+			transformBtn.getBoundingClientRect = () =>
+				new DOMRect(440, 660, 28, 28)
+			fireEvent.click(transformBtn)
+		}
+
+		const menu = document.querySelector<HTMLElement>(
+			'[data-testid="stem-editor-context-menu"]'
+		)
+		expect(menu).not.toBeNull()
+		expect(Number.parseFloat(menu?.style.left ?? "0")).toBeGreaterThanOrEqual(
+			400
+		)
+		expect(Number.parseFloat(menu?.style.top ?? "0")).toBeGreaterThan(100)
+		expect(
+			menu?.querySelectorAll('[data-slot="stem-context-action-glyph"]').length
+		).toBe(STEM_EDITOR_CONTEXT_ACTIONS.length)
+		expect(menu?.textContent).not.toContain("\u20D7")
+		expect(menu?.querySelector("code")?.textContent).toBe("\\boxed")
+
+		if (transformBtn !== null) {
+			fireEvent.click(transformBtn)
+		}
+		expect(
+			document.querySelector('[data-testid="stem-editor-context-menu"]')
+		).toBeNull()
 	})
 })
