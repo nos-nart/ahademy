@@ -1538,7 +1538,7 @@ function FollowUpTimelineTurnRow({
 				{!isUser && streamingTurnId === msg.id && (
 					<span
 						data-slot="byok-streaming-indicator"
-						className="text-[11px] font-medium text-primary"
+						className="text-[11px] font-medium text-accent-ink"
 					>
 						{byokMessages.streamingIndicator}
 					</span>
@@ -1626,7 +1626,7 @@ function FollowUpTimelineSection({
 					className="rounded bg-muted/35 px-3 py-2 text-xs"
 				>
 					<div className="flex items-center justify-between gap-2">
-						<span className="font-semibold text-primary">
+						<span className="font-semibold text-accent-ink">
 							{byokMessages.followupMinimapTurnLabelFormat(
 								previewMinimapItem.turnNumber
 							)}
@@ -1688,7 +1688,7 @@ function FollowUpSuggestionsList({
 							data-slot="byok-followup-suggestion-chip"
 							disabled={isSendingFollowUp}
 							onClick={() => onTriggerSend(suggestion)}
-							className="flex min-w-0 flex-1 items-baseline gap-2.5 text-left font-medium text-foreground transition-colors duration-150 hover:text-primary disabled:opacity-50"
+							className="flex min-w-0 flex-1 items-baseline gap-2.5 text-left font-medium text-foreground transition-colors duration-150 hover:text-accent-ink disabled:opacity-50"
 						>
 							<span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
 								{idx + 1}
@@ -3083,7 +3083,7 @@ function ByokFollowUpChatComposer(props: ByokFollowUpChatComposerProps) {
 				onSelect={onPickSkill}
 				renderItem={(skill) => (
 					<>
-						<span className="shrink-0 font-mono font-bold text-primary">
+						<span className="shrink-0 font-mono font-bold text-accent-ink">
 							{skill.mentionToken}
 						</span>
 						<span className="shrink-0 font-semibold">{skill.label[locale]}</span>

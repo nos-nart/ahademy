@@ -35,6 +35,45 @@ const TAILWIND_BUILTIN_PALETTE_PREFIXES = new Set([
 	"current"
 ])
 
+const oklchToRelativeLuminance = (value: string): number => {
+	const match = value.match(/oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)/)
+	if (!match) {
+		throw new Error(`Invalid oklch token: ${value}`)
+	}
+	const lVal = Number(match[1])
+	const chroma = Number(match[2])
+	const hueRad = (Number(match[3]) * Math.PI) / 180
+	const a = chroma * Math.cos(hueRad)
+	const b = chroma * Math.sin(hueRad)
+	const lPrime = lVal + 0.3963377774 * a + 0.2158037573 * b
+	const mPrime = lVal - 0.1055613458 * a - 0.0638541728 * b
+	const sPrime = lVal - 0.0894841775 * a - 1.291485548 * b
+	const lCube = lPrime * lPrime * lPrime
+	const mCube = mPrime * mPrime * mPrime
+	const sCube = sPrime * sPrime * sPrime
+	const clamp01 = (channel: number): number => Math.min(1, Math.max(0, channel))
+	const r = clamp01(4.0767416621 * lCube - 3.3077115913 * mCube + 0.2309699292 * sCube)
+	const g = clamp01(-1.2684380046 * lCube + 2.6097574011 * mCube - 0.3413193965 * sCube)
+	const bl = clamp01(-0.0041960863 * lCube - 0.7034186147 * mCube + 1.707614701 * sCube)
+	return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+}
+
+const wcagContrastRatio = (first: string, second: string): number => {
+	const l1 = oklchToRelativeLuminance(first)
+	const l2 = oklchToRelativeLuminance(second)
+	const lighter = Math.max(l1, l2)
+	const darker = Math.min(l1, l2)
+	return (lighter + 0.05) / (darker + 0.05)
+}
+
+const readThemeTokenPair = (css: string, token: string): readonly [string, string] => {
+	const values = [
+		...css.matchAll(new RegExp(`${token}:\\s*([^;]+);`, "g"))
+	].map((match) => match[1]?.trim() ?? "")
+	expect(values).toHaveLength(2)
+	return [values[0] ?? "", values[1] ?? ""] as const
+}
+
 describe("@ahademy/tailwind nos-ui theme and typography", () => {
 	it("defines Work Sans, Playfair Display, base border-color reset, bg-grid-pattern, and nos-ui elevate utilities", () => {
 		const themePath = resolve(
@@ -184,5 +223,39 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 				}
 			}
 		}
+	})
+
+	it("maintains WCAG AA contrast with light foreground text on primary fills and readable accent ink in light and dark modes", () => {
+		const themePath = resolve(
+			import.meta.dirname,
+			"../../tailwind/src/theme.css"
+		)
+		const css = readFileSync(themePath, "utf8")
+
+		const [lightPrimary, darkPrimary] = readThemeTokenPair(css, "--color-primary")
+		const [lightPrimaryFg, darkPrimaryFg] = readThemeTokenPair(
+			css,
+			"--color-primary-foreground"
+		)
+		const [lightPrimaryHover, darkPrimaryHover] = readThemeTokenPair(
+			css,
+			"--color-primary-hover"
+		)
+		const [lightAccentInk, darkAccentInk] = readThemeTokenPair(
+			css,
+			"--color-accent-ink"
+		)
+		const [lightCard, darkCard] = readThemeTokenPair(css, "--color-card")
+
+		expect(oklchToRelativeLuminance(lightPrimaryFg)).toBeGreaterThan(0.9)
+		expect(oklchToRelativeLuminance(darkPrimaryFg)).toBeGreaterThan(0.9)
+
+		expect(wcagContrastRatio(lightPrimaryFg, lightPrimary)).toBeGreaterThanOrEqual(4.5)
+		expect(wcagContrastRatio(lightPrimaryFg, lightPrimaryHover)).toBeGreaterThanOrEqual(4.5)
+		expect(wcagContrastRatio(darkPrimaryFg, darkPrimary)).toBeGreaterThanOrEqual(4.5)
+		expect(wcagContrastRatio(darkPrimaryFg, darkPrimaryHover)).toBeGreaterThanOrEqual(4.5)
+
+		expect(wcagContrastRatio(lightAccentInk, lightCard)).toBeGreaterThanOrEqual(4.5)
+		expect(wcagContrastRatio(darkAccentInk, darkCard)).toBeGreaterThanOrEqual(4.5)
 	})
 })

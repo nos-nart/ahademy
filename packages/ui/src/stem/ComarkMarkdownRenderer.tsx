@@ -1178,7 +1178,7 @@ const renderMdcInlineText = (
 
 function MdcBadge({
 	text,
-	className = "rounded bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary",
+	className = "rounded bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-accent-ink",
 	keyPrefix
 }: {
 	readonly text: string
@@ -1308,7 +1308,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 										<MdcBadge
 											text={item.badge}
 											keyPrefix={`pt-trig-badge-${idx}`}
-											className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary"
+											className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-accent-ink"
 										/>
 									)}
 								</TabsTrigger>
@@ -1516,7 +1516,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 					data-comark-mdc="exam-question-ref"
 					className="my-3 rounded border border-primary/30 bg-primary/5 px-4 py-3 text-sm"
 				>
-					<div className="mb-1 text-xs font-semibold text-primary">
+					<div className="mb-1 text-xs font-semibold text-accent-ink">
 						{renderMdcInlineText(sourceLabel, `exam-${sourceLabel}`)}
 						{typeof props.year === "string" ? ` (${props.year})` : ""}
 						{typeof props.question === "string" ? ` · ${props.question}` : ""}

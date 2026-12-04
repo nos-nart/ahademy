@@ -420,7 +420,7 @@ export const SidebarMenuButton = React.forwardRef<HTMLButtonElement, SidebarMenu
 					"peer/menu-button flex w-full items-center gap-2.5 overflow-hidden rounded-none px-4 py-2.5 text-left text-sm font-medium text-muted-foreground outline-none transition-colors [&>svg]:size-4 [&>svg]:shrink-0 [&>span]:truncate",
 					"hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 					"disabled:pointer-events-none disabled:opacity-50",
-					"data-[active=true]:bg-primary/12 data-[active=true]:text-primary data-[active=true]:font-semibold data-[active=true]:border-r-2 data-[active=true]:border-primary",
+					"data-[active=true]:bg-primary/12 data-[active=true]:text-accent-ink data-[active=true]:font-semibold data-[active=true]:border-r-2 data-[active=true]:border-primary-border",
 					size === "sm" && "text-xs py-1.5 px-3",
 					size === "lg" && "text-base py-3 px-4",
 					"group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:[&>span]:hidden",

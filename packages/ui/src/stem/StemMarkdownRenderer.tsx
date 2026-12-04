@@ -3857,7 +3857,7 @@ function BioDiagramBlockCard({
 				)}
 			{spec.mrnaSequence !== undefined &&
 				spec.mrnaSequence.trim().length > 0 && (
-					<p className="mt-0.5 font-mono text-xs text-primary">
+					<p className="mt-0.5 font-mono text-xs text-accent-ink">
 						mRNA: {spec.mrnaSequence}
 					</p>
 				)}
