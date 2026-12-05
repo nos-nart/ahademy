@@ -124,6 +124,7 @@ export interface I18nMessages {
 		readonly savePrefsLabel: string
 		readonly applyButton: string
 		readonly useProfileButton: string
+		readonly clearSelectionButton: string
 		readonly defaultStageLabel: string
 		readonly illustrationPanelAria: string
 		readonly illustrationSvgAria: string
@@ -1360,8 +1361,137 @@ export interface I18nMessages {
 		readonly linkPreviewPastePrompt: string
 		readonly linkPreviewPasteCreateBtn: string
 		readonly linkPreviewPasteDismissBtn: string
+		readonly editGeometry: string
 	}
-	readonly whiteboard: WhiteboardCopy
+	readonly whiteboard: WhiteboardCopy & {
+		readonly tools: WhiteboardCopy["tools"] & {
+			readonly geometry: string
+		}
+		readonly editGeometry: string
+	}
+	readonly geometryBuilder: {
+		readonly toolbarButtonLabel: string
+		readonly toolbarButtonAria: string
+		readonly dialogTitle: string
+		readonly dialogDescription: string
+		readonly mode2dLabel: string
+		readonly mode3dLabel: string
+		readonly modeToggleAria: string
+		readonly presetLabel: string
+		readonly presets2d: {
+			readonly right_triangle: string
+			readonly isosceles_triangle: string
+			readonly circle_inscribed: string
+			readonly parallelogram: string
+			readonly trapezoid: string
+			readonly blank: string
+		}
+		readonly presets3d: {
+			readonly pyramid_sabcd: string
+			readonly tetrahedron_sabc: string
+			readonly prism_abca1b1c1: string
+			readonly cube_abcd_a1b1c1d1: string
+			readonly rectangular_box: string
+			readonly cone: string
+			readonly cylinder: string
+			readonly sphere: string
+			readonly frustum_cone: string
+			readonly axes_oxyz: string
+		}
+		readonly tools2dAria: string
+		readonly tools2d: {
+			readonly select: string
+			readonly point: string
+			readonly midpoint: string
+			readonly foot: string
+			readonly intersection: string
+			readonly segment: string
+			readonly circle: string
+			readonly right_angle: string
+			readonly angle_arc: string
+			readonly polygon: string
+		}
+		readonly tools3dAria: string
+		readonly tools3d: {
+			readonly orbit: string
+			readonly edge: string
+			readonly height: string
+			readonly ratio_point: string
+			readonly cross_section: string
+		}
+		readonly undoLabel: string
+		readonly resetPresetLabel: string
+		readonly deleteSelectedLabel: string
+		readonly showGridLabel: string
+		readonly interactiveRotationLabel: string
+		readonly azimuthLabel: string
+		readonly elevationLabel: string
+		readonly radiusLabel: string
+		readonly heightLabel: string
+		readonly topRadiusLabel: string
+		readonly styleSolidLabel: string
+		readonly styleDashedLabel: string
+		readonly styleAutoLabel: string
+		readonly tickMarksLabel: string
+		readonly parallelMarksLabel: string
+		readonly angleKindLabel: string
+		readonly angleKindArc: string
+		readonly angleKindDoubleArc: string
+		readonly angleKindRight: string
+		readonly labelFieldLabel: string
+		readonly resetAngleLabel: string
+		readonly hint2dSelect: string
+		readonly hint2dMidpoint: string
+		readonly hint2dFoot: string
+		readonly hint2dIntersection: string
+		readonly hint2dSegment: string
+		readonly hint2dCircle: string
+		readonly hint2dAngle: string
+		readonly hint2dPolygon: string
+		readonly hint3dOrbit: string
+		readonly hint3dEdge: string
+		readonly hint3dHeight: string
+		readonly hint3dRatioPoint: string
+		readonly hint3dCrossSection: string
+		readonly tabObjects: string
+		readonly tabDsl: string
+		readonly copyTikzLabel: string
+		readonly copiedTikzLabel: string
+		readonly dslPlaceholder: string
+		readonly dslValidStatus: string
+		readonly dslErrorPrefix: string
+		readonly aiPromptPlaceholder: string
+		readonly aiGenerateLabel: string
+		readonly aiGeneratingLabel: string
+		readonly aiErrorFallback: string
+		readonly constraintLabels: {
+			readonly free: string
+			readonly midpoint: string
+			readonly ratio: string
+			readonly perpendicular_foot: string
+			readonly on_circle: string
+			readonly intersection_ll: string
+			readonly parallel_offset: string
+			readonly circumcenter: string
+			readonly centroid: string
+		}
+		readonly unlockConstraintLabel: string
+		readonly objectsEmptyLabel: string
+		readonly ratioSliderLabel: string
+		readonly sectionPointsLabel: string
+		readonly sectionShapesLabel: string
+		readonly sectionAnglesLabel: string
+		readonly closeLabel: string
+		readonly cancelLabel: string
+		readonly insertLabel: string
+		readonly updateLabel: string
+		readonly canvasAria2d: string
+		readonly canvasAria3d: string
+		readonly zoomInLabel: string
+		readonly zoomOutLabel: string
+		readonly zoomResetLabel: string
+		readonly zoomFitLabel: string
+	}
 }
 
 export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => {
@@ -1433,6 +1563,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			savePrefsLabel: m.learn_advanced_save_prefs_label({}, opt),
 			applyButton: m.learn_advanced_apply_button({}, opt),
 			useProfileButton: m.learn_advanced_use_profile_button({}, opt),
+			clearSelectionButton: m.learn_advanced_clear_selection({}, opt),
 			defaultStageLabel: m.learn_hero_default_stage_label({}, opt),
 			illustrationPanelAria: m.learn_hero_illustration_panel_aria({}, opt),
 			illustrationSvgAria: m.learn_hero_illustration_svg_aria({}, opt),
@@ -2738,7 +2869,8 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			linkPreviewCancelBtn: m.editor_link_preview_cancel_btn({}, opt),
 			linkPreviewPastePrompt: m.editor_link_preview_paste_prompt({}, opt),
 			linkPreviewPasteCreateBtn: m.editor_link_preview_paste_create_btn({}, opt),
-			linkPreviewPasteDismissBtn: m.editor_link_preview_paste_dismiss_btn({}, opt)
+			linkPreviewPasteDismissBtn: m.editor_link_preview_paste_dismiss_btn({}, opt),
+			editGeometry: m.editor_block_edit_geometry({}, opt)
 		},
 		whiteboard: {
 			tools: {
@@ -2751,8 +2883,10 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				diamond: m.whiteboard_tool_diamond({}, opt),
 				ellipse: m.whiteboard_tool_ellipse({}, opt),
 				text: m.whiteboard_tool_text({}, opt),
-				eraser: m.whiteboard_tool_eraser({}, opt)
+				eraser: m.whiteboard_tool_eraser({}, opt),
+				geometry: m.whiteboard_tool_geometry({}, opt)
 			},
+			editGeometry: m.whiteboard_edit_geometry({}, opt),
 			undo: m.whiteboard_undo({}, opt),
 			redo: m.whiteboard_redo({}, opt),
 			clear: m.whiteboard_clear({}, opt),
@@ -2790,6 +2924,129 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				amber: m.whiteboard_color_amber({}, opt),
 				violet: m.whiteboard_color_violet({}, opt)
 			}
+		},
+		geometryBuilder: {
+			toolbarButtonLabel: m.geometry_builder_toolbar_button_label({}, opt),
+			toolbarButtonAria: m.geometry_builder_toolbar_button_aria({}, opt),
+			dialogTitle: m.geometry_builder_dialog_title({}, opt),
+			dialogDescription: m.geometry_builder_dialog_description({}, opt),
+			mode2dLabel: m.geometry_builder_mode_2d_label({}, opt),
+			mode3dLabel: m.geometry_builder_mode_3d_label({}, opt),
+			modeToggleAria: m.geometry_builder_mode_toggle_aria({}, opt),
+			presetLabel: m.geometry_builder_preset_label({}, opt),
+			presets2d: {
+				right_triangle: m.geometry_builder_preset_2d_right_triangle({}, opt),
+				isosceles_triangle: m.geometry_builder_preset_2d_isosceles_triangle({}, opt),
+				circle_inscribed: m.geometry_builder_preset_2d_circle_inscribed({}, opt),
+				parallelogram: m.geometry_builder_preset_2d_parallelogram({}, opt),
+				trapezoid: m.geometry_builder_preset_2d_trapezoid({}, opt),
+				blank: m.geometry_builder_preset_2d_blank({}, opt)
+			},
+			presets3d: {
+				pyramid_sabcd: m.geometry_builder_preset_3d_pyramid_sabcd({}, opt),
+				tetrahedron_sabc: m.geometry_builder_preset_3d_tetrahedron_sabc({}, opt),
+				prism_abca1b1c1: m.geometry_builder_preset_3d_prism_abca1b1c1({}, opt),
+				cube_abcd_a1b1c1d1: m.geometry_builder_preset_3d_cube_abcd_a1b1c1d1({}, opt),
+				rectangular_box: m.geometry_builder_preset_3d_rectangular_box({}, opt),
+				cone: m.geometry_builder_preset_3d_cone({}, opt),
+				cylinder: m.geometry_builder_preset_3d_cylinder({}, opt),
+				sphere: m.geometry_builder_preset_3d_sphere({}, opt),
+				frustum_cone: m.geometry_builder_preset_3d_frustum_cone({}, opt),
+				axes_oxyz: m.geometry_builder_preset_3d_axes_oxyz({}, opt)
+			},
+			tools2dAria: m.geometry_builder_tools_2d_aria({}, opt),
+			tools2d: {
+				select: m.geometry_builder_tool_2d_select({}, opt),
+				point: m.geometry_builder_tool_2d_point({}, opt),
+				midpoint: m.geometry_builder_tool_2d_midpoint({}, opt),
+				foot: m.geometry_builder_tool_2d_foot({}, opt),
+				intersection: m.geometry_builder_tool_2d_intersection({}, opt),
+				segment: m.geometry_builder_tool_2d_segment({}, opt),
+				circle: m.geometry_builder_tool_2d_circle({}, opt),
+				right_angle: m.geometry_builder_tool_2d_right_angle({}, opt),
+				angle_arc: m.geometry_builder_tool_2d_angle_arc({}, opt),
+				polygon: m.geometry_builder_tool_2d_polygon({}, opt)
+			},
+			tools3dAria: m.geometry_builder_tools_3d_aria({}, opt),
+			tools3d: {
+				orbit: m.geometry_builder_tool_3d_orbit({}, opt),
+				edge: m.geometry_builder_tool_3d_edge({}, opt),
+				height: m.geometry_builder_tool_3d_height({}, opt),
+				ratio_point: m.geometry_builder_tool_3d_ratio_point({}, opt),
+				cross_section: m.geometry_builder_tool_3d_cross_section({}, opt)
+			},
+			undoLabel: m.geometry_builder_undo_label({}, opt),
+			resetPresetLabel: m.geometry_builder_reset_preset_label({}, opt),
+			deleteSelectedLabel: m.geometry_builder_delete_selected_label({}, opt),
+			showGridLabel: m.geometry_builder_show_grid_label({}, opt),
+			interactiveRotationLabel: m.geometry_builder_interactive_rotation_label({}, opt),
+			azimuthLabel: m.geometry_builder_azimuth_label({}, opt),
+			elevationLabel: m.geometry_builder_elevation_label({}, opt),
+			radiusLabel: m.geometry_builder_radius_label({}, opt),
+			heightLabel: m.geometry_builder_height_label({}, opt),
+			topRadiusLabel: m.geometry_builder_top_radius_label({}, opt),
+			styleSolidLabel: m.geometry_builder_style_solid_label({}, opt),
+			styleDashedLabel: m.geometry_builder_style_dashed_label({}, opt),
+			styleAutoLabel: m.geometry_builder_style_auto_label({}, opt),
+			tickMarksLabel: m.geometry_builder_tick_marks_label({}, opt),
+			parallelMarksLabel: m.geometry_builder_parallel_marks_label({}, opt),
+			angleKindLabel: m.geometry_builder_angle_kind_label({}, opt),
+			angleKindArc: m.geometry_builder_angle_kind_arc({}, opt),
+			angleKindDoubleArc: m.geometry_builder_angle_kind_double_arc({}, opt),
+			angleKindRight: m.geometry_builder_angle_kind_right({}, opt),
+			labelFieldLabel: m.geometry_builder_label_field_label({}, opt),
+			resetAngleLabel: m.geometry_builder_reset_angle_label({}, opt),
+			hint2dSelect: m.geometry_builder_hint_2d_select({}, opt),
+			hint2dMidpoint: m.geometry_builder_hint_2d_midpoint({}, opt),
+			hint2dFoot: m.geometry_builder_hint_2d_foot({}, opt),
+			hint2dIntersection: m.geometry_builder_hint_2d_intersection({}, opt),
+			hint2dSegment: m.geometry_builder_hint_2d_segment({}, opt),
+			hint2dCircle: m.geometry_builder_hint_2d_circle({}, opt),
+			hint2dAngle: m.geometry_builder_hint_2d_angle({}, opt),
+			hint2dPolygon: m.geometry_builder_hint_2d_polygon({}, opt),
+			hint3dOrbit: m.geometry_builder_hint_3d_orbit({}, opt),
+			hint3dEdge: m.geometry_builder_hint_3d_edge({}, opt),
+			hint3dHeight: m.geometry_builder_hint_3d_height({}, opt),
+			hint3dRatioPoint: m.geometry_builder_hint_3d_ratio_point({}, opt),
+			hint3dCrossSection: m.geometry_builder_hint_3d_cross_section({}, opt),
+			tabObjects: m.geometry_builder_tab_objects({}, opt),
+			tabDsl: m.geometry_builder_tab_dsl({}, opt),
+			copyTikzLabel: m.geometry_builder_copy_tikz_label({}, opt),
+			copiedTikzLabel: m.geometry_builder_copied_tikz_label({}, opt),
+			dslPlaceholder: m.geometry_builder_dsl_placeholder({}, opt),
+			dslValidStatus: m.geometry_builder_dsl_valid_status({}, opt),
+			dslErrorPrefix: m.geometry_builder_dsl_error_prefix({}, opt),
+			aiPromptPlaceholder: m.geometry_builder_ai_prompt_placeholder({}, opt),
+			aiGenerateLabel: m.geometry_builder_ai_generate_label({}, opt),
+			aiGeneratingLabel: m.geometry_builder_ai_generating_label({}, opt),
+			aiErrorFallback: m.geometry_builder_ai_error_fallback({}, opt),
+			constraintLabels: {
+				free: m.geometry_builder_constraint_free({}, opt),
+				midpoint: m.geometry_builder_constraint_midpoint({}, opt),
+				ratio: m.geometry_builder_constraint_ratio({}, opt),
+				perpendicular_foot: m.geometry_builder_constraint_perpendicular_foot({}, opt),
+				on_circle: m.geometry_builder_constraint_on_circle({}, opt),
+				intersection_ll: m.geometry_builder_constraint_intersection_ll({}, opt),
+				parallel_offset: m.geometry_builder_constraint_parallel_offset({}, opt),
+				circumcenter: m.geometry_builder_constraint_circumcenter({}, opt),
+				centroid: m.geometry_builder_constraint_centroid({}, opt)
+			},
+			unlockConstraintLabel: m.geometry_builder_unlock_constraint_label({}, opt),
+			objectsEmptyLabel: m.geometry_builder_objects_empty_label({}, opt),
+			ratioSliderLabel: m.geometry_builder_ratio_slider_label({}, opt),
+			sectionPointsLabel: m.geometry_builder_section_points_label({}, opt),
+			sectionShapesLabel: m.geometry_builder_section_shapes_label({}, opt),
+			sectionAnglesLabel: m.geometry_builder_section_angles_label({}, opt),
+			closeLabel: m.geometry_builder_close_label({}, opt),
+			cancelLabel: m.geometry_builder_cancel_label({}, opt),
+			insertLabel: m.geometry_builder_insert_label({}, opt),
+			updateLabel: m.geometry_builder_update_label({}, opt),
+			canvasAria2d: m.geometry_builder_canvas_aria_2d({}, opt),
+			canvasAria3d: m.geometry_builder_canvas_aria_3d({}, opt),
+			zoomInLabel: m.geometry_builder_zoom_in_label({}, opt),
+			zoomOutLabel: m.geometry_builder_zoom_out_label({}, opt),
+			zoomResetLabel: m.geometry_builder_zoom_reset_label({}, opt),
+			zoomFitLabel: m.geometry_builder_zoom_fit_label({}, opt)
 		}
 	}
 }

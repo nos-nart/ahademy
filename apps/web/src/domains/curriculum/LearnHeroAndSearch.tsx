@@ -7,6 +7,7 @@ import {
 	DEFAULT_CONCEPT_SEARCH_CRITERIA,
 	deriveConceptSearchCriteriaFromProfile,
 	type EducationStage,
+	filterAndRankConceptPacks,
 	formatGradeOrTrackLabel,
 	formatStageLabel,
 	formatSubjectLabel,
@@ -23,7 +24,6 @@ import {
 	Button,
 	Checkbox,
 	Dialog,
-	Field,
 	Input,
 	InputGroup,
 	Select,
@@ -31,16 +31,21 @@ import {
 	Switch
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
+import {
+	Check,
+	FlaskConical,
+	RotateCcw,
+	Search,
+	SlidersHorizontal,
+	UserCheck,
+	X
+} from "lucide-react"
 import { useState } from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 import { SelectOptionsPortal } from "../../shared/SelectOptionsPortal"
 import { HomeExamCountdown } from "./HomeExamCountdown"
 
-const LEARN_FILTER_STAGES: ReadonlyArray<EducationStage> = [
-	"primary",
-	"middle",
-	"high_school"
-]
+const LEARN_FILTER_STAGES: ReadonlyArray<EducationStage> = ["primary", "middle", "high_school"]
 
 const LEARN_DIFFICULTY_FILTERS: ReadonlyArray<ConceptSearchDifficultyFilter> = [
 	"all",
@@ -63,18 +68,14 @@ function parseStageFilter(value: string): "all" | EducationStage | undefined {
 	return LEARN_FILTER_STAGES.find((item) => item === value)
 }
 
-function parseGradeFilter(
-	value: string
-): "all" | StudentGradeTrack | undefined {
+function parseGradeFilter(value: string): "all" | StudentGradeTrack | undefined {
 	if (value === "all") {
 		return "all"
 	}
 	return ALL_STUDENT_GRADE_TRACKS.find((item) => item === value)
 }
 
-function parseDifficultyFilter(
-	value: string
-): ConceptSearchDifficultyFilter | undefined {
+function parseDifficultyFilter(value: string): ConceptSearchDifficultyFilter | undefined {
 	return LEARN_DIFFICULTY_FILTERS.find((item) => item === value)
 }
 
@@ -112,10 +113,7 @@ function extractAvailableTopics(
 	)
 }
 
-function toggleArraySelection<T>(
-	current: ReadonlyArray<T>,
-	item: T
-): Array<T> {
+function toggleArraySelection<T>(current: ReadonlyArray<T>, item: T): Array<T> {
 	return current.includes(item)
 		? current.filter((existing) => existing !== item)
 		: [...current, item]
@@ -132,9 +130,7 @@ function useAdvancedSearchForm(input: {
 	readonly onClose: () => void
 }) {
 	const initialSubjects: Array<Subject> = [...input.criteria.subjects]
-	const initialFocusedTopics: Array<string> = [
-		...input.criteria.focusedTopicSlugs
-	]
+	const initialFocusedTopics: Array<string> = [...input.criteria.focusedTopicSlugs]
 
 	return useForm({
 		defaultValues: {
@@ -160,13 +156,9 @@ function useAdvancedSearchForm(input: {
 
 			if (value.saveAsDefaultPreferences) {
 				const chosenGrade: StudentGradeTrack =
-					value.gradeOrTrack !== "all"
-						? value.gradeOrTrack
-						: input.profile.gradeOrTrack
+					value.gradeOrTrack !== "all" ? value.gradeOrTrack : input.profile.gradeOrTrack
 				const chosenSubjects: ReadonlyArray<Subject> =
-					value.subjects.length > 0
-						? value.subjects
-						: input.profile.focusSubjects
+					value.subjects.length > 0 ? value.subjects : input.profile.focusSubjects
 				input.onSaveDefaultPreferences({
 					gradeOrTrack: chosenGrade,
 					focusSubjects: chosenSubjects,
@@ -281,21 +273,13 @@ function LearnHeroSearchInputGroup({
 					<InputGroup.Button
 						data-slot="learn-advanced-search-trigger"
 						onClick={onOpenAdvancedDialog}
-						className={
-							activeFilterCount > 0
-								? "bg-primary/15 text-foreground"
-								: undefined
-						}
+						className={activeFilterCount > 0 ? "bg-primary/15 text-foreground" : undefined}
 					/>
 				}
 			>
 				<span>{t.learnHero.advancedButton}</span>
 				{activeFilterCount > 0 ? (
-					<Badge
-						variant="secondary"
-						data-slot="learn-advanced-filter-count"
-						className="ml-1"
-					>
+					<Badge variant="secondary" data-slot="learn-advanced-filter-count" className="ml-1">
 						{activeFilterCount}
 					</Badge>
 				) : null}
@@ -314,10 +298,10 @@ function LearnAdvancedStageGradeFields({
 	const { t } = useI18n()
 
 	return (
-		<div className="grid gap-3 sm:grid-cols-2">
+		<div className="grid gap-3.5 sm:grid-cols-2">
 			<advancedForm.Field name="stage">
 				{(field) => (
-					<div className="space-y-1">
+					<div className="space-y-1.5">
 						<label
 							htmlFor="advanced-search-stage-select"
 							className="text-xs font-semibold text-foreground"
@@ -327,8 +311,7 @@ function LearnAdvancedStageGradeFields({
 						<Select.Root
 							value={field.state.value}
 							onValueChange={(nextStage) => {
-								const parsed =
-									nextStage !== null ? parseStageFilter(nextStage) : undefined
+								const parsed = nextStage !== null ? parseStageFilter(nextStage) : undefined
 								if (parsed === undefined) {
 									return
 								}
@@ -375,7 +358,7 @@ function LearnAdvancedStageGradeFields({
 
 			<advancedForm.Field name="gradeOrTrack">
 				{(field) => (
-					<div className="space-y-1">
+					<div className="space-y-1.5">
 						<label
 							htmlFor="advanced-search-grade-select"
 							className="text-xs font-semibold text-foreground"
@@ -385,8 +368,7 @@ function LearnAdvancedStageGradeFields({
 						<Select.Root
 							value={field.state.value}
 							onValueChange={(nextGrade) => {
-								const parsed =
-									nextGrade !== null ? parseGradeFilter(nextGrade) : undefined
+								const parsed = nextGrade !== null ? parseGradeFilter(nextGrade) : undefined
 								if (parsed === undefined) {
 									return
 								}
@@ -453,29 +435,52 @@ function LearnAdvancedSubjectTopicFields({
 			<advancedForm.Field name="subjects">
 				{(field) => (
 					<div className="space-y-1.5">
-						<span className="text-xs font-semibold text-foreground">
-							{t.learnHero.subjectsLabel}
-						</span>
+						<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+							<span className="shrink-0 text-xs font-semibold text-foreground">
+								{t.learnHero.subjectsLabel}
+							</span>
+							{field.state.value.length > 0 ? (
+								<div className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap">
+									<span className="font-medium text-accent-ink tabular-nums">
+										{t.learnHero.selectedSubjectsCountFormat(field.state.value.length)}
+									</span>
+									<span aria-hidden="true" className="text-border">
+										·
+									</span>
+									<button
+										type="button"
+										onClick={() => field.handleChange([])}
+										className="font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+									>
+										{t.learnHero.clearSelectionButton}
+									</button>
+								</div>
+							) : null}
+						</div>
 						<div className="flex flex-wrap gap-1.5">
 							{SELECTABLE_STEM_SUBJECTS.map((subj) => {
 								const isSelected = field.state.value.includes(subj)
 								return (
-									<Button
+									<button
 										key={subj}
 										type="button"
-										size="xs"
+										aria-pressed={isSelected}
 										data-slot="advanced-search-subject-pill"
-										variant={isSelected ? "default" : "secondary"}
-										className="gap-1.5"
 										onClick={() =>
-											field.handleChange(
-												toggleArraySelection(field.state.value, subj)
-											)
+											field.handleChange(toggleArraySelection(field.state.value, subj))
+										}
+										className={
+											isSelected
+												? "inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded border border-primary-border bg-primary/10 px-2.5 py-1 text-xs font-semibold text-foreground transition-[color,background-color,border-color] duration-150 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 dark:bg-primary/20 dark:hover:bg-primary/25"
+												: "inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded border border-border/80 bg-background px-2.5 py-1 text-xs font-medium text-foreground/85 transition-[color,background-color,border-color] duration-150 hover:border-border hover:bg-muted/55 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
 										}
 									>
 										<SubjectIcon subject={subj} size="xs" />
 										<span>{formatSubjectLabel(subj, locale)}</span>
-									</Button>
+										{isSelected ? (
+											<Check className="size-3 shrink-0 text-accent-ink" aria-hidden="true" />
+										) : null}
+									</button>
 								)
 							})}
 						</div>
@@ -486,29 +491,99 @@ function LearnAdvancedSubjectTopicFields({
 			<advancedForm.Field name="focusedTopicSlugs">
 				{(field) => (
 					<div className="space-y-1.5">
-						<span className="text-xs font-semibold text-foreground">
-							{t.learnHero.topicsLabel}
-						</span>
-						<div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded border border-border/60 bg-muted/35 p-3">
-							{availableTopics.map((topic) => {
-								const isSelected = field.state.value.includes(topic.topicSlug)
-								return (
-									<Button
-										key={topic.topicSlug}
+						<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+							<span className="shrink-0 text-xs font-semibold text-foreground">
+								{t.learnHero.topicsLabel}
+							</span>
+							{field.state.value.length > 0 ? (
+								<div className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap">
+									<span className="font-medium text-accent-ink tabular-nums">
+										{t.learnHero.topicCountBadgeFormat(field.state.value.length)}
+									</span>
+									<span aria-hidden="true" className="text-border">
+										·
+									</span>
+									<button
 										type="button"
-										size="xs"
-										data-slot="advanced-search-topic-pill"
-										variant={isSelected ? "default" : "secondary"}
-										onClick={() =>
-											field.handleChange(
-												toggleArraySelection(field.state.value, topic.topicSlug)
-											)
-										}
+										onClick={() => field.handleChange([])}
+										className="font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 									>
-										{topic.title}
-									</Button>
-								)
-							})}
+										{t.learnHero.clearSelectionButton}
+									</button>
+								</div>
+							) : (
+								<span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">
+									{t.learnHero.topicCountBadgeFormat(availableTopics.length)}
+								</span>
+							)}
+						</div>
+						<div className="h-[9.5rem] w-full min-w-0 overflow-x-hidden overflow-y-auto rounded border border-border/80 bg-muted/20">
+							<advancedForm.Subscribe selector={(state) => state.values.subjects}>
+								{(selectedSubjects) => {
+									const orderedTopics =
+										selectedSubjects.length === 0
+											? availableTopics
+											: [...availableTopics].sort((a, b) => {
+													const aMatch = selectedSubjects.includes(a.subject) ? 0 : 1
+													const bMatch = selectedSubjects.includes(b.subject) ? 0 : 1
+													return aMatch - bMatch
+												})
+
+									return (
+										<div className="space-y-1 p-1.5">
+											{orderedTopics.map((topic) => {
+												const isSelected = field.state.value.includes(topic.topicSlug)
+												return (
+													<button
+														key={topic.topicSlug}
+														type="button"
+														aria-pressed={isSelected}
+														data-slot="advanced-search-topic-pill"
+														onClick={() =>
+															field.handleChange(
+																toggleArraySelection(field.state.value, topic.topicSlug)
+															)
+														}
+														className={
+															isSelected
+																? "flex w-full cursor-pointer items-center justify-between gap-2.5 rounded border border-primary-border/45 bg-primary/[0.08] px-2.5 py-2 text-left transition-[color,background-color,border-color] duration-150 hover:bg-primary/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary/15"
+																: "flex w-full cursor-pointer items-center justify-between gap-2.5 rounded border border-transparent px-2.5 py-2 text-left transition-[color,background-color,border-color] duration-150 hover:bg-muted/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+														}
+													>
+														<span className="flex min-w-0 items-center gap-2">
+															<SubjectIcon subject={topic.subject} size="xs" />
+															<span
+																className={
+																	isSelected
+																		? "truncate text-xs font-semibold leading-snug text-foreground"
+																		: "truncate text-xs font-medium leading-snug text-foreground/85"
+																}
+															>
+																{topic.title}
+															</span>
+														</span>
+														<span className="flex shrink-0 items-center gap-2">
+															<span className="hidden text-[11px] font-medium text-muted-foreground sm:inline">
+																{formatSubjectLabel(topic.subject, locale)}
+															</span>
+															<span
+																aria-hidden="true"
+																className={
+																	isSelected
+																		? "flex size-4 items-center justify-center rounded-sm border border-primary-border bg-primary text-primary-foreground"
+																		: "flex size-4 items-center justify-center rounded-sm border border-border/90 bg-background"
+																}
+															>
+																{isSelected ? <Check className="size-3 stroke-[2.5]" /> : null}
+															</span>
+														</span>
+													</button>
+												)
+											})}
+										</div>
+									)
+								}}
+							</advancedForm.Subscribe>
 						</div>
 					</div>
 				)}
@@ -520,11 +595,13 @@ function LearnAdvancedSubjectTopicFields({
 function LearnAdvancedSearchDialogContent({
 	locale,
 	profile,
+	allPacks,
 	availableTopics,
 	advancedForm
 }: {
 	readonly locale: AhademyLocale
 	readonly profile: UserAcademicProfile
+	readonly allPacks: ReadonlyArray<ConceptPack>
 	readonly availableTopics: ReadonlyArray<AvailableTopicOption>
 	readonly advancedForm: AdvancedSearchForm
 }) {
@@ -533,11 +610,25 @@ function LearnAdvancedSearchDialogContent({
 	return (
 		<Dialog.Content
 			data-slot="learn-advanced-search-dialog"
-			className="max-h-[88vh] max-w-2xl overflow-y-auto"
+			className="flex max-h-[90dvh] max-w-2xl flex-col overflow-hidden p-0"
 		>
-			<Dialog.Header>
-				<Dialog.Title>{t.learnHero.dialogTitle}</Dialog.Title>
-				<Dialog.Description>{t.learnHero.dialogDescription}</Dialog.Description>
+			<Dialog.Header className="shrink-0 border-b border-border/70 bg-paper-warm/75 px-6 py-3.5 pr-14 dark:bg-muted/20">
+				<div className="flex items-start gap-3">
+					<span
+						aria-hidden="true"
+						className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded border border-border/80 bg-background text-accent-ink"
+					>
+						<SlidersHorizontal className="size-4" />
+					</span>
+					<div className="min-w-0 space-y-1">
+						<Dialog.Title className="text-lg leading-snug sm:text-xl">
+							{t.learnHero.dialogTitle}
+						</Dialog.Title>
+						<Dialog.Description className="text-xs leading-relaxed sm:text-[13px]">
+							{t.learnHero.dialogDescription}
+						</Dialog.Description>
+					</div>
+				</div>
 			</Dialog.Header>
 
 			<form
@@ -548,123 +639,140 @@ function LearnAdvancedSearchDialogContent({
 					e.stopPropagation()
 					void advancedForm.handleSubmit()
 				}}
-				className="mt-4 space-y-4"
+				className="flex min-h-0 flex-1 flex-col"
 			>
-				<advancedForm.Field name="query">
-					{(field) => (
-						<Field label={t.learnHero.queryLabel}>
-							<Input
-								id="advanced-search-query"
-								name={field.name}
-								data-slot="advanced-search-query-input"
-								value={field.state.value}
-								onBlur={field.handleBlur}
-								onChange={(e) => field.handleChange(e.currentTarget.value)}
-								placeholder={t.learnHero.searchPlaceholder}
-							/>
-						</Field>
-					)}
-				</advancedForm.Field>
-
-				<LearnAdvancedStageGradeFields
-					locale={locale}
-					advancedForm={advancedForm}
-				/>
-
-				<LearnAdvancedSubjectTopicFields
-					locale={locale}
-					availableTopics={availableTopics}
-					advancedForm={advancedForm}
-				/>
-
-				<div className="grid gap-3 sm:grid-cols-2 sm:items-end">
-					<advancedForm.Field name="difficulty">
+				<div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+					<advancedForm.Field name="query">
 						{(field) => (
-							<div className="space-y-1">
+							<div className="space-y-1.5">
 								<label
-									htmlFor="advanced-search-difficulty-select"
+									htmlFor="advanced-search-query"
 									className="text-xs font-semibold text-foreground"
 								>
-									{t.learnHero.difficultyLabel}
+									{t.learnHero.queryLabel}
 								</label>
-								<Select.Root
-									value={field.state.value}
-									onValueChange={(nextDiff) => {
-										const parsed =
-											nextDiff !== null
-												? parseDifficultyFilter(nextDiff)
-												: undefined
-										if (parsed !== undefined) {
-											field.handleChange(parsed)
-										}
-									}}
-								>
-									<Select.Trigger
-										id="advanced-search-difficulty-select"
-										data-slot="advanced-search-difficulty-select"
-										aria-label={t.learnHero.difficultyLabel}
-										className="w-full"
-									>
-										<Select.Value>
-											{formatDifficultyOptionLabel(
-												field.state.value,
-												t.learnHero
-											)}
-										</Select.Value>
-										<Select.Icon />
-									</Select.Trigger>
-									<SelectOptionsPortal
-										options={LEARN_DIFFICULTY_FILTERS.map((difficulty) => ({
-											value: difficulty,
-											label: formatDifficultyOptionLabel(
-												difficulty,
-												t.learnHero
-											)
-										}))}
+								<div className="relative flex items-center">
+									<Search
+										className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+										aria-hidden="true"
 									/>
-								</Select.Root>
+									<Input
+										id="advanced-search-query"
+										name={field.name}
+										data-slot="advanced-search-query-input"
+										value={field.state.value}
+										onBlur={field.handleBlur}
+										onChange={(e) => field.handleChange(e.currentTarget.value)}
+										placeholder={t.learnHero.searchPlaceholder}
+										className={field.state.value.length > 0 ? "pl-9 pr-9" : "pl-9"}
+									/>
+									{field.state.value.length > 0 ? (
+										<button
+											type="button"
+											aria-label={t.learnHero.searchClear}
+											onClick={() => field.handleChange("")}
+											className="absolute right-2 inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+										>
+											<X className="size-3.5" aria-hidden="true" />
+										</button>
+									) : null}
+								</div>
 							</div>
 						)}
 					</advancedForm.Field>
 
-					<advancedForm.Field name="hasInteractiveLabOnly">
+					<LearnAdvancedStageGradeFields locale={locale} advancedForm={advancedForm} />
+
+					<LearnAdvancedSubjectTopicFields
+						locale={locale}
+						availableTopics={availableTopics}
+						advancedForm={advancedForm}
+					/>
+
+					<div className="grid gap-3.5 border-t border-border/60 pt-3.5 sm:grid-cols-2 sm:items-end">
+						<advancedForm.Field name="difficulty">
+							{(field) => (
+								<div className="space-y-1.5">
+									<label
+										htmlFor="advanced-search-difficulty-select"
+										className="text-xs font-semibold text-foreground"
+									>
+										{t.learnHero.difficultyLabel}
+									</label>
+									<Select.Root
+										value={field.state.value}
+										onValueChange={(nextDiff) => {
+											const parsed = nextDiff !== null ? parseDifficultyFilter(nextDiff) : undefined
+											if (parsed !== undefined) {
+												field.handleChange(parsed)
+											}
+										}}
+									>
+										<Select.Trigger
+											id="advanced-search-difficulty-select"
+											data-slot="advanced-search-difficulty-select"
+											aria-label={t.learnHero.difficultyLabel}
+											className="w-full"
+										>
+											<Select.Value>
+												{formatDifficultyOptionLabel(field.state.value, t.learnHero)}
+											</Select.Value>
+											<Select.Icon />
+										</Select.Trigger>
+										<SelectOptionsPortal
+											options={LEARN_DIFFICULTY_FILTERS.map((difficulty) => ({
+												value: difficulty,
+												label: formatDifficultyOptionLabel(difficulty, t.learnHero)
+											}))}
+										/>
+									</Select.Root>
+								</div>
+							)}
+						</advancedForm.Field>
+
+						<advancedForm.Field name="hasInteractiveLabOnly">
+							{(field) => (
+								<label className="flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded border border-border/80 bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-border hover:bg-muted/35 has-[[data-checked]]:border-primary-border/50 has-[[data-checked]]:bg-primary/[0.06]">
+									<span className="flex min-w-0 items-center gap-2">
+										<FlaskConical
+											className="size-3.5 shrink-0 text-accent-ink"
+											aria-hidden="true"
+										/>
+										<span className="leading-snug">{t.learnHero.labOnlyLabel}</span>
+									</span>
+									<Switch
+										data-slot="advanced-search-lab-switch"
+										checked={field.state.value}
+										onCheckedChange={(checked) => field.handleChange(Boolean(checked))}
+									/>
+								</label>
+							)}
+						</advancedForm.Field>
+					</div>
+
+					<advancedForm.Field name="saveAsDefaultPreferences">
 						{(field) => (
-							<label className="flex cursor-pointer items-center justify-between gap-2 rounded bg-muted/35 px-3 py-2 text-xs font-semibold text-foreground">
-								<span>{t.learnHero.labOnlyLabel}</span>
-								<Switch
-									data-slot="advanced-search-lab-switch"
+							<label className="flex cursor-pointer items-start gap-2.5 rounded border border-primary-border/25 bg-primary/[0.05] px-3.5 py-2.5 text-xs leading-relaxed text-foreground/90 transition-colors hover:border-primary-border/45 hover:bg-primary/[0.08]">
+								<Checkbox
+									data-slot="advanced-search-save-prefs-checkbox"
+									className="mt-0.5 shrink-0"
 									checked={field.state.value}
-									onCheckedChange={(checked) =>
-										field.handleChange(Boolean(checked))
-									}
+									onCheckedChange={(checked) => field.handleChange(Boolean(checked))}
 								/>
+								<span>{t.learnHero.savePrefsLabel}</span>
 							</label>
 						)}
 					</advancedForm.Field>
 				</div>
 
-				<advancedForm.Field name="saveAsDefaultPreferences">
-					{(field) => (
-						<label className="flex cursor-pointer items-center gap-2.5 rounded bg-primary/10 px-3 py-2.5 text-xs font-semibold text-foreground">
-							<Checkbox
-								data-slot="advanced-search-save-prefs-checkbox"
-								checked={field.state.value}
-								onCheckedChange={(checked) =>
-									field.handleChange(Boolean(checked))
-								}
-							/>
-							<span>{t.learnHero.savePrefsLabel}</span>
-						</label>
-					)}
-				</advancedForm.Field>
-
-				<Dialog.Footer className="flex flex-wrap items-center justify-between gap-2">
-					<div className="flex flex-wrap items-center gap-2">
+				<Dialog.Footer className="mt-0 shrink-0 border-t border-border/70 bg-muted/25 px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
+					<div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start">
 						<Button
 							type="button"
 							size="sm"
-							variant="secondary"
+							variant="outline"
 							data-slot="advanced-search-use-profile-btn"
+							className="gap-1.5"
 							onClick={() => {
 								syncAdvancedFormWithCriteria(
 									advancedForm,
@@ -672,32 +780,55 @@ function LearnAdvancedSearchDialogContent({
 								)
 							}}
 						>
-							{t.learnHero.useProfileButton}
+							<UserCheck className="size-3.5 text-muted-foreground" aria-hidden="true" />
+							<span>{t.learnHero.useProfileButton}</span>
 						</Button>
 						<Button
 							type="button"
 							size="sm"
-							variant="outline"
+							variant="ghost"
 							data-slot="advanced-search-reset-btn"
+							className="gap-1.5 text-muted-foreground hover:text-foreground"
 							onClick={() =>
-								syncAdvancedFormWithCriteria(
-									advancedForm,
-									DEFAULT_CONCEPT_SEARCH_CRITERIA
-								)
+								syncAdvancedFormWithCriteria(advancedForm, DEFAULT_CONCEPT_SEARCH_CRITERIA)
 							}
 						>
-							{t.learnHero.resetFiltersButton}
+							<RotateCcw className="size-3.5" aria-hidden="true" />
+							<span>{t.learnHero.resetFiltersButton}</span>
 						</Button>
 					</div>
 
-					<Button
-						type="submit"
-						size="sm"
-						variant="default"
-						data-slot="advanced-search-apply-btn"
-					>
-						{t.learnHero.applyButton}
-					</Button>
+					<advancedForm.Subscribe selector={(state) => state.values}>
+						{(values) => {
+							const liveMatchCount = filterAndRankConceptPacks(allPacks, {
+								query: values.query.trim(),
+								stage: values.stage,
+								gradeOrTrack: values.gradeOrTrack,
+								subjects: values.subjects,
+								focusedTopicSlugs: values.focusedTopicSlugs,
+								difficulty: values.difficulty,
+								hasInteractiveLabOnly: values.hasInteractiveLabOnly
+							}).packs.length
+
+							return (
+								<Button
+									type="submit"
+									size="sm"
+									variant="default"
+									data-slot="advanced-search-apply-btn"
+									className="w-full justify-center gap-2 sm:w-auto"
+								>
+									<span>{t.learnHero.applyButton}</span>
+									<span
+										data-slot="advanced-search-live-count"
+										className="inline-flex min-w-5 items-center justify-center rounded-sm bg-primary-foreground/20 px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums"
+									>
+										{liveMatchCount}
+									</span>
+								</Button>
+							)
+						}}
+					</advancedForm.Subscribe>
 				</Dialog.Footer>
 			</form>
 		</Dialog.Content>
@@ -725,9 +856,7 @@ export interface LearnHeroAndSearchProps {
 		readonly preferredDifficulty: ConceptSearchDifficultyFilter
 		readonly preferProfileFilterOnHome: boolean
 	}) => void
-	readonly onSaveCustomExam: (
-		customExam: CustomExamCountdown | undefined
-	) => void
+	readonly onSaveCustomExam: (customExam: CustomExamCountdown | undefined) => void
 }
 
 export function LearnHeroAndSearch({
@@ -745,9 +874,7 @@ export function LearnHeroAndSearch({
 	onSaveCustomExam
 }: LearnHeroAndSearchProps) {
 	const { t } = useI18n()
-	const [isAdvancedOpen, setIsAdvancedOpen] = useState(
-		initialAdvancedSearchOpen
-	)
+	const [isAdvancedOpen, setIsAdvancedOpen] = useState(initialAdvancedSearchOpen)
 
 	const availableTopics = extractAvailableTopics(allPacks)
 	const advancedForm = useAdvancedSearchForm({
@@ -775,17 +902,10 @@ export function LearnHeroAndSearch({
 		>
 			<LearnHeroIllustration alt={t.homeFeed.heroIllustrationAlt} />
 
-			<div
-				className={`${containerClassName} relative z-10 py-10 sm:py-14 lg:py-16`}
-			>
-				<div
-					data-slot="learn-hero-search-panel"
-					className="max-w-xl space-y-5 lg:max-w-[36rem]"
-				>
+			<div className={`${containerClassName} relative z-10 py-10 sm:py-14 lg:py-16`}>
+				<div data-slot="learn-hero-search-panel" className="max-w-xl space-y-5 lg:max-w-[36rem]">
 					<div className="flex flex-wrap items-center gap-2 text-xs">
-						<span className="font-semibold text-accent-ink">
-							{greetingLine}
-						</span>
+						<span className="font-semibold text-accent-ink">{greetingLine}</span>
 						<span className="text-muted-foreground" aria-hidden="true">
 							•
 						</span>
@@ -803,10 +923,7 @@ export function LearnHeroAndSearch({
 						</p>
 					</div>
 
-					<div
-						data-slot="learn-hero-search-row"
-						className="flex flex-wrap items-center gap-2"
-					>
+					<div data-slot="learn-hero-search-row" className="flex flex-wrap items-center gap-2">
 						<Dialog.Root
 							open={isAdvancedOpen}
 							onOpenChange={(nextOpen) => {
@@ -827,6 +944,7 @@ export function LearnHeroAndSearch({
 							<LearnAdvancedSearchDialogContent
 								locale={locale}
 								profile={profile}
+								allPacks={allPacks}
 								availableTopics={availableTopics}
 								advancedForm={advancedForm}
 							/>
