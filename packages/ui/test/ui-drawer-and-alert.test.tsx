@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createAgent } from "@ui-sdk/core/agent"
 import { alertDialog } from "@ui-sdk/core/alert-dialog"
 import { drawer } from "@ui-sdk/core/drawer"
@@ -10,6 +10,10 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import {
 	ConfirmAlertDialog,
 	PortalProvider,
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
 	UiAlertDialog,
 	UiDrawer
 } from "../src"
@@ -65,9 +69,7 @@ describe("UiDrawer on @ui-sdk/core/drawer", () => {
 		expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything())
 
 		const agent = createAgent()
-		const drawerEntry = agent
-			.snapshot()
-			.find((entry) => entry.component === "drawer")
+		const drawerEntry = agent.snapshot().find((entry) => entry.component === "drawer")
 		expect(drawerEntry).toBeDefined()
 		expect(drawerEntry?.actions).toContain("setOpen")
 
@@ -135,9 +137,7 @@ describe("UiAlertDialog and ConfirmAlertDialog on @ui-sdk/core/alert-dialog", ()
 		const dialog = screen.getByRole("alertdialog", { name: "Nộp bài thi?" })
 		expect(dialog).toBeTruthy()
 		expect(
-			screen
-				.getByRole("button", { name: "Nộp bài ngay" })
-				.getAttribute("data-agent-confirm")
+			screen.getByRole("button", { name: "Nộp bài ngay" }).getAttribute("data-agent-confirm")
 		).toBe("Submits the active exam")
 
 		const backdrop = document.querySelector('[data-slot="alert-dialog-backdrop"]')
@@ -160,18 +160,12 @@ describe("UiAlertDialog and ConfirmAlertDialog on @ui-sdk/core/alert-dialog", ()
 			<UiAlertDialog.Root defaultOpen>
 				<UiAlertDialog.Content>
 					<UiAlertDialog.Title>Xóa cuộc trò chuyện?</UiAlertDialog.Title>
-					<UiAlertDialog.Description>
-						Hành động này không thể hoàn tác.
-					</UiAlertDialog.Description>
+					<UiAlertDialog.Description>Hành động này không thể hoàn tác.</UiAlertDialog.Description>
 					<UiAlertDialog.Footer>
 						<UiAlertDialog.Close value="cancel" variant="outline">
 							Hủy
 						</UiAlertDialog.Close>
-						<UiAlertDialog.Close
-							value="confirm"
-							variant="destructive"
-							action={onConfirm}
-						>
+						<UiAlertDialog.Close value="confirm" variant="destructive" action={onConfirm}>
 							Xóa
 						</UiAlertDialog.Close>
 					</UiAlertDialog.Footer>
@@ -264,5 +258,47 @@ describe("UiAlertDialog and ConfirmAlertDialog on @ui-sdk/core/alert-dialog", ()
 		} finally {
 			portalRoot.remove()
 		}
+	})
+})
+
+describe("Tooltip arrow geometry", () => {
+	it("renders Tooltip arrow SVG calibrated for border-2 popup borders", async () => {
+		render(
+			<TooltipProvider>
+				<Tooltip open>
+					<TooltipTrigger render={<button type="button">Grip</button>} />
+					<TooltipContent>Drag to move</TooltipContent>
+				</Tooltip>
+			</TooltipProvider>
+		)
+
+		await waitFor(() => {
+			const popup = document.querySelector<HTMLElement>('[data-slot="tooltip-content"]')
+			expect(popup).not.toBeNull()
+			const popupTokens = (popup?.className ?? "").split(/\s+/)
+			expect(popupTokens).toContain("relative")
+			expect(popupTokens).toContain("border-2")
+			expect(popupTokens).toContain("border-border")
+			expect(popupTokens).toContain("bg-popover")
+			expect(popupTokens).toContain("elevate")
+			expect(popupTokens).not.toContain("elevate-muted")
+
+			const arrow = document.querySelector<HTMLElement>('[data-slot="tooltip-arrow"]')
+			expect(arrow).not.toBeNull()
+			const arrowClass = arrow?.className ?? ""
+			expect(arrowClass).toContain("data-[side=top]:bottom-[-9px]")
+			expect(arrowClass).toContain("data-[side=bottom]:top-[-9px]")
+			expect(arrowClass).toContain("data-[side=left]:right-[-12px]")
+			expect(arrowClass).toContain("data-[side=right]:left-[-12px]")
+
+			const svg = arrow?.querySelector("svg")
+			expect(svg).not.toBeNull()
+			expect(svg?.getAttribute("viewBox")).toBe("0 0 16 10")
+			const fillPaths = svg?.querySelectorAll("path.fill-popover")
+			const strokePaths = svg?.querySelectorAll("path.stroke-border")
+			expect(fillPaths?.length).toBe(1)
+			expect(strokePaths?.length).toBe(1)
+			expect(strokePaths?.[0]?.getAttribute("stroke-width")).toBe("2")
+		})
 	})
 })

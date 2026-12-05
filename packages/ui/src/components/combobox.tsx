@@ -1,14 +1,14 @@
-"use client";
+"use client"
 
-import * as React from "react";
-import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
-import { cn } from "../lib/utils";
-import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
+import * as React from "react"
+import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox"
+import { cn } from "../lib/utils"
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider"
 
 function Root<Value = unknown, Multiple extends boolean | undefined = false>(
-	props: React.ComponentProps<typeof ComboboxPrimitive.Root<Value, Multiple>>,
+	props: React.ComponentProps<typeof ComboboxPrimitive.Root<Value, Multiple>>
 ) {
-	return <ComboboxPrimitive.Root<Value, Multiple> {...props} />;
+	return <ComboboxPrimitive.Root<Value, Multiple> {...props} />
 }
 
 function Input({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Input>) {
@@ -22,11 +22,11 @@ function Input({ className, ...props }: React.ComponentProps<typeof ComboboxPrim
 				"disabled:cursor-not-allowed disabled:opacity-50",
 				"aria-invalid:border-destructive-border aria-invalid:elevate-destructive data-[invalid]:border-destructive-border data-[invalid]:elevate-destructive",
 				"transition-[border-color,box-shadow] duration-150 ease-out",
-				className,
+				className
 			)}
 			{...props}
 		/>
-	);
+	)
 }
 
 function Trigger({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Trigger>) {
@@ -41,11 +41,11 @@ function Trigger({ className, ...props }: React.ComponentProps<typeof ComboboxPr
 				"focus:outline-none focus:border-primary-border focus:elevate-primary",
 				"disabled:pointer-events-none disabled:opacity-50",
 				"data-open:border-primary-border data-open:elevate-primary",
-				className,
+				className
 			)}
 			{...props}
 		/>
-	);
+	)
 }
 
 function Icon({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Icon>) {
@@ -53,7 +53,7 @@ function Icon({ className, ...props }: React.ComponentProps<typeof ComboboxPrimi
 		<ComboboxPrimitive.Icon
 			className={cn(
 				"size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out data-open:rotate-180",
-				className,
+				className
 			)}
 			{...props}
 		>
@@ -69,7 +69,7 @@ function Icon({ className, ...props }: React.ComponentProps<typeof ComboboxPrimi
 				<path d="M6 9l6 6 6-6" />
 			</svg>
 		</ComboboxPrimitive.Icon>
-	);
+	)
 }
 
 function Clear({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Clear>) {
@@ -77,7 +77,7 @@ function Clear({ className, ...props }: React.ComponentProps<typeof ComboboxPrim
 		<ComboboxPrimitive.Clear
 			className={cn(
 				"inline-flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground focus:outline-none transition-colors duration-150 ease-out",
-				className,
+				className
 			)}
 			{...props}
 		>
@@ -94,18 +94,18 @@ function Clear({ className, ...props }: React.ComponentProps<typeof ComboboxPrim
 				<line x1="6" y1="6" x2="18" y2="18" />
 			</svg>
 		</ComboboxPrimitive.Clear>
-	);
+	)
 }
 
 function Portal({
 	container: containerProp,
 	...props
 }: React.ComponentProps<typeof ComboboxPrimitive.Portal> & {
-	container?: PortalContainer;
+	container?: PortalContainer
 }) {
-	const contextContainer = usePortalContainer();
-	const container = containerProp ?? contextContainer ?? undefined;
-	return <ComboboxPrimitive.Portal container={container} {...props} />;
+	const contextContainer = usePortalContainer()
+	const container = containerProp ?? contextContainer ?? undefined
+	return <ComboboxPrimitive.Portal container={container} {...props} />
 }
 
 function Positioner({
@@ -119,29 +119,29 @@ function Positioner({
 			className={cn("z-50", className)}
 			{...props}
 		/>
-	);
+	)
 }
 
 function Popup({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Popup>) {
 	return (
 		<ComboboxPrimitive.Popup
 			className={cn(
-				"min-w-(--anchor-width) max-h-60 overflow-auto rounded",
+				"relative min-w-(--anchor-width) max-h-60 overflow-auto rounded",
 				"border-2 border-border bg-popover text-popover-foreground",
 				"elevate py-1",
 				"focus:outline-none",
 				"origin-[var(--transform-origin)]",
 				"transition-[scale,opacity] duration-150 ease-out",
 				"data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
-				className,
+				className
 			)}
 			{...props}
 		/>
-	);
+	)
 }
 
 function List({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.List>) {
-	return <ComboboxPrimitive.List className={cn("p-1", className)} {...props} />;
+	return <ComboboxPrimitive.List className={cn("p-1", className)} {...props} />
 }
 
 function Item({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Item>) {
@@ -152,15 +152,15 @@ function Item({ className, ...props }: React.ComponentProps<typeof ComboboxPrimi
 				"data-highlighted:bg-accent data-highlighted:text-accent-foreground",
 				"data-disabled:pointer-events-none data-disabled:opacity-50",
 				"transition-colors duration-150 ease-out",
-				className,
+				className
 			)}
 			{...props}
 		/>
-	);
+	)
 }
 
 function Value(props: React.ComponentProps<typeof ComboboxPrimitive.Value>) {
-	return <ComboboxPrimitive.Value {...props} />;
+	return <ComboboxPrimitive.Value {...props} />
 }
 
 function ItemText({ className, children, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
@@ -168,7 +168,7 @@ function ItemText({ className, children, ...props }: React.HTMLAttributes<HTMLSp
 		<span className={cn("truncate font-medium", className)} {...props}>
 			{children}
 		</span>
-	);
+	)
 }
 
 function ItemIndicator({
@@ -195,7 +195,7 @@ function ItemIndicator({
 				</svg>
 			)}
 		</ComboboxPrimitive.ItemIndicator>
-	);
+	)
 }
 
 function Empty({
@@ -210,11 +210,11 @@ function Empty({
 		>
 			{children}
 		</ComboboxPrimitive.Empty>
-	);
+	)
 }
 
 function Group({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Group>) {
-	return <ComboboxPrimitive.Group className={cn("py-1", className)} {...props} />;
+	return <ComboboxPrimitive.Group className={cn("py-1", className)} {...props} />
 }
 
 function GroupLabel({
@@ -225,11 +225,11 @@ function GroupLabel({
 		<ComboboxPrimitive.GroupLabel
 			className={cn(
 				"px-2.5 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider",
-				className,
+				className
 			)}
 			{...props}
 		/>
-	);
+	)
 }
 
 function Chips({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Chips>) {
@@ -237,11 +237,11 @@ function Chips({ className, ...props }: React.ComponentProps<typeof ComboboxPrim
 		<ComboboxPrimitive.Chips
 			className={cn(
 				"flex flex-wrap items-center gap-1.5 p-1 rounded border-2 border-border bg-background elevate min-h-9",
-				className,
+				className
 			)}
 			{...props}
 		/>
-	);
+	)
 }
 
 function Chip({ className, ...props }: React.ComponentProps<typeof ComboboxPrimitive.Chip>) {
@@ -249,11 +249,11 @@ function Chip({ className, ...props }: React.ComponentProps<typeof ComboboxPrimi
 		<ComboboxPrimitive.Chip
 			className={cn(
 				"inline-flex items-center gap-1 rounded bg-muted/60 px-2 py-0.5 text-xs font-medium text-foreground border border-border",
-				className,
+				className
 			)}
 			{...props}
 		/>
-	);
+	)
 }
 
 function ChipRemove({
@@ -264,7 +264,7 @@ function ChipRemove({
 		<ComboboxPrimitive.ChipRemove
 			className={cn(
 				"inline-flex size-3.5 items-center justify-center rounded text-muted-foreground hover:text-foreground focus:outline-none transition-colors duration-150 ease-out",
-				className,
+				className
 			)}
 			{...props}
 		>
@@ -281,7 +281,7 @@ function ChipRemove({
 				<line x1="6" y1="6" x2="18" y2="18" />
 			</svg>
 		</ComboboxPrimitive.ChipRemove>
-	);
+	)
 }
 
 export const Combobox = Object.assign(Root, {
@@ -303,5 +303,5 @@ export const Combobox = Object.assign(Root, {
 	GroupLabel,
 	Chips,
 	Chip,
-	ChipRemove,
-});
+	ChipRemove
+})

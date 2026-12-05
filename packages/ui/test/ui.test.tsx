@@ -1,6 +1,78 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 
+function extractBalancedCnCalls(source: string): Array<string> {
+	const results: Array<string> = []
+	let idx = source.indexOf("cn(")
+	while (idx !== -1) {
+		const prevChar = idx > 0 ? source[idx - 1] : " "
+		if (prevChar !== undefined && /[A-Za-z0-9_$.]/.test(prevChar)) {
+			idx = source.indexOf("cn(", idx + 3)
+			continue
+		}
+		let depth = 0
+		let inString: string | null = null
+		let end = idx + 2
+		for (let i = idx + 2; i < source.length; i += 1) {
+			const ch = source[i]
+			const prev = source[i - 1]
+			if (inString !== null) {
+				if (ch === inString && prev !== "\\") {
+					inString = null
+				}
+				continue
+			}
+			if (ch === '"' || ch === "'" || ch === "`") {
+				inString = ch
+				continue
+			}
+			if (ch === "(") {
+				depth += 1
+			} else if (ch === ")") {
+				depth -= 1
+				if (depth === 0) {
+					end = i + 1
+					break
+				}
+			}
+		}
+		results.push(source.slice(idx, end))
+		idx = source.indexOf("cn(", end)
+	}
+	return results
+}
+
+function findScaleAnimatedOverlayViolations(file: string, source: string): ReadonlyArray<string> {
+	const violations: Array<string> = []
+	const scaleAnimPattern = /(?:data-starting-style:|data-\[starting-style\]:|starting:)scale-/
+	const hasContainingBlock = (snippet: string): boolean =>
+		/\b(?:relative|fixed|absolute)\b/.test(snippet)
+
+	const popupMatches =
+		source.match(
+			/<(?:[A-Za-z]+Primitive|BasePopover)\.(?:Popup|Content|Root)\b[\s\S]*?(?:\/>|(?<=["'}\s])>)/g
+		) ?? []
+	for (const popupSource of popupMatches) {
+		if (scaleAnimPattern.test(popupSource) && !hasContainingBlock(popupSource)) {
+			violations.push(`${file} scale-animated Popup must set relative or fixed containing block`)
+		}
+	}
+
+	for (const cnBlock of extractBalancedCnCalls(source)) {
+		if (
+			/\belevate\b/.test(cnBlock) &&
+			scaleAnimPattern.test(cnBlock) &&
+			!hasContainingBlock(cnBlock)
+		) {
+			violations.push(
+				`${file} scale-animated overlay cn() block must set relative, fixed, or absolute containing block`
+			)
+		}
+	}
+
+	return violations
+}
+
 function listTsxFilesRecursive(dir: string): Array<string> {
 	const results: Array<string> = []
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -27,7 +99,7 @@ import {
 	resolveAhademyRedactOptions,
 	transformRedactServerEscapeSource
 } from "@ahademy/config/redact"
-import { getMonthGridRange } from "@ahademy/domain"
+import { getMonthGridRange, STEM_FENCE_LANGUAGES } from "@ahademy/domain"
 // @ts-expect-error -- @types/jsdom is not installed in workspace devDependencies
 import { JSDOM } from "jsdom"
 import * as React from "react"
@@ -92,14 +164,10 @@ interface ScopedJsdomInstance {
 	readonly window: Window & typeof globalThis
 }
 
-const ScopedJsdom: new (
-	html: string,
-	options: { readonly url: string }
-) => ScopedJsdomInstance = JSDOM
+const ScopedJsdom: new (html: string, options: { readonly url: string }) => ScopedJsdomInstance =
+	JSDOM
 
-async function withJsdom(
-	run: (dom: ScopedJsdomInstance) => Promise<void> | void
-): Promise<void> {
+async function withJsdom(run: (dom: ScopedJsdomInstance) => Promise<void> | void): Promise<void> {
 	const dom = new ScopedJsdom("<!doctype html><html><body></body></html>", {
 		url: "http://localhost/"
 	})
@@ -113,8 +181,7 @@ async function withJsdom(
 		removeEventListener: vi.fn(),
 		dispatchEvent: vi.fn()
 	}))
-	const raf = (cb: FrameRequestCallback): number =>
-		Number(setTimeout(() => cb(Date.now()), 0))
+	const raf = (cb: FrameRequestCallback): number => Number(setTimeout(() => cb(Date.now()), 0))
 	const caf = (id: number): void => {
 		clearTimeout(id)
 	}
@@ -216,17 +283,13 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(dialogHtml).toContain("rounded border-2 border-border elevate ")
 		expect(dialogHtml).not.toContain("elevate-muted")
 
-		const emptyHtml = renderToStaticMarkup(
-			<Empty title="Chưa có ẩn dụ cộng đồng nào" />
-		)
+		const emptyHtml = renderToStaticMarkup(<Empty title="Chưa có ẩn dụ cộng đồng nào" />)
 		expect(emptyHtml).toContain('data-slot="empty-icon"')
 		expect(emptyHtml).not.toContain("bg-muted/50")
 	})
 
 	it("unifies Select.Trigger with tactile Input styling, supports outline Select.Trigger, and keeps Select.Popup, Dialog.Content, and UiAlertDialog.Content on border-2 elevate without elevate-muted", () => {
-		const inputHtml = renderToStaticMarkup(
-			<Input aria-label="Email" defaultValue="" />
-		)
+		const inputHtml = renderToStaticMarkup(<Input aria-label="Email" defaultValue="" />)
 		expect(inputHtml).toContain("border-2 border-border")
 		expect(inputHtml).toContain("elevate")
 
@@ -247,17 +310,14 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 				</Select.Positioner>
 			</Select.Root>
 		)
-		const defaultTriggerClass =
-			defaultSelectHtml.match(/<button[^>]*class="([^"]*)"/)?.[1] ?? ""
+		const defaultTriggerClass = defaultSelectHtml.match(/<button[^>]*class="([^"]*)"/)?.[1] ?? ""
 		expect(defaultSelectHtml).toContain('data-variant="default"')
 		expect(defaultTriggerClass).toContain("border-2")
 		expect(defaultTriggerClass).toContain("border-border")
 		expect(defaultTriggerClass.split(/\s+/)).toContain("elevate")
 
 		const popupTag =
-			defaultSelectHtml.match(
-				/<div[^>]*data-slot="test-select-popup"[^>]*>/
-			)?.[0] ?? ""
+			defaultSelectHtml.match(/<div[^>]*data-slot="test-select-popup"[^>]*>/)?.[0] ?? ""
 		expect(popupTag).toContain("border-2")
 		expect(popupTag).toContain("border-border")
 		expect(popupTag).toContain("bg-popover")
@@ -273,8 +333,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 				</Select.Trigger>
 			</Select.Root>
 		)
-		const outlineTriggerClass =
-			outlineSelectHtml.match(/<button[^>]*class="([^"]*)"/)?.[1] ?? ""
+		const outlineTriggerClass = outlineSelectHtml.match(/<button[^>]*class="([^"]*)"/)?.[1] ?? ""
 		const outlineTokens = outlineTriggerClass.split(/\s+/)
 		expect(outlineSelectHtml).toContain('data-variant="outline"')
 		expect(outlineTokens).toContain("border")
@@ -298,9 +357,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			<UiAlertDialog.Root defaultOpen>
 				<UiAlertDialog.Content inline>
 					<UiAlertDialog.Title>Cảnh báo</UiAlertDialog.Title>
-					<UiAlertDialog.Description>
-						Kiểm tra lại trước khi nộp.
-					</UiAlertDialog.Description>
+					<UiAlertDialog.Description>Kiểm tra lại trước khi nộp.</UiAlertDialog.Description>
 				</UiAlertDialog.Content>
 			</UiAlertDialog.Root>
 		)
@@ -317,7 +374,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			}
 			const source = readFileSync(fullPath, "utf8")
 			const isOverlayComponent =
-				/(?:\.Popup\b|bg-popover|DrawerPrimitive\.Popup|DialogPrimitive\.Popup|AlertDialogPrimitive\.Popup|createPortal)/.test(
+				/(?:\.Popup\b|bg-popover|DrawerPrimitive\.Popup|DialogPrimitive\.Popup|AlertDialogPrimitive\.Popup|ToastPrimitive\.Root|createPortal)/.test(
 					source
 				)
 			if (!isOverlayComponent) {
@@ -325,18 +382,28 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			}
 			discoveredOverlayFiles.push(file)
 			expect(source, `${file} must use canonical elevate`).toContain("elevate")
-			expect(
-				source,
-				`${file} must not regress to elevate-muted`
-			).not.toContain("elevate-muted")
-			expect(source, `${file} must not use blurred shadow-lg`).not.toContain(
-				"shadow-lg"
-			)
+			expect(source, `${file} must not regress to elevate-muted`).not.toContain("elevate-muted")
+			expect(source, `${file} must not use blurred shadow-lg`).not.toContain("shadow-lg")
+			expect(findScaleAnimatedOverlayViolations(file, source)).toEqual([])
 		}
+		expect(
+			findScaleAnimatedOverlayViolations(
+				"broken-tooltip.tsx",
+				'<TooltipPrimitive.Popup className="z-50 rounded border-2 bg-popover elevate data-starting-style:scale-95">Hi</TooltipPrimitive.Popup>'
+			)
+		).toHaveLength(1)
+		expect(
+			findScaleAnimatedOverlayViolations(
+				"broken-dialog.tsx",
+				'const contentClasses = cn("z-50 rounded border-2 bg-card elevate data-starting-style:scale-95", className)'
+			)
+		).toHaveLength(1)
 		for (const requiredOverlay of [
+			"command.tsx",
 			"select.tsx",
 			"combobox.tsx",
 			"date-picker.tsx",
+			"dialog.tsx",
 			"drawer.tsx",
 			"dropdown-menu.tsx",
 			"context-menu.tsx",
@@ -346,6 +413,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			"color-picker.tsx",
 			"popover.tsx",
 			"sheet.tsx",
+			"toast.tsx",
 			"tooltip.tsx",
 			"ui-alert-dialog.tsx",
 			"ui-editor-overlays.tsx",
@@ -362,11 +430,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 				<Field label="Địa chỉ Email" required={true}>
 					<Input type="email" />
 				</Field>
-				<PasswordInput
-					label="Mật khẩu"
-					required={true}
-					value="secret123"
-				/>
+				<PasswordInput label="Mật khẩu" required={true} value="secret123" />
 			</div>
 		)
 
@@ -408,16 +472,12 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(31)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
-			expect(ahademyOxlintPlugin.rules[entry.name].create).toBeInstanceOf(
-				Function
-			)
+			expect(ahademyOxlintPlugin.rules[entry.name].create).toBeInstanceOf(Function)
 		}
 		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(27)
 
 		const boundAtomReports: Array<string> = []
-		const boundAtomVisitor = ahademyOxlintPlugin.rules[
-			"require-bound-atom-machine"
-		].create({
+		const boundAtomVisitor = ahademyOxlintPlugin.rules["require-bound-atom-machine"].create({
 			filename: "/repo/apps/web/src/UnboundExample.tsx",
 			options: [],
 			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
@@ -442,16 +502,11 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(AHADEMY_OXLINT_OVERRIDES[2]?.files).toContain("packages/*/src/**/*.ts")
 
 		const uiSdkReports: Array<string> = []
-		const disallowedUiSdkVisitor = ahademyOxlintPlugin.rules[
-			"no-direct-ui-sdk-imports"
-		].create({
+		const disallowedUiSdkVisitor = ahademyOxlintPlugin.rules["no-direct-ui-sdk-imports"].create({
 			filename: "/repo/packages/ui/src/study-studio/MindMapInspector.tsx",
 			options: [
 				{
-					allowedPathMarkers: [
-						"/packages/ui/src/components/",
-						"/packages/ui/test/"
-					]
+					allowedPathMarkers: ["/packages/ui/src/components/", "/packages/ui/test/"]
 				}
 			],
 			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
@@ -464,16 +519,11 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			source: { type: "Literal", value: "@ui-sdk/core" },
 			specifiers: []
 		})
-		const allowedUiSdkVisitor = ahademyOxlintPlugin.rules[
-			"no-direct-ui-sdk-imports"
-		].create({
+		const allowedUiSdkVisitor = ahademyOxlintPlugin.rules["no-direct-ui-sdk-imports"].create({
 			filename: "/repo/packages/ui/src/components/node-flow-canvas.tsx",
 			options: [
 				{
-					allowedPathMarkers: [
-						"/packages/ui/src/components/",
-						"/packages/ui/test/"
-					]
+					allowedPathMarkers: ["/packages/ui/src/components/", "/packages/ui/test/"]
 				}
 			],
 			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
@@ -491,9 +541,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		])
 
 		const reportedMessages: Array<string> = []
-		const primitivesVisitors = ahademyOxlintPlugin.rules[
-			"require-approved-ui-primitives"
-		].create({
+		const primitivesVisitors = ahademyOxlintPlugin.rules["require-approved-ui-primitives"].create({
 			filename: "/repo/apps/web/src/Screen.tsx",
 			options: [
 				{
@@ -573,9 +621,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		])
 
 		const localeReports: Array<string> = []
-		const localeVisitors = ahademyOxlintPlugin.rules[
-			"no-inline-locale-ternary"
-		].create({
+		const localeVisitors = ahademyOxlintPlugin.rules["no-inline-locale-ternary"].create({
 			filename: "/repo/apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx",
 			options: [
 				{
@@ -626,11 +672,8 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(localeReports[0]).toContain("messages/vi.json and messages/en.json")
 
 		const scheduleLocaleReports: Array<string> = []
-		const scheduleLocaleVisitor = ahademyOxlintPlugin.rules[
-			"no-inline-locale-ternary"
-		].create({
-			filename:
-				"/repo/apps/web/src/domains/schedule/StudentScheduleWorkspace.tsx",
+		const scheduleLocaleVisitor = ahademyOxlintPlugin.rules["no-inline-locale-ternary"].create({
+			filename: "/repo/apps/web/src/domains/schedule/StudentScheduleWorkspace.tsx",
 			options: [
 				{
 					applicationPathMarkers: ["/apps/web/src/"],
@@ -650,9 +693,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(scheduleLocaleReports[0]).toContain("messages/vi.json")
 
 		const legacyReports: Array<string> = []
-		const legacyVisitors = ahademyOxlintPlugin.rules[
-			"no-inline-locale-ternary"
-		].create({
+		const legacyVisitors = ahademyOxlintPlugin.rules["no-inline-locale-ternary"].create({
 			filename: "/repo/apps/web/src/AhademyAppShell.tsx",
 			options: [
 				{
@@ -700,9 +741,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(legacyReports[0]).toContain("formatSubjectLabel")
 
 		const hookReports: Array<string> = []
-		const hookVisitors = ahademyOxlintPlugin.rules[
-			"no-react-state-hooks"
-		].create({
+		const hookVisitors = ahademyOxlintPlugin.rules["no-react-state-hooks"].create({
 			filename: "/repo/packages/ui/src/study-studio/FlashcardDeckViewer.tsx",
 			options: [],
 			sourceCode: {
@@ -722,17 +761,13 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		])
 
 		const cappedLocaleReports: Array<string> = []
-		const cappedLocaleVisitors = ahademyOxlintPlugin.rules[
-			"no-inline-locale-ternary"
-		].create({
+		const cappedLocaleVisitors = ahademyOxlintPlugin.rules["no-inline-locale-ternary"].create({
 			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
 			options: [
 				{
 					applicationPathMarkers: ["/apps/web/src/", "/packages/ui/src/"],
 					allowedJsxAttributes: ["variant"],
-					forbidVietnameseLiteralsInFiles: [
-						"apps/web/src/ByokHomeworkSolverDrawer.tsx"
-					],
+					forbidVietnameseLiteralsInFiles: ["apps/web/src/ByokHomeworkSolverDrawer.tsx"],
 					legacyMaxViolations: {
 						"apps/web/src/ByokHomeworkSolverDrawer.tsx": 1
 					}
@@ -773,9 +808,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		)
 
 		const uiPkgLocaleReports: Array<string> = []
-		const uiPkgLocaleVisitors = ahademyOxlintPlugin.rules[
-			"no-inline-locale-ternary"
-		].create({
+		const uiPkgLocaleVisitors = ahademyOxlintPlugin.rules["no-inline-locale-ternary"].create({
 			filename: "/repo/packages/ui/src/study-studio/MindMapTreeViewer.tsx",
 			options: [
 				{
@@ -793,9 +826,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(uiPkgLocaleReports).toHaveLength(1)
 
 		const cappedHookReports: Array<string> = []
-		const cappedHookVisitors = ahademyOxlintPlugin.rules[
-			"no-react-state-hooks"
-		].create({
+		const cappedHookVisitors = ahademyOxlintPlugin.rules["no-react-state-hooks"].create({
 			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
 			options: [
 				{
@@ -827,18 +858,14 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 
 		const fetchReports: Array<string> = []
 		const noDirectFetchConfig = AHADEMY_OXLINT_RULES["automation/no-direct-fetch"]
-		const noDirectFetchOptions = Array.isArray(noDirectFetchConfig)
-			? [noDirectFetchConfig[1]]
-			: []
+		const noDirectFetchOptions = Array.isArray(noDirectFetchConfig) ? [noDirectFetchConfig[1]] : []
 		for (const disallowedPath of [
 			"/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
 			"/repo/packages/domain/src/ai/byok-tutor.ts",
 			"/repo/apps/web/src/shared/auth-client.ts",
 			"/repo/apps/web/src/shared/rpc-client.ts"
 		]) {
-			const blockedVisitors = ahademyOxlintPlugin.rules[
-				"no-direct-fetch"
-			].create({
+			const blockedVisitors = ahademyOxlintPlugin.rules["no-direct-fetch"].create({
 				filename: disallowedPath,
 				options: noDirectFetchOptions,
 				sourceCode: {
@@ -854,9 +881,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 				property: { type: "Identifier", name: "fetch" }
 			})
 		}
-		const allowedFetchVisitors = ahademyOxlintPlugin.rules[
-			"no-direct-fetch"
-		].create({
+		const allowedFetchVisitors = ahademyOxlintPlugin.rules["no-direct-fetch"].create({
 			filename: "/repo/packages/domain/src/http-client.ts",
 			options: noDirectFetchOptions,
 			sourceCode: {
@@ -881,9 +906,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		])
 
 		const storageReports: Array<string> = []
-		const blockedStorageVisitors = ahademyOxlintPlugin.rules[
-			"no-direct-browser-storage"
-		].create({
+		const blockedStorageVisitors = ahademyOxlintPlugin.rules["no-direct-browser-storage"].create({
 			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
 			options: [
 				{
@@ -902,9 +925,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			object: { type: "Identifier", name: "window" },
 			property: { type: "Identifier", name: "localStorage" }
 		})
-		const allowedStorageVisitors = ahademyOxlintPlugin.rules[
-			"no-direct-browser-storage"
-		].create({
+		const allowedStorageVisitors = ahademyOxlintPlugin.rules["no-direct-browser-storage"].create({
 			filename: "/repo/apps/web/src/shared/byok-storage.ts",
 			options: [
 				{
@@ -932,17 +953,11 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		const storageAllowedFiles = Array.isArray(storageOverrideRule)
 			? (storageOverrideRule[1]?.allowedFiles ?? [])
 			: []
-		expect(storageAllowedFiles).not.toContain(
-			"apps/web/src/domains/curriculum/atoms.ts"
-		)
-		expect(storageAllowedFiles).toContain(
-			"apps/web/src/shared/storage-service-live.ts"
-		)
+		expect(storageAllowedFiles).not.toContain("apps/web/src/domains/curriculum/atoms.ts")
+		expect(storageAllowedFiles).toContain("apps/web/src/shared/storage-service-live.ts")
 
 		const contextReports: Array<string> = []
-		const blockedContextVisitors = ahademyOxlintPlugin.rules[
-			"no-react-context"
-		].create({
+		const blockedContextVisitors = ahademyOxlintPlugin.rules["no-react-context"].create({
 			filename: "/repo/apps/web/src/domains/ai/ProviderConfigContext.tsx",
 			options: [
 				{
@@ -971,9 +986,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			},
 			arguments: []
 		})
-		const allowedI18nContextVisitors = ahademyOxlintPlugin.rules[
-			"no-react-context"
-		].create({
+		const allowedI18nContextVisitors = ahademyOxlintPlugin.rules["no-react-context"].create({
 			filename: "/repo/apps/web/src/i18n.tsx",
 			options: [
 				{
@@ -993,9 +1006,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			callee: { type: "Identifier", name: "createContext" },
 			arguments: []
 		})
-		const allowedUiComponentContextVisitors = ahademyOxlintPlugin.rules[
-			"no-react-context"
-		].create({
+		const allowedUiComponentContextVisitors = ahademyOxlintPlugin.rules["no-react-context"].create({
 			filename: "/repo/packages/ui/src/components/dialog.tsx",
 			options: [
 				{
@@ -1020,23 +1031,18 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			"Do not create React context in apps/web/src. Model shared client state with @typeonce/effect-machine and AtomMachine.bind(Atom.runtime(AppLayer)) instead."
 		])
 
-		const uiPrimitiveRule =
-			AHADEMY_OXLINT_RULES["automation/require-approved-ui-primitives"]
+		const uiPrimitiveRule = AHADEMY_OXLINT_RULES["automation/require-approved-ui-primitives"]
 		expect(Array.isArray(uiPrimitiveRule)).toBe(true)
-		const uiPrimitiveOpts = Array.isArray(uiPrimitiveRule)
-			? uiPrimitiveRule[1]
-			: undefined
+		const uiPrimitiveOpts = Array.isArray(uiPrimitiveRule) ? uiPrimitiveRule[1] : undefined
 		expect(uiPrimitiveOpts?.bannedClassTokens).toContain("rounded-md")
 		expect(uiPrimitiveOpts?.bannedClassTokens).toContain("rounded-lg")
 		expect(uiPrimitiveOpts?.bannedClassTokens).toContain("shadow-xs")
 		expect(uiPrimitiveOpts?.bannedClassTokens).toContain("shadow-lg")
-		expect(
-			Object.keys(uiPrimitiveOpts?.legacyMaxClassTokenViolations ?? {})
-		).not.toContain("apps/web/src/ByokHomeworkSolverDrawer.tsx")
+		expect(Object.keys(uiPrimitiveOpts?.legacyMaxClassTokenViolations ?? {})).not.toContain(
+			"apps/web/src/ByokHomeworkSolverDrawer.tsx"
+		)
 		const uiPrimitiveReports: Array<string> = []
-		const uiPrimitiveVisitors = ahademyOxlintPlugin.rules[
-			"require-approved-ui-primitives"
-		].create({
+		const uiPrimitiveVisitors = ahademyOxlintPlugin.rules["require-approved-ui-primitives"].create({
 			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
 			options: [uiPrimitiveOpts],
 			sourceCode: {
@@ -1061,13 +1067,9 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(uiPrimitiveReports[0]).toContain('Avoid "rounded-lg"')
 		expect(uiPrimitiveReports[1]).toContain('Avoid "shadow-lg"')
 
-		expect(uiPrimitiveOpts?.applicationPathMarkers).toContain(
-			"/packages/ui/src/stem/"
-		)
+		expect(uiPrimitiveOpts?.applicationPathMarkers).toContain("/packages/ui/src/stem/")
 		const stemRoleReports: Array<string> = []
-		const stemRoleVisitors = ahademyOxlintPlugin.rules[
-			"require-approved-ui-primitives"
-		].create({
+		const stemRoleVisitors = ahademyOxlintPlugin.rules["require-approved-ui-primitives"].create({
 			filename: "/repo/packages/ui/src/stem/StemMarkdownEditor.tsx",
 			options: [uiPrimitiveOpts],
 			sourceCode: {
@@ -1123,9 +1125,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(openAllHtml).toContain('data-slot="school-combobox"')
 		expect(openAllHtml).toContain('data-slot="school-province-select"')
 		const schoolPopupTag =
-			openAllHtml.match(
-				/<div[^>]*data-slot="school-combobox-popup"[^>]*>/
-			)?.[0] ?? ""
+			openAllHtml.match(/<div[^>]*data-slot="school-combobox-popup"[^>]*>/)?.[0] ?? ""
 		expect(schoolPopupTag).toContain("border-2 border-border")
 		expect(schoolPopupTag).toContain("bg-popover")
 		expect(schoolPopupTag).toContain("elevate")
@@ -1133,8 +1133,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(openAllHtml).toContain('data-total-schools="3178"')
 		expect(openAllHtml).toContain('data-slot="school-virtual-list"')
 		expect(openAllHtml).toContain('data-slot="school-virtual-item"')
-		const renderedItemCount =
-			openAllHtml.split('data-slot="school-virtual-item"').length - 1
+		const renderedItemCount = openAllHtml.split('data-slot="school-virtual-item"').length - 1
 		expect(renderedItemCount).toBeGreaterThan(0)
 		expect(renderedItemCount).toBeLessThan(30)
 
@@ -1201,16 +1200,10 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 
 	it("renders WAI-ARIA Tree with roving tabIndex, rotating ChevronRight SVG, sibling actions, and keyboard navigation", () => {
 		const treeHtml = renderToStaticMarkup(
-			<Tree.Root
-				aria-label="Môn học"
-				defaultExpandedIds={["chemistry"]}
-				selectedId="thread-1"
-			>
+			<Tree.Root aria-label="Môn học" defaultExpandedIds={["chemistry"]} selectedId="thread-1">
 				<Tree.Item itemId="chemistry" isBranch>
 					<Tree.ItemRow>
-						<Tree.ItemTrigger data-slot="custom-branch-trigger">
-							Hóa học
-						</Tree.ItemTrigger>
+						<Tree.ItemTrigger data-slot="custom-branch-trigger">Hóa học</Tree.ItemTrigger>
 						<Tree.ItemAction>
 							<Button type="button" size="icon" variant="ghost" aria-label="Tạo mới">
 								+
@@ -1365,9 +1358,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		]
 		const renderedSvgs = new Set<string>()
 		for (const subject of subjects) {
-			const html = renderToStaticMarkup(
-				<SubjectIcon subject={subject} size="md" />
-			)
+			const html = renderToStaticMarkup(<SubjectIcon subject={subject} size="md" />)
 			expect(html).toContain('data-slot="subject-icon"')
 			expect(html).toContain(`data-subject="${subject}"`)
 			expect(html).toContain('aria-hidden="true"')
@@ -1404,12 +1395,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 	})
 
 	it("renders AhademyBrandMark across all 4 tones, both frames, size presets, and decorative vs labeled accessibility modes", () => {
-		const tones: ReadonlyArray<AhademyBrandMarkTone> = [
-			"ink",
-			"sky",
-			"paper",
-			"monochrome"
-		]
+		const tones: ReadonlyArray<AhademyBrandMarkTone> = ["ink", "sky", "paper", "monochrome"]
 		const renderedByTone = new Set<string>()
 		for (const tone of tones) {
 			const html = renderToStaticMarkup(<AhademyBrandMark tone={tone} />)
@@ -1422,9 +1408,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		}
 		expect(renderedByTone.size).toBe(4)
 
-		const labeledHtml = renderToStaticMarkup(
-			<AhademyBrandMark label="Ahademy" />
-		)
+		const labeledHtml = renderToStaticMarkup(<AhademyBrandMark label="Ahademy" />)
 		expect(labeledHtml).toContain('role="img"')
 		expect(labeledHtml).toContain('aria-label="Ahademy"')
 		expect(labeledHtml).not.toContain('aria-hidden="true"')
@@ -1434,9 +1418,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			["squircle", 'rx="15"']
 		]
 		for (const [frame, expectedRx] of frames) {
-			const frameHtml = renderToStaticMarkup(
-				<AhademyBrandMark frame={frame} />
-			)
+			const frameHtml = renderToStaticMarkup(<AhademyBrandMark frame={frame} />)
 			expect(frameHtml).toContain(`data-frame="${frame}"`)
 			expect(frameHtml).toContain(expectedRx)
 		}
@@ -1458,9 +1440,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		const dummyScope = { getScope: () => ({ set: new Map(), upper: null }) }
 
 		const storageReports: Array<string> = []
-		const storageVisitor = ahademyOxlintPlugin.rules[
-			"no-direct-browser-storage"
-		].create({
+		const storageVisitor = ahademyOxlintPlugin.rules["no-direct-browser-storage"].create({
 			filename: "/repo/apps/web/src/domains/curriculum/SomeView.tsx",
 			options: [{ allowedFiles: ["apps/web/src/shared/storage-service-live.ts"] }],
 			sourceCode: dummyScope,
@@ -1474,9 +1454,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(storageReports).toHaveLength(1)
 
 		const unionReports: Array<string> = []
-		const unionVisitor = ahademyOxlintPlugin.rules[
-			"require-tagged-union-match"
-		].create({
+		const unionVisitor = ahademyOxlintPlugin.rules["require-tagged-union-match"].create({
 			filename: "/repo/apps/web/src/ExamSimulator.tsx",
 			options: [],
 			sourceCode: dummyScope,
@@ -1495,10 +1473,52 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		})
 		expect(unionReports).toHaveLength(1)
 
+		for (const fenceLang of STEM_FENCE_LANGUAGES) {
+			const langReports: Array<string> = []
+			const langVisitor = ahademyOxlintPlugin.rules["require-tagged-union-match"].create({
+				filename: "/repo/apps/web/src/StemViewer.tsx",
+				options: [],
+				sourceCode: dummyScope,
+				report: ({ message }) => langReports.push(message)
+			})
+			langVisitor.BinaryExpression?.({
+				type: "BinaryExpression",
+				operator: "===",
+				left: {
+					type: "MemberExpression",
+					object: { type: "Identifier", name: "spec" },
+					property: { type: "Identifier", name: "_tag" },
+					computed: false
+				},
+				right: { type: "Literal", value: fenceLang }
+			})
+			expect(
+				langReports,
+				`STEM_FENCE_LANGUAGES tag "${fenceLang}" must stay tracked by require-tagged-union-match`
+			).toHaveLength(1)
+		}
+		const untrackedReports: Array<string> = []
+		const untrackedVisitor = ahademyOxlintPlugin.rules["require-tagged-union-match"].create({
+			filename: "/repo/apps/web/src/StemViewer.tsx",
+			options: [],
+			sourceCode: dummyScope,
+			report: ({ message }) => untrackedReports.push(message)
+		})
+		untrackedVisitor.BinaryExpression?.({
+			type: "BinaryExpression",
+			operator: "===",
+			left: {
+				type: "MemberExpression",
+				object: { type: "Identifier", name: "spec" },
+				property: { type: "Identifier", name: "_tag" },
+				computed: false
+			},
+			right: { type: "Literal", value: "untracked-future-tag" }
+		})
+		expect(untrackedReports).toHaveLength(0)
+
 		const swallowReports: Array<string> = []
-		const swallowVisitor = ahademyOxlintPlugin.rules[
-			"no-silent-error-swallow"
-		].create({
+		const swallowVisitor = ahademyOxlintPlugin.rules["no-silent-error-swallow"].create({
 			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
 			options: [],
 			sourceCode: dummyScope,
@@ -1518,9 +1538,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(swallowReports).toHaveLength(2)
 
 		const primitiveReports: Array<string> = []
-		const primitiveVisitor = ahademyOxlintPlugin.rules[
-			"require-approved-ui-primitives"
-		].create({
+		const primitiveVisitor = ahademyOxlintPlugin.rules["require-approved-ui-primitives"].create({
 			filename: "/repo/apps/web/src/Sample.tsx",
 			options: [
 				{
@@ -1562,9 +1580,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(primitiveReports).toHaveLength(2)
 
 		const checkboxReports: Array<string> = []
-		const checkboxVisitor = ahademyOxlintPlugin.rules[
-			"require-approved-ui-primitives"
-		].create({
+		const checkboxVisitor = ahademyOxlintPlugin.rules["require-approved-ui-primitives"].create({
 			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
 			options: [{ applicationPathMarkers: ["/apps/web/src/"] }],
 			sourceCode: dummyScope,
@@ -1597,9 +1613,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		])
 
 		const editorReports: Array<string> = []
-		const editorVisitor = ahademyOxlintPlugin.rules[
-			"no-static-editor-imports"
-		].create({
+		const editorVisitor = ahademyOxlintPlugin.rules["no-static-editor-imports"].create({
 			filename: "/repo/apps/web/src/Sample.tsx",
 			options: [],
 			sourceCode: dummyScope,
@@ -1643,9 +1657,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(swallowReports).toHaveLength(3)
 
 		const ceilingReports: Array<string> = []
-		const ceilingVisitor = ahademyOxlintPlugin.rules[
-			"no-react-state-hooks"
-		].create({
+		const ceilingVisitor = ahademyOxlintPlugin.rules["no-react-state-hooks"].create({
 			filename: "/repo/apps/web/src/Sample.tsx",
 			options: [
 				{
@@ -1662,9 +1674,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(ceilingReports[0]).toContain("tighten legacyMaxViolations")
 
 		const mergePartReports: Array<string> = []
-		const mergePartVisitor = ahademyOxlintPlugin.rules[
-			"require-merge-ui-sdk-part-props"
-		].create({
+		const mergePartVisitor = ahademyOxlintPlugin.rules["require-merge-ui-sdk-part-props"].create({
 			filename: "/repo/packages/ui/src/components/SampleWidget.tsx",
 			options: [],
 			sourceCode: dummyScope,
@@ -1781,9 +1791,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			vi.resetModules()
 			const FreshReact = await import("react")
 			const { createRoot: createFreshRoot } = await import("react-dom/client")
-			const { ColorPicker: FreshColorPicker } = await import(
-				"../src/components/color-picker"
-			)
+			const { ColorPicker: FreshColorPicker } = await import("../src/components/color-picker")
 
 			const container = dom.window.document.createElement("div")
 			dom.window.document.body.appendChild(container)
@@ -1807,9 +1815,8 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 				})
 			}
 
-			const colorInput = dom.window.document.body.querySelector<HTMLInputElement>(
-				'input[type="color"]'
-			)
+			const colorInput =
+				dom.window.document.body.querySelector<HTMLInputElement>('input[type="color"]')
 			expect(colorInput).not.toBeNull()
 			expect(colorInput?.getAttribute("aria-label")).toBe("Choose color")
 			expect(colorInput?.closest("label")?.textContent).toContain("Choose color")
@@ -1967,9 +1974,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 					)
 				})
 
-				const copyBtn = container.querySelector<HTMLButtonElement>(
-					'[data-slot="copy-button"]'
-				)!
+				const copyBtn = container.querySelector<HTMLButtonElement>('[data-slot="copy-button"]')!
 				const emptyCopyBtn = container.querySelector<HTMLButtonElement>(
 					'[data-slot="empty-copy-button"]'
 				)!
