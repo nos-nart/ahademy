@@ -1,4 +1,9 @@
-import { STEM_FENCE_LANGUAGES as DOMAIN_STEM_FENCE_LANGUAGES } from "@ahademy/domain"
+import {
+	buildFallbackLinkPreviewMetadata,
+	type LinkPreviewMetadata,
+	STEM_FENCE_LANGUAGES as DOMAIN_STEM_FENCE_LANGUAGES,
+	validatePublicLinkPreviewUrl
+} from "@ahademy/domain"
 import { MarkdownDocument } from "@comark/react"
 import {
 	createMarkdownParser,
@@ -25,13 +30,10 @@ import {
 	useMemo,
 	useRef
 } from "react"
-import {
-	Tabs,
-	TabsContent,
-	TabsList,
-	TabsTrigger
-} from "../components/tabs"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/tabs"
+import { cn } from "../lib/utils"
 import { highlightCodeTokens } from "./code-highlight"
+import { LinkPreviewCard } from "./LinkPreviewCard"
 import { makeKeyTracker } from "./StemExtendedBlockRenderers"
 import {
 	MemoizedStemFenceBlock,
@@ -54,9 +56,7 @@ export interface ComarkArticleMeta {
 	readonly readingTime: ComarkReadingTime
 }
 
-const STEM_FENCE_LANGUAGES: ReadonlySet<string> = new Set(
-	DOMAIN_STEM_FENCE_LANGUAGES
-)
+const STEM_FENCE_LANGUAGES: ReadonlySet<string> = new Set(DOMAIN_STEM_FENCE_LANGUAGES)
 
 const comarkDocCache = new Map<string, ComarkDocument>()
 const alertPlugin = alert()
@@ -84,10 +84,7 @@ function countAstWordsAndMath(node: unknown): {
 		return { words: 2, mathCount: 1 }
 	}
 	const children =
-		node.length >= 2 &&
-		typeof node[1] === "object" &&
-		node[1] !== null &&
-		!Array.isArray(node[1])
+		node.length >= 2 && typeof node[1] === "object" && node[1] !== null && !Array.isArray(node[1])
 			? node.slice(2)
 			: node.slice(1)
 	let words = 0
@@ -114,10 +111,7 @@ export const readingTimePlugin = defineComarkPlugin(() => ({
 			totalMath += stats.mathCount
 		}
 		const normalizedWords = Math.max(1, totalWords)
-		const minutes = Math.max(
-			1,
-			Math.ceil((normalizedWords + totalMath * 4) / 160)
-		)
+		const minutes = Math.max(1, Math.ceil((normalizedWords + totalMath * 4) / 160))
 		const readingTime: ComarkReadingTime = {
 			words: normalizedWords,
 			minutes,
@@ -152,10 +146,7 @@ function isEscapedAt(text: string, index: number): boolean {
 	return backslashes % 2 === 1
 }
 
-function stemDigitMathInlineRule(
-	state: MarkdownItInlineState,
-	silent: boolean
-): boolean {
+function stemDigitMathInlineRule(state: MarkdownItInlineState, silent: boolean): boolean {
 	const start = state.pos
 	const max = state.posMax
 	if (state.src.charCodeAt(start) !== 0x24) {
@@ -174,16 +165,9 @@ function stemDigitMathInlineRule(
 		if (char === 0x24) {
 			const hasContent = pos > start + 1
 			const notEscaped = pos === start + 1 || !isEscapedAt(state.src, pos)
-			const notPrecededByDollar =
-				pos === start + 1 || state.src.charCodeAt(pos - 1) !== 0x24
-			const notFollowedByDollar =
-				pos + 1 >= max || state.src.charCodeAt(pos + 1) !== 0x24
-			if (
-				hasContent &&
-				notEscaped &&
-				notPrecededByDollar &&
-				notFollowedByDollar
-			) {
+			const notPrecededByDollar = pos === start + 1 || state.src.charCodeAt(pos - 1) !== 0x24
+			const notFollowedByDollar = pos + 1 >= max || state.src.charCodeAt(pos + 1) !== 0x24
+			if (hasContent && notEscaped && notPrecededByDollar && notFollowedByDollar) {
 				foundClose = true
 				break
 			}
@@ -223,11 +207,7 @@ export const stemDigitMathPlugin = defineComarkPlugin(() => ({
 				}
 			}
 		}) => {
-			md.inline.ruler.before(
-				"escape",
-				"ahademy_stem_digit_math",
-				stemDigitMathInlineRule
-			)
+			md.inline.ruler.before("escape", "ahademy_stem_digit_math", stemDigitMathInlineRule)
 		}
 	]
 }))
@@ -308,7 +288,8 @@ const ALLOWED_COMARK_TAGS: ReadonlySet<string> = new Set([
 	"trap-alert",
 	"casio-steps",
 	"prerequisite-chip",
-	"exam-question-ref"
+	"exam-question-ref",
+	"link-preview"
 ])
 
 const ALLOWED_COMARK_GLOBAL_PROPS: ReadonlySet<string> = new Set([
@@ -320,9 +301,7 @@ const ALLOWED_COMARK_GLOBAL_PROPS: ReadonlySet<string> = new Set([
 	"lang"
 ])
 
-const ALLOWED_COMARK_PROPS_BY_TAG: Readonly<
-	Record<string, ReadonlySet<string>>
-> = {
+const ALLOWED_COMARK_PROPS_BY_TAG: Readonly<Record<string, ReadonlySet<string>>> = {
 	a: new Set(["href"]),
 	img: new Set(["src", "alt", "width", "height"]),
 	blockquote: new Set(["as", "cite"]),
@@ -345,7 +324,21 @@ const ALLOWED_COMARK_PROPS_BY_TAG: Readonly<
 	"trap-alert": new Set(["title", "when", "label"]),
 	"casio-steps": new Set(["model", "title", "label"]),
 	"prerequisite-chip": new Set(["title", "label", "grade", "conceptid"]),
-	"exam-question-ref": new Set(["source", "label", "year", "question"])
+	"exam-question-ref": new Set(["source", "label", "year", "question"]),
+	"link-preview": new Set([
+		"url",
+		"title",
+		"description",
+		"site",
+		"siteName",
+		"sitename",
+		"image",
+		"imageUrl",
+		"imageurl",
+		"favicon",
+		"faviconUrl",
+		"faviconurl"
+	])
 }
 
 const VIEWPORT_HIJACK_CLASS_TOKEN_REGEX =
@@ -356,24 +349,15 @@ function sanitizeComarkClassValue(rawValue: unknown): string | null {
 		typeof rawValue === "string"
 			? rawValue.split(/\s+/)
 			: Array.isArray(rawValue)
-				? rawValue.flatMap((entry) =>
-						typeof entry === "string" ? entry.split(/\s+/) : []
-					)
+				? rawValue.flatMap((entry) => (typeof entry === "string" ? entry.split(/\s+/) : []))
 				: []
 	const safeTokens = rawTokens.filter(
-		(token) =>
-			token.length > 0 && !VIEWPORT_HIJACK_CLASS_TOKEN_REGEX.test(token)
+		(token) => token.length > 0 && !VIEWPORT_HIJACK_CLASS_TOKEN_REGEX.test(token)
 	)
 	return safeTokens.length > 0 ? safeTokens.join(" ") : null
 }
 
-const ALLOWED_COMARK_ALERT_AS_TYPES = new Set([
-	"tip",
-	"note",
-	"important",
-	"warning",
-	"caution"
-])
+const ALLOWED_COMARK_ALERT_AS_TYPES = new Set(["tip", "note", "important", "warning", "caution"])
 
 const DOM_CLOBBERING_IDS = new Set([
 	"__proto__",
@@ -413,10 +397,7 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 	}
 	if (lowerTag === "input") {
 		const candidateProps =
-			node.length >= 2 &&
-			typeof node[1] === "object" &&
-			node[1] !== null &&
-			!Array.isArray(node[1])
+			node.length >= 2 && typeof node[1] === "object" && node[1] !== null && !Array.isArray(node[1])
 				? (node[1] as Record<string, unknown>)
 				: null
 		if (candidateProps === null) {
@@ -427,22 +408,15 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 		)
 		if (
 			typeEntries.length === 0 ||
-			typeEntries.some(
-				([, v]) => typeof v !== "string" || v.trim().toLowerCase() !== "checkbox"
-			)
+			typeEntries.some(([, v]) => typeof v !== "string" || v.trim().toLowerCase() !== "checkbox")
 		) {
 			return null
 		}
 	}
 
 	const hasPropsObject =
-		node.length >= 2 &&
-		typeof node[1] === "object" &&
-		node[1] !== null &&
-		!Array.isArray(node[1])
-	const rawProps = hasPropsObject
-		? (node[1] as Record<string, unknown>)
-		: {}
+		node.length >= 2 && typeof node[1] === "object" && node[1] !== null && !Array.isArray(node[1])
+	const rawProps = hasPropsObject ? (node[1] as Record<string, unknown>) : {}
 	const rawChildren = hasPropsObject ? node.slice(2) : node.slice(1)
 	const allowedTagProps = ALLOWED_COMARK_PROPS_BY_TAG[lowerTag]
 
@@ -468,8 +442,7 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 			normalized === "ping" ||
 			normalized.startsWith("on") ||
 			normalized.endsWith("html") ||
-			(!ALLOWED_COMARK_GLOBAL_PROPS.has(normalized) &&
-				!allowedTagProps?.has(normalized))
+			(!ALLOWED_COMARK_GLOBAL_PROPS.has(normalized) && !allowedTagProps?.has(normalized))
 		) {
 			continue
 		}
@@ -520,21 +493,49 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 			}
 			continue
 		}
+		if (lowerTag === "link-preview") {
+			if (normalized === "url") {
+				if (typeof propValue === "string") {
+					const check = validatePublicLinkPreviewUrl(propValue)
+					if (check.ok) {
+						safeProps["url"] = check.url
+					}
+				}
+				continue
+			}
+			if (
+				normalized === "image" ||
+				normalized === "imageurl" ||
+				normalized === "favicon" ||
+				normalized === "faviconurl"
+			) {
+				if (typeof propValue === "string") {
+					const check = validatePublicLinkPreviewUrl(propValue)
+					if (check.ok) {
+						const targetKey = normalized.startsWith("image") ? "image" : "favicon"
+						if (safeProps[targetKey] === undefined) {
+							safeProps[targetKey] = check.url
+						}
+					}
+				}
+				continue
+			}
+		}
 		if (normalized === "type" && lowerTag === "input") {
 			continue
 		}
 		safeProps[propKey] = propValue
 	}
 
+	if (lowerTag === "link-preview" && typeof safeProps["url"] !== "string") {
+		return null
+	}
 	if (lowerTag === "img" && typeof safeProps["src"] !== "string") {
 		return null
 	}
 	if (lowerTag === "a") {
 		safeProps["rel"] = "noopener noreferrer"
-		if (
-			typeof safeProps["href"] === "string" &&
-			safeProps["href"].startsWith("https://")
-		) {
+		if (typeof safeProps["href"] === "string" && safeProps["href"].startsWith("https://")) {
 			safeProps["target"] = "_blank"
 		}
 	}
@@ -588,9 +589,7 @@ export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 		const parsed = parseFrontmatter(markdown)
 		content = typeof parsed.content === "string" ? parsed.content : markdown
 		data =
-			parsed.data !== null &&
-			typeof parsed.data === "object" &&
-			!Array.isArray(parsed.data)
+			parsed.data !== null && typeof parsed.data === "object" && !Array.isArray(parsed.data)
 				? (parsed.data as Record<string, unknown>)
 				: {}
 	} catch {
@@ -655,9 +654,7 @@ export function extractComarkArticleMeta(markdown: string): ComarkArticleMeta {
 	const doc = parseComarkMarkdownSync(markdown)
 	const metaRecord = (doc.meta ?? {}) as Record<string, unknown>
 	const rawToc = metaRecord["toc"] as Toc | undefined
-	const rawReadingTime = metaRecord["readingTime"] as
-		| ComarkReadingTime
-		| undefined
+	const rawReadingTime = metaRecord["readingTime"] as ComarkReadingTime | undefined
 	return {
 		doc,
 		toc: rawToc ?? {
@@ -689,7 +686,7 @@ function ComarkMathComponent(props: {
 	if (isBlock) {
 		return (
 			<div
-				className="my-5 overflow-x-auto rounded border border-border/65 bg-paper-warm px-5 py-4 text-center font-sans text-lg font-semibold not-italic text-foreground"
+				className="my-5 overflow-x-auto rounded border border-border/65 bg-paper-warm px-5 py-4 text-center font-sans text-lg font-semibold not-italic tabular-nums text-foreground"
 				data-comark-math="block"
 				data-math-display={formula}
 			>
@@ -700,7 +697,7 @@ function ComarkMathComponent(props: {
 
 	return (
 		<span
-			className="font-sans font-semibold not-italic text-foreground"
+			className="font-sans font-semibold not-italic tabular-nums text-foreground"
 			data-comark-math="inline"
 			data-math-inline={formula}
 		>
@@ -727,9 +724,7 @@ function extractCodeText(children: ReactNode): string {
 		typeof children.props === "object" &&
 		"children" in children.props
 	) {
-		return extractCodeText(
-			(children.props as { readonly children?: ReactNode }).children
-		)
+		return extractCodeText((children.props as { readonly children?: ReactNode }).children)
 	}
 	return ""
 }
@@ -766,8 +761,7 @@ function makeComarkPreComponent(
 			)
 		}
 
-		const tokens =
-			language.length > 0 ? highlightCodeTokens(language, rawCode) : null
+		const tokens = language.length > 0 ? highlightCodeTokens(language, rawCode) : null
 
 		return (
 			<pre
@@ -781,10 +775,7 @@ function makeComarkPreComponent(
 							tok.kind === "plain" ? (
 								tok.text
 							) : (
-								<span
-									key={`tok-${idx}`}
-									className={CODE_TOKEN_CLASS_BY_KIND[tok.kind]}
-								>
+								<span key={`tok-${idx}`} className={CODE_TOKEN_CLASS_BY_KIND[tok.kind]}>
 									{tok.text}
 								</span>
 							)
@@ -905,9 +896,7 @@ export function ComarkTableOfContents({
 			data-slot="comark-toc"
 			className="space-y-3 border-l border-border/75 py-0.5 pl-4 text-sm"
 		>
-			<p className="text-xs font-semibold text-foreground/75">
-				{copy.tocHeading}
-			</p>
+			<p className="text-xs font-semibold text-foreground/75">{copy.tocHeading}</p>
 			{renderTocLinksList(tocData.links)}
 		</nav>
 	)
@@ -915,68 +904,23 @@ export function ComarkTableOfContents({
 
 const COMARK_ALERT_COMPONENTS_BY_LOCALE = {
 	vi: {
-		tip: makeComarkAlertBox(
-			"tip",
-			"Mẹo ghi nhớ",
-			"border-accent-ink/75",
-			"text-accent-ink"
-		),
-		note: makeComarkAlertBox(
-			"note",
-			"Ghi chú",
-			"border-accent-ink/60",
-			"text-accent-ink"
-		),
+		tip: makeComarkAlertBox("tip", "Mẹo ghi nhớ", "border-accent-ink/75", "text-accent-ink"),
+		note: makeComarkAlertBox("note", "Ghi chú", "border-accent-ink/60", "text-accent-ink"),
 		important: makeComarkAlertBox(
 			"important",
 			"Điểm cần nhớ",
 			"border-accent-ink",
 			"text-accent-ink"
 		),
-		warning: makeComarkAlertBox(
-			"warning",
-			"Lưu ý",
-			"border-destructive/75",
-			"text-destructive"
-		),
-		caution: makeComarkAlertBox(
-			"caution",
-			"Cảnh báo",
-			"border-destructive",
-			"text-destructive"
-		)
+		warning: makeComarkAlertBox("warning", "Lưu ý", "border-destructive/75", "text-destructive"),
+		caution: makeComarkAlertBox("caution", "Cảnh báo", "border-destructive", "text-destructive")
 	},
 	en: {
-		tip: makeComarkAlertBox(
-			"tip",
-			"Key takeaway",
-			"border-accent-ink/75",
-			"text-accent-ink"
-		),
-		note: makeComarkAlertBox(
-			"note",
-			"Note",
-			"border-accent-ink/60",
-			"text-accent-ink"
-		),
-		important: makeComarkAlertBox(
-			"important",
-			"Important",
-			"border-accent-ink",
-			"text-accent-ink"
-		),
-		warning: makeComarkAlertBox(
-			"warning",
-			"Warning",
-			"border-destructive/75",
-			"text-destructive"
-		),
-		caution: makeComarkAlertBox(
-			"caution",
-			"Caution",
-			"border-destructive",
-			"text-destructive"
-		)
+		tip: makeComarkAlertBox("tip", "Key takeaway", "border-accent-ink/75", "text-accent-ink"),
+		note: makeComarkAlertBox("note", "Note", "border-accent-ink/60", "text-accent-ink"),
+		important: makeComarkAlertBox("important", "Important", "border-accent-ink", "text-accent-ink"),
+		warning: makeComarkAlertBox("warning", "Warning", "border-destructive/75", "text-destructive"),
+		caution: makeComarkAlertBox("caution", "Caution", "border-destructive", "text-destructive")
 	}
 } as const
 
@@ -1001,10 +945,7 @@ const SHARED_COMARK_BASE_COMPONENTS = {
 		/>
 	),
 	h4: (props: ComponentPropsWithoutRef<"h4">) => (
-		<h4
-			className="mt-5 mb-1.5 scroll-mt-24 text-base font-semibold text-foreground"
-			{...props}
-		/>
+		<h4 className="mt-5 mb-1.5 scroll-mt-24 text-base font-semibold text-foreground" {...props} />
 	),
 	p: (props: ComponentPropsWithoutRef<"p">) => (
 		<p className="leading-[1.82] text-foreground/90 [text-wrap:pretty]" {...props} />
@@ -1033,9 +974,7 @@ const SHARED_COMARK_BASE_COMPONENTS = {
 			{...props}
 		/>
 	),
-	li: (props: ComponentPropsWithoutRef<"li">) => (
-		<li className="pl-1 leading-[1.82]" {...props} />
-	),
+	li: (props: ComponentPropsWithoutRef<"li">) => <li className="pl-1 leading-[1.82]" {...props} />,
 	blockquote: (props: ComponentPropsWithoutRef<"blockquote">) => (
 		<blockquote
 			className="my-6 rounded-none border-l-2 border-accent-ink/55 pl-5 py-0.5 italic leading-[1.82] text-foreground/80"
@@ -1057,17 +996,17 @@ const SHARED_COMARK_BASE_COMPONENTS = {
 		<tbody className="divide-y divide-border/55" {...props} />
 	),
 	th: (props: ComponentPropsWithoutRef<"th">) => (
-		<th
-			className="px-3.5 py-2.5 text-left text-xs font-semibold text-foreground"
-			{...props}
-		/>
+		<th className="px-3.5 py-2.5 text-left text-xs font-semibold text-foreground" {...props} />
 	),
 	td: (props: ComponentPropsWithoutRef<"td">) => (
 		<td className="px-3.5 py-2.5 text-foreground/90" {...props} />
 	),
-	code: (props: ComponentPropsWithoutRef<"code">) => (
+	code: ({ className, ...props }: ComponentPropsWithoutRef<"code">) => (
 		<code
-			className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[13px] font-semibold text-foreground"
+			className={cn(
+				"rounded-sm border border-border/70 bg-muted/60 px-1.5 py-0.5 font-mono text-[0.88em] font-semibold text-foreground [pre_&]:rounded-none [pre_&]:border-0 [pre_&]:bg-transparent [pre_&]:p-0 [pre_&]:text-[inherit] [pre_&]:font-normal",
+				className
+			)}
 			{...props}
 		/>
 	),
@@ -1123,10 +1062,7 @@ interface ComarkProblemTypeTabProps {
 
 const MDC_INLINE_TOKEN_RE = /`([^`]+)`|\$([^$\n]+)\$/g
 
-const renderMdcInlineText = (
-	text: string,
-	keyPrefix: string
-): ReactNode => {
+const renderMdcInlineText = (text: string, keyPrefix: string): ReactNode => {
 	if (!text.includes("$") && !text.includes("`")) {
 		return text
 	}
@@ -1155,14 +1091,11 @@ const renderMdcInlineText = (
 			nodes.push(
 				<span
 					key={`${keyPrefix}-m-${tokenIdx}`}
-					className="font-sans font-semibold not-italic text-foreground"
+					className="font-sans font-semibold not-italic tabular-nums text-foreground"
 					data-comark-math="inline"
 					data-math-inline={trimmedFormula}
 				>
-					{renderFormattedLatexNodes(
-						trimmedFormula,
-						`${keyPrefix}-m-${tokenIdx}`
-					)}
+					{renderFormattedLatexNodes(trimmedFormula, `${keyPrefix}-m-${tokenIdx}`)}
 				</span>
 			)
 		}
@@ -1205,13 +1138,9 @@ function MdcTabSectionHeader({
 	return (
 		<header className={headerClassName}>
 			<span className="text-sm font-semibold text-foreground">
-				{headerTitle !== undefined
-					? renderMdcInlineText(headerTitle, `${keyPrefix}-title`)
-					: ""}
+				{headerTitle !== undefined ? renderMdcInlineText(headerTitle, `${keyPrefix}-title`) : ""}
 			</span>
-			{badgeText !== undefined && (
-				<MdcBadge text={badgeText} keyPrefix={`${keyPrefix}-badge`} />
-			)}
+			{badgeText !== undefined && <MdcBadge text={badgeText} keyPrefix={`${keyPrefix}-badge`} />}
 		</header>
 	)
 }
@@ -1249,9 +1178,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 	}
 	return {
 		"problem-type-tab": ProblemTypeTab,
-		"problem-type-tabs": (props: {
-			readonly children?: ReactNode | undefined
-		}) => {
+		"problem-type-tabs": (props: { readonly children?: ReactNode | undefined }) => {
 			const items: Array<{
 				readonly value: string
 				readonly title: string
@@ -1260,10 +1187,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 			}> = []
 			const strayChildren: Array<ReactNode> = []
 			for (const child of Children.toArray(props.children)) {
-				if (
-					isValidElement<ComarkProblemTypeTabProps>(child) &&
-					child.type === ProblemTypeTab
-				) {
+				if (isValidElement<ComarkProblemTypeTabProps>(child) && child.type === ProblemTypeTab) {
 					const idx = items.length
 					items.push({
 						value: `problem-type-${idx}`,
@@ -1282,9 +1206,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 			}
 			const firstItem = items[0]
 			if (firstItem === undefined) {
-				return (
-					<div data-comark-mdc="problem-type-tabs">{props.children}</div>
-				)
+				return <div data-comark-mdc="problem-type-tabs">{props.children}</div>
 			}
 			const tabsResetKey = `${items.length}:${items.map((item) => item.title).join("\u001f")}`
 			return (
@@ -1301,9 +1223,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 									value={item.value}
 									className="flex-none whitespace-normal px-3 py-2 text-left text-xs sm:text-sm"
 								>
-									<span>
-										{renderMdcInlineText(item.title, `pt-trig-${idx}`)}
-									</span>
+									<span>{renderMdcInlineText(item.title, `pt-trig-${idx}`)}</span>
 									{item.badge !== undefined && (
 										<MdcBadge
 											text={item.badge}
@@ -1340,8 +1260,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 			readonly children?: ReactNode | undefined
 		}) => {
 			const summaryText =
-				resolveMdcPropText(props.title, props.label, props.summary) ??
-				copy.spoilerFallbackTitle
+				resolveMdcPropText(props.title, props.label, props.summary) ?? copy.spoilerFallbackTitle
 			return (
 				<details
 					data-comark-mdc="spoiler"
@@ -1350,19 +1269,12 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 					<summary className="cursor-pointer text-sm font-semibold text-foreground select-none">
 						{renderMdcInlineText(summaryText, `spoiler-${summaryText}`)}
 					</summary>
-					<div className="mt-2.5 space-y-2 text-sm text-foreground/90">
-						{props.children}
-					</div>
+					<div className="mt-2.5 space-y-2 text-sm text-foreground/90">{props.children}</div>
 				</details>
 			)
 		},
-		"method-compare": (props: {
-			readonly children?: ReactNode | undefined
-		}) => (
-			<div
-				data-comark-mdc="method-compare"
-				className="my-4 grid gap-3 sm:grid-cols-2"
-			>
+		"method-compare": (props: { readonly children?: ReactNode | undefined }) => (
+			<div data-comark-mdc="method-compare" className="my-4 grid gap-3 sm:grid-cols-2">
 				{props.children}
 			</div>
 		),
@@ -1389,9 +1301,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 				</section>
 			)
 		},
-		"step-walkthrough": (props: {
-			readonly children?: ReactNode | undefined
-		}) => (
+		"step-walkthrough": (props: { readonly children?: ReactNode | undefined }) => (
 			<div
 				data-comark-mdc="step-walkthrough"
 				className="my-4 space-y-2.5 border-l-2 border-accent-ink/40 pl-4"
@@ -1430,8 +1340,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 			readonly children?: ReactNode | undefined
 		}) => {
 			const trapTitle =
-				resolveMdcPropText(props.title, props.when, props.label) ??
-				copy.trapFallbackTitle
+				resolveMdcPropText(props.title, props.when, props.label) ?? copy.trapFallbackTitle
 			return (
 				<aside
 					data-comark-mdc="trap-alert"
@@ -1450,24 +1359,19 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 			readonly label?: string | undefined
 			readonly children?: ReactNode | undefined
 		}) => {
-			const casioTitle =
-				resolveMdcPropText(props.title, props.label) ?? copy.casioFallbackTitle
+			const casioTitle = resolveMdcPropText(props.title, props.label) ?? copy.casioFallbackTitle
 			return (
 				<aside
 					data-comark-mdc="casio-steps"
 					className="my-3 rounded border border-border bg-paper-warm px-4 py-3 text-sm"
 				>
 					<div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
-						<span>
-							{renderMdcInlineText(casioTitle, `casio-${casioTitle}`)}
-						</span>
+						<span>{renderMdcInlineText(casioTitle, `casio-${casioTitle}`)}</span>
 						<span className="font-mono text-[11px] text-muted-foreground">
 							{resolveMdcPropText(props.model) ?? "fx-580VN X"}
 						</span>
 					</div>
-					<div className="font-mono text-xs text-foreground/90">
-						{props.children}
-					</div>
+					<div className="font-mono text-xs text-foreground/90">{props.children}</div>
 				</aside>
 			)
 		},
@@ -1478,11 +1382,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 			readonly conceptId?: string | undefined
 			readonly children?: ReactNode | undefined
 		}) => {
-			const chipTitle = resolveMdcPropText(
-				props.title,
-				props.label,
-				props.conceptId
-			)
+			const chipTitle = resolveMdcPropText(props.title, props.label, props.conceptId)
 			return (
 				<span
 					data-comark-mdc="prerequisite-chip"
@@ -1490,9 +1390,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 					className="my-1 mr-2 inline-flex items-center gap-1.5 rounded border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground"
 				>
 					{typeof props.grade === "string" && (
-						<span className="font-mono text-[11px] text-muted-foreground">
-							[{props.grade}]
-						</span>
+						<span className="font-mono text-[11px] text-muted-foreground">[{props.grade}]</span>
 					)}
 					<span>
 						{chipTitle !== undefined
@@ -1509,8 +1407,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 			readonly question?: string | undefined
 			readonly children?: ReactNode | undefined
 		}) => {
-			const sourceLabel =
-				resolveMdcPropText(props.source, props.label) ?? copy.examFallbackSource
+			const sourceLabel = resolveMdcPropText(props.source, props.label) ?? copy.examFallbackSource
 			return (
 				<aside
 					data-comark-mdc="exam-question-ref"
@@ -1524,6 +1421,61 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 					<div className="text-foreground/90">{props.children}</div>
 				</aside>
 			)
+		},
+		"link-preview": (props: {
+			readonly url?: string | undefined
+			readonly title?: string | undefined
+			readonly description?: string | undefined
+			readonly site?: string | undefined
+			readonly siteName?: string | undefined
+			readonly sitename?: string | undefined
+			readonly image?: string | undefined
+			readonly imageUrl?: string | undefined
+			readonly imageurl?: string | undefined
+			readonly favicon?: string | undefined
+			readonly faviconUrl?: string | undefined
+			readonly faviconurl?: string | undefined
+			readonly children?: ReactNode | undefined
+		}) => {
+			if (typeof props.url !== "string" || props.url.trim().length === 0) {
+				return null
+			}
+			const fallback = buildFallbackLinkPreviewMetadata(props.url)
+			if (fallback === null) {
+				return null
+			}
+			const title = resolveMdcPropText(props.title) ?? fallback.title
+			const description = resolveMdcPropText(props.description)
+			const siteName =
+				resolveMdcPropText(props.site) ??
+				resolveMdcPropText(props.siteName) ??
+				resolveMdcPropText(props.sitename) ??
+				fallback.siteName
+			const imageUrl =
+				resolveMdcPropText(props.image) ??
+				resolveMdcPropText(props.imageUrl) ??
+				resolveMdcPropText(props.imageurl)
+			const faviconUrl =
+				resolveMdcPropText(props.favicon) ??
+				resolveMdcPropText(props.faviconUrl) ??
+				resolveMdcPropText(props.faviconurl)
+			const metadata: LinkPreviewMetadata = {
+				url: fallback.url,
+				title,
+				...(description !== undefined ? { description } : {}),
+				...(siteName !== undefined ? { siteName } : {}),
+				...(imageUrl !== undefined ? { imageUrl } : {}),
+				...(faviconUrl !== undefined ? { faviconUrl } : {})
+			}
+			if (props.children !== undefined && Children.count(props.children) > 0) {
+				return (
+					<>
+						<LinkPreviewCard metadata={metadata} />
+						{props.children}
+					</>
+				)
+			}
+			return <LinkPreviewCard metadata={metadata} />
 		}
 	} as const
 }
@@ -1533,13 +1485,10 @@ const COMARK_MDC_COMPONENTS_BY_LOCALE = {
 	en: makeComarkMdcComponents("en")
 } as const
 
-const COMARK_ROOT_CLASS_BY_VARIANT: Readonly<
-	Record<"article" | "compact", string>
-> = {
+const COMARK_ROOT_CLASS_BY_VARIANT: Readonly<Record<"article" | "compact", string>> = {
 	article:
 		"min-w-0 max-w-full space-y-4 break-words text-[1.03125rem] leading-[1.82] text-foreground/90",
-	compact:
-		"min-w-0 max-w-full space-y-2 break-words text-sm leading-relaxed text-foreground/90"
+	compact: "min-w-0 max-w-full space-y-2 break-words text-sm leading-relaxed text-foreground/90"
 }
 
 export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
@@ -1564,10 +1513,7 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 	useLayoutEffect(() => {
 		localeRef.current = locale
 	}, [locale])
-	const PreComponent = useMemo(
-		() => makeComarkPreComponent(cache, localeRef),
-		[cache]
-	)
+	const PreComponent = useMemo(() => makeComarkPreComponent(cache, localeRef), [cache])
 	const localizedAlerts = COMARK_ALERT_COMPONENTS_BY_LOCALE[locale]
 	const localizedMdcComponents = COMARK_MDC_COMPONENTS_BY_LOCALE[locale]
 	const documentComponents = useMemo(

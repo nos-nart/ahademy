@@ -1,7 +1,10 @@
 import {
 	decodeStemBlockFence,
 	isPrivateOrMetadataHostname,
+	type LinkPreviewMetadata,
+	matchLinkPreviewBlockAtLine,
 	type Math2DBlockSpec,
+	parseLinkPreviewComarkBlock,
 	splitStreamingStemMarkdown,
 	STEM_FENCE_LANGUAGES,
 	StemBlockSpec
@@ -22,6 +25,7 @@ import { UiToolbar } from "../components/ui-toolbar"
 import { toSvgSafeId } from "../lib/utils"
 import { layoutChem2D } from "./chem-2d-layout"
 import { ComarkMarkdownRenderer } from "./ComarkMarkdownRenderer"
+import { LinkPreviewCard } from "./LinkPreviewCard"
 import { type Math3DProjectionResult, projectMath3DToSvg } from "./math-3d-projector"
 import {
 	ChemDiagramCard,
@@ -218,7 +222,7 @@ function renderPlainMathRun(
 		}
 		if (token.kind === "num") {
 			parts.push(
-				<span key={`${keyPrefix}-num-${idx++}`} className="not-italic text-math-num">
+				<span key={`${keyPrefix}-num-${idx++}`} className="not-italic tabular-nums text-math-num">
 					{token.text}
 				</span>
 			)
@@ -1078,10 +1082,31 @@ export function sanitizeStemMarkdownUrl(rawUrl: string, mode: "link" | "image"):
 	return parsedRaw.href
 }
 
-const INLINE_PROSE_FORMAT_REGEX = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|`[^`\n]+?`)/g
+const INLINE_PROSE_FORMAT_REGEX =
+	/(``(?:[^`\n]|`(?!`))+?``|`[^`\n]+?`|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*)/g
 
-function renderInlineMarkdownText(plainText: string, keyPrefix: string): Array<ReactNode> {
-	if (!plainText.includes("*") && !plainText.includes("`")) {
+const INLINE_CODE_CLASS_NAME =
+	"rounded-sm border border-border/70 bg-muted/60 px-1 py-0.5 font-mono text-[0.88em] text-foreground"
+
+function unwrapDoubleBacktickCode(raw: string): string {
+	const inner = raw.slice(2, -2)
+	if (
+		inner.length >= 2 &&
+		inner.startsWith(" ") &&
+		inner.endsWith(" ") &&
+		inner.trim().length > 0
+	) {
+		return inner.slice(1, -1)
+	}
+	return inner
+}
+
+function renderInlineMarkdownText(
+	plainText: string,
+	keyPrefix: string,
+	depth = 0
+): Array<ReactNode> {
+	if (depth > 4 || (!plainText.includes("*") && !plainText.includes("`"))) {
 		return [plainText]
 	}
 	const out: Array<ReactNode> = []
@@ -1093,26 +1118,31 @@ function renderInlineMarkdownText(plainText: string, keyPrefix: string): Array<R
 			out.push(plainText.slice(cursor, start))
 		}
 		const raw = match[0] ?? ""
-		if (raw.startsWith("**") && raw.endsWith("**") && raw.length > 4) {
+		if (raw.startsWith("``") && raw.endsWith("``") && raw.length > 4) {
 			out.push(
-				<strong key={`${keyPrefix}-b-${tokenIndex++}`} className="font-semibold text-foreground">
-					{raw.slice(2, -2)}
-				</strong>
-			)
-		} else if (raw.startsWith("*") && raw.endsWith("*") && raw.length > 2) {
-			out.push(
-				<em key={`${keyPrefix}-em-${tokenIndex++}`} className="italic">
-					{raw.slice(1, -1)}
-				</em>
+				<code key={`${keyPrefix}-code-${tokenIndex++}`} className={INLINE_CODE_CLASS_NAME}>
+					{unwrapDoubleBacktickCode(raw)}
+				</code>
 			)
 		} else if (raw.startsWith("`") && raw.endsWith("`") && raw.length > 2) {
 			out.push(
-				<code
-					key={`${keyPrefix}-code-${tokenIndex++}`}
-					className="rounded-sm border border-border/70 bg-muted/60 px-1 py-0.5 font-mono text-[0.9em] text-foreground"
-				>
+				<code key={`${keyPrefix}-code-${tokenIndex++}`} className={INLINE_CODE_CLASS_NAME}>
 					{raw.slice(1, -1)}
 				</code>
+			)
+		} else if (raw.startsWith("**") && raw.endsWith("**") && raw.length > 4) {
+			const idx = tokenIndex++
+			out.push(
+				<strong key={`${keyPrefix}-b-${idx}`} className="font-semibold text-foreground">
+					{renderInlineMarkdownText(raw.slice(2, -2), `${keyPrefix}-b-${idx}`, depth + 1)}
+				</strong>
+			)
+		} else if (raw.startsWith("*") && raw.endsWith("*") && raw.length > 2) {
+			const idx = tokenIndex++
+			out.push(
+				<em key={`${keyPrefix}-em-${idx}`} className="italic">
+					{renderInlineMarkdownText(raw.slice(1, -1), `${keyPrefix}-em-${idx}`, depth + 1)}
+				</em>
 			)
 		} else {
 			out.push(raw)
@@ -1162,7 +1192,7 @@ function renderProseSegmentWithInlineMath(
 			elements.push(
 				<span
 					key={`${prefix}-inl-${idx}`}
-					className="inline-flex max-w-full items-center overflow-x-auto align-middle font-sans font-bold not-italic text-foreground"
+					className="inline-flex max-w-full items-center overflow-x-auto align-middle font-sans font-bold not-italic tabular-nums text-foreground"
 					data-math-inline={formula}
 				>
 					{renderFormattedLatexNodes(formula, `${prefix}-i-${idx}`)}
@@ -1179,15 +1209,107 @@ function renderProseSegmentWithInlineMath(
 	return elements
 }
 
-function renderProseWithMathAndImages(
+type ProseLinkPreviewChunk =
+	| { readonly kind: "text"; readonly text: string }
+	| { readonly kind: "link-preview"; readonly metadata: LinkPreviewMetadata }
+
+function countUnescapedDoubleDollars(line: string): number {
+	let count = 0
+	for (let i = 0; i < line.length - 1; i += 1) {
+		if (line[i] === "$" && line[i + 1] === "$" && !isEscapedAt(line, i)) {
+			count += 1
+			i += 1
+		}
+	}
+	return count
+}
+
+function splitProseLinkPreviewChunks(text: string): ReadonlyArray<ProseLinkPreviewChunk> {
+	if (!text.includes("link-preview{")) {
+		return [{ kind: "text", text }]
+	}
+	const lines = text.split("\n")
+	const chunks: Array<ProseLinkPreviewChunk> = []
+	let bufferedLines: Array<string> = []
+	let insideDisplayMath = false
+	let openFenceChar: "`" | "~" | null = null
+	let openFenceLength = 0
+
+	const flushBuffered = () => {
+		if (bufferedLines.length === 0) {
+			return
+		}
+		const joined = bufferedLines.join("\n").trim()
+		bufferedLines = []
+		if (joined.length > 0) {
+			chunks.push({ kind: "text", text: joined })
+		}
+	}
+
+	let i = 0
+	while (i < lines.length) {
+		const line = lines[i] ?? ""
+		if (openFenceChar !== null) {
+			const trimmed = line.trim()
+			if (
+				trimmed.length >= openFenceLength &&
+				trimmed.split("").every((ch) => ch === openFenceChar)
+			) {
+				openFenceChar = null
+				openFenceLength = 0
+			}
+			bufferedLines.push(line)
+			i += 1
+			continue
+		}
+		if (!insideDisplayMath) {
+			const fenceOpen = line.match(/^[ \t]{0,3}(`{3,}|~{3,})(.*)$/)
+			if (fenceOpen !== null) {
+				const fence = fenceOpen[1] ?? "```"
+				const fenceChar = fence[0] === "~" ? "~" : "`"
+				const info = fenceOpen[2] ?? ""
+				if (!(fenceChar === "`" && info.includes("`"))) {
+					openFenceChar = fenceChar
+					openFenceLength = fence.length
+					bufferedLines.push(line)
+					i += 1
+					continue
+				}
+			}
+			const matchedLinkPreview = matchLinkPreviewBlockAtLine(lines, i)
+			if (matchedLinkPreview !== null) {
+				const candidateBlock = matchedLinkPreview.hasClosingFence
+					? lines.slice(i, matchedLinkPreview.closeLineIndex + 1).join("\n")
+					: line.trim()
+				const parsed = parseLinkPreviewComarkBlock(candidateBlock)
+				flushBuffered()
+				if (parsed !== null) {
+					chunks.push({ kind: "link-preview", metadata: parsed })
+				}
+				i = matchedLinkPreview.closeLineIndex + 1
+				continue
+			}
+		}
+		if (countUnescapedDoubleDollars(line) % 2 === 1) {
+			insideDisplayMath = !insideDisplayMath
+		}
+		bufferedLines.push(line)
+		i += 1
+	}
+
+	flushBuffered()
+	return chunks
+}
+
+function renderProseChunkWithMathAndImages(
 	text: string,
 	prefix: string,
-	locale: "vi" | "en" = "vi"
+	counter: { value: number },
+	locale: "vi" | "en"
 ): Array<ReactNode> {
 	const copy = STEM_RENDERER_COPY[locale]
 	const elements: Array<ReactNode> = []
 	let lastIndex = 0
-	const counter = { value: 0 }
 
 	for (const match of text.matchAll(PROSE_IMAGE_OR_DISPLAY_REGEX)) {
 		const matchIndex = match.index ?? 0
@@ -1227,7 +1349,7 @@ function renderProseWithMathAndImages(
 			elements.push(
 				<div
 					key={`${prefix}-disp-${idx}`}
-					className="my-2 max-w-full overflow-x-auto font-serif text-[1.05em] font-semibold not-italic text-foreground"
+					className="my-2 max-w-full overflow-x-auto font-sans text-[1.05em] font-semibold not-italic tabular-nums text-foreground"
 					data-math-display={formula}
 				>
 					{renderFormattedLatexNodes(formula, `${prefix}-d-${idx}`)}
@@ -1241,6 +1363,29 @@ function renderProseWithMathAndImages(
 		elements.push(...renderProseSegmentWithInlineMath(text.slice(lastIndex), prefix, counter))
 	}
 
+	return elements
+}
+
+function renderProseWithMathAndImages(
+	text: string,
+	prefix: string,
+	locale: "vi" | "en" = "vi"
+): Array<ReactNode> {
+	const counter = { value: 0 }
+	const chunks = splitProseLinkPreviewChunks(text)
+	if (chunks.length === 1 && chunks[0]?.kind === "text") {
+		return renderProseChunkWithMathAndImages(chunks[0].text, prefix, counter, locale)
+	}
+	const elements: Array<ReactNode> = []
+	for (const chunk of chunks) {
+		if (chunk.kind === "link-preview") {
+			elements.push(
+				<LinkPreviewCard key={`${prefix}-lp-${counter.value++}`} metadata={chunk.metadata} />
+			)
+		} else {
+			elements.push(...renderProseChunkWithMathAndImages(chunk.text, prefix, counter, locale))
+		}
+	}
 	return elements
 }
 

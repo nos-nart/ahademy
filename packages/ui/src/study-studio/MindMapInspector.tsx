@@ -1,4 +1,5 @@
 import type {
+	LinkPreviewMetadata,
 	MindMapCrossLink,
 	MindMapInspectorViewMode,
 	MindMapNode,
@@ -17,13 +18,11 @@ import {
 import { Button } from "../components/button"
 import { ButtonGroup } from "../components/button-group"
 import { Input } from "../components/input"
-import {
-	type ConnectMessage,
-	connectMessage
-} from "../components/node-flow-canvas"
+import { type ConnectMessage, connectMessage } from "../components/node-flow-canvas"
 import { UiSegmentedControl } from "../components/ui-segmented-control"
 import { cn } from "../lib/utils"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
+import type { StemEditorBlockCopy } from "../stem/StemEditorBlockLayer"
 
 const AsyncStemMarkdownEditor = lazy(() =>
 	import("../stem/StemMarkdownEditor").then((mod) => ({
@@ -61,10 +60,7 @@ function MindMapEditorFallback({
 			data-slot="stem-markdown-editor"
 			data-doc-id={docId}
 			data-variant="document"
-			className={cn(
-				"flex min-h-0 flex-1 flex-col overflow-hidden bg-background",
-				className
-			)}
+			className={cn("flex min-h-0 flex-1 flex-col overflow-hidden bg-background", className)}
 		>
 			<div
 				data-slot="stem-markdown-editor-toolbar"
@@ -81,9 +77,13 @@ function MindMapEditorFallback({
 	)
 }
 
-const EDITABLE_NODE_CATEGORIES: ReadonlyArray<
-	Exclude<MindMapNodeCategory, "root">
-> = ["eli5", "formula", "problem_type", "method", "step"]
+const EDITABLE_NODE_CATEGORIES: ReadonlyArray<Exclude<MindMapNodeCategory, "root">> = [
+	"eli5",
+	"formula",
+	"problem_type",
+	"method",
+	"step"
+]
 
 export const MIND_MAP_COPY = {
 	vi: {
@@ -117,25 +117,17 @@ export const MIND_MAP_COPY = {
 		autosaveHint: "Tự động lưu",
 		emptyDetailHint:
 			"Chưa có ghi chú. Chuyển sang Soạn thảo để thêm Markdown và công thức toán học.",
-		shortcutHint:
-			"Kéo khối · Shift+kéo nhánh · Kéo cổng hoặc C để nối",
+		shortcutHint: "Kéo khối · Shift+kéo nhánh · Kéo cổng hoặc C để nối",
 		nodeRoleDescription: "khối sơ đồ tư duy",
 		nodeAriaLabel: (title: string, connectionCount: number) =>
 			`${title}, ${connectionCount} kết nối`,
 		portInAria: (title: string) => `Cổng vào của ${title}`,
 		portOutAria: (title: string) => `Kéo từ cổng ra của ${title} để nối chéo`,
-		crossLinkAria: (
-			fromTitle: string,
-			toTitle: string,
-			label?: string | undefined
-		) =>
+		crossLinkAria: (fromTitle: string, toTitle: string, label?: string | undefined) =>
 			label !== undefined && label.trim().length > 0
 				? `Liên kết chéo từ ${fromTitle} tới ${toTitle}: ${label}`
 				: `Liên kết chéo từ ${fromTitle} tới ${toTitle}`,
-		connectMessage: (
-			message: ConnectMessage,
-			label: (portKey: string) => string
-		) => {
+		connectMessage: (message: ConnectMessage, label: (portKey: string) => string) => {
 			if (message.type === "start") {
 				return `Đang nối từ ${label(message.from)}. Dùng phím mũi tên chọn đích, Enter để nối, Escape để hủy.`
 			}
@@ -149,8 +141,7 @@ export const MIND_MAP_COPY = {
 		},
 		crossLinkInspectorHeading: "Liên kết chéo",
 		crossLinkLabelHeading: "Nhãn liên kết (tùy chọn)",
-		crossLinkLabelPlaceholder:
-			"Ví dụ: Tỉ lệ nghịch, Bẫy thường gặp, Hệ quả...",
+		crossLinkLabelPlaceholder: "Ví dụ: Tỉ lệ nghịch, Bẫy thường gặp, Hệ quả...",
 		crossLinkDeleteButton: "Xóa liên kết",
 		crossLinkBackToNode: "Quay lại ghi chú khối",
 		categories: {
@@ -191,32 +182,22 @@ export const MIND_MAP_COPY = {
 		writeMode: "Write",
 		previewMode: "Preview",
 		autosaveHint: "Autosaved",
-		emptyDetailHint:
-			"No notes yet. Switch to Write to add Markdown and STEM formulas.",
-		shortcutHint:
-			"Drag blocks · Shift+drag subtree · Drag ports or C to connect",
+		emptyDetailHint: "No notes yet. Switch to Write to add Markdown and STEM formulas.",
+		shortcutHint: "Drag blocks · Shift+drag subtree · Drag ports or C to connect",
 		nodeRoleDescription: "mind map block",
 		nodeAriaLabel: (title: string, connectionCount: number) =>
 			`${title}, ${connectionCount} ${connectionCount === 1 ? "connection" : "connections"}`,
 		portInAria: (title: string) => `Incoming port on ${title}`,
-		portOutAria: (title: string) =>
-			`Drag outgoing port from ${title} to create a cross-link`,
-		crossLinkAria: (
-			fromTitle: string,
-			toTitle: string,
-			label?: string | undefined
-		) =>
+		portOutAria: (title: string) => `Drag outgoing port from ${title} to create a cross-link`,
+		crossLinkAria: (fromTitle: string, toTitle: string, label?: string | undefined) =>
 			label !== undefined && label.trim().length > 0
 				? `Cross-link from ${fromTitle} to ${toTitle}: ${label}`
 				: `Cross-link from ${fromTitle} to ${toTitle}`,
-		connectMessage: (
-			message: ConnectMessage,
-			label: (portKey: string) => string
-		) => connectMessage(message, label),
+		connectMessage: (message: ConnectMessage, label: (portKey: string) => string) =>
+			connectMessage(message, label),
 		crossLinkInspectorHeading: "Cross-link",
 		crossLinkLabelHeading: "Link label (optional)",
-		crossLinkLabelPlaceholder:
-			"e.g. Inverse relation, Common trap, Prerequisite...",
+		crossLinkLabelPlaceholder: "e.g. Inverse relation, Common trap, Prerequisite...",
 		crossLinkDeleteButton: "Delete Link",
 		crossLinkBackToNode: "Back to block notes",
 		categories: {
@@ -246,22 +227,18 @@ export interface MindMapInspectorProps {
 	readonly titleInputRef: RefObject<HTMLInputElement | null>
 	readonly crossLinkLabelInputRef: RefObject<HTMLInputElement | null>
 	readonly inspectorFooter?: ReactNode | undefined
+	readonly editorBlockCopy?: Partial<StemEditorBlockCopy> | undefined
+	readonly onUnfurlLinkPreview?: ((url: string) => Promise<LinkPreviewMetadata | null>) | undefined
 	readonly onPatchTitle: (nodeId: string, label: string) => void
 	readonly onPatchDetail: (nodeId: string, detailMarkdown: string) => void
-	readonly onSelectCategory: (
-		nodeId: string,
-		category: MindMapNodeCategory
-	) => void
+	readonly onSelectCategory: (nodeId: string, category: MindMapNodeCategory) => void
 	readonly onFlushEdits: () => void
 	readonly onSetViewMode: (mode: MindMapInspectorViewMode) => void
 	readonly onUpdateCrossLinkLabel: (linkId: string, label: string) => void
 	readonly onDeleteCrossLink: (linkId: string) => void
 	readonly onClearSelectedCrossLink: () => void
 	readonly onSelectNodeForAi?:
-		| ((payload: {
-				readonly node: MindMapNode
-				readonly breadcrumb: string
-		  }) => void)
+		| ((payload: { readonly node: MindMapNode; readonly breadcrumb: string }) => void)
 		| undefined
 }
 
@@ -341,11 +318,8 @@ function MindMapCrossLinkInspector({
 		selectedCrossLink.label ?? ""
 	)
 	const fromTitle =
-		formattedLabels.get(selectedCrossLink.fromNodeId) ??
-		selectedCrossLink.fromNodeId
-	const toTitle =
-		formattedLabels.get(selectedCrossLink.toNodeId) ??
-		selectedCrossLink.toNodeId
+		formattedLabels.get(selectedCrossLink.fromNodeId) ?? selectedCrossLink.fromNodeId
+	const toTitle = formattedLabels.get(selectedCrossLink.toNodeId) ?? selectedCrossLink.toNodeId
 
 	return (
 		<div
@@ -358,12 +332,7 @@ function MindMapCrossLinkInspector({
 						<Link2 className="size-3.5" aria-hidden="true" />
 						{copy.crossLinkInspectorHeading}
 					</span>
-					<Button
-						type="button"
-						variant="ghost"
-						size="xs"
-						onClick={onClearSelectedCrossLink}
-					>
+					<Button type="button" variant="ghost" size="xs" onClick={onClearSelectedCrossLink}>
 						{copy.crossLinkBackToNode}
 					</Button>
 				</div>
@@ -373,10 +342,7 @@ function MindMapCrossLinkInspector({
 					className="flex flex-wrap items-center gap-2 rounded-sm border border-border bg-muted/25 px-3 py-2.5 text-xs font-semibold text-foreground"
 				>
 					<span className="truncate">{fromTitle}</span>
-					<ArrowRight
-						className="size-3.5 shrink-0 text-primary-border"
-						aria-hidden="true"
-					/>
+					<ArrowRight className="size-3.5 shrink-0 text-primary-border" aria-hidden="true" />
 					<span className="truncate">{toTitle}</span>
 				</div>
 
@@ -394,9 +360,7 @@ function MindMapCrossLinkInspector({
 						data-slot="mind-map-cross-link-label-input"
 						defaultValue={selectedCrossLink.label ?? ""}
 						placeholder={copy.crossLinkLabelPlaceholder}
-						onChange={(event) =>
-							onUpdateCrossLinkLabel(selectedCrossLink.id, event.target.value)
-						}
+						onChange={(event) => onUpdateCrossLinkLabel(selectedCrossLink.id, event.target.value)}
 						onBlur={onFlushEdits}
 					/>
 				</div>
@@ -436,15 +400,9 @@ function MindMapNodeHeader({
 	readonly titleInputRef: RefObject<HTMLInputElement | null>
 	readonly onPatchTitle: (nodeId: string, label: string) => void
 	readonly onFlushEdits: () => void
-	readonly onSelectCategory: (
-		nodeId: string,
-		category: MindMapNodeCategory
-	) => void
+	readonly onSelectCategory: (nodeId: string, category: MindMapNodeCategory) => void
 }) {
-	const titleInputRefCallback = useSyncedInputRef(
-		titleInputRef,
-		activeNode.label
-	)
+	const titleInputRefCallback = useSyncedInputRef(titleInputRef, activeNode.label)
 
 	return (
 		<div className="shrink-0 space-y-3 bg-background px-5 pt-4 pb-3.5">
@@ -457,10 +415,7 @@ function MindMapNodeHeader({
 					{breadcrumb}
 				</p>
 				<span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-					<span
-						aria-hidden="true"
-						className="size-1.5 shrink-0 rounded-full bg-emerald-500/80"
-					/>
+					<span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-emerald-500/80" />
 					{copy.autosaveHint}
 				</span>
 			</div>
@@ -537,6 +492,8 @@ function MindMapNodeEditorField({
 	surface,
 	copy,
 	isHydratedClient,
+	editorBlockCopy,
+	onUnfurlLinkPreview,
 	onPatchDetail,
 	onFlushEdits
 }: {
@@ -546,15 +503,15 @@ function MindMapNodeEditorField({
 	readonly surface: StudyStudioSurface
 	readonly copy: MindMapCopy
 	readonly isHydratedClient: boolean
+	readonly editorBlockCopy?: Partial<StemEditorBlockCopy> | undefined
+	readonly onUnfurlLinkPreview?: ((url: string) => Promise<LinkPreviewMetadata | null>) | undefined
 	readonly onPatchDetail: (nodeId: string, detailMarkdown: string) => void
 	readonly onFlushEdits: () => void
 }) {
 	const editorDocId = `${docScopeKey}:${activeNode.id}`
 	const editorValue = activeNode.detailMarkdown ?? ""
-	const editorClassName =
-		surface === "canvas" ? "min-h-0 flex-1" : "h-56"
-	const handleDetailChange = (nextMarkdown: string) =>
-		onPatchDetail(activeNode.id, nextMarkdown)
+	const editorClassName = surface === "canvas" ? "min-h-0 flex-1" : "h-56"
+	const handleDetailChange = (nextMarkdown: string) => onPatchDetail(activeNode.id, nextMarkdown)
 
 	const fallbackEditor = (
 		<MindMapEditorFallback
@@ -578,6 +535,8 @@ function MindMapNodeEditorField({
 				value={editorValue}
 				locale={locale}
 				placeholder={copy.detailPlaceholder}
+				blockCopy={editorBlockCopy}
+				onUnfurlLinkPreview={onUnfurlLinkPreview}
 				onChange={handleDetailChange}
 				onBlur={onFlushEdits}
 				className={editorClassName}
@@ -594,6 +553,8 @@ function MindMapNodeNotesBody({
 	activeNode,
 	inspectorViewMode,
 	isHydratedClient,
+	editorBlockCopy,
+	onUnfurlLinkPreview,
 	onPatchDetail,
 	onFlushEdits,
 	onSetViewMode
@@ -605,13 +566,14 @@ function MindMapNodeNotesBody({
 	readonly activeNode: MindMapNode
 	readonly inspectorViewMode: MindMapInspectorViewMode
 	readonly isHydratedClient: boolean
+	readonly editorBlockCopy?: Partial<StemEditorBlockCopy> | undefined
+	readonly onUnfurlLinkPreview?: ((url: string) => Promise<LinkPreviewMetadata | null>) | undefined
 	readonly onPatchDetail: (nodeId: string, detailMarkdown: string) => void
 	readonly onFlushEdits: () => void
 	readonly onSetViewMode: (mode: MindMapInspectorViewMode) => void
 }) {
 	const hasDetailMarkdown =
-		activeNode.detailMarkdown !== undefined &&
-		activeNode.detailMarkdown.trim().length > 0
+		activeNode.detailMarkdown !== undefined && activeNode.detailMarkdown.trim().length > 0
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -658,6 +620,8 @@ function MindMapNodeNotesBody({
 					surface={surface}
 					copy={copy}
 					isHydratedClient={isHydratedClient}
+					editorBlockCopy={editorBlockCopy}
+					onUnfurlLinkPreview={onUnfurlLinkPreview}
 					onPatchDetail={onPatchDetail}
 					onFlushEdits={onFlushEdits}
 				/>
@@ -671,14 +635,9 @@ function MindMapNodeNotesBody({
 					}
 				>
 					{hasDetailMarkdown && activeNode.detailMarkdown !== undefined ? (
-						<StemMarkdownRenderer
-							markdown={activeNode.detailMarkdown}
-							locale={locale}
-						/>
+						<StemMarkdownRenderer markdown={activeNode.detailMarkdown} locale={locale} />
 					) : (
-						<p className="text-xs leading-relaxed text-muted-foreground">
-							{copy.emptyDetailHint}
-						</p>
+						<p className="text-xs leading-relaxed text-muted-foreground">{copy.emptyDetailHint}</p>
 					)}
 				</div>
 			)}
@@ -700,10 +659,7 @@ function MindMapInspectorFooterSection({
 	readonly inspectorFooter?: ReactNode | undefined
 	readonly onFlushEdits: () => void
 	readonly onSelectNodeForAi?:
-		| ((payload: {
-				readonly node: MindMapNode
-				readonly breadcrumb: string
-		  }) => void)
+		| ((payload: { readonly node: MindMapNode; readonly breadcrumb: string }) => void)
 		| undefined
 }) {
 	if (onSelectNodeForAi === undefined && inspectorFooter === undefined) {
@@ -735,11 +691,7 @@ function MindMapInspectorFooterSection({
 			{inspectorFooter !== undefined ? (
 				<div
 					data-slot="mind-map-inspector-footer"
-					className={
-						onSelectNodeForAi !== undefined
-							? "border-t border-border/80 pt-3"
-							: undefined
-					}
+					className={onSelectNodeForAi !== undefined ? "border-t border-border/80 pt-3" : undefined}
 				>
 					{inspectorFooter}
 				</div>
@@ -762,6 +714,8 @@ export function MindMapInspector({
 	titleInputRef,
 	crossLinkLabelInputRef,
 	inspectorFooter,
+	editorBlockCopy,
+	onUnfurlLinkPreview,
 	onPatchTitle,
 	onPatchDetail,
 	onSelectCategory,
@@ -774,15 +728,11 @@ export function MindMapInspector({
 }: MindMapInspectorProps) {
 	const isHydratedClient = useIsHydratedClient()
 	const isRootNode =
-		(rootNodeId !== undefined && activeNode.id === rootNodeId) ||
-		activeNode.category === "root"
+		(rootNodeId !== undefined && activeNode.id === rootNodeId) || activeNode.category === "root"
 
 	if (selectedCrossLink !== null) {
 		return (
-			<MindMapInspectorShell
-				surface={surface}
-				ariaLabel={copy.inspectorAriaLabel}
-			>
+			<MindMapInspectorShell surface={surface} ariaLabel={copy.inspectorAriaLabel}>
 				<MindMapCrossLinkInspector
 					copy={copy}
 					selectedCrossLink={selectedCrossLink}
@@ -798,10 +748,7 @@ export function MindMapInspector({
 	}
 
 	return (
-		<MindMapInspectorShell
-			surface={surface}
-			ariaLabel={copy.inspectorAriaLabel}
-		>
+		<MindMapInspectorShell surface={surface} ariaLabel={copy.inspectorAriaLabel}>
 			<MindMapNodeHeader
 				copy={copy}
 				activeNode={activeNode}
@@ -820,6 +767,8 @@ export function MindMapInspector({
 				activeNode={activeNode}
 				inspectorViewMode={inspectorViewMode}
 				isHydratedClient={isHydratedClient}
+				editorBlockCopy={editorBlockCopy}
+				onUnfurlLinkPreview={onUnfurlLinkPreview}
 				onPatchDetail={onPatchDetail}
 				onFlushEdits={onFlushEdits}
 				onSetViewMode={onSetViewMode}

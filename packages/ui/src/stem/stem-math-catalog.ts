@@ -12,12 +12,7 @@ export type StemMathCategory =
 	| "visual_blocks"
 	| "lesson_blocks"
 
-export type StemMathCommandKind =
-	| "inline-math"
-	| "display-math"
-	| "math-atom"
-	| "matrix"
-	| "block"
+export type StemMathCommandKind = "inline-math" | "display-math" | "math-atom" | "matrix" | "block"
 
 export type StemMathOperatorTrigger = "/" | "^" | "_"
 
@@ -151,9 +146,7 @@ interface IndexedSlot {
 	readonly to: number
 }
 
-export function parseStemMathTemplate(
-	rawTemplate: string
-): ParsedStemMathTemplate {
+export function parseStemMathTemplate(rawTemplate: string): ParsedStemMathTemplate {
 	let text = ""
 	const indexedSlots: Array<IndexedSlot> = []
 	let i = 0
@@ -170,10 +163,7 @@ export function parseStemMathTemplate(
 				digitEnd += 1
 			}
 			if (digitEnd > i + 2 && rawTemplate[digitEnd] === ":") {
-				const slotIndex = Number.parseInt(
-					rawTemplate.slice(i + 2, digitEnd),
-					10
-				)
+				const slotIndex = Number.parseInt(rawTemplate.slice(i + 2, digitEnd), 10)
 				let depth = 1
 				let scan = digitEnd + 1
 				while (scan < rawTemplate.length && depth > 0) {
@@ -205,6 +195,23 @@ export function parseStemMathTemplate(
 					continue
 				}
 			}
+		}
+
+		if (
+			rawTemplate[i] === "$" &&
+			rawTemplate[i + 1] === "0" &&
+			(rawTemplate[i + 2] === undefined || !/[0-9.]/.test(rawTemplate[i + 2] ?? ""))
+		) {
+			const pos = text.length
+			indexedSlots.push({
+				index: Number.MAX_SAFE_INTEGER,
+				order: appearanceOrder,
+				from: pos,
+				to: pos
+			})
+			appearanceOrder += 1
+			i += 2
+			continue
 		}
 
 		text += rawTemplate[i] ?? ""
@@ -587,8 +594,7 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		previewGlyph: "{ }",
 		signature: "\\begin{cases}...\\end{cases}",
 		kind: "display-math",
-		rawTemplate:
-			"\\begin{cases} ${1:x} & ${2:x \\ge 0} \\\\ ${3:-x} & ${4:x < 0} \\end{cases}"
+		rawTemplate: "\\begin{cases} ${1:x} & ${2:x \\ge 0} \\\\ ${3:-x} & ${4:x < 0} \\end{cases}"
 	},
 	{
 		id: "pm",
@@ -758,8 +764,7 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		previewGlyph: "( )",
 		signature: "\\begin{pmatrix}...\\end{pmatrix}",
 		kind: "matrix",
-		rawTemplate:
-			"\\begin{pmatrix} ${1:1} & ${2:0} \\\\ ${3:0} & ${4:1} \\end{pmatrix}"
+		rawTemplate: "\\begin{pmatrix} ${1:1} & ${2:0} \\\\ ${3:0} & ${4:1} \\end{pmatrix}"
 	},
 	{
 		id: "bmatrix",
@@ -771,8 +776,7 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		previewGlyph: "[ ]",
 		signature: "\\begin{bmatrix}...\\end{bmatrix}",
 		kind: "matrix",
-		rawTemplate:
-			"\\begin{bmatrix} ${1:a} & ${2:b} \\\\ ${3:c} & ${4:d} \\end{bmatrix}"
+		rawTemplate: "\\begin{bmatrix} ${1:a} & ${2:b} \\\\ ${3:c} & ${4:d} \\end{bmatrix}"
 	},
 	{
 		id: "vec-row",
@@ -1317,8 +1321,7 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		previewGlyph: "3D",
 		signature: "```math-3d",
 		kind: "block",
-		rawTemplate:
-			'```math-3d\n{"_tag":"math-3d","preset":"pyramid_sabcd"}\n```'
+		rawTemplate: '```math-3d\n{"_tag":"math-3d","preset":"pyramid_sabcd"}\n```'
 	},
 	{
 		id: "chem-2d",
@@ -1330,8 +1333,7 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		previewGlyph: "C₂H₅",
 		signature: "```chem-2d",
 		kind: "block",
-		rawTemplate:
-			'```chem-2d\n{"_tag":"chem-2d","smiles":"CCO","label":"Ethanol"}\n```'
+		rawTemplate: '```chem-2d\n{"_tag":"chem-2d","smiles":"CCO","label":"Ethanol"}\n```'
 	},
 	{
 		id: "ce",
@@ -1428,8 +1430,7 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		previewGlyph: "=&",
 		signature: "\\begin{aligned}...\\end{aligned}",
 		kind: "display-math",
-		rawTemplate:
-			"\\begin{aligned} ${1:x + y} &= ${2:3} \\\\ ${3:2x - y} &= ${4:0} \\end{aligned}"
+		rawTemplate: "\\begin{aligned} ${1:x + y} &= ${2:3} \\\\ ${3:2x - y} &= ${4:0} \\end{aligned}"
 	},
 	{
 		id: "orcases",
@@ -1645,6 +1646,146 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		slashBlockOnly: true,
 		rawTemplate:
 			'::exam-question-ref{source="Đề minh họa" year="2025" question="Câu 1"}\nXem câu vận dụng tương ứng trong bộ đề luyện tập.\n::'
+	},
+	{
+		id: "block-h1",
+		label: { vi: "Heading 1", en: "Heading 1" },
+		category: "lesson_blocks",
+		triggers: ["h1", "heading1", "title"],
+		keywords: ["heading", "h1", "title", "tieude"],
+		previewKind: "glyph",
+		previewGlyph: "H1",
+		signature: "# ...",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: "# ${1:}"
+	},
+	{
+		id: "block-h2",
+		label: { vi: "Heading 2", en: "Heading 2" },
+		category: "lesson_blocks",
+		triggers: ["h2", "heading2", "subtitle"],
+		keywords: ["heading", "h2", "subtitle", "tieude"],
+		previewKind: "glyph",
+		previewGlyph: "H2",
+		signature: "## ...",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: "## ${1:}"
+	},
+	{
+		id: "block-h3",
+		label: { vi: "Heading 3", en: "Heading 3" },
+		category: "lesson_blocks",
+		triggers: ["h3", "heading3"],
+		keywords: ["heading", "h3", "section", "tieude"],
+		previewKind: "glyph",
+		previewGlyph: "H3",
+		signature: "### ...",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: "### ${1:}"
+	},
+	{
+		id: "block-bullet",
+		label: { vi: "Bullet List", en: "Bullet List" },
+		category: "lesson_blocks",
+		triggers: ["bullet", "ul", "list"],
+		keywords: ["bullet", "unordered", "list", "danhsach"],
+		previewKind: "glyph",
+		previewGlyph: "•",
+		signature: "- ...",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: "- ${1:}"
+	},
+	{
+		id: "block-numbered",
+		label: { vi: "Numbered List", en: "Numbered List" },
+		category: "lesson_blocks",
+		triggers: ["numbered", "ol", "ordered"],
+		keywords: ["numbered", "ordered", "list", "danhsach"],
+		previewKind: "glyph",
+		previewGlyph: "1.",
+		signature: "1. ...",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: "1. ${1:}"
+	},
+	{
+		id: "block-todo",
+		label: { vi: "To-do List", en: "To-do List" },
+		category: "lesson_blocks",
+		triggers: ["todo", "task", "checkbox"],
+		keywords: ["todo", "task", "checkbox", "checklist", "vieccanlam"],
+		previewKind: "glyph",
+		previewGlyph: "☐",
+		signature: "- [ ] ...",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: "- [ ] ${1:}"
+	},
+	{
+		id: "block-quote",
+		label: { vi: "Blockquote", en: "Blockquote" },
+		category: "lesson_blocks",
+		triggers: ["quote", "blockquote"],
+		keywords: ["quote", "blockquote", "callout", "trichdan"],
+		previewKind: "glyph",
+		previewGlyph: "❝",
+		signature: "> ...",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: "> ${1:}"
+	},
+	{
+		id: "block-code",
+		label: { vi: "Code Block", en: "Code Block" },
+		category: "lesson_blocks",
+		triggers: ["code", "codeblock", "pre"],
+		keywords: ["code", "codeblock", "snippet", "pre", "khoima"],
+		previewKind: "glyph",
+		previewGlyph: "</>",
+		signature: "```",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: "```\n${1:}\n```"
+	},
+	{
+		id: "block-divider",
+		label: { vi: "Divider", en: "Divider" },
+		category: "lesson_blocks",
+		triggers: ["divider", "hr", "line"],
+		keywords: ["divider", "hr", "rule", "line", "separator"],
+		previewKind: "glyph",
+		previewGlyph: "───",
+		signature: "---",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: "---\n${1:}"
+	},
+	{
+		id: "block-link-preview",
+		label: { vi: "Link Preview", en: "Link Preview" },
+		category: "lesson_blocks",
+		triggers: ["link", "bookmark", "link-preview", "embed", "preview"],
+		keywords: ["link", "bookmark", "preview", "embed", "url", "lienket"],
+		previewKind: "glyph",
+		previewGlyph: "URL",
+		signature: "::link-preview",
+		kind: "block",
+		slashBlockOnly: true,
+		excludeFromPalette: true,
+		rawTemplate: '::link-preview{url="https://${1:}" title=""}\n::'
 	}
 ]
 
@@ -1663,18 +1804,15 @@ const COMMAND_BY_ID: ReadonlyMap<string, StemMathCommand> = new Map(
 	STEM_MATH_COMMANDS.map((cmd) => [cmd.id, cmd])
 )
 
-const BARE_PROSE_COMMANDS: ReadonlyArray<StemMathCommand> =
-	STEM_MATH_COMMANDS.filter(
-		(cmd) =>
-			cmd.slashBlockOnly !== true &&
-			cmd.bareProseTriggers !== undefined &&
-			cmd.bareProseTriggers.length > 0
-	)
+const BARE_PROSE_COMMANDS: ReadonlyArray<StemMathCommand> = STEM_MATH_COMMANDS.filter(
+	(cmd) =>
+		cmd.slashBlockOnly !== true &&
+		cmd.bareProseTriggers !== undefined &&
+		cmd.bareProseTriggers.length > 0
+)
 
 const BARE_PROSE_EXACT_SET: ReadonlySet<string> = new Set(
-	BARE_PROSE_COMMANDS.flatMap((cmd) =>
-		(cmd.bareProseTriggers ?? []).map((t) => t.toLowerCase())
-	)
+	BARE_PROSE_COMMANDS.flatMap((cmd) => (cmd.bareProseTriggers ?? []).map((t) => t.toLowerCase()))
 )
 
 const BARE_PROSE_PREFIX4_SET: ReadonlySet<string> = new Set(
@@ -1685,18 +1823,56 @@ const BARE_PROSE_PREFIX4_SET: ReadonlySet<string> = new Set(
 	)
 )
 
-const SLASH_BLOCK_COMMANDS: ReadonlyArray<StemMathCommand> =
-	STEM_MATH_COMMANDS.filter(
-		(cmd) =>
-			cmd.kind === "block" ||
-			cmd.kind === "display-math" ||
-			cmd.id === "matrix" ||
-			cmd.id === "bmatrix"
-	)
+const SLASH_BLOCK_PRIORITY_ORDER: ReadonlyArray<string> = [
+	"block-h1",
+	"block-h2",
+	"block-bullet",
+	"block-todo",
+	"block-code",
+	"display-math",
+	"math-2d",
+	"mdc-trap-alert",
+	"block-h3",
+	"block-numbered",
+	"block-quote",
+	"block-divider",
+	"block-link-preview",
+	"variation-table",
+	"math-3d",
+	"chem-2d",
+	"mdc-step-walkthrough",
+	"mdc-problem-type-tabs"
+]
 
-export function getStemMathCommandById(
-	id: string
-): StemMathCommand | undefined {
+const SLASH_BLOCK_PRIORITY_RANK: ReadonlyMap<string, number> = new Map(
+	SLASH_BLOCK_PRIORITY_ORDER.map((id, idx) => [id, idx])
+)
+
+const SLASH_BLOCK_COMMANDS: ReadonlyArray<StemMathCommand> = STEM_MATH_COMMANDS.filter(
+	(cmd) =>
+		cmd.kind === "block" ||
+		cmd.kind === "display-math" ||
+		cmd.id === "matrix" ||
+		cmd.id === "bmatrix"
+)
+	.map((cmd, order) => ({ cmd, order }))
+	.sort((a, b) => {
+		const rankA = SLASH_BLOCK_PRIORITY_RANK.get(a.cmd.id)
+		const rankB = SLASH_BLOCK_PRIORITY_RANK.get(b.cmd.id)
+		if (rankA !== undefined && rankB !== undefined) {
+			return rankA - rankB
+		}
+		if (rankA !== undefined) {
+			return -1
+		}
+		if (rankB !== undefined) {
+			return 1
+		}
+		return a.order - b.order
+	})
+	.map((entry) => entry.cmd)
+
+export function getStemMathCommandById(id: string): StemMathCommand | undefined {
 	return COMMAND_BY_ID.get(id)
 }
 
@@ -1794,6 +1970,64 @@ function rankBareProseCommand(
 	return null
 }
 
+function normalizeSlashQueryToken(value: string): string {
+	return value.toLowerCase().replace(/[-_\s]+/g, "")
+}
+
+function scoreSlashBlockCommand(command: StemMathCommand, q: string, normalizedQ: string): number {
+	const idLower = command.id.toLowerCase()
+	const primaryTrigger = command.triggers[0]?.toLowerCase() ?? ""
+	const idNorm = normalizeSlashQueryToken(idLower)
+	const primaryNorm = normalizeSlashQueryToken(primaryTrigger)
+
+	let directScore = 0
+	if (idLower === q || primaryTrigger === q) {
+		directScore = 1000
+	} else if (command.triggers.some((trigger, idx) => idx > 0 && trigger.toLowerCase() === q)) {
+		directScore = 950
+	} else if (normalizedQ.length > 0 && (idNorm === normalizedQ || primaryNorm === normalizedQ)) {
+		directScore = 900
+	} else if (
+		normalizedQ.length > 0 &&
+		command.triggers.some(
+			(trigger, idx) => idx > 0 && normalizeSlashQueryToken(trigger) === normalizedQ
+		)
+	) {
+		directScore = 850
+	} else if (idLower.startsWith(q) || primaryTrigger.startsWith(q)) {
+		directScore = 500
+	} else if (
+		command.triggers.some((trigger, idx) => idx > 0 && trigger.toLowerCase().startsWith(q))
+	) {
+		directScore = 450
+	} else if (
+		normalizedQ.length > 0 &&
+		(idNorm.startsWith(normalizedQ) || primaryNorm.startsWith(normalizedQ))
+	) {
+		directScore = 400
+	} else if (
+		normalizedQ.length > 0 &&
+		command.triggers.some(
+			(trigger, idx) => idx > 0 && normalizeSlashQueryToken(trigger).startsWith(normalizedQ)
+		)
+	) {
+		directScore = 350
+	}
+
+	const fuzzy = scoreEditorSearchCandidate(
+		{
+			label: `${command.label.vi} ${command.label.en}`,
+			keywords: [command.id, command.signature, ...command.triggers, ...(command.keywords ?? [])]
+		},
+		q
+	)
+
+	if (directScore === 0 && fuzzy <= 0) {
+		return 0
+	}
+	return directScore + fuzzy
+}
+
 export function filterStemMathCommands(
 	trigger: MathCompletionMatch,
 	limit = 8
@@ -1802,9 +2036,10 @@ export function filterStemMathCommands(
 		if (trigger.operator === undefined) {
 			return []
 		}
-		return STEM_MATH_COMMANDS.filter(
-			(cmd) => cmd.operatorTrigger === trigger.operator
-		).slice(0, limit)
+		return STEM_MATH_COMMANDS.filter((cmd) => cmd.operatorTrigger === trigger.operator).slice(
+			0,
+			limit
+		)
 	}
 
 	const rawQuery = trigger.query.trim()
@@ -1813,27 +2048,16 @@ export function filterStemMathCommands(
 		if (q.length === 0) {
 			return SLASH_BLOCK_COMMANDS.slice(0, limit)
 		}
-		const scored: Array<{ command: StemMathCommand; score: number; order: number }> =
-			[]
+		const normalizedQ = normalizeSlashQueryToken(q)
+		const scored: Array<{ command: StemMathCommand; score: number; order: number }> = []
 		for (let order = 0; order < SLASH_BLOCK_COMMANDS.length; order += 1) {
 			const command = SLASH_BLOCK_COMMANDS[order]
 			if (command === undefined) {
 				continue
 			}
-			const fuzzy = scoreEditorSearchCandidate(
-				{
-					label: `${command.label.vi} ${command.label.en}`,
-					keywords: [
-						command.id,
-						command.signature,
-						...command.triggers,
-						...(command.keywords ?? [])
-					]
-				},
-				q
-			)
-			if (fuzzy > 0) {
-				scored.push({ command, score: fuzzy, order })
+			const totalScore = scoreSlashBlockCommand(command, q, normalizedQ)
+			if (totalScore > 0) {
+				scored.push({ command, score: totalScore, order })
 			}
 		}
 		scored.sort((a, b) => b.score - a.score || a.order - b.order)
@@ -1890,6 +2114,9 @@ export function filterStemMathCommands(
 		if (trigger.insideMath && command.kind === "block") {
 			continue
 		}
+		if (command.slashBlockOnly === true && command.excludeFromPalette === true) {
+			continue
+		}
 		if (command.slashBlockOnly === true && trigger.kind !== "backslash") {
 			continue
 		}
@@ -1932,187 +2159,186 @@ export interface StemEditorContextAction {
 	readonly keywords: ReadonlyArray<string>
 }
 
-export const STEM_EDITOR_CONTEXT_ACTIONS: ReadonlyArray<StemEditorContextAction> =
-	[
-		{
-			id: "wrap-boxed",
-			group: { vi: "Biến đổi công thức", en: "Math transforms" },
-			label: { vi: "Đóng khung kết quả (\\boxed)", en: "Box result (\\boxed)" },
-			description: {
-				vi: "Bọc biểu thức đang chọn trong khung đáp số",
-				en: "Wrap selection in a boxed answer frame"
-			},
-			badge: "□",
-			keywords: ["boxed", "khung", "đáp số", "box"]
+export const STEM_EDITOR_CONTEXT_ACTIONS: ReadonlyArray<StemEditorContextAction> = [
+	{
+		id: "wrap-boxed",
+		group: { vi: "Biến đổi công thức", en: "Math transforms" },
+		label: { vi: "Đóng khung kết quả (\\boxed)", en: "Box result (\\boxed)" },
+		description: {
+			vi: "Bọc biểu thức đang chọn trong khung đáp số",
+			en: "Wrap selection in a boxed answer frame"
 		},
-		{
-			id: "wrap-cancel",
-			group: { vi: "Biến đổi công thức", en: "Math transforms" },
-			label: { vi: "Gạch rút gọn (\\cancel)", en: "Cancel term (\\cancel)" },
-			description: {
-				vi: "Gạch chéo nhân tử triệt tiêu",
-				en: "Strike through canceled factor"
-			},
-			badge: "x̸",
-			keywords: ["cancel", "rút gọn", "triệt tiêu", "gạch"]
+		badge: "□",
+		keywords: ["boxed", "khung", "đáp số", "box"]
+	},
+	{
+		id: "wrap-cancel",
+		group: { vi: "Biến đổi công thức", en: "Math transforms" },
+		label: { vi: "Gạch rút gọn (\\cancel)", en: "Cancel term (\\cancel)" },
+		description: {
+			vi: "Gạch chéo nhân tử triệt tiêu",
+			en: "Strike through canceled factor"
 		},
-		{
-			id: "wrap-overline",
-			group: { vi: "Biến đổi công thức", en: "Math transforms" },
-			label: { vi: "Gạch ngang trên (\\overline)", en: "Overline (\\overline)" },
-			description: {
-				vi: "Số phức liên hợp hoặc đoạn thẳng",
-				en: "Complex conjugate or bar notation"
-			},
-			badge: "z̄",
-			keywords: ["overline", "bar", "liên hợp", "gạch ngang"]
+		badge: "x̸",
+		keywords: ["cancel", "rút gọn", "triệt tiêu", "gạch"]
+	},
+	{
+		id: "wrap-overline",
+		group: { vi: "Biến đổi công thức", en: "Math transforms" },
+		label: { vi: "Gạch ngang trên (\\overline)", en: "Overline (\\overline)" },
+		description: {
+			vi: "Số phức liên hợp hoặc đoạn thẳng",
+			en: "Complex conjugate or bar notation"
 		},
-		{
-			id: "wrap-widehat",
-			group: { vi: "Biến đổi công thức", en: "Math transforms" },
-			label: { vi: "Ký hiệu góc (\\widehat)", en: "Angle hat (\\widehat)" },
-			description: {
-				vi: "Đặt mũ góc trên tên ba điểm",
-				en: "Place angle hat over vertex letters"
-			},
-			badge: "Â",
-			keywords: ["widehat", "hat", "góc", "angle"]
+		badge: "z̄",
+		keywords: ["overline", "bar", "liên hợp", "gạch ngang"]
+	},
+	{
+		id: "wrap-widehat",
+		group: { vi: "Biến đổi công thức", en: "Math transforms" },
+		label: { vi: "Ký hiệu góc (\\widehat)", en: "Angle hat (\\widehat)" },
+		description: {
+			vi: "Đặt mũ góc trên tên ba điểm",
+			en: "Place angle hat over vertex letters"
 		},
-		{
-			id: "wrap-vec",
-			group: { vi: "Biến đổi công thức", en: "Math transforms" },
-			label: { vi: "Mũi tên vectơ (\\vec)", en: "Vector arrow (\\vec)" },
-			description: {
-				vi: "Đặt mũi tên vectơ trên biểu thức",
-				en: "Wrap selection with vector arrow"
-			},
-			badge: "v⃗",
-			keywords: ["vec", "vector", "vectơ"]
+		badge: "Â",
+		keywords: ["widehat", "hat", "góc", "angle"]
+	},
+	{
+		id: "wrap-vec",
+		group: { vi: "Biến đổi công thức", en: "Math transforms" },
+		label: { vi: "Mũi tên vectơ (\\vec)", en: "Vector arrow (\\vec)" },
+		description: {
+			vi: "Đặt mũi tên vectơ trên biểu thức",
+			en: "Wrap selection with vector arrow"
 		},
-		{
-			id: "wrap-sqrt",
-			group: { vi: "Biến đổi công thức", en: "Math transforms" },
-			label: { vi: "Bọc căn bậc hai (\\sqrt)", en: "Wrap square root (\\sqrt)" },
-			description: {
-				vi: "Đưa biểu thức đang chọn vào trong dấu căn",
-				en: "Wrap selection inside a square root"
-			},
-			badge: "√",
-			shortcut: "Alt+V",
-			keywords: ["sqrt", "căn", "root"]
+		badge: "v⃗",
+		keywords: ["vec", "vector", "vectơ"]
+	},
+	{
+		id: "wrap-sqrt",
+		group: { vi: "Biến đổi công thức", en: "Math transforms" },
+		label: { vi: "Bọc căn bậc hai (\\sqrt)", en: "Wrap square root (\\sqrt)" },
+		description: {
+			vi: "Đưa biểu thức đang chọn vào trong dấu căn",
+			en: "Wrap selection inside a square root"
 		},
-		{
-			id: "wrap-underbrace",
-			group: { vi: "Biến đổi công thức", en: "Math transforms" },
-			label: { vi: "Chú thích dưới ngoặc", en: "Add underbrace note" },
-			description: {
-				vi: "Giải thích ý nghĩa phần biểu thức bên dưới",
-				en: "Annotate expression with an underbrace"
-			},
-			badge: "︸",
-			keywords: ["underbrace", "chú thích", "ngoặc nhọn"]
+		badge: "√",
+		shortcut: "Alt+V",
+		keywords: ["sqrt", "căn", "root"]
+	},
+	{
+		id: "wrap-underbrace",
+		group: { vi: "Biến đổi công thức", en: "Math transforms" },
+		label: { vi: "Chú thích dưới ngoặc", en: "Add underbrace note" },
+		description: {
+			vi: "Giải thích ý nghĩa phần biểu thức bên dưới",
+			en: "Annotate expression with an underbrace"
 		},
-		{
-			id: "wrap-inline-math",
-			group: { vi: "Định dạng toán", en: "Math framing" },
-			label: { vi: "Chuyển sang công thức nội dòng", en: "Wrap inline math ($...$)" },
-			description: {
-				vi: "Bọc bằng cặp dấu $...$",
-				en: "Wrap selection in $...$"
-			},
-			badge: "$x$",
-			shortcut: "⌘M",
-			keywords: ["inline", "math", "công thức"]
+		badge: "︸",
+		keywords: ["underbrace", "chú thích", "ngoặc nhọn"]
+	},
+	{
+		id: "wrap-inline-math",
+		group: { vi: "Định dạng toán", en: "Math framing" },
+		label: { vi: "Chuyển sang công thức nội dòng", en: "Wrap inline math ($...$)" },
+		description: {
+			vi: "Bọc bằng cặp dấu $...$",
+			en: "Wrap selection in $...$"
 		},
-		{
-			id: "wrap-display-math",
-			group: { vi: "Định dạng toán", en: "Math framing" },
-			label: { vi: "Chuyển sang khối công thức", en: "Wrap display math ($$...$$)" },
-			description: {
-				vi: "Bọc thành công thức căn giữa riêng dòng",
-				en: "Promote selection to display math block"
-			},
-			badge: "$$",
-			shortcut: "⇧⌘M",
-			keywords: ["display", "block", "khối công thức"]
+		badge: "$x$",
+		shortcut: "⌘M",
+		keywords: ["inline", "math", "công thức"]
+	},
+	{
+		id: "wrap-display-math",
+		group: { vi: "Định dạng toán", en: "Math framing" },
+		label: { vi: "Chuyển sang khối công thức", en: "Wrap display math ($$...$$)" },
+		description: {
+			vi: "Bọc thành công thức căn giữa riêng dòng",
+			en: "Promote selection to display math block"
 		},
-		{
-			id: "convert-aligned",
-			group: { vi: "Định dạng toán", en: "Math framing" },
-			label: { vi: "Chuyển sang căn thẳng dấu =", en: "Convert to aligned equations" },
-			description: {
-				vi: "Bọc thành khối \\begin{aligned} nhiều dòng",
-				en: "Wrap lines in a multi-line \\begin{aligned} block"
-			},
-			badge: "=",
-			keywords: ["aligned", "align", "căn bằng", "nhiều dòng"]
+		badge: "$$",
+		shortcut: "⇧⌘M",
+		keywords: ["display", "block", "khối công thức"]
+	},
+	{
+		id: "convert-aligned",
+		group: { vi: "Định dạng toán", en: "Math framing" },
+		label: { vi: "Chuyển sang căn thẳng dấu =", en: "Convert to aligned equations" },
+		description: {
+			vi: "Bọc thành khối \\begin{aligned} nhiều dòng",
+			en: "Wrap lines in a multi-line \\begin{aligned} block"
 		},
-		{
-			id: "convert-cases",
-			group: { vi: "Định dạng toán", en: "Math framing" },
-			label: { vi: "Chuyển sang hệ phương trình (cases)", en: "Convert to system (cases)" },
-			description: {
-				vi: "Bọc thành hệ ngoặc nhọn \\begin{cases}",
-				en: "Wrap equations in a \\begin{cases} system"
-			},
-			badge: "{",
-			keywords: ["cases", "hệ", "ngoặc nhọn", "system"]
+		badge: "=",
+		keywords: ["aligned", "align", "căn bằng", "nhiều dòng"]
+	},
+	{
+		id: "convert-cases",
+		group: { vi: "Định dạng toán", en: "Math framing" },
+		label: { vi: "Chuyển sang hệ phương trình (cases)", en: "Convert to system (cases)" },
+		description: {
+			vi: "Bọc thành hệ ngoặc nhọn \\begin{cases}",
+			en: "Wrap equations in a \\begin{cases} system"
 		},
-		{
-			id: "wrap-parens",
-			group: { vi: "Dấu ngoặc", en: "Delimiters" },
-			label: { vi: "Bọc ngoặc tròn ( )", en: "Wrap parentheses ( )" },
-			description: { vi: "Thêm cặp ngoặc ( )", en: "Surround with ( )" },
-			badge: "( )",
-			keywords: ["ngoặc tròn", "parens", "()"]
+		badge: "{",
+		keywords: ["cases", "hệ", "ngoặc nhọn", "system"]
+	},
+	{
+		id: "wrap-parens",
+		group: { vi: "Dấu ngoặc", en: "Delimiters" },
+		label: { vi: "Bọc ngoặc tròn ( )", en: "Wrap parentheses ( )" },
+		description: { vi: "Thêm cặp ngoặc ( )", en: "Surround with ( )" },
+		badge: "( )",
+		keywords: ["ngoặc tròn", "parens", "()"]
+	},
+	{
+		id: "wrap-brackets",
+		group: { vi: "Dấu ngoặc", en: "Delimiters" },
+		label: { vi: "Bọc ngoặc vuông [ ]", en: "Wrap brackets [ ]" },
+		description: { vi: "Thêm cặp ngoặc [ ]", en: "Surround with [ ]" },
+		badge: "[ ]",
+		keywords: ["ngoặc vuông", "brackets", "[]"]
+	},
+	{
+		id: "wrap-braces",
+		group: { vi: "Dấu ngoặc", en: "Delimiters" },
+		label: { vi: "Bọc ngoặc nhọn { }", en: "Wrap braces { }" },
+		description: { vi: "Thêm cặp ngoặc tập hợp", en: "Surround with set braces" },
+		badge: "{ }",
+		keywords: ["ngoặc nhọn", "braces", "tập hợp"]
+	},
+	{
+		id: "wrap-trap-alert",
+		group: { vi: "Khối bài học", en: "Lesson callouts" },
+		label: { vi: "Bọc khối lưu ý dễ nhầm", en: "Wrap in Trap Alert" },
+		description: {
+			vi: "Tạo hộp ::trap-alert cho đoạn đang chọn",
+			en: "Wrap selection in ::trap-alert"
 		},
-		{
-			id: "wrap-brackets",
-			group: { vi: "Dấu ngoặc", en: "Delimiters" },
-			label: { vi: "Bọc ngoặc vuông [ ]", en: "Wrap brackets [ ]" },
-			description: { vi: "Thêm cặp ngoặc [ ]", en: "Surround with [ ]" },
-			badge: "[ ]",
-			keywords: ["ngoặc vuông", "brackets", "[]"]
+		badge: "!",
+		keywords: ["trap", "lưu ý", "cảnh báo"]
+	},
+	{
+		id: "wrap-spoiler",
+		group: { vi: "Khối bài học", en: "Lesson callouts" },
+		label: { vi: "Bọc khối gợi ý đóng mở", en: "Wrap in Spoiler Hint" },
+		description: {
+			vi: "Ẩn lời giải hoặc gợi ý trong ::spoiler",
+			en: "Hide hint inside collapsible ::spoiler"
 		},
-		{
-			id: "wrap-braces",
-			group: { vi: "Dấu ngoặc", en: "Delimiters" },
-			label: { vi: "Bọc ngoặc nhọn { }", en: "Wrap braces { }" },
-			description: { vi: "Thêm cặp ngoặc tập hợp", en: "Surround with set braces" },
-			badge: "{ }",
-			keywords: ["ngoặc nhọn", "braces", "tập hợp"]
+		badge: "▸",
+		keywords: ["spoiler", "gợi ý", "ẩn hiện"]
+	},
+	{
+		id: "wrap-step-walkthrough",
+		group: { vi: "Khối bài học", en: "Lesson callouts" },
+		label: { vi: "Bọc hướng dẫn từng bước", en: "Wrap in Step Walkthrough" },
+		description: {
+			vi: "Định dạng thành ::step-walkthrough",
+			en: "Format selection as ::step-walkthrough"
 		},
-		{
-			id: "wrap-trap-alert",
-			group: { vi: "Khối bài học", en: "Lesson callouts" },
-			label: { vi: "Bọc khối lưu ý dễ nhầm", en: "Wrap in Trap Alert" },
-			description: {
-				vi: "Tạo hộp ::trap-alert cho đoạn đang chọn",
-				en: "Wrap selection in ::trap-alert"
-			},
-			badge: "!",
-			keywords: ["trap", "lưu ý", "cảnh báo"]
-		},
-		{
-			id: "wrap-spoiler",
-			group: { vi: "Khối bài học", en: "Lesson callouts" },
-			label: { vi: "Bọc khối gợi ý đóng mở", en: "Wrap in Spoiler Hint" },
-			description: {
-				vi: "Ẩn lời giải hoặc gợi ý trong ::spoiler",
-				en: "Hide hint inside collapsible ::spoiler"
-			},
-			badge: "▸",
-			keywords: ["spoiler", "gợi ý", "ẩn hiện"]
-		},
-		{
-			id: "wrap-step-walkthrough",
-			group: { vi: "Khối bài học", en: "Lesson callouts" },
-			label: { vi: "Bọc hướng dẫn từng bước", en: "Wrap in Step Walkthrough" },
-			description: {
-				vi: "Định dạng thành ::step-walkthrough",
-				en: "Format selection as ::step-walkthrough"
-			},
-			badge: "1→2",
-			keywords: ["steps", "bước giải", "walkthrough"]
-		}
-	]
+		badge: "1→2",
+		keywords: ["steps", "bước giải", "walkthrough"]
+	}
+]

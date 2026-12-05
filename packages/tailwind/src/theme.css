@@ -140,6 +140,7 @@
 	--font-sans: "Work Sans Variable", "Work Sans", ui-sans-serif, system-ui, sans-serif;
 	--font-display: "Playfair Display Variable", "Playfair Display", Georgia, serif;
 	--font-serif: "Playfair Display Variable", "Playfair Display", Georgia, serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
 	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);

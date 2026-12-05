@@ -2,6 +2,9 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { EditorView } from "@codemirror/view"
 import { tags } from "@lezer/highlight"
 
+const MONO_FONT_FAMILY =
+	"var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace)"
+
 export const stemEditorTheme = EditorView.theme({
 	"&": {
 		height: "100%",
@@ -31,15 +34,13 @@ export const stemEditorTheme = EditorView.theme({
 		opacity: "0.75"
 	},
 	"&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
-		backgroundColor:
-			"color-mix(in oklab, var(--color-primary) 22%, transparent) !important"
+		backgroundColor: "color-mix(in oklab, var(--color-primary) 22%, transparent) !important"
 	},
 	".cm-activeLine": {
 		backgroundColor: "transparent"
 	},
 	"&.cm-focused .cm-activeLine": {
-		backgroundColor:
-			"color-mix(in oklab, var(--color-muted) 45%, transparent)"
+		backgroundColor: "color-mix(in oklab, var(--color-muted) 45%, transparent)"
 	},
 	".cm-gutters": {
 		display: "none"
@@ -66,18 +67,22 @@ export const stemEditorTheme = EditorView.theme({
 	".cm-h4, .cm-h5, .cm-h6": {
 		fontSize: "1em"
 	},
+	".cm-inline-code, .cm-inline-code *": {
+		fontFamily: `${MONO_FONT_FAMILY} !important`
+	},
 	".cm-inline-code": {
-		fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-		fontSize: "0.86em",
-		backgroundColor: "var(--color-muted)",
+		fontSize: "0.88em",
+		backgroundColor: "color-mix(in oklab, var(--color-muted) 80%, transparent)",
+		border: "1px solid color-mix(in oklab, var(--color-border) 70%, transparent)",
 		borderRadius: "4px",
-		padding: "1px 4px"
+		padding: "1px 5px"
+	},
+	".cm-code-line, .cm-code-line *": {
+		fontFamily: `${MONO_FONT_FAMILY} !important`
 	},
 	".cm-code-line": {
-		fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-		fontSize: "0.85em",
-		backgroundColor:
-			"color-mix(in oklab, var(--color-muted) 65%, transparent)"
+		fontSize: "0.86em",
+		backgroundColor: "color-mix(in oklab, var(--color-muted) 65%, transparent)"
 	},
 	".cm-stem-math-inline": {
 		display: "inline-flex",
@@ -88,13 +93,12 @@ export const stemEditorTheme = EditorView.theme({
 		padding: "0 5px",
 		marginInline: "1px",
 		borderRadius: "4px",
-		backgroundColor:
-			"color-mix(in oklab, var(--color-primary) 9%, transparent)",
-		border:
-			"1px solid color-mix(in oklab, var(--color-primary) 26%, transparent)",
+		backgroundColor: "color-mix(in oklab, var(--color-primary) 9%, transparent)",
+		border: "1px solid color-mix(in oklab, var(--color-primary) 26%, transparent)",
 		color: "var(--color-foreground)",
-		fontFamily: "var(--font-display)",
-		fontStyle: "italic",
+		fontFamily: "var(--font-sans)",
+		fontVariantNumeric: "lining-nums tabular-nums",
+		fontStyle: "normal",
 		fontWeight: "600",
 		cursor: "text",
 		verticalAlign: "baseline"
@@ -108,22 +112,26 @@ export const stemEditorTheme = EditorView.theme({
 		marginBlock: "6px",
 		padding: "10px 14px",
 		borderRadius: "4px",
-		backgroundColor:
-			"color-mix(in oklab, var(--color-primary) 8%, transparent)",
-		border:
-			"1px solid color-mix(in oklab, var(--color-primary) 26%, transparent)",
+		backgroundColor: "color-mix(in oklab, var(--color-primary) 8%, transparent)",
+		border: "1px solid color-mix(in oklab, var(--color-primary) 26%, transparent)",
 		color: "var(--color-foreground)",
 		textAlign: "center",
-		fontFamily: "var(--font-display)",
+		fontFamily: "var(--font-sans)",
+		fontVariantNumeric: "lining-nums tabular-nums",
 		fontSize: "1.05em",
-		fontStyle: "italic",
+		fontStyle: "normal",
 		fontWeight: "600",
 		cursor: "text"
 	},
+	".cm-stem-math-source, .cm-stem-math-source *": {
+		fontFamily: `${MONO_FONT_FAMILY} !important`,
+		fontVariantNumeric: "lining-nums tabular-nums"
+	},
 	".cm-stem-math-source": {
-		fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
 		fontSize: "0.9em",
-		fontStyle: "normal"
+		fontStyle: "normal",
+		backgroundColor: "color-mix(in oklab, var(--color-primary) 7%, transparent)",
+		borderRadius: "3px"
 	},
 	".cm-math-cmd": {
 		color: "var(--color-math-command)",
@@ -144,7 +152,8 @@ export const stemEditorTheme = EditorView.theme({
 	},
 	".cm-math-num": {
 		color: "var(--color-math-num)",
-		fontStyle: "normal"
+		fontStyle: "normal",
+		fontVariantNumeric: "lining-nums tabular-nums"
 	},
 	".cm-math-op": {
 		color: "var(--color-math-op)",
@@ -287,22 +296,12 @@ export const stemEditorTheme = EditorView.theme({
 	".cm-stem-upright-text": {
 		color: "var(--color-foreground)"
 	},
-	".cm-bullet": {
-		color: "var(--color-muted-foreground)",
-		paddingInlineEnd: "0.25em"
-	},
-	".cm-task": {
-		marginInlineEnd: "0.35em",
-		verticalAlign: "-1px",
-		accentColor: "var(--color-primary)"
-	},
 	".cm-task-done": {
 		color: "var(--color-muted-foreground)",
 		textDecoration: "line-through"
 	},
 	".cm-highlight": {
-		backgroundColor:
-			"color-mix(in oklab, var(--color-warning) 30%, transparent)",
+		backgroundColor: "color-mix(in oklab, var(--color-warning) 30%, transparent)",
 		borderRadius: "2px"
 	},
 	".cm-quote": {
@@ -313,8 +312,7 @@ export const stemEditorTheme = EditorView.theme({
 	".cm-stem-math-valid": {
 		textDecorationLine: "underline",
 		textDecorationStyle: "solid",
-		textDecorationColor:
-			"color-mix(in oklab, var(--color-primary) 55%, transparent)",
+		textDecorationColor: "color-mix(in oklab, var(--color-primary) 55%, transparent)",
 		textUnderlineOffset: "3px"
 	},
 	".cm-stem-math-error": {
@@ -405,6 +403,22 @@ export const stemEditorTheme = EditorView.theme({
 	},
 	"&.cm-stem-composer-variant .cm-content": {
 		padding: "10px 14px 20px"
+	},
+	"&.cm-stem-block-gutter-enabled.cm-stem-document-variant .cm-content": {
+		paddingInlineStart: "50px"
+	},
+	"&.cm-stem-block-gutter-enabled.cm-stem-composer-variant .cm-content": {
+		paddingInlineStart: "46px"
+	},
+	".cm-block-highlight": {
+		backgroundColor: "color-mix(in oklab, var(--color-primary) 12%, transparent)",
+		borderRadius: "2px"
+	},
+	".cm-block-dragging": {
+		opacity: "0.32",
+		filter: "blur(0.75px)",
+		backgroundColor: "transparent",
+		transition: "opacity 120ms ease, filter 120ms ease"
 	}
 })
 
@@ -422,7 +436,7 @@ export const stemHighlightStyle = syntaxHighlighting(
 		{ tag: tags.quote, color: "var(--color-muted-foreground)" },
 		{
 			tag: tags.monospace,
-			fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
+			fontFamily: MONO_FONT_FAMILY
 		},
 		{ tag: tags.list, color: "var(--color-muted-foreground)" },
 		{ tag: tags.contentSeparator, color: "var(--color-muted-foreground)" }

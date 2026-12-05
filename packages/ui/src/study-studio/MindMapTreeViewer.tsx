@@ -6,6 +6,7 @@ import {
 	encodeMindMapExportPayload,
 	hasAnyManualMindMapPosition,
 	layoutMindMapTree,
+	type LinkPreviewMetadata,
 	type MindMapCrossLink,
 	type MindMapInspectorViewMode,
 	type MindMapNode,
@@ -18,10 +19,7 @@ import {
 } from "@ahademy/domain"
 import { RegistryContext, useAtomSet } from "@effect/atom-react"
 import type { Machine } from "@typeonce/effect-machine"
-import {
-	createMachineContext,
-	useMachineResult
-} from "@typeonce/effect-machine-react"
+import { createMachineContext, useMachineResult } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { Effect } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -49,21 +47,11 @@ import {
 } from "react"
 import { Button } from "../components/button"
 import { ButtonGroup } from "../components/button-group"
-import {
-	NodeFlowCanvas,
-	type NodeFlowCanvasCopy
-} from "../components/node-flow-canvas"
-import {
-	ResizableHandle,
-	ResizablePanel,
-	ResizablePanelGroup,
-} from "../components/resizable"
+import { NodeFlowCanvas, type NodeFlowCanvasCopy } from "../components/node-flow-canvas"
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable"
+import type { StemEditorBlockCopy } from "../stem/StemEditorBlockLayer"
 import { useMediaQuery } from "../lib/use-media-query"
-import {
-	MIND_MAP_COPY,
-	type MindMapCopy,
-	MindMapInspector
-} from "./MindMapInspector"
+import { MIND_MAP_COPY, type MindMapCopy, MindMapInspector } from "./MindMapInspector"
 
 export function formatReadableMathLabel(raw: string): string {
 	let text = raw.replace(/\$/g, "")
@@ -104,9 +92,7 @@ export function formatReadableMathLabel(raw: string): string {
 
 export type MindMapViewerMachineAtom = AtomMachine.MachineAtom<
 	Machine.Machine.Snapshot<Machine.Machine.States<typeof MindMapViewerMachine>>,
-	Machine.Machine.EventInput<
-		Machine.Machine.InputEvent<typeof MindMapViewerMachine>
-	>,
+	Machine.Machine.EventInput<Machine.Machine.InputEvent<typeof MindMapViewerMachine>>,
 	| Machine.ActionError<never>
 	| Machine.InfiniteTransitionError
 	| Machine.MachineSchemaDecodeError
@@ -120,9 +106,8 @@ export type MindMapViewerMachineAtom = AtomMachine.MachineAtom<
 	never
 >
 
-const createMindMapViewerMachineAtom = (
-	input: MindMapNode
-): MindMapViewerMachineAtom => AtomMachine.make(MindMapViewerMachine, input)
+const createMindMapViewerMachineAtom = (input: MindMapNode): MindMapViewerMachineAtom =>
+	AtomMachine.make(MindMapViewerMachine, input)
 
 export interface MindMapTreeViewerProps {
 	readonly resetKey: string
@@ -132,20 +117,18 @@ export interface MindMapTreeViewerProps {
 	readonly surface?: StudyStudioSurface | undefined
 	readonly canvasHeaderSlot?: ReactNode | undefined
 	readonly inspectorFooter?: ReactNode | undefined
+	readonly editorBlockCopy?: Partial<StemEditorBlockCopy> | undefined
+	readonly onUnfurlLinkPreview?: ((url: string) => Promise<LinkPreviewMetadata | null>) | undefined
 	readonly onSelectNodeForAi?:
-		| ((payload: {
-				readonly node: MindMapNode
-				readonly breadcrumb: string
-		  }) => void)
+		| ((payload: { readonly node: MindMapNode; readonly breadcrumb: string }) => void)
 		| undefined
 	readonly onExportJson?: (() => void) | undefined
 	readonly onImportJsonText?: ((rawJson: string) => void) | undefined
 	readonly onRootChange?: ((nextRoot: MindMapNode) => void) | undefined
 }
 
-const MindMapMachineContext = createMachineContext(
-	({ input }: { readonly input: MindMapNode }) =>
-		createMindMapViewerMachineAtom(input)
+const MindMapMachineContext = createMachineContext(({ input }: { readonly input: MindMapNode }) =>
+	createMindMapViewerMachineAtom(input)
 )
 
 const DEFAULT_EXPANDED_IDS: ReadonlyArray<string> = ["0", "0.0", "0.1"]
@@ -162,11 +145,10 @@ interface MindMapTreeViewerInnerProps {
 	readonly surface: StudyStudioSurface
 	readonly canvasHeaderSlot?: ReactNode | undefined
 	readonly inspectorFooter?: ReactNode | undefined
+	readonly editorBlockCopy?: Partial<StemEditorBlockCopy> | undefined
+	readonly onUnfurlLinkPreview?: ((url: string) => Promise<LinkPreviewMetadata | null>) | undefined
 	readonly onSelectNodeForAi?:
-		| ((payload: {
-				readonly node: MindMapNode
-				readonly breadcrumb: string
-		  }) => void)
+		| ((payload: { readonly node: MindMapNode; readonly breadcrumb: string }) => void)
 		| undefined
 	readonly onExportJson?: (() => void) | undefined
 	readonly onImportJsonText?: ((rawJson: string) => void) | undefined
@@ -189,12 +171,7 @@ export interface MindMapShortcutTargetLike {
 	} | null
 }
 
-const CROSS_LINK_ALLOWED_SHORTCUT_KEYS = new Set([
-	"delete",
-	"backspace",
-	"z",
-	"y"
-])
+const CROSS_LINK_ALLOWED_SHORTCUT_KEYS = new Set(["delete", "backspace", "z", "y"])
 
 export function shouldSkipMindMapShortcut(
 	target: EventTarget | MindMapShortcutTargetLike | null,
@@ -224,10 +201,7 @@ export function shouldSkipMindMapShortcut(
 			return false
 		}
 		const slot = interactive.dataset?.["slot"]
-		if (
-			slot === "mind-map-cross-link-hit" ||
-			slot === "mind-map-cross-link-label"
-		) {
+		if (slot === "mind-map-cross-link-hit" || slot === "mind-map-cross-link-label") {
 			if (key !== undefined) {
 				return !CROSS_LINK_ALLOWED_SHORTCUT_KEYS.has(key.toLowerCase())
 			}
@@ -542,14 +516,10 @@ interface MindMapEditingDraftInput {
 }
 
 type MindMapMachineSend = (
-	event: Machine.Machine.EventInput<
-		Machine.Machine.InputEvent<typeof MindMapViewerMachine>
-	>
+	event: Machine.Machine.EventInput<Machine.Machine.InputEvent<typeof MindMapViewerMachine>>
 ) => void
 
-function collectFormattedNodeLabels(
-	rootNode: MindMapNode
-): ReadonlyMap<string, string> {
+function collectFormattedNodeLabels(rootNode: MindMapNode): ReadonlyMap<string, string> {
 	const map = new Map<string, string>()
 	const visit = (node: MindMapNode): void => {
 		map.set(node.id, formatReadableMathLabel(node.label))
@@ -603,8 +573,7 @@ function buildUpdatedNodePatch(
 	if (existing === undefined || existing.id !== patch.nodeId) {
 		return null
 	}
-	const nextLabel =
-		patch.label !== undefined ? patch.label.trim() : existing.label
+	const nextLabel = patch.label !== undefined ? patch.label.trim() : existing.label
 	if (nextLabel.length === 0) {
 		return null
 	}
@@ -685,13 +654,8 @@ function syncMindMapInspectorInputs(
 		const restoredNode = restoredTrail[restoredTrail.length - 1] ?? tree
 		inspectorTitleInputRef.current.value = restoredNode.label
 	}
-	if (
-		crossLinkLabelInputRef.current !== null &&
-		selectedCrossLinkId !== null
-	) {
-		const restoredLink = (tree.crossLinks ?? []).find(
-			(link) => link.id === selectedCrossLinkId
-		)
+	if (crossLinkLabelInputRef.current !== null && selectedCrossLinkId !== null) {
+		const restoredLink = (tree.crossLinks ?? []).find((link) => link.id === selectedCrossLinkId)
 		if (restoredLink !== undefined) {
 			crossLinkLabelInputRef.current.value = restoredLink.label ?? ""
 		}
@@ -700,10 +664,7 @@ function syncMindMapInspectorInputs(
 
 const MAX_MIND_MAP_IMPORT_BYTES = 2 * 1024 * 1024
 
-function exportMindMapJsonFile(
-	liveRoot: MindMapNode,
-	onExportJson?: () => void
-): void {
+function exportMindMapJsonFile(liveRoot: MindMapNode, onExportJson?: () => void): void {
 	if (onExportJson !== undefined) {
 		onExportJson()
 		return
@@ -750,13 +711,8 @@ function handleMindMapImportChange(
 				if (controller.signal.aborted) {
 					return Effect.void
 				}
-				if (
-					new TextEncoder().encode(rawJson).byteLength >
-					MAX_MIND_MAP_IMPORT_BYTES
-				) {
-					return Effect.fail(
-						new Error("Mind map import file exceeds 2MB size limit")
-					)
+				if (new TextEncoder().encode(rawJson).byteLength > MAX_MIND_MAP_IMPORT_BYTES) {
+					return Effect.fail(new Error("Mind map import file exceeds 2MB size limit"))
 				}
 				return Effect.try({
 					try: () => {
@@ -841,9 +797,7 @@ function useMindMapPendingPatches({
 	send
 }: {
 	readonly liveRootRef: RefObject<MindMapNode>
-	readonly onRootChangeRef: RefObject<
-		((nextRoot: MindMapNode) => void) | undefined
-	>
+	readonly onRootChangeRef: RefObject<((nextRoot: MindMapNode) => void) | undefined>
 	readonly inspectorTitleInputRef: RefObject<HTMLInputElement | null>
 	readonly send: MindMapMachineSend
 }) {
@@ -980,9 +934,7 @@ function useMindMapTreeMutations({
 	applyNodePatch
 }: {
 	readonly liveRootRef: RefObject<MindMapNode>
-	readonly onRootChangeRef: RefObject<
-		((nextRoot: MindMapNode) => void) | undefined
-	>
+	readonly onRootChangeRef: RefObject<((nextRoot: MindMapNode) => void) | undefined>
 	readonly send: MindMapMachineSend
 	readonly activeNodeId: string
 	readonly defaultBlockLabel: string
@@ -998,10 +950,7 @@ function useMindMapTreeMutations({
 		}
 	}
 
-	const handleSelectCategory = (
-		nodeId: string,
-		category: MindMapNodeCategory
-	) => {
+	const handleSelectCategory = (nodeId: string, category: MindMapNodeCategory) => {
 		flushPendingPatch()
 		applyNodePatch({ nodeId, category })
 	}
@@ -1032,14 +981,11 @@ function useMindMapTreeMutations({
 		flushPendingPatch()
 		const currentRoot = liveRootRef.current
 		const trail = resolveMindMapNodePath(currentRoot, nodeId)
-		const parentNode =
-			trail.length >= 2 ? trail[trail.length - 2] : currentRoot
+		const parentNode = trail.length >= 2 ? trail[trail.length - 2] : currentRoot
 		const targetParentId = parentNode?.id ?? currentRoot.id
 		const currentNode = trail[trail.length - 1]
 		const inferredCategory: MindMapNodeCategory =
-			currentNode !== undefined && currentNode.category !== "root"
-				? currentNode.category
-				: "step"
+			currentNode !== undefined && currentNode.category !== "root" ? currentNode.category : "step"
 		const preview = compileMindMapOps(currentRoot, [
 			{
 				op: "add_branch",
@@ -1083,10 +1029,7 @@ function useMindMapTreeMutations({
 			}
 		])
 		send(MindMapViewerEvents.CommitEditingDraft())
-		if (
-			editingDraft.nodeId === activeNodeId &&
-			inspectorTitleInputRef.current !== null
-		) {
+		if (editingDraft.nodeId === activeNodeId && inspectorTitleInputRef.current !== null) {
 			inspectorTitleInputRef.current.value = trimmedLabel
 		}
 		commitPreview(preview.changed, preview.nextRoot)
@@ -1139,9 +1082,7 @@ function useMindMapTreeMutations({
 		if (nodeId === liveRootRef.current.id) {
 			return
 		}
-		const preview = compileMindMapOps(liveRootRef.current, [
-			{ op: "delete_node", nodeId }
-		])
+		const preview = compileMindMapOps(liveRootRef.current, [{ op: "delete_node", nodeId }])
 		send(MindMapViewerEvents.DeleteSelectedBlock({ nodeId }))
 		commitPreview(preview.changed, preview.nextRoot)
 	}
@@ -1157,10 +1098,7 @@ function useMindMapTreeMutations({
 		if (moves.length === 0) {
 			return
 		}
-		const { nextRoot, changed } = applyMindMapNodeMoves(
-			liveRootRef.current,
-			moves
-		)
+		const { nextRoot, changed } = applyMindMapNodeMoves(liveRootRef.current, moves)
 		send(MindMapViewerEvents.MoveNodes({ moves: [...moves] }))
 		commitPreview(changed, nextRoot)
 	}
@@ -1174,11 +1112,7 @@ function useMindMapTreeMutations({
 
 	const handleAddCrossLink = (fromNodeId: string, toNodeId: string) => {
 		flushPendingPatch()
-		const validation = validateMindMapCrossLink(
-			liveRootRef.current,
-			fromNodeId,
-			toNodeId
-		)
+		const validation = validateMindMapCrossLink(liveRootRef.current, fromNodeId, toNodeId)
 		if (!validation.valid) {
 			return
 		}
@@ -1254,15 +1188,8 @@ function MindMapViewerLayout({
 			data-slot="mind-map-resizable-layout"
 			className="h-full w-full flex-1 overflow-hidden"
 		>
-			<ResizablePanel
-				defaultSize="68%"
-				minSize="45%"
-				className="h-full min-h-0 min-w-0"
-			>
-				<div
-					data-slot="mind-map-canvas-pane"
-					className="relative h-full w-full overflow-hidden"
-				>
+			<ResizablePanel defaultSize="68%" minSize="45%" className="h-full min-h-0 min-w-0">
+				<div data-slot="mind-map-canvas-pane" className="relative h-full w-full overflow-hidden">
 					{flowCanvas}
 				</div>
 			</ResizablePanel>
@@ -1302,9 +1229,7 @@ function formatMindMapBreadcrumb(
 	formattedNodeLabels: ReadonlyMap<string, string>
 ): string {
 	return selectedTrail
-		.map(
-			(n) => formattedNodeLabels.get(n.id) ?? formatReadableMathLabel(n.label)
-		)
+		.map((n) => formattedNodeLabels.get(n.id) ?? formatReadableMathLabel(n.label))
 		.join(" › ")
 }
 
@@ -1324,9 +1249,7 @@ function useMindMapTreeHistory({
 	readonly machine: MindMapViewerMachineAtom
 	readonly send: MindMapMachineSend
 	readonly liveRootRef: RefObject<MindMapNode>
-	readonly onRootChangeRef: RefObject<
-		((nextRoot: MindMapNode) => void) | undefined
-	>
+	readonly onRootChangeRef: RefObject<((nextRoot: MindMapNode) => void) | undefined>
 	readonly past: ReadonlyArray<MindMapNode>
 	readonly future: ReadonlyArray<MindMapNode>
 	readonly selectedNodeId: string
@@ -1339,9 +1262,7 @@ function useMindMapTreeHistory({
 
 	const applyRestoredRoot = (fallback: MindMapNode) => {
 		const postResult = registry.get(machine.result)
-		const nextRoot = AsyncResult.isSuccess(postResult)
-			? postResult.value.value.rootNode
-			: fallback
+		const nextRoot = AsyncResult.isSuccess(postResult) ? postResult.value.value.rootNode : fallback
 		liveRootRef.current = nextRoot
 		syncMindMapInspectorInputs(
 			nextRoot,
@@ -1360,9 +1281,7 @@ function useMindMapTreeHistory({
 		const currentPast = AsyncResult.isSuccess(currentSnapshot)
 			? currentSnapshot.value.value.past
 			: past
-		const previous = didFlush
-			? preFlushRoot
-			: currentPast[currentPast.length - 1]
+		const previous = didFlush ? preFlushRoot : currentPast[currentPast.length - 1]
 		if (previous === undefined) {
 			return
 		}
@@ -1399,6 +1318,8 @@ function MindMapViewerWorkspace({
 	canvasCopy,
 	canvasHeaderSlot,
 	inspectorFooter,
+	editorBlockCopy,
+	onUnfurlLinkPreview,
 	liveRoot,
 	layout,
 	allBranchIds,
@@ -1437,6 +1358,8 @@ function MindMapViewerWorkspace({
 	readonly canvasCopy: NodeFlowCanvasCopy
 	readonly canvasHeaderSlot?: ReactNode | undefined
 	readonly inspectorFooter?: ReactNode | undefined
+	readonly editorBlockCopy?: Partial<StemEditorBlockCopy> | undefined
+	readonly onUnfurlLinkPreview?: ((url: string) => Promise<LinkPreviewMetadata | null>) | undefined
 	readonly liveRoot: MindMapNode
 	readonly layout: ReturnType<typeof layoutMindMapTree>
 	readonly allBranchIds: ReadonlyArray<string>
@@ -1461,10 +1384,7 @@ function MindMapViewerWorkspace({
 	readonly liveRootRef: RefObject<MindMapNode>
 	readonly onExportJson?: (() => void) | undefined
 	readonly onSelectNodeForAi?:
-		| ((payload: {
-				readonly node: MindMapNode
-				readonly breadcrumb: string
-		  }) => void)
+		| ((payload: { readonly node: MindMapNode; readonly breadcrumb: string }) => void)
 		| undefined
 	readonly send: MindMapMachineSend
 	readonly patches: ReturnType<typeof useMindMapPendingPatches>
@@ -1524,9 +1444,7 @@ function MindMapViewerWorkspace({
 				isCanvas ? (
 					<div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-1.5">
 						{canvasHeaderSlot !== undefined ? (
-							<div className="pointer-events-none w-full">
-								{canvasHeaderSlot}
-							</div>
+							<div className="pointer-events-none w-full">{canvasHeaderSlot}</div>
 						) : null}
 						{controlsBar}
 					</div>
@@ -1540,20 +1458,14 @@ function MindMapViewerWorkspace({
 				patches.flushPendingPatch()
 				send(MindMapViewerEvents.SelectCrossLink({ linkId }))
 			}}
-			onToggleBranch={(nodeId) =>
-				send(MindMapViewerEvents.ToggleBranch({ nodeId }))
-			}
+			onToggleBranch={(nodeId) => send(MindMapViewerEvents.ToggleBranch({ nodeId }))}
 			onMoveNodes={mutations.handleMoveNodes}
 			onTidyLayout={mutations.handleTidyLayout}
 			onAddCrossLink={mutations.handleAddCrossLink}
 			onStartEditNode={mutations.handleStartEditNode}
-			onUpdateEditingDraftLabel={(label) =>
-				send(MindMapViewerEvents.UpdateEditingDraft({ label }))
-			}
+			onUpdateEditingDraftLabel={(label) => send(MindMapViewerEvents.UpdateEditingDraft({ label }))}
 			onCommitEditingDraft={mutations.handleCommitEditingDraft}
-			onCancelEditingDraft={() =>
-				send(MindMapViewerEvents.CancelEditingDraft())
-			}
+			onCancelEditingDraft={() => send(MindMapViewerEvents.CancelEditingDraft())}
 			onCommitAndAddChild={mutations.handleCommitAndAddChild}
 			onAddChildBlock={mutations.handleAddChildBlock}
 			onDeleteNode={mutations.handleDeleteBlock}
@@ -1575,9 +1487,9 @@ function MindMapViewerWorkspace({
 			titleInputRef={inspectorTitleInputRef}
 			crossLinkLabelInputRef={crossLinkLabelInputRef}
 			inspectorFooter={inspectorFooter}
-			onPatchTitle={(nodeId, label) =>
-				patches.scheduleNodePatch({ nodeId, label })
-			}
+			editorBlockCopy={editorBlockCopy}
+			onUnfurlLinkPreview={onUnfurlLinkPreview}
+			onPatchTitle={(nodeId, label) => patches.scheduleNodePatch({ nodeId, label })}
 			onPatchDetail={(nodeId, detailMarkdown) =>
 				patches.scheduleNodePatch({ nodeId, detailMarkdown })
 			}
@@ -1613,6 +1525,8 @@ function MindMapTreeViewerBody({
 	surface,
 	canvasHeaderSlot,
 	inspectorFooter,
+	editorBlockCopy,
+	onUnfurlLinkPreview,
 	onSelectNodeForAi,
 	onExportJson,
 	onImportJsonText,
@@ -1629,31 +1543,19 @@ function MindMapTreeViewerBody({
 	const crossLinkLabelInputRef = useRef<HTMLInputElement | null>(null)
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
-	const rootSnapshot = AsyncResult.isSuccess(machineResult)
-		? machineResult.value.value
-		: undefined
+	const rootSnapshot = AsyncResult.isSuccess(machineResult) ? machineResult.value.value : undefined
 
 	const liveRoot = rootSnapshot?.rootNode ?? root
-	const allBranchIds = useMemo(
-		() => collectAllMindMapBranchIds(liveRoot),
-		[liveRoot]
-	)
-	const defaultExpandedIds = useMemo(
-		() => resolveDefaultExpandedIds(liveRoot),
-		[liveRoot]
-	)
+	const allBranchIds = useMemo(() => collectAllMindMapBranchIds(liveRoot), [liveRoot])
+	const defaultExpandedIds = useMemo(() => resolveDefaultExpandedIds(liveRoot), [liveRoot])
 	const expandedIdsList = rootSnapshot?.expandedIds ?? defaultExpandedIds
-	const expandedIds = useMemo(
-		() => new Set(expandedIdsList),
-		[expandedIdsList]
-	)
+	const expandedIds = useMemo(() => new Set(expandedIdsList), [expandedIdsList])
 	const selectedNodeId = rootSnapshot?.selectedNodeId ?? liveRoot.id
 	const selectedCrossLinkId = rootSnapshot?.selectedCrossLinkId ?? null
 	const past = rootSnapshot?.past ?? []
 	const future = rootSnapshot?.future ?? []
 	const editingDraft = rootSnapshot?.editingDraft ?? null
-	const inspectorViewMode: MindMapInspectorViewMode =
-		rootSnapshot?.inspectorViewMode ?? "write"
+	const inspectorViewMode: MindMapInspectorViewMode = rootSnapshot?.inspectorViewMode ?? "write"
 
 	const liveRootRef = useRef(liveRoot)
 	const onRootChangeRef = useRef(onRootChange)
@@ -1662,33 +1564,21 @@ function MindMapTreeViewerBody({
 		onRootChangeRef.current = onRootChange
 	}, [liveRoot, onRootChange])
 
-	const layout = useMemo(
-		() => layoutMindMapTree(liveRoot, expandedIds),
-		[liveRoot, expandedIds]
-	)
-	const hasManualPositions = useMemo(
-		() => hasAnyManualMindMapPosition(liveRoot),
-		[liveRoot]
-	)
-	const formattedNodeLabels = useMemo(
-		() => collectFormattedNodeLabels(liveRoot),
-		[liveRoot]
-	)
+	const layout = useMemo(() => layoutMindMapTree(liveRoot, expandedIds), [liveRoot, expandedIds])
+	const hasManualPositions = useMemo(() => hasAnyManualMindMapPosition(liveRoot), [liveRoot])
+	const formattedNodeLabels = useMemo(() => collectFormattedNodeLabels(liveRoot), [liveRoot])
 	const selectedCrossLink = useMemo(
 		() => findSelectedCrossLink(liveRoot.crossLinks, selectedCrossLinkId),
 		[liveRoot.crossLinks, selectedCrossLinkId]
 	)
 
-	const allOpen =
-		allBranchIds.length > 0 &&
-		allBranchIds.every((id) => expandedIds.has(id))
+	const allOpen = allBranchIds.length > 0 && allBranchIds.every((id) => expandedIds.has(id))
 	const selectedTrail = useMemo(
 		() => resolveMindMapNodePath(liveRoot, selectedNodeId),
 		[liveRoot, selectedNodeId]
 	)
 	const activeNode = selectedTrail[selectedTrail.length - 1] ?? liveRoot
-	const canDeleteSelected =
-		selectedCrossLink !== null || activeNode.id !== liveRoot.id
+	const canDeleteSelected = selectedCrossLink !== null || activeNode.id !== liveRoot.id
 	const breadcrumb = useMemo(
 		() => formatMindMapBreadcrumb(selectedTrail, formattedNodeLabels),
 		[selectedTrail, formattedNodeLabels]
@@ -1802,6 +1692,8 @@ function MindMapTreeViewerBody({
 				canvasCopy={canvasCopy}
 				canvasHeaderSlot={canvasHeaderSlot}
 				inspectorFooter={inspectorFooter}
+				editorBlockCopy={editorBlockCopy}
+				onUnfurlLinkPreview={onUnfurlLinkPreview}
 				liveRoot={liveRoot}
 				layout={layout}
 				allBranchIds={allBranchIds}
@@ -1848,6 +1740,8 @@ export function MindMapTreeViewer({
 	surface = "embedded",
 	canvasHeaderSlot,
 	inspectorFooter,
+	editorBlockCopy,
+	onUnfurlLinkPreview,
 	onSelectNodeForAi,
 	onExportJson,
 	onImportJsonText,
@@ -1864,6 +1758,8 @@ export function MindMapTreeViewer({
 				surface={surface}
 				canvasHeaderSlot={canvasHeaderSlot}
 				inspectorFooter={inspectorFooter}
+				editorBlockCopy={editorBlockCopy}
+				onUnfurlLinkPreview={onUnfurlLinkPreview}
 				onSelectNodeForAi={onSelectNodeForAi}
 				onExportJson={onExportJson}
 				onImportJsonText={onImportJsonText}
@@ -1880,6 +1776,8 @@ export function MindMapTreeViewer({
 				surface={surface}
 				canvasHeaderSlot={canvasHeaderSlot}
 				inspectorFooter={inspectorFooter}
+				editorBlockCopy={editorBlockCopy}
+				onUnfurlLinkPreview={onUnfurlLinkPreview}
 				onSelectNodeForAi={onSelectNodeForAi}
 				onExportJson={onExportJson}
 				onImportJsonText={onImportJsonText}

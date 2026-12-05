@@ -16,9 +16,10 @@ import {
 	EditorView,
 	type KeyBinding,
 	ViewPlugin,
-	type ViewUpdate,
-	WidgetType
+	type ViewUpdate
 } from "@codemirror/view"
+import { matchLinkPreviewBlockAtLine } from "@ahademy/domain"
+import { type MarkdownBlock, parseMarkdownBlocks } from "./stem-block-model"
 import {
 	getStemMathCommandById,
 	type MathCompletionMatch,
@@ -116,10 +117,7 @@ const POSTFIX_OR_INFIX_ZERO_SLOT_IDS = new Set<string>([
 	"transpose"
 ])
 
-function toScriptUnicode(
-	text: string,
-	map: ReadonlyMap<string, string>
-): string | null {
+function toScriptUnicode(text: string, map: ReadonlyMap<string, string>): string | null {
 	if (text.length === 0) {
 		return null
 	}
@@ -143,14 +141,14 @@ interface CachedDocAnalysis {
 		readonly from: number
 		readonly to: number
 	}>
+	lines?: ReadonlyArray<string>
+	blocks?: ReadonlyArray<MarkdownBlock>
 	diagnostics?: ReadonlyArray<StemEditorDiagnostic>
 }
 
 const docAnalysisCache = new WeakMap<EditorState["doc"], CachedDocAnalysis>()
 
-export function getCachedDocAnalysis(
-	doc: EditorState["doc"]
-): CachedDocAnalysis {
+export function getCachedDocAnalysis(doc: EditorState["doc"]): CachedDocAnalysis {
 	const existing = docAnalysisCache.get(doc)
 	if (existing !== undefined) {
 		return existing
@@ -163,9 +161,23 @@ export function getCachedDocAnalysis(
 	return entry
 }
 
-function getCachedDiagnostics(
-	doc: EditorState["doc"]
-): ReadonlyArray<StemEditorDiagnostic> {
+export function getCachedMarkdownBlocks(doc: EditorState["doc"]): ReadonlyArray<MarkdownBlock> {
+	const entry = getCachedDocAnalysis(doc)
+	if (entry.blocks === undefined) {
+		entry.blocks = parseMarkdownBlocks(entry.text)
+	}
+	return entry.blocks
+}
+
+function getCachedDocLines(doc: EditorState["doc"]): ReadonlyArray<string> {
+	const entry = getCachedDocAnalysis(doc)
+	if (entry.lines === undefined) {
+		entry.lines = entry.text.split("\n")
+	}
+	return entry.lines
+}
+
+function getCachedDiagnostics(doc: EditorState["doc"]): ReadonlyArray<StemEditorDiagnostic> {
 	const entry = getCachedDocAnalysis(doc)
 	if (entry.diagnostics === undefined) {
 		entry.diagnostics = validateStemEditorDiagnostics(entry.text, entry.scan)
@@ -231,10 +243,7 @@ export function normalizeUnicodeToLatexMath(input: string): string {
 	return out
 }
 
-export function formatStemMathFormulaToDomText(
-	rawLatex: string,
-	depth = 0
-): string {
+export function formatStemMathFormulaToDomText(rawLatex: string, depth = 0): string {
 	if (depth >= MAX_LATEX_RECURSION_DEPTH) {
 		return rawLatex.trim()
 	}
@@ -269,31 +278,19 @@ export function formatStemMathFormulaToDomText(
 			continue
 		}
 
-		const bigOpMatch = rem.match(
-			/^\\(iiint|iint|oint|int|sum|prod|lim)(?![A-Za-z])/
-		)
+		const bigOpMatch = rem.match(/^\\(iiint|iint|oint|int|sum|prod|lim)(?![A-Za-z])/)
 		if (bigOpMatch !== null) {
 			const opName = bigOpMatch[1] ?? ""
 			const glyph = STEM_BIG_OP_GLYPHS.get(opName) ?? opName
 			const limits = readBigOpLimits(cleaned, i + bigOpMatch[0].length)
 			out += glyph
 			if (limits.lower !== null) {
-				const formattedLower = formatStemMathFormulaToDomText(
-					limits.lower,
-					depth + 1
-				)
-				out +=
-					toScriptUnicode(formattedLower, SUBSCRIPT_MAP) ??
-					`_(${formattedLower})`
+				const formattedLower = formatStemMathFormulaToDomText(limits.lower, depth + 1)
+				out += toScriptUnicode(formattedLower, SUBSCRIPT_MAP) ?? `_(${formattedLower})`
 			}
 			if (limits.upper !== null) {
-				const formattedUpper = formatStemMathFormulaToDomText(
-					limits.upper,
-					depth + 1
-				)
-				out +=
-					toScriptUnicode(formattedUpper, SUPERSCRIPT_MAP) ??
-					`^(${formattedUpper})`
+				const formattedUpper = formatStemMathFormulaToDomText(limits.upper, depth + 1)
+				out += toScriptUnicode(formattedUpper, SUPERSCRIPT_MAP) ?? `^(${formattedUpper})`
 			}
 			i = limits.nextIndex
 			continue
@@ -321,32 +318,21 @@ export function formatStemMathFormulaToDomText(
 		if (ceTextMatch !== null) {
 			const braceIdx = i + ceTextMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
-			out += formatStemMathFormulaToDomText(
-				formatChemEquationBodyToLatex(inner),
-				depth + 1
-			)
+			out += formatStemMathFormulaToDomText(formatChemEquationBodyToLatex(inner), depth + 1)
 			i = after
 			continue
 		}
 
-		const xArrowTextMatch = rem.match(
-			/^\\x(right|left)arrow\s*(\[[^\]]*\])?\s*\{/
-		)
+		const xArrowTextMatch = rem.match(/^\\x(right|left)arrow\s*(\[[^\]]*\])?\s*\{/)
 		if (xArrowTextMatch !== null) {
 			const direction = xArrowTextMatch[1]
-			const belowRaw = xArrowTextMatch[2]
-				? xArrowTextMatch[2].slice(1, -1).trim()
-				: ""
+			const belowRaw = xArrowTextMatch[2] ? xArrowTextMatch[2].slice(1, -1).trim() : ""
 			const braceIdx = i + xArrowTextMatch[0].length - 1
 			const [aboveRaw, after] = readBracedGroup(cleaned, braceIdx)
 			const arrow = direction === "left" ? "⟵" : "⟶"
 			const labels = [
-				aboveRaw.trim().length > 0
-					? formatStemMathFormulaToDomText(aboveRaw, depth + 1)
-					: "",
-				belowRaw.length > 0
-					? formatStemMathFormulaToDomText(belowRaw, depth + 1)
-					: ""
+				aboveRaw.trim().length > 0 ? formatStemMathFormulaToDomText(aboveRaw, depth + 1) : "",
+				belowRaw.length > 0 ? formatStemMathFormulaToDomText(belowRaw, depth + 1) : ""
 			].filter((label) => label.length > 0)
 			out += labels.length > 0 ? ` ${arrow}(${labels.join(", ")}) ` : ` ${arrow} `
 			i = after
@@ -378,10 +364,7 @@ export function formatStemMathFormulaToDomText(
 				(kind === "under" && cleaned[cursor] === "_") ||
 				(kind === "over" && cleaned[cursor] === "^")
 			) {
-				const [parsedLabel, afterLabel] = readScriptOperand(
-					cleaned,
-					cursor + 1
-				)
+				const [parsedLabel, afterLabel] = readScriptOperand(cleaned, cursor + 1)
 				labelStr = parsedLabel
 				cursor = afterLabel
 			}
@@ -436,14 +419,10 @@ export function formatStemMathFormulaToDomText(
 
 		const nthSqrtMatch = rem.match(/^\\sqrt\s*\[([^\]]*)\]\s*\{/)
 		if (nthSqrtMatch !== null) {
-			const indexStr = formatStemMathFormulaToDomText(
-				nthSqrtMatch[1] ?? "",
-				depth + 1
-			)
+			const indexStr = formatStemMathFormulaToDomText(nthSqrtMatch[1] ?? "", depth + 1)
 			const braceIdx = i + nthSqrtMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
-			const supIndex =
-				toScriptUnicode(indexStr, SUPERSCRIPT_MAP) ?? `^(${indexStr})`
+			const supIndex = toScriptUnicode(indexStr, SUPERSCRIPT_MAP) ?? `^(${indexStr})`
 			out += `${supIndex}√(${formatStemMathFormulaToDomText(inner, depth + 1)})`
 			i = after
 			continue
@@ -508,10 +487,7 @@ export function formatStemMathFormulaToDomText(
 	return out.replace(/\s+/g, " ").trim()
 }
 
-function createMatrixBracketDom(
-	env: StemMatrixEnv,
-	side: "left" | "right"
-): SVGSVGElement | null {
+function createMatrixBracketDom(env: StemMatrixEnv, side: "left" | "right"): SVGSVGElement | null {
 	const d = getMatrixBracketPath(env, side)
 	if (d === null) {
 		return null
@@ -633,12 +609,7 @@ export function appendFormattedMathNodes(
 				for (let c = 0; c < colCount; c += 1) {
 					const cellEl = document.createElement("span")
 					cellEl.className = "cm-stem-matrix-cell"
-					appendFormattedMathNodes(
-						cellEl,
-						row[c] ?? "",
-						inUprightText,
-						depth + 1
-					)
+					appendFormattedMathNodes(cellEl, row[c] ?? "", inUprightText, depth + 1)
 					grid.appendChild(cellEl)
 				}
 			}
@@ -654,9 +625,7 @@ export function appendFormattedMathNodes(
 			continue
 		}
 
-		const bigOpMatch = rem.match(
-			/^\\(iiint|iint|oint|int|sum|prod|lim)(?![A-Za-z])/
-		)
+		const bigOpMatch = rem.match(/^\\(iiint|iint|oint|int|sum|prod|lim)(?![A-Za-z])/)
 		if (bigOpMatch !== null) {
 			flushBuffer()
 			const opName = bigOpMatch[1] ?? ""
@@ -673,9 +642,7 @@ export function appendFormattedMathNodes(
 			}
 			const glyphEl = document.createElement("span")
 			glyphEl.className =
-				opName === "lim"
-					? "cm-stem-bigop-lim cm-math-cmd"
-					: "cm-stem-bigop-glyph cm-math-cmd"
+				opName === "lim" ? "cm-stem-bigop-lim cm-math-cmd" : "cm-stem-bigop-glyph cm-math-cmd"
 			glyphEl.textContent = glyph
 			wrap.appendChild(glyphEl)
 			if (limits.lower !== null) {
@@ -724,12 +691,7 @@ export function appendFormattedMathNodes(
 			const span = document.createElement("span")
 			span.className = "cm-stem-ce"
 			span.dataset.mathCe = inner
-			appendFormattedMathNodes(
-				span,
-				formatChemEquationBodyToLatex(inner),
-				true,
-				depth + 1
-			)
+			appendFormattedMathNodes(span, formatChemEquationBodyToLatex(inner), true, depth + 1)
 			container.appendChild(span)
 			i = after
 			continue
@@ -739,9 +701,7 @@ export function appendFormattedMathNodes(
 		if (xArrowMatch !== null) {
 			flushBuffer()
 			const direction = xArrowMatch[1]
-			const belowRaw = xArrowMatch[2]
-				? xArrowMatch[2].slice(1, -1).trim()
-				: ""
+			const belowRaw = xArrowMatch[2] ? xArrowMatch[2].slice(1, -1).trim() : ""
 			const braceIdx = i + xArrowMatch[0].length - 1
 			const [aboveRaw, after] = readBracedGroup(cleaned, braceIdx)
 			const wrap = document.createElement("span")
@@ -750,12 +710,7 @@ export function appendFormattedMathNodes(
 			if (aboveRaw.trim().length > 0) {
 				const aboveEl = document.createElement("span")
 				aboveEl.className = "cm-stem-xarrow-label"
-				appendFormattedMathNodes(
-					aboveEl,
-					aboveRaw.trim(),
-					inUprightText,
-					depth + 1
-				)
+				appendFormattedMathNodes(aboveEl, aboveRaw.trim(), inUprightText, depth + 1)
 				wrap.appendChild(aboveEl)
 			}
 			const arrowEl = document.createElement("span")
@@ -787,9 +742,7 @@ export function appendFormattedMathNodes(
 			continue
 		}
 
-		const hatOrTildeMatch = rem.match(
-			/^\\(widehat|hat|widetilde|tilde)\s*\{/
-		)
+		const hatOrTildeMatch = rem.match(/^\\(widehat|hat|widetilde|tilde)\s*\{/)
 		if (hatOrTildeMatch !== null) {
 			flushBuffer()
 			const accentKind = hatOrTildeMatch[1] ?? "hat"
@@ -800,8 +753,7 @@ export function appendFormattedMathNodes(
 			wrap.dataset.mathHat = inner
 			const mark = document.createElement("span")
 			mark.className = "cm-stem-hat-mark"
-			mark.textContent =
-				accentKind === "tilde" || accentKind === "widetilde" ? "~" : "^"
+			mark.textContent = accentKind === "tilde" || accentKind === "widetilde" ? "~" : "^"
 			const body = document.createElement("span")
 			appendFormattedMathNodes(body, inner, inUprightText, depth + 1)
 			wrap.appendChild(mark)
@@ -854,10 +806,7 @@ export function appendFormattedMathNodes(
 				(kind === "under" && cleaned[cursor] === "_") ||
 				(kind === "over" && cleaned[cursor] === "^")
 			) {
-				const [parsedLabel, afterLabel] = readScriptOperand(
-					cleaned,
-					cursor + 1
-				)
+				const [parsedLabel, afterLabel] = readScriptOperand(cleaned, cursor + 1)
 				labelStr = parsedLabel
 				cursor = afterLabel
 			}
@@ -1043,13 +992,9 @@ export function appendFormattedMathNodes(
 				secondScan += 1
 			}
 			const secondCh = cleaned[secondScan]
-			const isPairedScript =
-				(ch === "^" && secondCh === "_") || (ch === "_" && secondCh === "^")
+			const isPairedScript = (ch === "^" && secondCh === "_") || (ch === "_" && secondCh === "^")
 			if (isPairedScript && secondScan + 1 < cleaned.length) {
-				const [secondOperand, afterSecond] = readScriptOperand(
-					cleaned,
-					secondScan + 1
-				)
+				const [secondOperand, afterSecond] = readScriptOperand(cleaned, secondScan + 1)
 				const supVal = ch === "^" ? firstOperand : secondOperand
 				const subVal = ch === "_" ? firstOperand : secondOperand
 				const stack = document.createElement("span")
@@ -1091,11 +1036,7 @@ function activeLines(state: EditorState): Set<number> {
 	return lines
 }
 
-function activeLinesKey(
-	state: EditorState,
-	focused: boolean,
-	trackTaskColumn = false
-): string {
+function activeLinesKey(state: EditorState, focused: boolean): string {
 	if (!focused) {
 		return ""
 	}
@@ -1104,11 +1045,7 @@ function activeLinesKey(
 		const firstLine = state.doc.lineAt(range.from)
 		const lastLine = state.doc.lineAt(range.to)
 		if (firstLine.number === lastLine.number) {
-			if (trackTaskColumn && /^[ \t]*[-*+] \[[ xX]\]/.test(firstLine.text)) {
-				parts.push(`${firstLine.number}:${range.from}`)
-			} else {
-				parts.push(String(firstLine.number))
-			}
+			parts.push(String(firstLine.number))
 		} else {
 			parts.push(`${firstLine.number}-${lastLine.number}`)
 		}
@@ -1120,122 +1057,6 @@ function maskRangeWithSpaces(input: string, regex: RegExp): string {
 	return input.replace(regex, (match) => match.replace(/[^\n]/g, " "))
 }
 
-class StemMathWidget extends WidgetType {
-	constructor(
-		readonly formula: string,
-		readonly displayMode: boolean
-	) {
-		super()
-	}
-
-	override eq(other: StemMathWidget): boolean {
-		return (
-			other.formula === this.formula && other.displayMode === this.displayMode
-		)
-	}
-
-	override toDOM(view: EditorView): HTMLElement {
-		const el = document.createElement(this.displayMode ? "div" : "span")
-		el.className = this.displayMode
-			? "cm-stem-math-block"
-			: "cm-stem-math-inline"
-		el.dataset.slot = this.displayMode
-			? "cm-stem-math-block"
-			: "cm-stem-math-inline"
-		el.dataset.latex = this.formula
-		appendFormattedMathNodes(el, this.formula)
-		el.addEventListener("mousedown", (event) => {
-			event.preventDefault()
-			let widgetPos = view.state.selection.main.head
-			try {
-				widgetPos = view.posAtDOM(el)
-			} catch {
-				widgetPos = view.state.selection.main.head
-			}
-			const enterOffset = widgetPos + (this.displayMode ? 2 : 1)
-			const clamped = Math.min(enterOffset, view.state.doc.length)
-			view.dispatch({
-				selection: EditorSelection.cursor(clamped)
-			})
-			view.focus()
-		})
-		return el
-	}
-
-	override ignoreEvent(): boolean {
-		return true
-	}
-}
-
-class CheckboxWidget extends WidgetType {
-	constructor(
-		readonly checked: boolean,
-		readonly at: number,
-		readonly readOnly: boolean
-	) {
-		super()
-	}
-
-	override eq(other: CheckboxWidget): boolean {
-		return (
-			other.checked === this.checked &&
-			other.at === this.at &&
-			other.readOnly === this.readOnly
-		)
-	}
-
-	override toDOM(view: EditorView): HTMLElement {
-		const box = document.createElement("input")
-		box.type = "checkbox"
-		box.className = "cm-task"
-		box.checked = this.checked
-		const locked = this.readOnly || view.state.readOnly
-		box.disabled = locked
-		if (locked) {
-			box.setAttribute("aria-disabled", "true")
-		}
-		box.addEventListener("mousedown", (event) => {
-			event.preventDefault()
-			if (this.readOnly || view.state.readOnly) {
-				return
-			}
-			view.dispatch({
-				changes: {
-					from: this.at,
-					to: this.at + 1,
-					insert: this.checked ? " " : "x"
-				}
-			})
-		})
-		box.addEventListener("click", (event) => {
-			if (this.readOnly || view.state.readOnly) {
-				event.preventDefault()
-				box.checked = this.checked
-			}
-		})
-		return box
-	}
-
-	override ignoreEvent(): boolean {
-		return false
-	}
-}
-
-class BulletWidget extends WidgetType {
-	override eq(): boolean {
-		return true
-	}
-
-	override toDOM(): HTMLElement {
-		const dot = document.createElement("span")
-		dot.className = "cm-bullet"
-		dot.textContent = "•"
-		return dot
-	}
-}
-
-const hide = Decoration.replace({})
-const bulletDeco = Decoration.replace({ widget: new BulletWidget() })
 const lineClass = (name: string) => Decoration.line({ class: name })
 const markClass = (name: string) => Decoration.mark({ class: name })
 const mathSourceBaseMark = Decoration.mark({ class: "cm-stem-math-source" })
@@ -1251,95 +1072,73 @@ const MATH_TOKEN_MARK_DECOS = {
 	op: Decoration.mark({ class: "cm-math-op" })
 } satisfies Record<LatexSourceTokenKind, Decoration>
 
-const HIDDEN_SYNTAX_MARKS = new Set([
-	"HeaderMark",
-	"EmphasisMark",
-	"StrikethroughMark",
-	"CodeMark"
-])
-
 interface PendingDecoration {
 	readonly from: number
 	readonly to: number
 	readonly deco: Decoration
-	readonly isReplace: boolean
 }
 
-function pushActiveMathSourceDecorations(
+function pushMathSourceDecorations(
 	target: Array<PendingDecoration>,
 	rawSpan: string,
-	docStart: number
+	docStart: number,
+	isActiveLine: boolean,
+	clipFrom: number,
+	clipTo: number
 ): void {
+	const spanEnd = docStart + rawSpan.length
+	const clampedFrom = Math.max(clipFrom, docStart)
+	const clampedTo = Math.min(clipTo, spanEnd)
+	if (clampedFrom >= clampedTo) {
+		return
+	}
 	const inner =
 		rawSpan.startsWith("$$") && rawSpan.endsWith("$$")
 			? rawSpan.slice(2, -2)
 			: rawSpan.startsWith("$") && rawSpan.endsWith("$")
 				? rawSpan.slice(1, -1)
 				: rawSpan
-	const diag = validateStemMathFormula(
-		inner,
-		docStart,
-		docStart + rawSpan.length
-	)
+	const diag = validateStemMathFormula(inner, docStart, spanEnd)
 	target.push({
-		from: docStart,
-		to: docStart + rawSpan.length,
-		deco: mathSourceBaseMark,
-		isReplace: false
+		from: clampedFrom,
+		to: clampedTo,
+		deco: mathSourceBaseMark
 	})
-	target.push({
-		from: docStart,
-		to: docStart + rawSpan.length,
-		deco: diag === null ? mathValidUnderlineMark : mathErrorUnderlineMark,
-		isReplace: false
-	})
-	for (const token of tokenizeLatexSource(rawSpan)) {
+	if (diag !== null) {
 		target.push({
-			from: docStart + token.from,
-			to: docStart + token.to,
-			deco: MATH_TOKEN_MARK_DECOS[token.kind],
-			isReplace: false
+			from: clampedFrom,
+			to: clampedTo,
+			deco: mathErrorUnderlineMark
 		})
+	} else if (isActiveLine) {
+		target.push({
+			from: clampedFrom,
+			to: clampedTo,
+			deco: mathValidUnderlineMark
+		})
+	}
+	for (const token of tokenizeLatexSource(rawSpan)) {
+		const tokenFrom = Math.max(clipFrom, docStart + token.from)
+		const tokenTo = Math.min(clipTo, docStart + token.to)
+		if (tokenFrom < tokenTo) {
+			target.push({
+				from: tokenFrom,
+				to: tokenTo,
+				deco: MATH_TOKEN_MARK_DECOS[token.kind]
+			})
+		}
 	}
 }
 
-function buildSortedDecorations(
-	pending: Array<PendingDecoration>
-): DecorationSet {
-	pending.sort(
-		(a, b) =>
-			a.from - b.from ||
-			(a.to === a.from ? -1 : 0) - (b.to === b.from ? -1 : 0) ||
-			a.to - b.to
-	)
+function buildSortedDecorations(pending: Array<PendingDecoration>): DecorationSet {
+	pending.sort((a, b) => a.from - b.from || a.deco.startSide - b.deco.startSide || a.to - b.to)
 
 	const builder = new RangeSetBuilder<Decoration>()
-	let lastReplaceEnd = -1
 	for (const item of pending) {
-		if (item.isReplace && item.from < lastReplaceEnd) {
-			continue
-		}
 		builder.add(item.from, item.to, item.deco)
-		if (item.isReplace) {
-			lastReplaceEnd = Math.max(lastReplaceEnd, item.to)
-		}
 	}
 	return builder.finish()
 }
-
-const setEditorFocusEffect = StateEffect.define<boolean>()
-
-const editorFocusField = StateField.define<boolean>({
-	create: () => false,
-	update(value, tr) {
-		for (const effect of tr.effects) {
-			if (effect.is(setEditorFocusEffect)) {
-				return effect.value
-			}
-		}
-		return value
-	}
-})
 
 export interface MathTabstopSession {
 	readonly slots: ReadonlyArray<StemMathTemplateSlot>
@@ -1347,8 +1146,7 @@ export interface MathTabstopSession {
 	readonly exitPos: number
 }
 
-export const setMathTabstopEffect =
-	StateEffect.define<MathTabstopSession | null>()
+export const setMathTabstopEffect = StateEffect.define<MathTabstopSession | null>()
 
 export const mathTabstopField = StateField.define<MathTabstopSession | null>({
 	create: () => null,
@@ -1361,18 +1159,16 @@ export const mathTabstopField = StateField.define<MathTabstopSession | null>({
 		if (value === null) {
 			return null
 		}
-		const mappedSlots: Array<StemMathTemplateSlot> = value.slots.map(
-			(slot, idx) => {
-				if (idx === value.activeIndex) {
-					const from = tr.changes.mapPos(slot.from, -1)
-					const to = Math.max(from, tr.changes.mapPos(slot.to, 1))
-					return { from, to }
-				}
-				const from = tr.changes.mapPos(slot.from, 1)
+		const mappedSlots: Array<StemMathTemplateSlot> = value.slots.map((slot, idx) => {
+			if (idx === value.activeIndex) {
+				const from = tr.changes.mapPos(slot.from, -1)
 				const to = Math.max(from, tr.changes.mapPos(slot.to, 1))
 				return { from, to }
 			}
-		)
+			const from = tr.changes.mapPos(slot.from, 1)
+			const to = Math.max(from, tr.changes.mapPos(slot.to, 1))
+			return { from, to }
+		})
 		const mappedExitPos = tr.changes.mapPos(value.exitPos, 1)
 
 		if (tr.selection !== undefined && mappedSlots.length > 0) {
@@ -1394,129 +1190,155 @@ export const mathTabstopField = StateField.define<MathTabstopSession | null>({
 	}
 })
 
-interface DisplayMathPreviewState {
-	readonly decorations: DecorationSet
-	readonly activeKey: string
-	readonly hasDisplayMath: boolean
+export interface HighlightedBlockRange {
+	readonly fromLine: number
+	readonly toLine: number
+	readonly mode: "menu" | "dragging"
 }
 
-// Multi-line $$...$$ replacements must live in a StateField rather than a ViewPlugin
-// because CodeMirror forbids line-spanning replace decorations inside ViewPlugins.
-function buildDisplayMathState(
+export const setHighlightedBlockRangeEffect = StateEffect.define<HighlightedBlockRange | null>()
+
+const blockHighlightLineDeco = Decoration.line({ class: "cm-block-highlight" })
+const blockDraggingLineDeco = Decoration.line({ class: "cm-block-dragging" })
+
+function buildHighlightedBlockDecorations(
 	state: EditorState,
-	activeKey: string
-): DisplayMathPreviewState {
-	const cached = getCachedDocAnalysis(state.doc)
-	const fullText = cached.text
-	if (!fullText.includes("$$")) {
-		return {
-			decorations: Decoration.none,
-			activeKey,
-			hasDisplayMath: false
-		}
+	range: HighlightedBlockRange | null
+): DecorationSet {
+	if (range === null || state.doc.lines === 0) {
+		return Decoration.none
 	}
-	const masked = cached.scan.masked
-	const active = state.field(editorFocusField)
-		? activeLines(state)
-		: new Set<number>()
-	const pending: Array<PendingDecoration> = []
-
-	for (const match of masked.matchAll(/\$\$([\s\S]+?)\$\$/g)) {
-		const start = match.index ?? 0
-		const end = start + match[0].length
-		const rawFormula = fullText.slice(start + 2, end - 2).trim()
-		if (rawFormula.length === 0) {
-			continue
-		}
-		const firstLine = state.doc.lineAt(start).number
-		const lastLine = state.doc.lineAt(end).number
-		let isLineActive = false
-		for (let lineNo = firstLine; lineNo <= lastLine; lineNo += 1) {
-			if (active.has(lineNo)) {
-				isLineActive = true
-				break
-			}
-		}
-		if (isLineActive) {
-			pushActiveMathSourceDecorations(
-				pending,
-				fullText.slice(start, end),
-				start
-			)
-			continue
-		}
-		pending.push({
-			from: start,
-			to: end,
-			deco: Decoration.replace({
-				widget: new StemMathWidget(rawFormula, true),
-				block: firstLine !== lastLine
-			}),
-			isReplace: true
-		})
+	const rawStart = Math.min(range.fromLine, range.toLine)
+	const rawEnd = Math.max(range.fromLine, range.toLine)
+	const startLine = Math.max(1, Math.min(state.doc.lines, Math.trunc(rawStart)))
+	const endLine = Math.max(startLine, Math.min(state.doc.lines, Math.trunc(rawEnd)))
+	const deco = range.mode === "dragging" ? blockDraggingLineDeco : blockHighlightLineDeco
+	const builder = new RangeSetBuilder<Decoration>()
+	for (let lineNo = startLine; lineNo <= endLine; lineNo += 1) {
+		const line = state.doc.line(lineNo)
+		builder.add(line.from, line.from, deco)
 	}
-
-	return {
-		decorations:
-			pending.length === 0 ? Decoration.none : buildSortedDecorations(pending),
-		activeKey,
-		hasDisplayMath: true
-	}
+	return builder.finish()
 }
 
-const displayMathLivePreviewField = StateField.define<DisplayMathPreviewState>({
-	create(state) {
-		const key = activeLinesKey(state, state.field(editorFocusField))
-		return buildDisplayMathState(state, key)
-	},
+interface HighlightedBlockState {
+	readonly range: HighlightedBlockRange | null
+	readonly decorations: DecorationSet
+}
+
+const highlightedBlockField = StateField.define<HighlightedBlockState>({
+	create: () => ({
+		range: null,
+		decorations: Decoration.none
+	}),
 	update(value, tr) {
-		const focusChanged = tr.effects.some((effect) =>
-			effect.is(setEditorFocusEffect)
-		)
-		const nextActiveKey = activeLinesKey(
-			tr.state,
-			tr.state.field(editorFocusField)
-		)
-		if (!tr.docChanged) {
-			if (!value.hasDisplayMath) {
-				return value
-			}
-			if (!focusChanged && nextActiveKey === value.activeKey) {
-				return value
+		let nextRange: HighlightedBlockRange | null | undefined = undefined
+		for (const effect of tr.effects) {
+			if (effect.is(setHighlightedBlockRangeEffect)) {
+				nextRange = effect.value
 			}
 		}
-		if (tr.docChanged || tr.selection !== undefined || focusChanged) {
-			return buildDisplayMathState(tr.state, nextActiveKey)
+		if (nextRange !== undefined) {
+			return {
+				range: nextRange,
+				decorations: buildHighlightedBlockDecorations(tr.state, nextRange)
+			}
+		}
+		if (tr.docChanged) {
+			if (value.range === null) {
+				return value
+			}
+			return {
+				range: null,
+				decorations: Decoration.none
+			}
 		}
 		return value
 	},
-	provide: (field) =>
-		EditorView.decorations.from(field, (value) => value.decorations)
+	provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
 })
 
-const editorFocusSyncHandlers = EditorView.domEventHandlers({
-	focus: (_event, view) => {
-		view.dispatch({ effects: setEditorFocusEffect.of(true) })
-		return false
-	},
-	blur: (_event, view) => {
-		view.dispatch({ effects: setEditorFocusEffect.of(false) })
-		return false
+interface InlineCodeLineSpan {
+	readonly from: number
+	readonly to: number
+}
+
+function collectLineInlineCodeSpans(
+	lineText: string,
+	lineFrom: number
+): ReadonlyArray<InlineCodeLineSpan> {
+	if (!lineText.includes("`")) {
+		return []
 	}
-})
+	const spans: Array<InlineCodeLineSpan> = []
+	let i = 0
+	while (i < lineText.length) {
+		if (lineText[i] === "`") {
+			if (isEscapedAt(lineText, i)) {
+				i += 1
+				continue
+			}
+			let ticks = 1
+			while (i + ticks < lineText.length && lineText[i + ticks] === "`") {
+				ticks += 1
+			}
+			const closer = "`".repeat(ticks)
+			let closeIdx = lineText.indexOf(closer, i + ticks)
+			while (
+				closeIdx !== -1 &&
+				(lineText[closeIdx - 1] === "`" || lineText[closeIdx + ticks] === "`")
+			) {
+				closeIdx = lineText.indexOf(closer, closeIdx + 1)
+			}
+			if (closeIdx !== -1 && closeIdx > i + ticks) {
+				spans.push({
+					from: lineFrom + i,
+					to: lineFrom + closeIdx + ticks
+				})
+				i = closeIdx + ticks
+				continue
+			}
+			i += ticks
+			continue
+		}
+		i += 1
+	}
+	return spans
+}
 
+// Write mode keeps every Markdown and LaTeX character layout-stable (zero width-changing
+// replace widgets or hidden marks) so clicking any position never shifts the caret target.
 function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 	const { state } = view
 	const active = view.hasFocus ? activeLines(state) : new Set<number>()
 	const pending: Array<PendingDecoration> = []
-	const lineOf = (pos: number) => state.doc.lineAt(pos).number
 
 	const cached = getCachedDocAnalysis(state.doc)
+	const docLines = getCachedDocLines(state.doc)
 	const fullText = cached.text
 	const codeMasked = cached.scan.masked
+	const fenceRanges = cached.scan.codeRanges.filter((range) => range.isFence)
 	const fullMasked = maskRangeWithSpaces(codeMasked, /\$\$[\s\S]+?\$\$/g)
 	const diagnostics = getCachedDiagnostics(state.doc)
-	const activeErroredSpanKeys = new Set<string>()
+	const highlightedMathSpanKeys = new Set<string>()
+	const lezerInlineCodeRanges: Array<{
+		readonly from: number
+		readonly to: number
+	}> = []
+	const decoratedCodeLines = new Set<number>()
+
+	const pushCodeLine = (lineNumber: number) => {
+		if (decoratedCodeLines.has(lineNumber)) {
+			return
+		}
+		decoratedCodeLines.add(lineNumber)
+		const line = state.doc.line(lineNumber)
+		pending.push({
+			from: line.from,
+			to: line.from,
+			deco: lineClass("cm-code-line")
+		})
+	}
 
 	for (const { from, to } of view.visibleRanges) {
 		syntaxTree(state).iterate({
@@ -1530,69 +1352,26 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 					pending.push({
 						from: line.from,
 						to: line.from,
-						deco: lineClass(`cm-h cm-h${level}`),
-						isReplace: false
+						deco: lineClass(`cm-h cm-h${level}`)
 					})
 				}
 				if (node.name === "InlineCode") {
+					lezerInlineCodeRanges.push({ from: node.from, to: node.to })
 					pending.push({
 						from: node.from,
 						to: node.to,
-						deco: markClass("cm-inline-code"),
-						isReplace: false
+						deco: markClass("cm-inline-code")
 					})
 				}
 				if (node.name === "FencedCode") {
 					let pos = node.from
 					while (pos <= node.to) {
 						const line = state.doc.lineAt(pos)
-						pending.push({
-							from: line.from,
-							to: line.from,
-							deco: lineClass("cm-code-line"),
-							isReplace: false
-						})
+						pushCodeLine(line.number)
 						pos = line.to + 1
 					}
 					return false
 				}
-				if (
-					node.name === "ListMark" &&
-					node.node.parent?.parent?.name === "BulletList"
-				) {
-					const isTask = /^ \[[ xX]\]/.test(
-						state.sliceDoc(node.to, node.to + 4)
-					)
-					if (!isTask && !active.has(lineOf(node.from))) {
-						pending.push({
-							from: node.from,
-							to: node.to,
-							deco: bulletDeco,
-							isReplace: true
-						})
-					}
-					return
-				}
-				if (!HIDDEN_SYNTAX_MARKS.has(node.name)) {
-					return
-				}
-				if (active.has(lineOf(node.from))) {
-					return
-				}
-				if (
-					node.name === "CodeMark" &&
-					node.node.parent?.name === "FencedCode"
-				) {
-					return
-				}
-				let end = node.to
-				if (
-					node.name === "HeaderMark" &&
-					state.sliceDoc(end, end + 1) === " "
-				) {
-					end += 1
-				}
-				pending.push({ from: node.from, to: end, deco: hide, isReplace: true })
 			}
 		})
 
@@ -1602,6 +1381,41 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 		const lastLineNo = state.doc.lineAt(to).number
 		for (let lineNo = firstLineNo; lineNo <= lastLineNo; lineNo += 1) {
 			const lineObj = state.doc.line(lineNo)
+			const inFencedCode = fenceRanges.some(
+				(range) => lineObj.from >= range.from && lineObj.from <= range.to
+			)
+			if (inFencedCode) {
+				pushCodeLine(lineNo)
+			} else {
+				const matchedLinkPreview = matchLinkPreviewBlockAtLine(docLines, lineNo - 1)
+				if (matchedLinkPreview !== null) {
+					pushCodeLine(lineNo)
+					if (matchedLinkPreview.hasClosingFence) {
+						pushCodeLine(matchedLinkPreview.closeLineIndex + 1)
+					}
+				}
+				const codeSpans = collectLineInlineCodeSpans(lineObj.text, lineObj.from)
+				for (const span of codeSpans) {
+					if (span.to <= from || span.from >= to) {
+						continue
+					}
+					if (lezerInlineCodeRanges.some((range) => range.from < span.to && span.from < range.to)) {
+						continue
+					}
+					if (
+						cached.displaySpans.some(
+							(displaySpan) => span.from >= displaySpan.from && span.to <= displaySpan.to
+						)
+					) {
+						continue
+					}
+					pending.push({
+						from: span.from,
+						to: span.to,
+						deco: markClass("cm-inline-code")
+					})
+				}
+			}
 			const lineSpans = collectLineInlineMathSpans(
 				codeMasked,
 				lineObj.from,
@@ -1616,28 +1430,38 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 				if (formula.trim().length === 0) {
 					continue
 				}
-				if (active.has(lineObj.number)) {
-					pushActiveMathSourceDecorations(
-						pending,
-						fullText.slice(span.from, span.to),
-						span.from
-					)
-					activeErroredSpanKeys.add(`${span.from}:${span.to}`)
-					continue
-				}
-				pending.push({
-					from: span.from,
-					to: span.to,
-					deco: Decoration.replace({
-						widget: new StemMathWidget(formula, false)
-					}),
-					isReplace: true
-				})
+				pushMathSourceDecorations(
+					pending,
+					fullText.slice(span.from, span.to),
+					span.from,
+					active.has(lineObj.number),
+					from,
+					to
+				)
+				highlightedMathSpanKeys.add(`${span.from}:${span.to}`)
 			}
 		}
 
+		for (const displaySpan of cached.displaySpans) {
+			if (displaySpan.to <= from || displaySpan.from >= to) {
+				continue
+			}
+			const rawSpan = fullText.slice(displaySpan.from, displaySpan.to)
+			const firstDisplayLine = state.doc.lineAt(displaySpan.from).number
+			const lastDisplayLine = state.doc.lineAt(displaySpan.to).number
+			let isDisplayActive = false
+			for (let lineNo = firstDisplayLine; lineNo <= lastDisplayLine; lineNo += 1) {
+				if (active.has(lineNo)) {
+					isDisplayActive = true
+					break
+				}
+			}
+			pushMathSourceDecorations(pending, rawSpan, displaySpan.from, isDisplayActive, from, to)
+			highlightedMathSpanKeys.add(`${displaySpan.from}:${displaySpan.to}`)
+		}
+
 		for (const diagnostic of diagnostics) {
-			if (activeErroredSpanKeys.has(`${diagnostic.from}:${diagnostic.to}`)) {
+			if (highlightedMathSpanKeys.has(`${diagnostic.from}:${diagnostic.to}`)) {
 				continue
 			}
 			const diagFrom = Math.max(from, diagnostic.from)
@@ -1646,8 +1470,7 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 				pending.push({
 					from: diagFrom,
 					to: diagTo,
-					deco: mathErrorUnderlineMark,
-					isReplace: false
+					deco: mathErrorUnderlineMark
 				})
 			}
 		}
@@ -1655,25 +1478,10 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 		for (const match of masked.matchAll(/==([^=\n]+)==/g)) {
 			const start = from + (match.index ?? 0)
 			const end = start + match[0].length
-			if (!active.has(lineOf(start))) {
-				pending.push({
-					from: start,
-					to: start + 2,
-					deco: hide,
-					isReplace: true
-				})
-				pending.push({
-					from: end - 2,
-					to: end,
-					deco: hide,
-					isReplace: true
-				})
-			}
 			pending.push({
 				from: start,
 				to: end,
-				deco: markClass("cm-highlight"),
-				isReplace: false
+				deco: markClass("cm-highlight")
 			})
 		}
 
@@ -1681,32 +1489,16 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 			const indent = match[1] ?? ""
 			const bullet = match[2] ?? ""
 			const stateChar = match[3] ?? " "
-			const markAt = from + (match.index ?? 0) + indent.length
-			const box = markAt + bullet.length
+			const box = from + (match.index ?? 0) + indent.length + bullet.length
 			const checked = stateChar !== " "
-			const line = state.doc.lineAt(box)
 			if (checked) {
+				const line = state.doc.lineAt(box)
 				pending.push({
 					from: line.from,
 					to: line.from,
-					deco: lineClass("cm-task-done"),
-					isReplace: false
+					deco: lineClass("cm-task-done")
 				})
 			}
-			if (
-				active.has(line.number) &&
-				state.selection.ranges.some((r) => r.from >= markAt && r.from <= box + 3)
-			) {
-				continue
-			}
-			pending.push({
-				from: markAt,
-				to: box + 3,
-				deco: Decoration.replace({
-					widget: new CheckboxWidget(checked, box + 1, state.readOnly)
-				}),
-				isReplace: true
-			})
 		}
 
 		let pos = from
@@ -1717,17 +1509,8 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 				pending.push({
 					from: line.from,
 					to: line.from,
-					deco: lineClass("cm-quote"),
-					isReplace: false
+					deco: lineClass("cm-quote")
 				})
-				if (!active.has(line.number)) {
-					pending.push({
-						from: line.from,
-						to: line.from + quote[0].length,
-						deco: hide,
-						isReplace: true
-					})
-				}
 			}
 			pos = line.to + 1
 		}
@@ -1741,15 +1524,16 @@ const inlineLivePreviewPlugin = ViewPlugin.fromClass(
 		decorations: DecorationSet
 		lastActiveLinesKey: string
 		constructor(view: EditorView) {
-			this.lastActiveLinesKey = activeLinesKey(view.state, view.hasFocus, true)
+			this.lastActiveLinesKey = activeLinesKey(view.state, view.hasFocus)
 			this.decorations = buildInlineLivePreviewDecorations(view)
 		}
 		update(update: ViewUpdate) {
-			const nextKey = activeLinesKey(update.state, update.view.hasFocus, true)
+			const nextKey = activeLinesKey(update.state, update.view.hasFocus)
 			if (
 				update.docChanged ||
 				update.viewportChanged ||
 				update.focusChanged ||
+				syntaxTree(update.state) !== syntaxTree(update.startState) ||
 				(update.selectionSet && nextKey !== this.lastActiveLinesKey)
 			) {
 				this.lastActiveLinesKey = nextKey
@@ -1761,13 +1545,7 @@ const inlineLivePreviewPlugin = ViewPlugin.fromClass(
 )
 
 export function stemLivePreview(): Extension {
-	return [
-		editorFocusField,
-		mathTabstopField,
-		editorFocusSyncHandlers,
-		displayMathLivePreviewField,
-		inlineLivePreviewPlugin
-	]
+	return [mathTabstopField, highlightedBlockField, inlineLivePreviewPlugin]
 }
 
 function toggleWrap(mark: string): StateCommand {
@@ -1784,10 +1562,7 @@ function toggleWrap(mark: string): StateCommand {
 						{ from: range.from - mark.length, to: range.from },
 						{ from: range.to, to: range.to + mark.length }
 					],
-					range: EditorSelection.range(
-						range.from - mark.length,
-						range.to - mark.length
-					)
+					range: EditorSelection.range(range.from - mark.length, range.to - mark.length)
 				}
 			}
 			return {
@@ -1795,10 +1570,7 @@ function toggleWrap(mark: string): StateCommand {
 					{ from: range.from, insert: mark },
 					{ from: range.to, insert: mark }
 				],
-				range: EditorSelection.range(
-					range.from + mark.length,
-					range.to + mark.length
-				)
+				range: EditorSelection.range(range.from + mark.length, range.to + mark.length)
 			}
 		})
 		dispatch(state.update(change, { scrollIntoView: true, userEvent: "input" }))
@@ -1906,10 +1678,7 @@ export function applyMatrixTransform(
 			to: result.to,
 			insert: result.insert
 		},
-		selection: EditorSelection.range(
-			result.selectionFrom,
-			result.selectionTo
-		),
+		selection: EditorSelection.range(result.selectionFrom, result.selectionTo),
 		effects: setMathTabstopEffect.of(null),
 		scrollIntoView: true,
 		userEvent: "input"
@@ -1931,10 +1700,7 @@ export const handleMatrixAddRow: StateCommand = ({ state, dispatch }) => {
 		dispatch(
 			state.update({
 				changes: { from: result.from, to: result.to, insert: result.insert },
-				selection: EditorSelection.range(
-					result.selectionFrom,
-					result.selectionTo
-				),
+				selection: EditorSelection.range(result.selectionFrom, result.selectionTo),
 				effects: setMathTabstopEffect.of(null),
 				scrollIntoView: true,
 				userEvent: "input"
@@ -1945,9 +1711,7 @@ export const handleMatrixAddRow: StateCommand = ({ state, dispatch }) => {
 	const multiLine = parseAlignedOrCasesAtCursor(docText, head)
 	if (multiLine !== null) {
 		const insertion =
-			multiLine.env === "aligned" ||
-			multiLine.env === "align" ||
-			multiLine.env === "align*"
+			multiLine.env === "aligned" || multiLine.env === "align" || multiLine.env === "align*"
 				? " \\\\ &= "
 				: " \\\\ "
 		dispatch(
@@ -1973,10 +1737,7 @@ export const handleEnterInInlineMathTabstop: StateCommand = (target) => {
 	const main = state.selection.main
 	const docText = getCachedDocAnalysis(state.doc).text
 	const analysis = analyzeMathSpanAt(docText, main.from)
-	if (
-		analysis.kind !== "inline-math" &&
-		analysis.kind !== "unclosed-inline-math"
-	) {
+	if (analysis.kind !== "inline-math" && analysis.kind !== "unclosed-inline-math") {
 		return false
 	}
 	return jumpNextMathTabstop(target)
@@ -1988,11 +1749,7 @@ function unwrapDelimitedMathSelection(raw: string): {
 	readonly wasDelimited: boolean
 } {
 	const trimmed = raw.trim()
-	if (
-		trimmed.length >= 4 &&
-		trimmed.startsWith("$$") &&
-		trimmed.endsWith("$$")
-	) {
+	if (trimmed.length >= 4 && trimmed.startsWith("$$") && trimmed.endsWith("$$")) {
 		return {
 			inner: trimmed.slice(2, -2).trim(),
 			wasDisplay: true,
@@ -2043,8 +1800,7 @@ const CONTEXT_TRANSFORM_COPY = {
 	en: {
 		underbraceNote: "_{\\text{note}}",
 		trapTitle: "Common trap",
-		trapBody:
-			"Check domain restrictions before simplifying or squaring both sides.",
+		trapBody: "Check domain restrictions before simplifying or squaring both sides.",
 		spoilerTitle: "Show hint",
 		spoilerBody: "Step-by-step hint to solve this yourself.",
 		stepOneTitle: "Step 1",
@@ -2076,8 +1832,7 @@ const wrapMathSelectionOrInsert = (
 		const selected = state.sliceDoc(main.from, main.to)
 		const unwrapped = unwrapDelimitedMathSelection(selected)
 		const hasSelected = selected.length > 0
-		const inner =
-			hasSelected && unwrapped.inner.length > 0 ? unwrapped.inner : placeholder
+		const inner = hasSelected && unwrapped.inner.length > 0 ? unwrapped.inner : placeholder
 		const core = `${prefix}${inner}${suffix}`
 
 		let insert: string
@@ -2089,12 +1844,7 @@ const wrapMathSelectionOrInsert = (
 			insert = `$$\n${core}\n$$`
 			innerStart = main.from + 3 + prefix.length
 		} else {
-			const guarded = formatInlineMathWithAdjacencyGuard(
-				docText,
-				main.from,
-				main.to,
-				core
-			)
+			const guarded = formatInlineMathWithAdjacencyGuard(docText, main.from, main.to, core)
 			insert = guarded.insert
 			innerStart = guarded.contentOffset + prefix.length
 		}
@@ -2166,12 +1916,7 @@ export const handleSmartMathBackspace: StateCommand = ({ state, dispatch }) => {
 		return true
 	}
 	if (before.endsWith("}") && !isEscapedAt(before, before.length - 1)) {
-		const firstOpen = findMatchingGroupStartBackward(
-			before,
-			before.length - 1,
-			"{",
-			"}"
-		)
+		const firstOpen = findMatchingGroupStartBackward(before, before.length - 1, "{", "}")
 		if (firstOpen !== -1) {
 			let startIdx = firstOpen
 			while (startIdx > 0) {
@@ -2179,33 +1924,15 @@ export const handleSmartMathBackspace: StateCommand = ({ state, dispatch }) => {
 				while (probe > 0 && before[probe - 1] === " ") {
 					probe -= 1
 				}
-				if (
-					probe > 0 &&
-					before[probe - 1] === "}" &&
-					!isEscapedAt(before, probe - 1)
-				) {
-					const prevBrace = findMatchingGroupStartBackward(
-						before,
-						probe - 1,
-						"{",
-						"}"
-					)
+				if (probe > 0 && before[probe - 1] === "}" && !isEscapedAt(before, probe - 1)) {
+					const prevBrace = findMatchingGroupStartBackward(before, probe - 1, "{", "}")
 					if (prevBrace !== -1) {
 						startIdx = prevBrace
 						continue
 					}
 				}
-				if (
-					probe > 0 &&
-					before[probe - 1] === "]" &&
-					!isEscapedAt(before, probe - 1)
-				) {
-					const prevBracket = findMatchingGroupStartBackward(
-						before,
-						probe - 1,
-						"[",
-						"]"
-					)
+				if (probe > 0 && before[probe - 1] === "]" && !isEscapedAt(before, probe - 1)) {
+					const prevBracket = findMatchingGroupStartBackward(before, probe - 1, "[", "]")
 					if (prevBracket !== -1) {
 						startIdx = prevBracket
 						continue
@@ -2274,12 +2001,9 @@ export function createCorcaMathInputHandler(): Extension {
 	return [
 		EditorView.inputHandler.of((view, from, to, text) => {
 			const isWrapCandidate =
-				from < to &&
-				text.length === 1 &&
-				(text === "|" || SELECTION_WRAP_PAIRS[text] !== undefined)
+				from < to && text.length === 1 && (text === "|" || SELECTION_WRAP_PAIRS[text] !== undefined)
 			const hasNonAscii = hasNonAsciiChar(text)
-			const isAsciiTail =
-				from === to && text.length === 1 && ASCII_TRIGGER_TAILS.has(text)
+			const isAsciiTail = from === to && text.length === 1 && ASCII_TRIGGER_TAILS.has(text)
 			if (!isWrapCandidate && !hasNonAscii && !isAsciiTail) {
 				return false
 			}
@@ -2299,10 +2023,7 @@ export function createCorcaMathInputHandler(): Extension {
 					})
 					return true
 				}
-				const closing =
-					text === "|" && analysis.insideMath
-						? "|"
-						: SELECTION_WRAP_PAIRS[text]
+				const closing = text === "|" && analysis.insideMath ? "|" : SELECTION_WRAP_PAIRS[text]
 				if (closing !== undefined) {
 					const selected = view.state.sliceDoc(from, to)
 					const wrapped = `${text}${selected}${closing}`
@@ -2349,8 +2070,7 @@ export function createCorcaMathInputHandler(): Extension {
 						return true
 					}
 				}
-				const lookback =
-					docText.slice(Math.max(contentStart, from - 2), from) + text
+				const lookback = docText.slice(Math.max(contentStart, from - 2), from) + text
 				for (const [ascii, latex] of ASCII_MATH_REPLACEMENTS) {
 					if (lookback.endsWith(ascii)) {
 						const replaceFrom = from - (ascii.length - 1)
@@ -2390,8 +2110,7 @@ export function applyStemContextTransform(
 	const unwrapped = unwrapDelimitedMathSelection(selected)
 	const analysis = analyzeMathSpanAt(docText, main.from)
 	const copy = CONTEXT_TRANSFORM_COPY[locale]
-	const needsLeadingNewline =
-		main.from > 0 && docText[main.from - 1] !== "\n"
+	const needsLeadingNewline = main.from > 0 && docText[main.from - 1] !== "\n"
 
 	const dispatchInsert = (
 		insert: string,
@@ -2412,8 +2131,7 @@ export function applyStemContextTransform(
 
 	const wrapMathCmd = (cmd: string, fallback: string, tail = "") => {
 		const hasSelected = selected.length > 0
-		const inner =
-			hasSelected && unwrapped.inner.length > 0 ? unwrapped.inner : fallback
+		const inner = hasSelected && unwrapped.inner.length > 0 ? unwrapped.inner : fallback
 		const core = `\\${cmd}{${inner}}${tail}`
 		let insert: string
 		let startOffset: number
@@ -2424,12 +2142,7 @@ export function applyStemContextTransform(
 			insert = `$$\n${core}\n$$`
 			startOffset = main.from + 3 + cmd.length + 2
 		} else {
-			const guarded = formatInlineMathWithAdjacencyGuard(
-				docText,
-				main.from,
-				main.to,
-				core
-			)
+			const guarded = formatInlineMathWithAdjacencyGuard(docText, main.from, main.to, core)
 			insert = guarded.insert
 			startOffset = guarded.contentOffset + cmd.length + 2
 		}
@@ -2468,17 +2181,8 @@ export function applyStemContextTransform(
 				return
 			}
 			const inner = selected.length > 0 ? selected : "x"
-			const guarded = formatInlineMathWithAdjacencyGuard(
-				docText,
-				main.from,
-				main.to,
-				inner
-			)
-			dispatchInsert(
-				guarded.insert,
-				guarded.contentOffset,
-				guarded.contentOffset + inner.length
-			)
+			const guarded = formatInlineMathWithAdjacencyGuard(docText, main.from, main.to, inner)
+			dispatchInsert(guarded.insert, guarded.contentOffset, guarded.contentOffset + inner.length)
 			return
 		}
 		case "wrap-display-math": {
@@ -2489,13 +2193,8 @@ export function applyStemContextTransform(
 				analysis.contentFrom !== undefined &&
 				analysis.contentTo !== undefined
 			) {
-				const inner = docText
-					.slice(analysis.contentFrom, analysis.contentTo)
-					.trim()
-				const prefix =
-					analysis.spanFrom > 0 && docText[analysis.spanFrom - 1] !== "\n"
-						? "\n"
-						: ""
+				const inner = docText.slice(analysis.contentFrom, analysis.contentTo).trim()
+				const prefix = analysis.spanFrom > 0 && docText[analysis.spanFrom - 1] !== "\n" ? "\n" : ""
 				const insert = `${prefix}$$\n${inner}\n$$\n`
 				const innerStart = analysis.spanFrom + prefix.length + 3
 				dispatchInsert(
@@ -2511,10 +2210,7 @@ export function applyStemContextTransform(
 				view.focus()
 				return
 			}
-			const inner =
-				unwrapped.inner.trim().length > 0
-					? unwrapped.inner.trim()
-					: "x^2 + 1 = 0"
+			const inner = unwrapped.inner.trim().length > 0 ? unwrapped.inner.trim() : "x^2 + 1 = 0"
 			const insert = `\n$$\n${inner}\n$$\n`
 			dispatchInsert(insert, main.from + 4, main.from + 4 + inner.length)
 			return
@@ -2525,9 +2221,7 @@ export function applyStemContextTransform(
 				cleanSelected.length > 0
 					? cleanSelected
 							.split(/\r?\n/)
-							.map((line) =>
-								line.includes("&=") ? line : line.replace(/=/, "&=")
-							)
+							.map((line) => (line.includes("&=") ? line : line.replace(/=/, "&=")))
 							.join(" \\\\\n")
 					: "y &= x^2 - 2x + 1 \\\\\n  &= (x - 1)^2"
 			const core = `\\begin{aligned}\n${inner}\n\\end{aligned}`
@@ -2598,10 +2292,7 @@ export const handleMatrixAddCol: StateCommand = ({ state, dispatch }) => {
 	if (state.readOnly) {
 		return false
 	}
-	const ctx = parseMatrixAtCursor(
-		state.doc.toString(),
-		state.selection.main.head
-	)
+	const ctx = parseMatrixAtCursor(state.doc.toString(), state.selection.main.head)
 	if (ctx === null) {
 		return false
 	}
@@ -2609,10 +2300,7 @@ export const handleMatrixAddCol: StateCommand = ({ state, dispatch }) => {
 	dispatch(
 		state.update({
 			changes: { from: result.from, to: result.to, insert: result.insert },
-			selection: EditorSelection.range(
-				result.selectionFrom,
-				result.selectionTo
-			),
+			selection: EditorSelection.range(result.selectionFrom, result.selectionTo),
 			effects: setMathTabstopEffect.of(null),
 			scrollIntoView: true,
 			userEvent: "input"
@@ -2621,8 +2309,10 @@ export const handleMatrixAddCol: StateCommand = ({ state, dispatch }) => {
 	return true
 }
 
-const guardEditableCommand = (command: Command): Command => (view) =>
-	view.state.readOnly ? false : command(view)
+const guardEditableCommand =
+	(command: Command): Command =>
+	(view) =>
+		view.state.readOnly ? false : command(view)
 
 export function stemMarkdownKeymap(): ReadonlyArray<KeyBinding> {
 	return [
@@ -2637,15 +2327,11 @@ export function stemMarkdownKeymap(): ReadonlyArray<KeyBinding> {
 		},
 		{
 			key: "Alt-w",
-			run: guardEditableCommand(
-				wrapMathSelectionOrInsert("\\sum_{i=1}^{n} ", "", "a_i")
-			)
+			run: guardEditableCommand(wrapMathSelectionOrInsert("\\sum_{i=1}^{n} ", "", "a_i"))
 		},
 		{
 			key: "Alt-b",
-			run: guardEditableCommand(
-				wrapMathSelectionOrInsert("\\int_{a}^{b} ", "\\,dx", "f(x)")
-			)
+			run: guardEditableCommand(wrapMathSelectionOrInsert("\\int_{a}^{b} ", "\\,dx", "f(x)"))
 		},
 		{ key: "Mod-b", run: guardEditableCommand(toggleWrap("**")) },
 		{ key: "Mod-i", run: guardEditableCommand(toggleWrap("*")) },
@@ -2845,8 +2531,7 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 		kind: "block",
 		toolbarTier: "palette",
 		toolbarGroup: "blocks",
-		template:
-			'```chem-2d\n{"_tag":"chem-2d","smiles":"CCO","label":"Ethanol"}\n```',
+		template: '```chem-2d\n{"_tag":"chem-2d","smiles":"CCO","label":"Ethanol"}\n```',
 		commandId: "chem-2d"
 	}
 ]
@@ -2854,11 +2539,7 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 export const PRIMARY_STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> =
 	STEM_MARKDOWN_SNIPPETS.filter((snippet) => snippet.toolbarTier === "primary")
 
-function shouldPrependSpaceInMath(
-	doc: string,
-	pos: number,
-	insertText: string
-): boolean {
+function shouldPrependSpaceInMath(doc: string, pos: number, insertText: string): boolean {
 	if (pos <= 0 || insertText.length === 0) {
 		return false
 	}
@@ -2890,7 +2571,9 @@ export function insertStemMathCommand(
 	const analysis = analyzeMathSpanAt(doc, replaceFrom)
 
 	if (command.kind === "block") {
-		const blockText = parseStemMathTemplate(command.rawTemplate).text
+		const parsed = parseStemMathTemplate(command.rawTemplate)
+		const firstSlot = parsed.slots[0]
+		const trailingNewline = firstSlot === undefined ? "\n" : ""
 
 		if (
 			(analysis.kind === "inline-math" || analysis.kind === "display-math") &&
@@ -2898,9 +2581,9 @@ export function insertStemMathCommand(
 		) {
 			const insertAt = analysis.spanTo
 			const lineAtEnd = state.doc.lineAt(insertAt)
-			const needsLead =
-				insertAt > lineAtEnd.from && lineAtEnd.text.trim().length > 0
-			const blockInsert = `${needsLead ? "\n" : ""}${blockText}\n`
+			const needsLead = insertAt > lineAtEnd.from && lineAtEnd.text.trim().length > 0
+			const leadStr = needsLead ? "\n" : ""
+			const blockInsert = `${leadStr}${parsed.text}${trailingNewline}`
 			const changes =
 				match !== undefined
 					? [
@@ -2909,10 +2592,14 @@ export function insertStemMathCommand(
 						]
 					: [{ from: insertAt, to: insertAt, insert: blockInsert }]
 			const deletedLen = match !== undefined ? replaceTo - replaceFrom : 0
-			const cursorPos = insertAt - deletedLen + blockInsert.length
+			const blockStart = insertAt - deletedLen + leadStr.length
+			const selection =
+				firstSlot !== undefined
+					? EditorSelection.range(blockStart + firstSlot.from, blockStart + firstSlot.to)
+					: EditorSelection.cursor(insertAt - deletedLen + blockInsert.length)
 			view.dispatch({
 				changes,
-				selection: EditorSelection.cursor(cursorPos),
+				selection,
 				effects: setMathTabstopEffect.of(null),
 				scrollIntoView: true,
 				userEvent: "input"
@@ -2921,14 +2608,19 @@ export function insertStemMathCommand(
 			return
 		}
 
-		if (
-			analysis.kind === "display-math" &&
-			analysis.unclosedDelimiterFrom !== undefined
-		) {
-			const blockInsert = `\n$$\n${blockText}\n`
+		if (analysis.kind === "display-math" && analysis.unclosedDelimiterFrom !== undefined) {
+			const prefix = "\n$$\n"
+			const blockInsert = `${prefix}${parsed.text}${trailingNewline}`
+			const selection =
+				firstSlot !== undefined
+					? EditorSelection.range(
+							replaceFrom + prefix.length + firstSlot.from,
+							replaceFrom + prefix.length + firstSlot.to
+						)
+					: EditorSelection.cursor(replaceFrom + blockInsert.length)
 			view.dispatch({
 				changes: { from: replaceFrom, to: replaceTo, insert: blockInsert },
-				selection: EditorSelection.cursor(replaceFrom + blockInsert.length),
+				selection,
 				effects: setMathTabstopEffect.of(null),
 				scrollIntoView: true,
 				userEvent: "input"
@@ -2938,10 +2630,18 @@ export function insertStemMathCommand(
 		}
 
 		if (analysis.kind === "unclosed-inline-math") {
-			const blockInsert = `$\n${blockText}\n`
+			const prefix = "$\n"
+			const blockInsert = `${prefix}${parsed.text}${trailingNewline}`
+			const selection =
+				firstSlot !== undefined
+					? EditorSelection.range(
+							replaceFrom + prefix.length + firstSlot.from,
+							replaceFrom + prefix.length + firstSlot.to
+						)
+					: EditorSelection.cursor(replaceFrom + blockInsert.length)
 			view.dispatch({
 				changes: { from: replaceFrom, to: replaceTo, insert: blockInsert },
-				selection: EditorSelection.cursor(replaceFrom + blockInsert.length),
+				selection,
 				effects: setMathTabstopEffect.of(null),
 				scrollIntoView: true,
 				userEvent: "input"
@@ -2953,10 +2653,16 @@ export function insertStemMathCommand(
 		const line = state.doc.lineAt(replaceFrom)
 		const beforeOnLine = doc.slice(line.from, replaceFrom)
 		const needsLeadingNewline = beforeOnLine.trim().length > 0
-		const insert = `${needsLeadingNewline ? "\n" : ""}${blockText}\n`
+		const leadStr = needsLeadingNewline ? "\n" : ""
+		const insert = `${leadStr}${parsed.text}${trailingNewline}`
+		const blockStart = replaceFrom + leadStr.length
+		const selection =
+			firstSlot !== undefined
+				? EditorSelection.range(blockStart + firstSlot.from, blockStart + firstSlot.to)
+				: EditorSelection.cursor(replaceFrom + insert.length)
 		view.dispatch({
 			changes: { from: replaceFrom, to: replaceTo, insert },
-			selection: EditorSelection.cursor(replaceFrom + insert.length),
+			selection,
 			effects: setMathTabstopEffect.of(null),
 			scrollIntoView: true,
 			userEvent: "input"
@@ -2997,12 +2703,7 @@ export function insertStemMathCommand(
 			return
 		}
 		const parsed = parseStemMathTemplate(command.rawTemplate)
-		const guarded = formatInlineMathWithAdjacencyGuard(
-			doc,
-			replaceFrom,
-			replaceTo,
-			parsed.text
-		)
+		const guarded = formatInlineMathWithAdjacencyGuard(doc, replaceFrom, replaceTo, parsed.text)
 		const baseOffset = guarded.contentOffset
 		const slots = parsed.slots.map((s) => ({
 			from: baseOffset + s.from,
@@ -3041,8 +2742,7 @@ export function insertStemMathCommand(
 	}
 
 	const parsed = parseStemMathTemplate(effectiveRawTemplate)
-	const isDisplayKind =
-		command.kind === "display-math" || command.kind === "matrix"
+	const isDisplayKind = command.kind === "display-math" || command.kind === "matrix"
 
 	if (
 		command.kind === "display-math" &&
@@ -3084,10 +2784,7 @@ export function insertStemMathCommand(
 		return
 	}
 
-	if (
-		command.kind === "display-math" &&
-		analysis.kind === "unclosed-inline-math"
-	) {
+	if (command.kind === "display-math" && analysis.kind === "unclosed-inline-math") {
 		const prefix = "$\n$$\n"
 		const suffix = "\n$$"
 		const fullInsert = `${prefix}${parsed.text}${suffix}`
@@ -3128,18 +2825,15 @@ export function insertStemMathCommand(
 				doc.slice(0, mainRange.from).endsWith("\\mathrm{"))
 
 		if (shouldAppendAfterActiveSlot) {
-			const afterClose =
-				doc[mainRange.to] === "}" ? mainRange.to + 1 : mainRange.to
+			const afterClose = doc[mainRange.to] === "}" ? mainRange.to + 1 : mainRange.to
 			effectiveFrom = afterClose
 			effectiveTo = afterClose
 		}
 
 		const needsSpace =
-			match === undefined &&
-			shouldPrependSpaceInMath(doc, effectiveFrom, parsed.text)
+			match === undefined && shouldPrependSpaceInMath(doc, effectiveFrom, parsed.text)
 		const lead = needsSpace ? " " : ""
-		const closingDollar =
-			analysis.kind === "unclosed-inline-math" ? "$" : ""
+		const closingDollar = analysis.kind === "unclosed-inline-math" ? "$" : ""
 		const fullInsert = `${lead}${parsed.text}${closingDollar}`
 		const contentOffset = effectiveFrom + lead.length
 		const slots = parsed.slots.map((slot) => ({
@@ -3148,9 +2842,7 @@ export function insertStemMathCommand(
 		}))
 		const delta = fullInsert.length - (effectiveTo - effectiveFrom)
 		const exitPos =
-			analysis.spanTo !== undefined
-				? analysis.spanTo + delta
-				: effectiveFrom + fullInsert.length
+			analysis.spanTo !== undefined ? analysis.spanTo + delta : effectiveFrom + fullInsert.length
 		const firstSlot = slots[0]
 		const cursorWithoutSlots = contentOffset + parsed.text.length
 		const nextSelection =
@@ -3194,17 +2886,13 @@ export function insertStemMathCommand(
 		const prefix = needsLeadingNewline ? "\n$$\n" : "$$\n"
 		const suffix = "\n$$"
 		const inner =
-			command.kind === "display-math" &&
-			selected.length > 0 &&
-			match === undefined
+			command.kind === "display-math" && selected.length > 0 && match === undefined
 				? selected
 				: parsed.text
 		const fullInsert = `${prefix}${inner}${suffix}`
 		const contentOffset = effectiveFrom + prefix.length
 		const slots =
-			command.kind === "display-math" &&
-			selected.length > 0 &&
-			match === undefined
+			command.kind === "display-math" && selected.length > 0 && match === undefined
 				? []
 				: parsed.slots.map((slot) => ({
 						from: contentOffset + slot.from,
@@ -3229,12 +2917,7 @@ export function insertStemMathCommand(
 		return
 	}
 
-	const guarded = formatInlineMathWithAdjacencyGuard(
-		doc,
-		effectiveFrom,
-		effectiveTo,
-		parsed.text
-	)
+	const guarded = formatInlineMathWithAdjacencyGuard(doc, effectiveFrom, effectiveTo, parsed.text)
 	const fullInsert = guarded.insert
 	const contentOffset = guarded.contentOffset
 	const slots = parsed.slots.map((slot) => ({
@@ -3250,9 +2933,7 @@ export function insertStemMathCommand(
 			firstSlot !== undefined
 				? EditorSelection.range(firstSlot.from, firstSlot.to)
 				: EditorSelection.cursor(contentOffset + parsed.text.length),
-		effects: setMathTabstopEffect.of(
-			slots.length > 0 ? { slots, activeIndex: 0, exitPos } : null
-		),
+		effects: setMathTabstopEffect.of(slots.length > 0 ? { slots, activeIndex: 0, exitPos } : null),
 		scrollIntoView: true,
 		userEvent: "input"
 	})
@@ -3318,9 +2999,6 @@ function snippetToMathCommand(snippet: StemMarkdownSnippet): StemMathCommand {
 	}
 }
 
-export function insertStemSnippet(
-	view: EditorView,
-	snippet: StemMarkdownSnippet
-): void {
+export function insertStemSnippet(view: EditorView, snippet: StemMarkdownSnippet): void {
 	insertStemMathCommand(view, snippetToMathCommand(snippet))
 }

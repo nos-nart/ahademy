@@ -8,6 +8,7 @@ export {
 } from "./stem/JsonCodeEditor"
 export {
 	StemMarkdownEditor,
+	type StemEditorBlockCopy,
 	type StemEditorMentionItem,
 	type StemEditorVariant,
 	type StemMarkdownEditorProps

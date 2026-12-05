@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
 import { EditorSelection, EditorState } from "@codemirror/state"
 import { EditorView, keymap } from "@codemirror/view"
-import {
-	decodeStemBlockFence,
-	makeMath3DPreset,
-	STEM_FENCE_LANGUAGES
-} from "@ahademy/domain"
+import { decodeStemBlockFence, makeMath3DPreset, STEM_FENCE_LANGUAGES } from "@ahademy/domain"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { Effect } from "effect"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -78,8 +74,7 @@ beforeAll(() => {
 		globalThis.Range !== undefined &&
 		globalThis.Range.prototype.getBoundingClientRect === undefined
 	) {
-		globalThis.Range.prototype.getBoundingClientRect = () =>
-			new DOMRect(0, 0, 0, 16)
+		globalThis.Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 16)
 	}
 })
 
@@ -92,9 +87,7 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 
 		expect(elapsedMs).toBeLessThan(5)
 		expect(projection.vertices2D).toHaveLength(5)
-		const dashedEdges = projection.edges2D.filter(
-			(edge) => edge.strokeDasharray !== undefined
-		)
+		const dashedEdges = projection.edges2D.filter((edge) => edge.strokeDasharray !== undefined)
 		expect(dashedEdges.length).toBeGreaterThanOrEqual(3)
 	})
 
@@ -143,9 +136,7 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 			"```"
 		].join("\n")
 
-		const html = renderToStaticMarkup(
-			<StemMarkdownRenderer markdown={markdown} cache={cache} />
-		)
+		const html = renderToStaticMarkup(<StemMarkdownRenderer markdown={markdown} cache={cache} />)
 
 		expect(html).toContain('data-stem-block="math-3d"')
 		expect(html).toContain('stroke-dasharray="5,5"')
@@ -163,19 +154,17 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 			"![Hình minh họa (image9.png)](data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==)"
 		].join("\n")
 
-		const html = renderToStaticMarkup(
-			<StemMarkdownRenderer markdown={markdown} />
-		)
+		const html = renderToStaticMarkup(<StemMarkdownRenderer markdown={markdown} />)
 
 		expect(html).toContain('<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="')
 		expect(html).toContain('alt="Hình minh họa (image9.png)"')
 		expect(html).not.toContain("![Hình minh họa")
 		expect(html).toContain("Φ")
 		expect(html).toContain(
-			'class="inline-flex max-w-full items-center overflow-x-auto align-middle font-sans font-bold not-italic text-foreground"'
+			'class="inline-flex max-w-full items-center overflow-x-auto align-middle font-sans font-bold not-italic tabular-nums text-foreground"'
 		)
 		expect(html).toContain(
-			'<span class="mx-[0.05em] inline-flex flex-col items-end justify-center align-middle text-[0.72em] leading-[1.05] not-italic"><span><span class="not-italic text-math-num">56</span></span><span><span class="not-italic text-math-num">26</span></span></span><span class="not-italic font-bold text-foreground">Fe</span>'
+			'<span class="mx-[0.05em] inline-flex flex-col items-end justify-center align-middle text-[0.72em] leading-[1.05] not-italic"><span><span class="not-italic tabular-nums text-math-num">56</span></span><span><span class="not-italic tabular-nums text-math-num">26</span></span></span><span class="not-italic font-bold text-foreground">Fe</span>'
 		)
 	})
 
@@ -230,11 +219,7 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		].join("\n")
 
 		const html = renderToStaticMarkup(
-			<ComarkMarkdownRenderer
-				markdown={markdown}
-				showReadingTime={true}
-				showToc={true}
-			/>
+			<ComarkMarkdownRenderer markdown={markdown} showReadingTime={true} showToc={true} />
 		)
 
 		expect(html).toContain('data-slot="comark-markdown"')
@@ -290,12 +275,8 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 			JSON.stringify({
 				xDomain: [-4, 4],
 				yDomain: [-4, 6],
-				functions: [
-					{ id: "parabola", expression: "x^2 - 2", labelLatex: "y = x^2 - 2" }
-				],
-				vectors: [
-					{ id: "v0", tail: [0, 0], tip: [2, 3], labelLatex: "\\vec{v}_0" }
-				]
+				functions: [{ id: "parabola", expression: "x^2 - 2", labelLatex: "y = x^2 - 2" }],
+				vectors: [{ id: "v0", tail: [0, 0], tip: [2, 3], labelLatex: "\\vec{v}_0" }]
 			}),
 			"```",
 			"```math-3d",
@@ -374,24 +355,17 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 
 	it("sanitizes synchronous XSS tags, event attributes, unsafe schemes, SVG data URLs, and streaming STEM fences", () => {
 		expect(sanitizeStemMarkdownUrl("javascript:alert(1)", "link")).toBeNull()
-		expect(
-			sanitizeStemMarkdownUrl("&#x6a;avascript:alert(1)", "link")
-		).toBeNull()
+		expect(sanitizeStemMarkdownUrl("&#x6a;avascript:alert(1)", "link")).toBeNull()
 		expect(
 			sanitizeStemMarkdownUrl(
 				"data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+",
 				"image"
 			)
 		).toBeNull()
-		expect(
-			sanitizeStemMarkdownUrl(
-				"http://169.254.169.254/latest/meta-data",
-				"image"
-			)
-		).toBeNull()
-		expect(
-			sanitizeStemMarkdownUrl("https://ahademy.edu.vn/diagram.png", "image")
-		).toBe("https://ahademy.edu.vn/diagram.png")
+		expect(sanitizeStemMarkdownUrl("http://169.254.169.254/latest/meta-data", "image")).toBeNull()
+		expect(sanitizeStemMarkdownUrl("https://ahademy.edu.vn/diagram.png", "image")).toBe(
+			"https://ahademy.edu.vn/diagram.png"
+		)
 
 		const xssComarkHtml = renderToStaticMarkup(
 			<ComarkMarkdownRenderer
@@ -465,18 +439,14 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 	})
 
 	it("formats STEM LaTeX formulas without KaTeX CSS and renders StemMarkdownEditor with quick-insert math snippets", () => {
-		expect(formatStemMathFormulaToDomText("n = \\frac{m}{M}")).toBe(
-			"n = (m)/(M)"
-		)
+		expect(formatStemMathFormulaToDomText("n = \\frac{m}{M}")).toBe("n = (m)/(M)")
 		expect(formatStemMathFormulaToDomText("\\sqrt{x^2 + 1}")).toBe("√(x² + 1)")
 		expect(
 			formatStemMathFormulaToDomText(
 				"\\mathrm{Fe_2O_3} + 3\\mathrm{CO} \\rightarrow 2\\mathrm{Fe} + 3\\mathrm{CO_2}"
 			)
 		).toBe("Fe₂O₃ + 3CO → 2Fe + 3CO₂")
-		expect(formatStemMathFormulaToDomText("\\alpha + \\beta = 90^\\circ")).toBe(
-			"α + β = 90°"
-		)
+		expect(formatStemMathFormulaToDomText("\\alpha + \\beta = 90^\\circ")).toBe("α + β = 90°")
 
 		const editorHtml = renderToStaticMarkup(
 			<StemMarkdownEditor
@@ -501,9 +471,7 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		const tabIndexZeroMatches = editorHtml.match(/tabIndex="0"|tabindex="0"/g)
 		expect(tabIndexZeroMatches).toHaveLength(1)
 		const tabIndexNegMatches = editorHtml.match(/tabIndex="-1"|tabindex="-1"/g)
-		expect(tabIndexNegMatches).toHaveLength(
-			PRIMARY_STEM_MARKDOWN_SNIPPETS.length + 1
-		)
+		expect(tabIndexNegMatches).toHaveLength(PRIMARY_STEM_MARKDOWN_SNIPPETS.length + 1)
 		expect(editorHtml).toContain('data-slot="stem-context-menu-trigger"')
 		for (const snippet of PRIMARY_STEM_MARKDOWN_SNIPPETS) {
 			expect(editorHtml).toContain(`data-slot="stem-snippet-${snippet.id}"`)
@@ -512,12 +480,7 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(editorHtml).not.toContain("rounded-2xl")
 
 		const readOnlyHtml = renderToStaticMarkup(
-			<StemMarkdownEditor
-				docId="node-ro"
-				value=""
-				onChange={() => {}}
-				readOnly={true}
-			/>
+			<StemMarkdownEditor docId="node-ro" value="" onChange={() => {}} readOnly={true} />
 		)
 		expect(readOnlyHtml).not.toContain('data-slot="stem-markdown-editor-toolbar"')
 		expect(readOnlyHtml).toContain('data-slot="stem-markdown-editor-ssr-fallback"')
@@ -542,20 +505,22 @@ function createHeadlessStemView(initialDoc: string, cursorPos?: number): EditorV
 
 describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich rendering, and interactive editor", () => {
 	it("parses template slot markers in numeric index order including nested braces", () => {
-		const integral = parseStemMathTemplate(
-			"\\int_{${1:a}}^{${2:b}} ${3:f(x)}\\,d${4:x}"
-		)
+		const integral = parseStemMathTemplate("\\int_{${1:a}}^{${2:b}} ${3:f(x)}\\,d${4:x}")
 		expect(integral.text).toBe("\\int_{a}^{b} f(x)\\,dx")
 		expect(integral.slots).toHaveLength(4)
-		expect(
-			integral.slots.map((slot) => integral.text.slice(slot.from, slot.to))
-		).toEqual(["a", "b", "f(x)", "x"])
+		expect(integral.slots.map((slot) => integral.text.slice(slot.from, slot.to))).toEqual([
+			"a",
+			"b",
+			"f(x)",
+			"x"
+		])
 
 		const reordered = parseStemMathTemplate("${2:x^{2}} + ${1:y}")
 		expect(reordered.text).toBe("x^{2} + y")
-		expect(
-			reordered.slots.map((slot) => reordered.text.slice(slot.from, slot.to))
-		).toEqual(["y", "x^{2}"])
+		expect(reordered.slots.map((slot) => reordered.text.slice(slot.from, slot.to))).toEqual([
+			"y",
+			"x^{2}"
+		])
 	})
 
 	it("replaces selected placeholder cleanly on repeated sqrt clicks and heals unclosed $ before chem-2d fences", () => {
@@ -565,11 +530,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(sqrtSnippet).toBeDefined()
 		expect(arrowSnippet).toBeDefined()
 		expect(chem2dSnippet).toBeDefined()
-		if (
-			sqrtSnippet === undefined ||
-			arrowSnippet === undefined ||
-			chem2dSnippet === undefined
-		) {
+		if (sqrtSnippet === undefined || arrowSnippet === undefined || chem2dSnippet === undefined) {
 			return
 		}
 
@@ -598,9 +559,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		const reactionView = createHeadlessStemView(unclosedLineDoc)
 		try {
 			insertStemSnippet(reactionView, arrowSnippet)
-			expect(reactionView.state.doc.toString()).toBe(
-				"$\\mathrm{H_2O} \\rightarrow$"
-			)
+			expect(reactionView.state.doc.toString()).toBe("$\\mathrm{H_2O} \\rightarrow$")
 			insertStemSnippet(reactionView, chem2dSnippet)
 			const finalDoc = reactionView.state.doc.toString()
 			expect(finalDoc).toContain("$\\mathrm{H_2O} \\rightarrow$\n```chem-2d\n")
@@ -625,12 +584,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(divMatch?.baseToken).toBe("2")
 		if (divMatch !== null) {
 			const results = filterStemMathCommands(divMatch)
-			expect(results.map((c) => c.id)).toEqual([
-				"divide",
-				"frac",
-				"slash",
-				"div-symbol"
-			])
+			expect(results.map((c) => c.id)).toEqual(["divide", "frac", "slash", "div-symbol"])
 			const divideCmd = results[0]
 			expect(divideCmd).toBeDefined()
 			if (divideCmd !== undefined) {
@@ -652,18 +606,13 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 					const fracDivView = createHeadlessStemView("$\\frac{1}{2}/$", 13)
 					try {
 						insertStemMathCommand(fracDivView, divideCmd, fracDivMatch)
-						expect(fracDivView.state.doc.toString()).toBe(
-							"$\\frac{\\frac{1}{2}}{b}$"
-						)
+						expect(fracDivView.state.doc.toString()).toBe("$\\frac{\\frac{1}{2}}{b}$")
 					} finally {
 						fracDivView.destroy()
 					}
 				}
 
-				const nthRootDivMatch = detectMathCompletionTrigger(
-					"$\\sqrt[3]{x}/$",
-					13
-				)
+				const nthRootDivMatch = detectMathCompletionTrigger("$\\sqrt[3]{x}/$", 13)
 				expect(nthRootDivMatch?.kind).toBe("operator")
 				expect(nthRootDivMatch?.operator).toBe("/")
 				expect(nthRootDivMatch?.baseToken).toBe("\\sqrt[3]{x}")
@@ -671,9 +620,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 					const nthRootDivView = createHeadlessStemView("$\\sqrt[3]{x}/$", 13)
 					try {
 						insertStemMathCommand(nthRootDivView, divideCmd, nthRootDivMatch)
-						expect(nthRootDivView.state.doc.toString()).toBe(
-							"$\\frac{\\sqrt[3]{x}}{b}$"
-						)
+						expect(nthRootDivView.state.doc.toString()).toBe("$\\frac{\\sqrt[3]{x}}{b}$")
 					} finally {
 						nthRootDivView.destroy()
 					}
@@ -709,14 +656,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			const ids = filterStemMathCommands(mathMatrixMatch).map((c) => c.id)
 			expect(ids[0]).toBe("matrix")
 			expect(ids).toEqual(
-				expect.arrayContaining([
-					"matrix",
-					"vec-row",
-					"vec-col",
-					"det",
-					"trace",
-					"rank"
-				])
+				expect.arrayContaining(["matrix", "vec-row", "vec-col", "det", "trace", "rank"])
 			)
 		}
 
@@ -725,9 +665,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		if (proseMatrixMatch !== null) {
 			const ids = filterStemMathCommands(proseMatrixMatch).map((c) => c.id)
 			expect(ids[0]).toBe("matrix")
-			expect(ids).toEqual(
-				expect.arrayContaining(["vec-row", "vec-col", "det", "trace", "rank"])
-			)
+			expect(ids).toEqual(expect.arrayContaining(["vec-row", "vec-col", "det", "trace", "rank"]))
 		}
 
 		const fenceDoc = '```chem-2d\n{"smiles":"sum"}\n```'
@@ -735,14 +673,10 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(detectMathCompletionTrigger(fenceDoc, insideFencePos)).toBeNull()
 
 		const unclosedFenceDoc = '```chem-2d\n{"smiles":"\\int'
-		expect(
-			detectMathCompletionTrigger(unclosedFenceDoc, unclosedFenceDoc.length)
-		).toBeNull()
+		expect(detectMathCompletionTrigger(unclosedFenceDoc, unclosedFenceDoc.length)).toBeNull()
 
 		const matrixBreakDoc = "$\\begin{pmatrix} 1 & 0 \\\\$"
-		expect(
-			detectMathCompletionTrigger(matrixBreakDoc, matrixBreakDoc.length - 1)
-		).toBeNull()
+		expect(detectMathCompletionTrigger(matrixBreakDoc, matrixBreakDoc.length - 1)).toBeNull()
 	})
 
 	it("navigates template placeholder slots with Tab and Shift+Tab and exits past closing $", () => {
@@ -756,10 +690,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			insertStemMathCommand(view, intCmd)
 			expect(view.state.doc.toString()).toBe("$\\int_{a}^{b} f(x)\\,dx$")
 			expect(
-				view.state.sliceDoc(
-					view.state.selection.main.from,
-					view.state.selection.main.to
-				)
+				view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
 			).toBe("a")
 
 			view.dispatch({
@@ -773,35 +704,23 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 			expect(jumpNextMathTabstop(view)).toBe(true)
 			expect(
-				view.state.sliceDoc(
-					view.state.selection.main.from,
-					view.state.selection.main.to
-				)
+				view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
 			).toBe("b")
 
 			expect(jumpNextMathTabstop(view)).toBe(true)
 			expect(
-				view.state.sliceDoc(
-					view.state.selection.main.from,
-					view.state.selection.main.to
-				)
+				view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
 			).toBe("f(x)")
 
 			expect(jumpPrevMathTabstop(view)).toBe(true)
 			expect(
-				view.state.sliceDoc(
-					view.state.selection.main.from,
-					view.state.selection.main.to
-				)
+				view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
 			).toBe("b")
 
 			expect(jumpNextMathTabstop(view)).toBe(true)
 			expect(jumpNextMathTabstop(view)).toBe(true)
 			expect(
-				view.state.sliceDoc(
-					view.state.selection.main.from,
-					view.state.selection.main.to
-				)
+				view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
 			).toBe("x")
 
 			expect(jumpNextMathTabstop(view)).toBe(true)
@@ -830,9 +749,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(insertMatrixRowBelow(ctx).insert).toBe(
 			"\\begin{pmatrix} 1 & 2 & 3 \\\\ 0 & 0 & 0 \\\\ 4 & 5 & 6 \\end{pmatrix}"
 		)
-		expect(removeMatrixLastRow(ctx).insert).toBe(
-			"\\begin{pmatrix} 1 & 2 & 3 \\end{pmatrix}"
-		)
+		expect(removeMatrixLastRow(ctx).insert).toBe("\\begin{pmatrix} 1 & 2 & 3 \\end{pmatrix}")
 		expect(insertMatrixColumnRight(ctx).insert).toBe(
 			"\\begin{pmatrix} 1 & 2 & 0 & 3 \\\\ 4 & 5 & 0 & 6 \\end{pmatrix}"
 		)
@@ -876,9 +793,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			"Đang gõ dở $\\frac{a}{$ và $\\begin{pmatrix} 1 & 2$"
 		].join("\n\n")
 
-		const html = renderToStaticMarkup(
-			<StemMarkdownRenderer markdown={richMarkdown} />
-		)
+		const html = renderToStaticMarkup(<StemMarkdownRenderer markdown={richMarkdown} />)
 		expect(html).toContain('data-math-bigop="int"')
 		expect(html).toContain("∫")
 		expect(html).toContain("∞")
@@ -893,35 +808,23 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(html).toContain('data-math-matrix="cases"')
 		expect(html).toContain("max-w-full overflow-x-auto")
 
-		expect(formatStemMathFormulaToDomText("\\int_{0}^{\\infty} f(x)\\,dx")).toBe(
-			"∫₀^(∞) f(x) dx"
+		expect(formatStemMathFormulaToDomText("\\int_{0}^{\\infty} f(x)\\,dx")).toBe("∫₀^(∞) f(x) dx")
+		expect(formatStemMathFormulaToDomText("\\lim_{x \\to 0} \\frac{\\sin(x)}{x}")).toBe(
+			"lim_(x → 0) (sin(x))/(x)"
 		)
-		expect(
-			formatStemMathFormulaToDomText("\\lim_{x \\to 0} \\frac{\\sin(x)}{x}")
-		).toBe("lim_(x → 0) (sin(x))/(x)")
-		expect(formatStemMathFormulaToDomText("\\sum_{i=1}^{n} a_i")).toBe(
-			"∑_(i=1)ⁿ a_i"
-		)
+		expect(formatStemMathFormulaToDomText("\\sum_{i=1}^{n} a_i")).toBe("∑_(i=1)ⁿ a_i")
 		expect(formatStemMathFormulaToDomText("\\sqrt[3]{x}")).toBe("³√(x)")
+		expect(formatStemMathFormulaToDomText("\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}")).toBe(
+			"((1, 0), (0, 1))"
+		)
+		expect(formatStemMathFormulaToDomText("\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}")).toBe(
+			"[[a, b], [c, d]]"
+		)
 		expect(
-			formatStemMathFormulaToDomText(
-				"\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}"
-			)
-		).toBe("((1, 0), (0, 1))")
-		expect(
-			formatStemMathFormulaToDomText(
-				"\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}"
-			)
-		).toBe("[[a, b], [c, d]]")
-		expect(
-			formatStemMathFormulaToDomText(
-				"\\begin{cases} x & x \\ge 0 \\\\ -x & x < 0 \\end{cases}"
-			)
+			formatStemMathFormulaToDomText("\\begin{cases} x & x \\ge 0 \\\\ -x & x < 0 \\end{cases}")
 		).toBe("{ x, x ≥ 0; -x, x < 0 }")
 		expect(() => formatStemMathFormulaToDomText("\\frac{a}{")).not.toThrow()
-		expect(() =>
-			formatStemMathFormulaToDomText("\\begin{pmatrix} 1 & 2")
-		).not.toThrow()
+		expect(() => formatStemMathFormulaToDomText("\\begin{pmatrix} 1 & 2")).not.toThrow()
 
 		const domHost = document.createElement("div")
 		appendFormattedMathNodes(
@@ -933,16 +836,11 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(domHost.querySelector('[data-math-nthroot="3"]')).not.toBeNull()
 		const matrixDom = domHost.querySelector('[data-math-matrix="pmatrix"]')
 		expect(matrixDom).not.toBeNull()
-		expect(
-			matrixDom?.querySelectorAll(".cm-stem-matrix-cell")
-		).toHaveLength(4)
+		expect(matrixDom?.querySelectorAll(".cm-stem-matrix-cell")).toHaveLength(4)
 
 		const malformedHost = document.createElement("div")
 		expect(() =>
-			appendFormattedMathNodes(
-				malformedHost,
-				"\\frac{a}{ + \\begin{pmatrix} 1 & 2"
-			)
+			appendFormattedMathNodes(malformedHost, "\\frac{a}{ + \\begin{pmatrix} 1 & 2")
 		).not.toThrow()
 	})
 
@@ -961,8 +859,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 		const cmRoot = rendered.container.querySelector(".cm-editor")
 		expect(cmRoot).not.toBeNull()
-		const view =
-			cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
+		const view = cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
 		expect(view).not.toBeNull()
 		if (view === null) {
 			return
@@ -974,26 +871,18 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		})
 
 		await waitFor(() => {
-			expect(
-				document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-			).not.toBeNull()
+			expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).not.toBeNull()
 		})
-		const popup = document.querySelector(
-			'[data-slot="stem-math-autocomplete-popup"]'
-		)
+		const popup = document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
 		expect(popup?.textContent).toContain("Tổng sigma")
-		expect(
-			popup?.querySelector('[data-slot="stem-math-preview-glyph"]')
-		).not.toBeNull()
+		expect(popup?.querySelector('[data-slot="stem-math-preview-glyph"]')).not.toBeNull()
 
 		fireEvent.keyDown(view.contentDOM, { key: "Enter" })
 		await waitFor(() => {
 			expect(view.state.doc.toString()).toBe("$\\sum_{i=1}^{n} a_i$")
 		})
 		expect(latestValue).toBe("$\\sum_{i=1}^{n} a_i$")
-		expect(
-			document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-		).toBeNull()
+		expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).toBeNull()
 
 		const matrixText = "$$\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}$$"
 		view.dispatch({
@@ -1002,14 +891,10 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		})
 
 		await waitFor(() => {
-			expect(
-				rendered.container.querySelector('[data-slot="stem-matrix-controls"]')
-			).not.toBeNull()
+			expect(rendered.container.querySelector('[data-slot="stem-matrix-controls"]')).not.toBeNull()
 		})
 
-		const addRowBtn = rendered.container.querySelector(
-			'[data-slot="matrix-add-row"]'
-		)
+		const addRowBtn = rendered.container.querySelector('[data-slot="matrix-add-row"]')
 		expect(addRowBtn).not.toBeNull()
 		if (addRowBtn !== null) {
 			fireEvent.click(addRowBtn)
@@ -1018,9 +903,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			expect(view.state.doc.toString()).toContain("1 & 0 \\\\ 0 & 0 \\\\ 0 & 1")
 		})
 
-		const bmatrixBtn = rendered.container.querySelector(
-			'[data-item-id="matrix-bracket-bmatrix"]'
-		)
+		const bmatrixBtn = rendered.container.querySelector('[data-item-id="matrix-bracket-bmatrix"]')
 		expect(bmatrixBtn).not.toBeNull()
 		if (bmatrixBtn !== null) {
 			fireEvent.click(bmatrixBtn)
@@ -1030,9 +913,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			expect(view.state.doc.toString()).toContain("\\end{bmatrix}")
 		})
 
-		const transposeBtn = rendered.container.querySelector(
-			'[data-slot="matrix-transpose"]'
-		)
+		const transposeBtn = rendered.container.querySelector('[data-slot="matrix-transpose"]')
 		expect(transposeBtn).not.toBeNull()
 		if (transposeBtn !== null) {
 			fireEvent.click(transposeBtn)
@@ -1051,13 +932,9 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			fireEvent.click(paletteTrigger)
 		}
 		await waitFor(() => {
-			expect(
-				document.querySelector('[data-slot="stem-formula-palette-popover"]')
-			).not.toBeNull()
+			expect(document.querySelector('[data-slot="stem-formula-palette-popover"]')).not.toBeNull()
 		})
-		const trigTab = document.querySelector(
-			'[data-item-id="stem-palette-category-trigonometry"]'
-		)
+		const trigTab = document.querySelector('[data-item-id="stem-palette-category-trigonometry"]')
 		expect(trigTab).not.toBeNull()
 		expect(trigTab?.getAttribute("role")).toBe("radio")
 		if (trigTab !== null) {
@@ -1078,22 +955,16 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			selection: EditorSelection.cursor(4)
 		})
 		await waitFor(() => {
-			expect(
-				document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-			).not.toBeNull()
+			expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).not.toBeNull()
 		})
 		fireEvent.keyDown(view.contentDOM, { key: "ArrowDown" })
 		await waitFor(() => {
-			const options = document.querySelectorAll(
-				'[data-slot="stem-math-autocomplete-item"]'
-			)
+			const options = document.querySelectorAll('[data-slot="stem-math-autocomplete-item"]')
 			expect(options[1]?.getAttribute("aria-selected")).toBe("true")
 		})
 		fireEvent.keyDown(view.contentDOM, { key: "Escape" })
 		await waitFor(() => {
-			expect(
-				document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-			).toBeNull()
+			expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).toBeNull()
 		})
 
 		// Refining the query resets active selection to index 0 (e.g., \s -> ArrowDown -> \sin selects sin, not arcsin)
@@ -1103,16 +974,12 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			selection: EditorSelection.cursor(2)
 		})
 		await waitFor(() => {
-			expect(
-				document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-			).not.toBeNull()
+			expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).not.toBeNull()
 		})
 		fireEvent.keyDown(view.contentDOM, { key: "ArrowDown" })
 		fireEvent.keyDown(view.contentDOM, { key: "ArrowDown" })
 		await waitFor(() => {
-			const options = document.querySelectorAll(
-				'[data-slot="stem-math-autocomplete-item"]'
-			)
+			const options = document.querySelectorAll('[data-slot="stem-math-autocomplete-item"]')
 			expect(options[2]?.getAttribute("aria-selected")).toBe("true")
 		})
 		view.dispatch({
@@ -1120,9 +987,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			selection: EditorSelection.cursor(4)
 		})
 		await waitFor(() => {
-			const options = document.querySelectorAll(
-				'[data-slot="stem-math-autocomplete-item"]'
-			)
+			const options = document.querySelectorAll('[data-slot="stem-math-autocomplete-item"]')
 			expect(options[0]?.tagName).toBe("DIV")
 			expect(options[0]?.getAttribute("role")).toBe("option")
 			expect(options[0]?.getAttribute("data-command-id")).toBe("sin")
@@ -1154,12 +1019,9 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		await waitFor(() => {
 			expect(view.state.doc.toString()).toBe("$\\sin(x)$")
 		})
-		expect(
-			view.state.sliceDoc(
-				view.state.selection.main.from,
-				view.state.selection.main.to
-			)
-		).toBe("x")
+		expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe(
+			"x"
+		)
 		rendered.unmount()
 	})
 
@@ -1179,20 +1041,13 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		const bareSin = detectMathCompletionTrigger("sin", 3)
 		expect(bareSin).not.toBeNull()
 		if (bareSin !== null) {
-			expect(filterStemMathCommands(bareSin).map((c) => c.id)).toEqual([
-				"sin",
-				"sinh",
-				"asin"
-			])
+			expect(filterStemMathCommands(bareSin).map((c) => c.id)).toEqual(["sin", "sinh", "asin"])
 		}
 
 		const bareInt = detectMathCompletionTrigger("int", 3)
 		expect(bareInt).not.toBeNull()
 		if (bareInt !== null) {
-			expect(filterStemMathCommands(bareInt).map((c) => c.id)).toEqual([
-				"int",
-				"indef-int"
-			])
+			expect(filterStemMathCommands(bareInt).map((c) => c.id)).toEqual(["int", "indef-int"])
 		}
 
 		const bareMatrix = detectMathCompletionTrigger("matrix", 6)
@@ -1218,9 +1073,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		const bareThet = detectMathCompletionTrigger("thet", 4)
 		expect(bareThet?.kind).toBe("prose-keyword")
 		if (bareThet !== null) {
-			expect(filterStemMathCommands(bareThet).map((c) => c.id)).toEqual([
-				"theta"
-			])
+			expect(filterStemMathCommands(bareThet).map((c) => c.id)).toEqual(["theta"])
 		}
 
 		for (const vietnamesePhrase of [
@@ -1264,17 +1117,11 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(ctxWithSelection.completionMatch).toBeNull()
 
 		const rendered = render(
-			<StemMarkdownEditor
-				docId="bare-word-lsp"
-				value=""
-				locale="vi"
-				onChange={() => {}}
-			/>
+			<StemMarkdownEditor docId="bare-word-lsp" value="" locale="vi" onChange={() => {}} />
 		)
 		try {
 			const cmRoot = rendered.container.querySelector(".cm-editor")
-			const view =
-				cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
+			const view = cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
 			expect(view).not.toBeNull()
 			if (view === null) {
 				return
@@ -1285,36 +1132,22 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				selection: EditorSelection.cursor(8)
 			})
 			await waitFor(() => {
-				expect(
-					document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-				).not.toBeNull()
+				expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).not.toBeNull()
 			})
-			const popup = document.querySelector(
-				'[data-slot="stem-math-autocomplete-popup"]'
-			)
+			const popup = document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
 			expect(
-				popup?.querySelector('[data-slot="stem-math-autocomplete-signature"]')
-					?.textContent
+				popup?.querySelector('[data-slot="stem-math-autocomplete-signature"]')?.textContent
 			).toBe("\\sin(x)")
-			expect(popup?.querySelector('[data-slot="kbd"]')?.textContent).toBe(
-				"Enter"
-			)
-			expect(view.contentDOM.getAttribute("aria-controls")).toBe(
-				popup?.getAttribute("id")
-			)
-			expect(view.contentDOM.getAttribute("aria-activedescendant")).toContain(
-				"-opt-sin"
-			)
+			expect(popup?.querySelector('[data-slot="kbd"]')?.textContent).toBe("Enter")
+			expect(view.contentDOM.getAttribute("aria-controls")).toBe(popup?.getAttribute("id"))
+			expect(view.contentDOM.getAttribute("aria-activedescendant")).toContain("-opt-sin")
 
 			fireEvent.keyDown(view.contentDOM, { key: "Enter" })
 			await waitFor(() => {
 				expect(view.state.doc.toString()).toBe("Tính $\\sin(x)$")
 			})
 			expect(
-				view.state.sliceDoc(
-					view.state.selection.main.from,
-					view.state.selection.main.to
-				)
+				view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
 			).toBe("x")
 
 			// Bare `matrix` in prose wraps cleanly into display math $$...$$.
@@ -1323,9 +1156,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				selection: EditorSelection.cursor(6)
 			})
 			await waitFor(() => {
-				const firstOpt = document.querySelector(
-					'[data-slot="stem-math-autocomplete-item"]'
-				)
+				const firstOpt = document.querySelector('[data-slot="stem-math-autocomplete-item"]')
 				expect(firstOpt?.getAttribute("data-command-id")).toBe("matrix")
 			})
 			fireEvent.keyDown(view.contentDOM, { key: "Tab" })
@@ -1341,17 +1172,11 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 	it("keeps d/dx derivative insertion free of self-retriggering autocomplete and advances Tab slots cleanly", async () => {
 		const rendered = render(
-			<StemMarkdownEditor
-				docId="derivative-regression"
-				value=""
-				locale="vi"
-				onChange={() => {}}
-			/>
+			<StemMarkdownEditor docId="derivative-regression" value="" locale="vi" onChange={() => {}} />
 		)
 		try {
 			const cmRoot = rendered.container.querySelector(".cm-editor")
-			const view =
-				cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
+			const view = cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
 			expect(view).not.toBeNull()
 			if (view === null) {
 				return
@@ -1369,22 +1194,14 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				expect(view.state.doc.toString()).toBe("$\\frac{dy}{dx}$")
 			})
 			expect(
-				view.state.sliceDoc(
-					view.state.selection.main.from,
-					view.state.selection.main.to
-				)
+				view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
 			).toBe("y")
-			expect(
-				document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-			).toBeNull()
+			expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).toBeNull()
 
 			fireEvent.keyDown(view.contentDOM, { key: "Tab" })
 			await waitFor(() => {
 				expect(
-					view.state.sliceDoc(
-						view.state.selection.main.from,
-						view.state.selection.main.to
-					)
+					view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
 				).toBe("x")
 			})
 			expect(view.state.doc.toString()).toBe("$\\frac{dy}{dx}$")
@@ -1402,12 +1219,8 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 	it("fixes H2O + arrow overwrite, nested $x$/$$ inside math, outer tabstop preservation on inner \\infty, and unclosed $$ before chem-2d", () => {
 		const chemSnippet = STEM_MARKDOWN_SNIPPETS.find((s) => s.id === "chem")
 		const arrowSnippet = STEM_MARKDOWN_SNIPPETS.find((s) => s.id === "arrow")
-		const inlineMathSnippet = STEM_MARKDOWN_SNIPPETS.find(
-			(s) => s.id === "inline-math"
-		)
-		const displayMathSnippet = STEM_MARKDOWN_SNIPPETS.find(
-			(s) => s.id === "display-math"
-		)
+		const inlineMathSnippet = STEM_MARKDOWN_SNIPPETS.find((s) => s.id === "inline-math")
+		const displayMathSnippet = STEM_MARKDOWN_SNIPPETS.find((s) => s.id === "display-math")
 		const chem2dSnippet = STEM_MARKDOWN_SNIPPETS.find((s) => s.id === "chem-2d")
 		const intCmd = getStemMathCommandById("int")
 		const inftyCmd = getStemMathCommandById("infty")
@@ -1437,9 +1250,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			insertStemSnippet(chemView, chemSnippet)
 			expect(chemView.state.doc.toString()).toBe("$\\mathrm{H_2O}$")
 			insertStemSnippet(chemView, arrowSnippet)
-			expect(chemView.state.doc.toString()).toBe(
-				"$\\mathrm{H_2O} \\rightarrow$"
-			)
+			expect(chemView.state.doc.toString()).toBe("$\\mathrm{H_2O} \\rightarrow$")
 		} finally {
 			chemView.destroy()
 		}
@@ -1453,9 +1264,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 			inlineView.dispatch({ selection: EditorSelection.cursor(3) })
 			insertStemSnippet(inlineView, displayMathSnippet)
-			expect(inlineView.state.doc.toString()).toBe(
-				"$x + y$\n$$\nn = \\frac{m}{M}\n$$"
-			)
+			expect(inlineView.state.doc.toString()).toBe("$x + y$\n$$\nn = \\frac{m}{M}\n$$")
 		} finally {
 			inlineView.destroy()
 		}
@@ -1480,22 +1289,14 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			if (inftyMatch !== null) {
 				insertStemMathCommand(intView, inftyCmd, inftyMatch)
 			}
-			expect(intView.state.doc.toString()).toBe(
-				"$\\int_{a}^{\\infty} f(x)\\,dx$"
-			)
+			expect(intView.state.doc.toString()).toBe("$\\int_{a}^{\\infty} f(x)\\,dx$")
 			expect(jumpNextMathTabstop(intView)).toBe(true)
 			expect(
-				intView.state.sliceDoc(
-					intView.state.selection.main.from,
-					intView.state.selection.main.to
-				)
+				intView.state.sliceDoc(intView.state.selection.main.from, intView.state.selection.main.to)
 			).toBe("f(x)")
 			expect(jumpNextMathTabstop(intView)).toBe(true)
 			expect(
-				intView.state.sliceDoc(
-					intView.state.selection.main.from,
-					intView.state.selection.main.to
-				)
+				intView.state.sliceDoc(intView.state.selection.main.from, intView.state.selection.main.to)
 			).toBe("x")
 		} finally {
 			intView.destroy()
@@ -1513,9 +1314,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 	})
 
 	it("colorizes active LaTeX source, Write Live Preview widgets, and Preview Mode with semantic math tokens", () => {
-		const tokens = tokenizeLatexSource(
-			"$\\int_{0}^{\\infty} \\sin(x) + 2\\alpha = \\pi$"
-		)
+		const tokens = tokenizeLatexSource("$\\int_{0}^{\\infty} \\sin(x) + 2\\alpha = \\pi$")
 		const kindByText = tokens.map((t) => [
 			"$\\int_{0}^{\\infty} \\sin(x) + 2\\alpha = \\pi$".slice(t.from, t.to),
 			t.kind
@@ -1554,7 +1353,8 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				markdown={"$$\\int_{0}^{\\infty} \\sin(x) + 2\\alpha\\,dx$$\n\nInline $\\cos(\\theta) = 1$"}
 			/>
 		)
-		expect(previewHtml).toContain("font-serif")
+		expect(previewHtml).toContain("font-sans")
+		expect(previewHtml).toContain("tabular-nums")
 		expect(previewHtml).toContain("text-math-command")
 		expect(previewHtml).toContain("text-math-fn")
 		expect(previewHtml).toContain("text-math-var")
@@ -1563,10 +1363,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(previewHtml).toContain("text-math-delim")
 
 		const widgetHost = document.createElement("div")
-		appendFormattedMathNodes(
-			widgetHost,
-			"\\int_{0}^{\\infty} \\sin(x) + \\mathrm{H_2O}"
-		)
+		appendFormattedMathNodes(widgetHost, "\\int_{0}^{\\infty} \\sin(x) + \\mathrm{H_2O}")
 		expect(widgetHost.querySelector(".cm-math-cmd")).not.toBeNull()
 		expect(widgetHost.querySelector(".cm-math-fn")).not.toBeNull()
 		expect(widgetHost.querySelector(".cm-math-var")).not.toBeNull()
@@ -1575,24 +1372,17 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(widgetHost.querySelector(".cm-math-delim")).not.toBeNull()
 		expect(widgetHost.querySelector(".cm-stem-upright-text")).not.toBeNull()
 
-		const activeSourceView = createHeadlessStemView(
-			"$$\\int_{0}^{\\infty} \\sin(x) + 1$$",
-			5
-		)
+		const activeSourceView = createHeadlessStemView("$$\\int_{0}^{\\infty} \\sin(x) + 1$$", 5)
 		try {
 			activeSourceView.contentDOM.focus()
 			fireEvent.focus(activeSourceView.contentDOM)
-			expect(
-				activeSourceView.dom.querySelector(".cm-stem-math-source")
-			).not.toBeNull()
+			expect(activeSourceView.dom.querySelector(".cm-stem-math-source")).not.toBeNull()
 			expect(activeSourceView.dom.querySelector(".cm-math-cmd")).not.toBeNull()
 			expect(activeSourceView.dom.querySelector(".cm-math-fn")).not.toBeNull()
 			expect(activeSourceView.dom.querySelector(".cm-math-var")).not.toBeNull()
 			expect(activeSourceView.dom.querySelector(".cm-math-num")).not.toBeNull()
 			expect(activeSourceView.dom.querySelector(".cm-math-op")).not.toBeNull()
-			expect(
-				activeSourceView.dom.querySelector(".cm-math-delim")
-			).not.toBeNull()
+			expect(activeSourceView.dom.querySelector(".cm-math-delim")).not.toBeNull()
 		} finally {
 			activeSourceView.destroy()
 		}
@@ -1610,8 +1400,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		)
 		try {
 			const cmRoot = rendered.container.querySelector(".cm-editor")
-			const view =
-				cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
+			const view = cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
 			expect(view).not.toBeNull()
 			if (view === null) {
 				return
@@ -1629,11 +1418,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			expect(firstSnippet).not.toBeNull()
 			expect(secondSnippet).not.toBeNull()
 			expect(paletteTrigger).not.toBeNull()
-			if (
-				firstSnippet !== null &&
-				secondSnippet !== null &&
-				paletteTrigger !== null
-			) {
+			if (firstSnippet !== null && secondSnippet !== null && paletteTrigger !== null) {
 				firstSnippet.focus()
 				fireEvent.keyDown(firstSnippet, { key: "ArrowRight" })
 				expect(document.activeElement).toBe(secondSnippet)
@@ -1674,17 +1459,11 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 	it("keeps autocomplete closed after accepting 0-slot \\infty inside \\int so Tab jumps to f(x)", async () => {
 		const rendered = render(
-			<StemMarkdownEditor
-				docId="nested-infty-tabstop"
-				value=""
-				locale="vi"
-				onChange={() => {}}
-			/>
+			<StemMarkdownEditor docId="nested-infty-tabstop" value="" locale="vi" onChange={() => {}} />
 		)
 		try {
 			const cmRoot = rendered.container.querySelector(".cm-editor")
-			const view =
-				cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
+			const view = cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
 			expect(view).not.toBeNull()
 			if (view === null) {
 				return
@@ -1695,9 +1474,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				selection: EditorSelection.cursor(3)
 			})
 			await waitFor(() => {
-				expect(
-					document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-				).not.toBeNull()
+				expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).not.toBeNull()
 			})
 			fireEvent.keyDown(view.contentDOM, { key: "Enter" })
 			await waitFor(() => {
@@ -1718,15 +1495,11 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				selection: EditorSelection.cursor(slot2.from + 6)
 			})
 			await waitFor(() => {
-				expect(
-					document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-				).not.toBeNull()
+				expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).not.toBeNull()
 			})
 			fireEvent.keyDown(view.contentDOM, { key: "Enter" })
 			await waitFor(() => {
-				expect(
-					document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-				).toBeNull()
+				expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).toBeNull()
 			})
 
 			fireEvent.keyDown(view.contentDOM, { key: "Tab" })
@@ -1740,9 +1513,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 	it("renders numeric Cartesian coordinates (0, 1, 2, 3...) and clipped unclamped curves on math-2d charts", () => {
 		const defaultTicks = computeCartesianAxisTicks(-5, 5, 10)
 		expect(defaultTicks.step).toBe(1)
-		expect(defaultTicks.ticks).toEqual([
-			-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5
-		])
+		expect(defaultTicks.ticks).toEqual([-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5])
 
 		const wideTicks = computeCartesianAxisTicks(-10, 10, 10)
 		expect(wideTicks.step).toBe(2)
@@ -1770,9 +1541,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 		const curveMatch = html.match(/data-math2d-curve="f1"[^>]*points="([^"]+)"/)
 		expect(curveMatch).not.toBeNull()
-		const yCoords = (curveMatch?.[1] ?? "")
-			.split(" ")
-			.map((pair) => Number(pair.split(",")[1]))
+		const yCoords = (curveMatch?.[1] ?? "").split(" ").map((pair) => Number(pair.split(",")[1]))
 		const clampedAtTop = yCoords.filter((y) => Math.abs(y - 18) < 0.01)
 		expect(clampedAtTop.length).toBeLessThanOrEqual(2)
 		expect(yCoords.some((y) => y < 18)).toBe(true)
@@ -1780,17 +1549,11 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 	it("keeps long function glyphs contained in autocomplete and palette boxes and switches palette categories cleanly", async () => {
 		const rendered = render(
-			<StemMarkdownEditor
-				docId="glyph-box-containment"
-				value=""
-				locale="vi"
-				onChange={() => {}}
-			/>
+			<StemMarkdownEditor docId="glyph-box-containment" value="" locale="vi" onChange={() => {}} />
 		)
 		try {
 			const cmRoot = rendered.container.querySelector(".cm-editor")
-			const view =
-				cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
+			const view = cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
 			expect(view).not.toBeNull()
 			if (view === null) {
 				return
@@ -1801,9 +1564,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				selection: EditorSelection.cursor(3)
 			})
 			await waitFor(() => {
-				expect(
-					document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
-				).not.toBeNull()
+				expect(document.querySelector('[data-slot="stem-math-autocomplete-popup"]')).not.toBeNull()
 			})
 
 			const arcsinItem = document.querySelector<HTMLElement>(
@@ -1836,9 +1597,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				fireEvent.click(paletteTrigger)
 			}
 			await waitFor(() => {
-				expect(
-					document.querySelector('[data-slot="stem-formula-palette-popover"]')
-				).not.toBeNull()
+				expect(document.querySelector('[data-slot="stem-formula-palette-popover"]')).not.toBeNull()
 			})
 
 			const trigTab = document.querySelector<HTMLButtonElement>(
@@ -1906,9 +1665,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			/>
 		)
 		try {
-			const figure = rendered.container.querySelector<HTMLElement>(
-				'[data-stem-block="math-2d"]'
-			)
+			const figure = rendered.container.querySelector<HTMLElement>('[data-stem-block="math-2d"]')
 			expect(figure?.getAttribute("data-math2d-x-domain")).toBe("-5,5")
 
 			const zoomOutBtn = rendered.container.querySelector<HTMLButtonElement>(
@@ -1929,12 +1686,8 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			}
 			expect(figure?.getAttribute("data-math2d-x-domain")).toBe("-20,20")
 			expect(resetBtn?.getAttribute("aria-disabled")).not.toBe("true")
-			expect(
-				rendered.container.querySelector('[data-math2d-x-tick="10"]')
-			).not.toBeNull()
-			expect(
-				rendered.container.querySelector('[data-math2d-x-tick="-10"]')
-			).not.toBeNull()
+			expect(rendered.container.querySelector('[data-math2d-x-tick="10"]')).not.toBeNull()
+			expect(rendered.container.querySelector('[data-math2d-x-tick="-10"]')).not.toBeNull()
 
 			if (zoomInBtn !== null) {
 				fireEvent.click(zoomInBtn)
@@ -1964,11 +1717,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 		const ethanolLayout = layoutChem2D("C_2H_5OH")
 		expect(ethanolLayout.atoms.map((a) => a.symbol)).toEqual(["C", "C", "O"])
-		expect(ethanolLayout.atoms.map((a) => a.displayLabel)).toEqual([
-			"H₃C",
-			"CH₂",
-			"OH"
-		])
+		expect(ethanolLayout.atoms.map((a) => a.displayLabel)).toEqual(["H₃C", "CH₂", "OH"])
 		expect(ethanolLayout.bonds).toHaveLength(2)
 
 		const benzeneLayout = layoutChem2D("C_6H_6")
@@ -1987,9 +1736,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 		const html = renderToStaticMarkup(
 			<StemMarkdownRenderer
-				markdown={
-					'```chem-2d\n{"_tag":"chem-2d","smiles":"C_2H_5OH","label":"Ethanol"}\n```'
-				}
+				markdown={'```chem-2d\n{"_tag":"chem-2d","smiles":"C_2H_5OH","label":"Ethanol"}\n```'}
 			/>
 		)
 		expect(html).toContain('data-chem-resolved-smiles="CCO"')
@@ -2008,9 +1755,9 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			'<div class="fixed fixed! inset-0 z-50 sm:sticky sm:sticky! !fixed table-fixed text-foreground" :href="javascript:alert(1)" :is="script" ping="https://evil.example/ping" children="injected" data-evil="nope">Nội dung an toàn</div>',
 			'<a href="https://example.com/safe" ping="https://tracker.example/ping" :to="javascript:alert(1)" background="javascript:alert(2)">Liên kết</a>',
 			"<dialog open>Giả mạo hộp thoại</dialog>",
-			"<portal src=\"https://evil.example\"></portal>",
-			"<fencedframe src=\"https://evil.example\"></fencedframe>",
-			"<area href=\"javascript:alert(1)\" />",
+			'<portal src="https://evil.example"></portal>',
+			'<fencedframe src="https://evil.example"></fencedframe>',
+			'<area href="javascript:alert(1)" />',
 			"<marquee>Cuộn chữ lạ</marquee>",
 			"<canvas>Khung vẽ lạ</canvas>",
 			"<custom-widget>Khối chưa khai báo</custom-widget>",
@@ -2020,9 +1767,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			"```"
 		].join("\n\n")
 
-		const html = renderToStaticMarkup(
-			<ComarkMarkdownRenderer markdown={hostileMarkdown} />
-		)
+		const html = renderToStaticMarkup(<ComarkMarkdownRenderer markdown={hostileMarkdown} />)
 		expect(html).toContain("Nội dung an toàn")
 		expect(html).toContain("table-fixed")
 		expect(html).not.toMatch(/(?<![\w-])fixed!?(?![\w-])/)
@@ -2041,32 +1786,20 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(html).not.toContain("<marquee")
 		expect(html).not.toContain("<canvas")
 		expect(html).not.toContain("<custom-widget")
-		expect(html).toContain("data-comark-math=\"inline\"")
+		expect(html).toContain('data-comark-math="inline"')
 
 		const sharedCache = new StemRenderCache(16)
 		const codeDoc = "```ts\nconst stable = true\n```"
 		const mounted = render(
-			<ComarkMarkdownRenderer
-				markdown={codeDoc}
-				cache={sharedCache}
-				locale="vi"
-			/>
+			<ComarkMarkdownRenderer markdown={codeDoc} cache={sharedCache} locale="vi" />
 		)
 		try {
-			const preBefore = mounted.container.querySelector(
-				'[data-slot="comark-code-block"]'
-			)
+			const preBefore = mounted.container.querySelector('[data-slot="comark-code-block"]')
 			expect(preBefore).not.toBeNull()
 			mounted.rerender(
-				<ComarkMarkdownRenderer
-					markdown={codeDoc}
-					cache={sharedCache}
-					locale="en"
-				/>
+				<ComarkMarkdownRenderer markdown={codeDoc} cache={sharedCache} locale="en" />
 			)
-			const preAfter = mounted.container.querySelector(
-				'[data-slot="comark-code-block"]'
-			)
+			const preAfter = mounted.container.querySelector('[data-slot="comark-code-block"]')
 			expect(preAfter).toBe(preBefore)
 		} finally {
 			mounted.unmount()
@@ -2094,15 +1827,12 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		for (const url of blockedImageUrls) {
 			expect(sanitizeStemMarkdownUrl(url, "image"), url).toBeNull()
 		}
-		expect(
-			sanitizeStemMarkdownUrl("https://cdn.ahademy.vn/fig-1.png", "image")
-		).toBe("https://cdn.ahademy.vn/fig-1.png")
+		expect(sanitizeStemMarkdownUrl("https://cdn.ahademy.vn/fig-1.png", "image")).toBe(
+			"https://cdn.ahademy.vn/fig-1.png"
+		)
 
 		const deepBraces = `${"{".repeat(80)}x + 1${"}".repeat(80)}`
-		const deepFracs = Array.from({ length: 35 }).reduce<string>(
-			(acc) => `\\frac{${acc}}{2}`,
-			"x"
-		)
+		const deepFracs = Array.from({ length: 35 }).reduce<string>((acc) => `\\frac{${acc}}{2}`, "x")
 		const deepHtml = renderToStaticMarkup(
 			<StemMarkdownRenderer markdown={`$${deepBraces}$ và $$${deepFracs}$$`} />
 		)
@@ -2183,7 +1913,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			"Dùng bất đẳng thức Cauchy.",
 			"::",
 			"",
-			"::trap-alert{title=\"Sai dấu\"}",
+			'::trap-alert{title="Sai dấu"}',
 			"Nhớ đổi chiều bất đẳng thức khi nhân số âm.",
 			"::",
 			"",
@@ -2288,17 +2018,17 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(stemHtml).toContain("aabb")
 
 		const mdcAliasesMd = [
-			"::spoiler{label=\"Expand walkthrough\"}",
+			'::spoiler{label="Expand walkthrough"}',
 			"Hidden answer",
 			"::",
 			"",
 			"::step-walkthrough",
-			"::step{n=\"2\" label=\"Simplify\"}",
+			'::step{n="2" label="Simplify"}',
 			"Cancel terms.",
 			"::",
 			"::",
 			"",
-			"::trap-alert{when=\"Denominator zero\"}",
+			'::trap-alert{when="Denominator zero"}',
 			"Check domain first.",
 			"::"
 		].join("\n")
@@ -2344,9 +2074,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			":::::"
 		].join("\n")
 
-		const ssrHtml = renderToStaticMarkup(
-			<ComarkMarkdownRenderer markdown={tabsMd} locale="vi" />
-		)
+		const ssrHtml = renderToStaticMarkup(<ComarkMarkdownRenderer markdown={tabsMd} locale="vi" />)
 		expect(ssrHtml).toContain('data-comark-mdc="problem-type-tabs"')
 		expect(ssrHtml).toContain("Dạng 1: Khởi động")
 		expect(ssrHtml).toContain("Dạng 2: Nâng cao")
@@ -2389,9 +2117,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			":::::"
 		].join("\n")
 		cleanup()
-		const enRendered = render(
-			<ComarkMarkdownRenderer markdown={fallbackAndStrayMd} locale="en" />
-		)
+		const enRendered = render(<ComarkMarkdownRenderer markdown={fallbackAndStrayMd} locale="en" />)
 		const enTabButtons = enRendered.getAllByRole("tab")
 		expect(enTabButtons).toHaveLength(2)
 		expect(enTabButtons[0]?.textContent).toBe("Type 1")
@@ -2416,11 +2142,13 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			"::"
 		].join("\n")
 		cleanup()
-		const inlineRendered = render(
-			<ComarkMarkdownRenderer markdown={inlineTitleMd} locale="vi" />
-		)
-		expect(inlineRendered.container.querySelectorAll('[data-comark-math="inline"]').length).toBeGreaterThanOrEqual(3)
-		expect(inlineRendered.container.querySelectorAll("button code, div code").length).toBeGreaterThanOrEqual(2)
+		const inlineRendered = render(<ComarkMarkdownRenderer markdown={inlineTitleMd} locale="vi" />)
+		expect(
+			inlineRendered.container.querySelectorAll('[data-comark-math="inline"]').length
+		).toBeGreaterThanOrEqual(3)
+		expect(
+			inlineRendered.container.querySelectorAll("button code, div code").length
+		).toBeGreaterThanOrEqual(2)
 		fireEvent.click(inlineRendered.getByRole("tab", { name: /Dạng 3/ }))
 		expect(inlineRendered.queryByText("Nội dung tab 3.")).not.toBeNull()
 
@@ -2434,9 +2162,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			"::::",
 			":::::"
 		].join("\n")
-		inlineRendered.rerender(
-			<ComarkMarkdownRenderer markdown={twoTabNextMd} locale="vi" />
-		)
+		inlineRendered.rerender(<ComarkMarkdownRenderer markdown={twoTabNextMd} locale="vi" />)
 		expect(inlineRendered.queryByText("Nội dung bài mới A.")).not.toBeNull()
 
 		const emptyTabsHtml = renderToStaticMarkup(
@@ -2464,28 +2190,20 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(host.querySelector("[data-math-brace]")).not.toBeNull()
 		expect(host.querySelector("[data-math-stacked-scripts]")).not.toBeNull()
 		expect(host.querySelector('[data-math-matrix="orcases"]')).not.toBeNull()
-		expect(formatStemMathFormulaToDomText("\\ce{H2O} + \\boxed{42}")).toContain(
-			"42"
-		)
+		expect(formatStemMathFormulaToDomText("\\ce{H2O} + \\boxed{42}")).toContain("42")
 	})
 
 	it("guards currency dollars, reports syntax diagnostics, and validates all 10 STEM slash block templates against schema", () => {
 		expect(isLikelyCurrencyDollar("Giá $123 mỗi cuốn", 4, 0)).toBe(true)
 		expect(analyzeMathSpanAt("Giá $123 mỗi cuốn", 10).insideMath).toBe(false)
-		expect(
-			analyzeMathSpanAt("Giá $10 và $20 hôm nay", 10).insideMath
-		).toBe(false)
+		expect(analyzeMathSpanAt("Giá $10 và $20 hôm nay", 10).insideMath).toBe(false)
 		expect(analyzeMathSpanAt("Ta có $x + 1 = 2$", 10).insideMath).toBe(true)
 
-		expect(validateStemMathFormula("\\frac{1}", 0, 10)?.code).toBe(
-			"incomplete-frac"
+		expect(validateStemMathFormula("\\frac{1}", 0, 10)?.code).toBe("incomplete-frac")
+		expect(validateStemMathFormula("x^{2 + 1", 0, 10)?.code).toBe("unbalanced-braces")
+		expect(validateStemMathFormula("\\begin{cases} x \\\\ y", 0, 20)?.code).toBe(
+			"unclosed-environment"
 		)
-		expect(validateStemMathFormula("x^{2 + 1", 0, 10)?.code).toBe(
-			"unbalanced-braces"
-		)
-		expect(
-			validateStemMathFormula("\\begin{cases} x \\\\ y", 0, 20)?.code
-		).toBe("unclosed-environment")
 
 		const docDiags = validateStemEditorDiagnostics(
 			"Thiếu đóng $x + 1\n\n```math-2d\n{broken json}\n```"
@@ -2504,9 +2222,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 					Effect.match({ onFailure: () => false, onSuccess: () => true })
 				)
 			)
-			expect(valid, `Template for ${lang} failed StemBlockSpec schema`).toBe(
-				true
-			)
+			expect(valid, `Template for ${lang} failed StemBlockSpec schema`).toBe(true)
 		}
 	})
 
@@ -2529,9 +2245,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			})
 		).toBeNull()
 
-		expect(normalizeUnicodeToLatexMath("x² + α ≤ ∞")).toBe(
-			"x^{2} + \\alpha  \\le  \\infty "
-		)
+		expect(normalizeUnicodeToLatexMath("x² + α ≤ ∞")).toBe("x^{2} + \\alpha  \\le  \\infty ")
 
 		const view = createHeadlessStemView("$\\alpha + \\frac{1}{2}$", 7)
 		try {
@@ -2572,12 +2286,8 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				onSubmit={onSubmit}
 			/>
 		)
-		expect(
-			inlineView.container.querySelector('[data-variant="inline"]')
-		).not.toBeNull()
-		expect(
-			inlineView.container.querySelector('[data-slot="stem-editor-shortcut-hint"]')
-		).toBeNull()
+		expect(inlineView.container.querySelector('[data-variant="inline"]')).not.toBeNull()
+		expect(inlineView.container.querySelector('[data-slot="stem-editor-shortcut-hint"]')).toBeNull()
 		inlineView.unmount()
 
 		const composerView = render(
@@ -2597,9 +2307,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		).not.toBeNull()
 		fireEvent.click(composerView.getByRole("radio", { name: "Soạn thảo" }))
 		expect(
-			composerView.container.querySelector(
-				'[data-slot="stem-markdown-editor-surface"] .cm-editor'
-			)
+			composerView.container.querySelector('[data-slot="stem-markdown-editor-surface"] .cm-editor')
 		).not.toBeNull()
 		composerView.unmount()
 
@@ -2614,24 +2322,18 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				onChange={() => {}}
 			/>
 		)
-		expect(
-			docView.container.querySelector('[data-slot="stem-editor-live-preview"]')
-		).not.toBeNull()
+		expect(docView.container.querySelector('[data-slot="stem-editor-live-preview"]')).not.toBeNull()
 		const splitToggle = docView.container.querySelector<HTMLButtonElement>(
 			'[data-slot="stem-split-preview-toggle"]'
 		)
 		expect(splitToggle).not.toBeNull()
 		fireEvent.click(splitToggle!)
 		expect(
-			docView.container.querySelector(
-				'[data-slot="stem-markdown-editor-surface"] .cm-editor'
-			)
+			docView.container.querySelector('[data-slot="stem-markdown-editor-surface"] .cm-editor')
 		).not.toBeNull()
 		fireEvent.click(splitToggle!)
 		expect(
-			docView.container.querySelector(
-				'[data-slot="stem-markdown-editor-surface"] .cm-editor'
-			)
+			docView.container.querySelector('[data-slot="stem-markdown-editor-surface"] .cm-editor')
 		).not.toBeNull()
 
 		const paletteTrigger = docView.container.querySelector<HTMLButtonElement>(
@@ -2640,18 +2342,12 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(paletteTrigger).not.toBeNull()
 		fireEvent.click(paletteTrigger!)
 		await waitFor(() => {
-			expect(
-				document.querySelector('[data-slot="stem-formula-palette-popover"]')
-			).not.toBeNull()
+			expect(document.querySelector('[data-slot="stem-formula-palette-popover"]')).not.toBeNull()
 		})
-		const searchBox = document.querySelector<HTMLInputElement>(
-			'input[role="searchbox"]'
-		)
+		const searchBox = document.querySelector<HTMLInputElement>('input[role="searchbox"]')
 		expect(searchBox).not.toBeNull()
 		fireEvent.change(searchBox!, { target: { value: "bảng biến thiên" } })
-		expect(
-			document.querySelector('[data-slot="stem-palette-cmd-variation-table"]')
-		).not.toBeNull()
+		expect(document.querySelector('[data-slot="stem-palette-cmd-variation-table"]')).not.toBeNull()
 		docView.unmount()
 	})
 
@@ -2659,9 +2355,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(hasRenderableMath("Giá $10 và $20 không phải toán")).toBe(false)
 		expect(hasRenderableMath("Giá $50 và $x^2 + 1$")).toBe(true)
 		expect(hasRenderableMath("$$\nx^2 + 1\n$$")).toBe(true)
-		expect(formatStemMathFormulaToDomText("{}_{26}^{56}\\mathrm{Fe}")).not.toContain(
-			"{}"
-		)
+		expect(formatStemMathFormulaToDomText("{}_{26}^{56}\\mathrm{Fe}")).not.toContain("{}")
 
 		const parent = document.createElement("div")
 		document.body.appendChild(parent)
@@ -2709,32 +2403,24 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				},
 				selection: EditorSelection.cursor(0)
 			})
-			const renderedMath = parent.querySelector(
-				'[data-slot="cm-stem-math-inline"]'
-			)
-			expect(renderedMath).not.toBeNull()
-			expect(renderedMath?.textContent).toContain("x")
+			expect(parent.querySelector('[data-slot="cm-stem-math-inline"]')).toBeNull()
+			const mathSourceSpans = Array.from(parent.querySelectorAll(".cm-stem-math-source"))
+			expect(mathSourceSpans.map((el) => el.textContent)).toEqual(["$x^2$"])
 		} finally {
 			view.destroy()
 			parent.remove()
 		}
 
-		const mdcTemplates = STEM_MATH_COMMANDS.filter(
-			(cmd) => cmd.category === "lesson_blocks"
-		)
+		const mdcTemplates = STEM_MATH_COMMANDS.filter((cmd) => cmd.category === "lesson_blocks")
 		expect(mdcTemplates.length).toBeGreaterThanOrEqual(8)
 		for (const cmd of mdcTemplates) {
-			const html = renderToStaticMarkup(
-				<ComarkMarkdownRenderer markdown={cmd.rawTemplate} />
-			)
+			const html = renderToStaticMarkup(<ComarkMarkdownRenderer markdown={cmd.rawTemplate} />)
 			expect(html.length).toBeGreaterThan(20)
 		}
 	})
 
 	it("preserves currency $50 in StemMarkdownRenderer, guards delimited wrapping and adjacent $$, ranks case-sensitive Greek, and keeps sin2 non-destructive", () => {
-		const previewHtml = renderToStaticMarkup(
-			<StemMarkdownRenderer markdown="Giá $50 và $x^2$" />
-		)
+		const previewHtml = renderToStaticMarkup(<StemMarkdownRenderer markdown="Giá $50 và $x^2$" />)
 		expect(previewHtml).toContain("Giá $50 và ")
 		expect(previewHtml).toContain('data-math-inline="x^2"')
 
@@ -2838,19 +2524,12 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 	})
 
 	it("preserves percent-encoded signed HTTPS URLs, blocks IPv6 NAT64/translated/site-local SSRF, and renders negative data charts plus root logic-tree outcomes", () => {
-		const signedUrl =
-			"https://cdn.ahademy.vn/assets/diagram.png?sig=abc%2Fdef%26k%3D1"
+		const signedUrl = "https://cdn.ahademy.vn/assets/diagram.png?sig=abc%2Fdef%26k%3D1"
 		expect(sanitizeStemMarkdownUrl(signedUrl, "image")).toBe(signedUrl)
 
-		expect(
-			sanitizeStemMarkdownUrl("https://[64:ff9b::127.0.0.1]/a.png", "image")
-		).toBeNull()
-		expect(
-			sanitizeStemMarkdownUrl("https://[::ffff:0:127.0.0.1]/a.png", "image")
-		).toBeNull()
-		expect(
-			sanitizeStemMarkdownUrl("https://[fec0::1]/a.png", "image")
-		).toBeNull()
+		expect(sanitizeStemMarkdownUrl("https://[64:ff9b::127.0.0.1]/a.png", "image")).toBeNull()
+		expect(sanitizeStemMarkdownUrl("https://[::ffff:0:127.0.0.1]/a.png", "image")).toBeNull()
+		expect(sanitizeStemMarkdownUrl("https://[fec0::1]/a.png", "image")).toBeNull()
 
 		const negativeChartMd = [
 			"```data-chart",
@@ -2875,9 +2554,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				_tag: "logic-tree",
 				treeKind: "probability",
 				rootLabel: "Start",
-				branches: [
-					{ id: "b1", label: "A", weight: "0.6", leafOutcome: "P(A)=0.6" }
-				]
+				branches: [{ id: "b1", label: "A", weight: "0.6", leafOutcome: "P(A)=0.6" }]
 			}),
 			"```"
 		].join("\n")
@@ -2919,12 +2596,8 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(sanitizedHtml).not.toContain('rel="opener"')
 
 		const pyTokens = highlightCodeTokens("python", "q = 7 // 2 # floor")
-		expect(pyTokens.some((tok) => tok.text === "//" && tok.kind === "op")).toBe(
-			true
-		)
-		expect(
-			pyTokens.some((tok) => tok.text === "# floor" && tok.kind === "cmt")
-		).toBe(true)
+		expect(pyTokens.some((tok) => tok.text === "//" && tok.kind === "op")).toBe(true)
+		expect(pyTokens.some((tok) => tok.text === "# floor" && tok.kind === "cmt")).toBe(true)
 
 		const readOnlyHost = document.createElement("div")
 		document.body.appendChild(readOnlyHost)
@@ -2932,10 +2605,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			state: EditorState.create({
 				doc: "hello",
 				selection: EditorSelection.range(0, 5),
-				extensions: [
-					EditorState.readOnly.of(true),
-					keymap.of([...stemMarkdownKeymap()])
-				]
+				extensions: [EditorState.readOnly.of(true), keymap.of([...stemMarkdownKeymap()])]
 			}),
 			parent: readOnlyHost
 		})
@@ -2986,15 +2656,10 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			frontmatter: {},
 			meta: {}
 		})
-		expect(sanitizedLayout.nodes).toEqual([
-			["div", { class: "text-sm" }, "Body"]
-		])
+		expect(sanitizedLayout.nodes).toEqual([["div", { class: "text-sm" }, "Body"]])
 
 		const nonStringMathHtml = renderToStaticMarkup(
-			<ComarkMarkdownRenderer
-				markdown={"<math><span>a^2 + b^2</span></math>"}
-				locale="en"
-			/>
+			<ComarkMarkdownRenderer markdown={"<math><span>a^2 + b^2</span></math>"} locale="en" />
 		)
 		expect(nonStringMathHtml).toContain('data-math-inline="a^2 + b^2"')
 
@@ -3011,10 +2676,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(parseComarkMarkdownSync(doc1Md)).not.toBe(doc1Ref)
 
 		const readingTimeHtml = renderToStaticMarkup(
-			<ComarkReadingTimeBadge
-				readingTime={{ words: 120, minutes: 2, mathCount: 1 }}
-				locale="en"
-			/>
+			<ComarkReadingTimeBadge readingTime={{ words: 120, minutes: 2, mathCount: 1 }} locale="en" />
 		)
 		expect(readingTimeHtml).toContain("lucide-clock")
 		expect(readingTimeHtml).not.toContain('points="12 6 12 12 16 14"')
@@ -3058,9 +2720,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			"```"
 		].join("\n")
 
-		const enHtml = renderToStaticMarkup(
-			<StemMarkdownRenderer markdown={enStemMd} locale="en" />
-		)
+		const enHtml = renderToStaticMarkup(<StemMarkdownRenderer markdown={enStemMd} locale="en" />)
 		expect(enHtml).toContain("3D Geometry (pyramid_sabcd)")
 		expect(enHtml).toContain("Rotate 3D")
 		expect(enHtml).toContain('aria-label="3D figure pyramid_sabcd"')
@@ -3093,15 +2753,11 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		)
 		const { container } = view
 
-		const editorShell = container.querySelector<HTMLElement>(
-			'[data-slot="stem-markdown-editor"]'
-		)
+		const editorShell = container.querySelector<HTMLElement>('[data-slot="stem-markdown-editor"]')
 		expect(editorShell?.className.split(/\s+/)).toContain("border")
 		expect(editorShell?.className.split(/\s+/)).not.toContain("border-2")
 
-		const segmentedRoot = container.querySelector<HTMLElement>(
-			'[data-slot="segmented-control"]'
-		)
+		const segmentedRoot = container.querySelector<HTMLElement>('[data-slot="segmented-control"]')
 		expect(segmentedRoot?.getAttribute("data-variant")).toBe("underline")
 		expect(segmentedRoot?.getAttribute("role")).toBe("radiogroup")
 		expect(segmentedRoot?.className.split(/\s+/)).not.toContain("elevate")
@@ -3129,49 +2785,38 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		fireEvent.click(previewRadio)
 		expect(previewRadio.getAttribute("aria-checked")).toBe("true")
 		expect(writeRadio.getAttribute("aria-checked")).toBe("false")
-		expect(
-			container.querySelector('[data-slot="stem-live-formula-bar"]')
-		).toBeNull()
+		expect(container.querySelector('[data-slot="stem-live-formula-bar"]')).toBeNull()
 
 		const transformBtn = container.querySelector<HTMLButtonElement>(
 			'[data-slot="stem-context-menu-trigger"]'
 		)
 		expect(transformBtn).not.toBeNull()
 		if (transformBtn !== null) {
-			transformBtn.getBoundingClientRect = () =>
-				new DOMRect(440, 660, 28, 28)
+			transformBtn.getBoundingClientRect = () => new DOMRect(440, 660, 28, 28)
 			fireEvent.click(transformBtn)
 		}
 
-		const menu = document.querySelector<HTMLElement>(
-			'[data-testid="stem-editor-context-menu"]'
-		)
+		const menu = document.querySelector<HTMLElement>('[data-testid="stem-editor-context-menu"]')
 		expect(menu).not.toBeNull()
-		expect(Number.parseFloat(menu?.style.left ?? "0")).toBeGreaterThanOrEqual(
-			400
-		)
+		expect(Number.parseFloat(menu?.style.left ?? "0")).toBeGreaterThanOrEqual(400)
 		expect(Number.parseFloat(menu?.style.top ?? "0")).toBeGreaterThan(100)
-		expect(
-			menu?.querySelectorAll('[data-slot="stem-context-action-glyph"]').length
-		).toBe(STEM_EDITOR_CONTEXT_ACTIONS.length)
+		expect(menu?.querySelectorAll('[data-slot="stem-context-action-glyph"]').length).toBe(
+			STEM_EDITOR_CONTEXT_ACTIONS.length
+		)
 		expect(menu?.textContent).not.toContain("\u20D7")
 		expect(menu?.querySelector("code")?.textContent).toBe("\\boxed")
 
 		if (transformBtn !== null) {
 			fireEvent.click(transformBtn)
 		}
-		expect(
-			document.querySelector('[data-testid="stem-editor-context-menu"]')
-		).toBeNull()
+		expect(document.querySelector('[data-testid="stem-editor-context-menu"]')).toBeNull()
 	})
 
 	it("renders connected SVG radicals for \\sqrt and \\sqrt[n] across StemMarkdownRenderer, live preview DOM, toolbar, and legible preview glyphs", () => {
 		const renderedHtml = renderToStaticMarkup(
 			<StemMarkdownRenderer markdown="Căn bậc hai $\\sqrt{x}$ và căn bậc ba $\\sqrt[3]{x}$" />
 		)
-		const rendererRadicalMatches = renderedHtml.match(
-			/data-slot="stem-sqrt-radical"/g
-		)
+		const rendererRadicalMatches = renderedHtml.match(/data-slot="stem-sqrt-radical"/g)
 		expect(rendererRadicalMatches).toHaveLength(2)
 		expect(renderedHtml).toContain('data-math-nthroot="3"')
 		expect(renderedHtml).toContain("border-t-[1.4px] border-math-command")
@@ -3235,12 +2880,8 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			/>
 		)
 		try {
-			const sqrtBtn = editorView.container.querySelector(
-				'[data-slot="stem-snippet-sqrt"]'
-			)
-			expect(
-				sqrtBtn?.querySelector('svg[data-slot="stem-sqrt-radical"]')
-			).not.toBeNull()
+			const sqrtBtn = editorView.container.querySelector('[data-slot="stem-snippet-sqrt"]')
+			expect(sqrtBtn?.querySelector('svg[data-slot="stem-sqrt-radical"]')).not.toBeNull()
 		} finally {
 			editorView.unmount()
 		}

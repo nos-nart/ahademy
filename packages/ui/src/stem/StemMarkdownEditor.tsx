@@ -1,7 +1,8 @@
+import { type LinkPreviewMetadata, validatePublicLinkPreviewUrl } from "@ahademy/domain"
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown"
 import { bracketMatching } from "@codemirror/language"
-import { EditorState, Prec } from "@codemirror/state"
+import { EditorSelection, EditorState, Prec } from "@codemirror/state"
 import {
 	placeholder as cmPlaceholder,
 	drawSelection,
@@ -56,7 +57,24 @@ import {
 } from "../lib/recent-formulas"
 import { cn } from "../lib/utils"
 import { ComarkMarkdownRenderer } from "./ComarkMarkdownRenderer"
+import {
+	type BlockActionMenuRequest,
+	computeBlockMenuRequestAtCursor,
+	duplicateActiveMarkdownBlock,
+	type LinkPreviewPopoverRequest,
+	moveActiveMarkdownBlock,
+	type PastedLinkOffer,
+	resolveSlashBlockLabel,
+	resolveStemEditorBlockCopy,
+	StemBlockActionMenu,
+	StemEditorBlockGutter,
+	type StemEditorBlockCopy,
+	StemLinkPreviewInsertPopover,
+	StemPasteLinkBanner,
+	toSimpleScreenRect
+} from "./StemEditorBlockLayer"
 import { renderFormattedLatexNodes, StemMarkdownRenderer } from "./StemMarkdownRenderer"
+import { extractStandaloneHttpsUrl, findBlockAtPos } from "./stem-block-model"
 import {
 	StemContextActionGlyph,
 	StemMathPreviewGlyph,
@@ -68,6 +86,7 @@ import {
 	applyStemContextTransform,
 	createCorcaMathInputHandler,
 	getCachedDocAnalysis,
+	getCachedMarkdownBlocks,
 	handleEnterInInlineMathTabstop,
 	insertStemMathCommand,
 	insertStemSnippet,
@@ -139,7 +158,11 @@ export interface StemMarkdownEditorProps {
 	readonly surfaceClassName?: string | undefined
 	readonly ariaLabel?: string | undefined
 	readonly paletteClearSearchAriaLabel?: string | undefined
+	readonly blockCopy?: Partial<StemEditorBlockCopy> | undefined
+	readonly onUnfurlLinkPreview?: ((url: string) => Promise<LinkPreviewMetadata | null>) | undefined
 }
+
+export type { StemEditorBlockCopy }
 
 interface EditorLocaleCopy {
 	readonly defaultPlaceholder: string
@@ -702,6 +725,7 @@ function buildGuardedStemKeymap(params: {
 	readonly openContextMenuRef: RefObject<
 		(view: EditorView, explicitPosition?: EditorOverlayPosition) => boolean
 	>
+	readonly openBlockMenuAtCursorRef: RefObject<(view: EditorView) => boolean>
 	readonly onSubmitRef: RefObject<(() => void) | undefined>
 	readonly autocompleteKeyControllerRef: RefObject<AutocompleteKeyController>
 	readonly submitOnEnterRef: RefObject<boolean>
@@ -716,6 +740,52 @@ function buildGuardedStemKeymap(params: {
 		{
 			key: "Alt-Space",
 			run: (target) => (target.state.readOnly ? false : params.openContextMenuRef.current(target))
+		},
+		{
+			key: "Mod-/",
+			run: (target) =>
+				target.state.readOnly || params.variantRef.current === "inline"
+					? false
+					: params.openBlockMenuAtCursorRef.current(target)
+		},
+		{
+			key: "Mod-d",
+			run: (target) => {
+				if (
+					target.state.readOnly ||
+					params.variantRef.current === "inline" ||
+					params.autocompleteKeyControllerRef.current.isOpen()
+				) {
+					return false
+				}
+				return duplicateActiveMarkdownBlock(target)
+			}
+		},
+		{
+			key: "Alt-ArrowUp",
+			run: (target) => {
+				if (
+					target.state.readOnly ||
+					params.variantRef.current === "inline" ||
+					params.autocompleteKeyControllerRef.current.isOpen()
+				) {
+					return false
+				}
+				return moveActiveMarkdownBlock(target, "up")
+			}
+		},
+		{
+			key: "Alt-ArrowDown",
+			run: (target) => {
+				if (
+					target.state.readOnly ||
+					params.variantRef.current === "inline" ||
+					params.autocompleteKeyControllerRef.current.isOpen()
+				) {
+					return false
+				}
+				return moveActiveMarkdownBlock(target, "down")
+			}
 		},
 		{
 			key: "Mod-Enter",
@@ -777,6 +847,21 @@ function buildGuardedStemKeymap(params: {
 	return [...extraBindings, ...guarded]
 }
 
+function readPastedUrlCandidate(clipboardData: DataTransfer | null): string | null {
+	if (clipboardData === null) {
+		return null
+	}
+	const plain = clipboardData.getData("text/plain")
+	if (plain.trim().length > 0) {
+		return extractStandaloneHttpsUrl(plain)
+	}
+	const uriList = clipboardData.getData("text/uri-list")
+	if (uriList.trim().length > 0) {
+		return extractStandaloneHttpsUrl(uriList)
+	}
+	return null
+}
+
 function createStemEditorState(params: {
 	readonly doc: string
 	readonly resolvedPlaceholder: string
@@ -792,6 +877,7 @@ function createStemEditorState(params: {
 	readonly openContextMenuRef: RefObject<
 		(view: EditorView, explicitPosition?: EditorOverlayPosition) => boolean
 	>
+	readonly onPastedLinkCandidateRef: RefObject<(offer: PastedLinkOffer) => void>
 	readonly syncEditorContextRef: RefObject<(view: EditorView) => void>
 	readonly clearAutocomplete: () => void
 	readonly guardedStemKeymap: ReadonlyArray<KeyBinding>
@@ -863,8 +949,12 @@ function createStemEditorState(params: {
 					params.variant === "inline"
 						? "cm-stem-inline-variant"
 						: params.variant === "composer"
-							? "cm-stem-composer-variant"
-							: "cm-stem-document-variant"
+							? params.readOnly
+								? "cm-stem-composer-variant"
+								: "cm-stem-composer-variant cm-stem-block-gutter-enabled"
+							: params.readOnly
+								? "cm-stem-document-variant"
+								: "cm-stem-document-variant cm-stem-block-gutter-enabled"
 			}),
 			EditorView.contentAttributes.of({
 				"aria-label": params.resolvedAriaLabel,
@@ -891,6 +981,45 @@ function createStemEditorState(params: {
 						top: event.clientY
 					})
 					return true
+				},
+				paste: (event, view) => {
+					if (params.readOnly || params.variant === "inline") {
+						return false
+					}
+					const candidate = readPastedUrlCandidate(event.clipboardData)
+					if (candidate === null) {
+						return false
+					}
+					const validated = validatePublicLinkPreviewUrl(candidate)
+					if (!validated.ok) {
+						return false
+					}
+					const mainRange = view.state.selection.main
+					const cached = getCachedDocAnalysis(view.state.doc)
+					const insideFenceOrDisplayMath =
+						cached.scan.codeRanges.some(
+							(range) => range.isFence && mainRange.from >= range.from && mainRange.from <= range.to
+						) ||
+						cached.displaySpans.some(
+							(span) => mainRange.from >= span.from && mainRange.from <= span.to
+						)
+					if (insideFenceOrDisplayMath) {
+						return false
+					}
+					const startLine = view.state.doc.lineAt(mainRange.from)
+					const endLine = view.state.doc.lineAt(mainRange.to)
+					const beforeOnLine = startLine.text.slice(0, mainRange.from - startLine.from)
+					const afterOnLine = endLine.text.slice(mainRange.to - endLine.from)
+					if (beforeOnLine.trim().length > 0 || afterOnLine.trim().length > 0) {
+						return false
+					}
+					params.onPastedLinkCandidateRef.current({
+						url: candidate,
+						canonicalUrl: validated.url,
+						hostname: validated.hostname,
+						lineNumber: startLine.number
+					})
+					return false
 				},
 				blur: () => {
 					params.clearAutocomplete()
@@ -992,6 +1121,12 @@ function useStemEditorController({
 	const [activeDiagnostic, setActiveDiagnostic] = useState<StemEditorDiagnostic | null>(null)
 	const [autocomplete, setAutocomplete] = useState<AutocompletePopupState | null>(null)
 	const [contextMenuPosition, setContextMenuPosition] = useState<EditorOverlayPosition | null>(null)
+	const [cursorBlockIndex, setCursorBlockIndex] = useState(0)
+	const [blockLayoutVersion, setBlockLayoutVersion] = useState(0)
+	const [blockMenuRequest, setBlockMenuRequest] = useState<BlockActionMenuRequest | null>(null)
+	const [linkPreviewPopoverRequest, setLinkPreviewPopoverRequest] =
+		useState<LinkPreviewPopoverRequest | null>(null)
+	const [pastedLinkOffer, setPastedLinkOffer] = useState<PastedLinkOffer | null>(null)
 
 	const mountRef = useRef<HTMLDivElement | null>(null)
 	const viewRef = useRef<EditorView | null>(null)
@@ -1012,6 +1147,8 @@ function useStemEditorController({
 	const suppressImmediateRetriggerRef = useRef(false)
 	const autocompleteStateRef = useRef<AutocompletePopupState | null>(null)
 	const pendingInputGuardRef = useRef<PendingInputGuard | null>(null)
+	const lastSyncedDocRef = useRef<EditorState["doc"] | null>(null)
+	const pastedLinkOfferRef = useRef<PastedLinkOffer | null>(null)
 
 	const openContextMenuAtCursor = (
 		view: EditorView,
@@ -1020,6 +1157,7 @@ function useStemEditorController({
 		if (readOnly) {
 			return false
 		}
+		setBlockMenuRequest(null)
 		if (explicitPosition) {
 			setContextMenuPosition(explicitPosition)
 			return true
@@ -1058,22 +1196,72 @@ function useStemEditorController({
 	}
 	const openContextMenuRef = useRef(openContextMenuAtCursor)
 
+	const openBlockMenuAtCursor = (view: EditorView): boolean => {
+		if (readOnly || variantRef.current === "inline") {
+			return false
+		}
+		const request = computeBlockMenuRequestAtCursor(view)
+		if (request === null) {
+			return false
+		}
+		setContextMenuPosition(null)
+		setAutocomplete(null)
+		setBlockMenuRequest(request)
+		return true
+	}
+	const openBlockMenuAtCursorRef = useRef(openBlockMenuAtCursor)
+
+	const onPastedLinkCandidateRef = useRef<(offer: PastedLinkOffer) => void>((offer) => {
+		setPastedLinkOffer(offer)
+	})
+
 	const armInputGuard = (kind: PendingInputGuardKind) => {
 		pendingInputGuardRef.current = { kind, expiresAt: Date.now() + 120 }
 	}
 
 	const syncEditorContext = (view: EditorView) => {
 		if (readOnly) {
+			lastSyncedDocRef.current = view.state.doc
+			pastedLinkOfferRef.current = null
 			setActiveMatrix(null)
 			setActiveFormula(null)
 			setActiveDiagnostic(null)
 			setAutocomplete(null)
 			setIsFormulaPaletteOpen(false)
 			setContextMenuPosition(null)
+			setBlockMenuRequest(null)
+			setLinkPreviewPopoverRequest(null)
+			setPastedLinkOffer(null)
 			return
 		}
+		const docChanged = lastSyncedDocRef.current !== view.state.doc
+		lastSyncedDocRef.current = view.state.doc
 		const cachedDoc = getCachedDocAnalysis(view.state.doc)
 		const mainRange = view.state.selection.main
+		if (variantRef.current !== "inline") {
+			const blocks = getCachedMarkdownBlocks(view.state.doc)
+			const activeBlock = findBlockAtPos(blocks, mainRange.head)
+			if (activeBlock !== null) {
+				setCursorBlockIndex((prev) => (prev === activeBlock.index ? prev : activeBlock.index))
+			}
+			if (docChanged) {
+				setBlockLayoutVersion((prev) => prev + 1)
+			}
+		}
+		const activeOffer = pastedLinkOfferRef.current
+		if (docChanged && activeOffer !== null) {
+			const offerLine =
+				activeOffer.lineNumber >= 1 && activeOffer.lineNumber <= view.state.doc.lines
+					? view.state.doc.line(activeOffer.lineNumber).text
+					: null
+			const extracted = offerLine !== null ? extractStandaloneHttpsUrl(offerLine) : null
+			const validated = extracted !== null ? validatePublicLinkPreviewUrl(extracted) : null
+			const stillMatches = validated?.ok === true && validated.url === activeOffer.canonicalUrl
+			if (!stillMatches) {
+				pastedLinkOfferRef.current = null
+				setPastedLinkOffer(null)
+			}
+		}
 		const mentionPool = mentionItemsRef.current ?? []
 		const analysis = analyzeEditorCursorContext(
 			cachedDoc.text,
@@ -1165,6 +1353,41 @@ function useStemEditorController({
 		dismissedTriggerKeyRef.current = null
 		setAutocomplete(null)
 		setRecentFormulaIds(recordRecentFormulaId(command.id))
+		if (command.id === "block-link-preview" && variantRef.current !== "inline") {
+			const coords = view.coordsAtPos(match.replaceFrom)
+			const anchorRect = toSimpleScreenRect(
+				coords !== null
+					? {
+							left: coords.left,
+							top: coords.top,
+							right: coords.right,
+							bottom: coords.bottom,
+							width: Math.max(1, coords.right - coords.left),
+							height: Math.max(1, coords.bottom - coords.top)
+						}
+					: view.dom.getBoundingClientRect()
+			)
+			suppressImmediateRetriggerRef.current = true
+			try {
+				view.dispatch({
+					changes: { from: match.replaceFrom, to: match.replaceTo, insert: "" },
+					selection: EditorSelection.cursor(match.replaceFrom),
+					scrollIntoView: true,
+					userEvent: "input"
+				})
+			} finally {
+				suppressImmediateRetriggerRef.current = false
+			}
+			setBlockMenuRequest(null)
+			setContextMenuPosition(null)
+			setLinkPreviewPopoverRequest({
+				mode: "insert-at",
+				from: match.replaceFrom,
+				to: match.replaceFrom,
+				anchorRect
+			})
+			return
+		}
 		// Prevent a just-accepted 0-slot command (e.g. \infty) from re-opening its own popup.
 		suppressImmediateRetriggerRef.current = true
 		try {
@@ -1198,10 +1421,12 @@ function useStemEditorController({
 			onChangeRef,
 			onBlurRef,
 			openContextMenuRef,
+			onPastedLinkCandidateRef,
 			syncEditorContextRef,
 			clearAutocomplete: () => setAutocomplete(null),
 			guardedStemKeymap: buildGuardedStemKeymap({
 				openContextMenuRef,
+				openBlockMenuAtCursorRef,
 				onSubmitRef,
 				autocompleteKeyControllerRef,
 				submitOnEnterRef,
@@ -1224,6 +1449,12 @@ function useStemEditorController({
 		autoFocusRef.current = autoFocus
 		autocompleteStateRef.current = autocomplete
 		openContextMenuRef.current = openContextMenuAtCursor
+		openBlockMenuAtCursorRef.current = openBlockMenuAtCursor
+		pastedLinkOfferRef.current = pastedLinkOffer
+		onPastedLinkCandidateRef.current = (offer) => {
+			pastedLinkOfferRef.current = offer
+			setPastedLinkOffer(offer)
+		}
 		syncEditorContextRef.current = syncEditorContext
 		buildStateRef.current = buildState
 		autocompleteKeyControllerRef.current = createAutocompleteKeyController({
@@ -1266,6 +1497,12 @@ function useStemEditorController({
 			setAutocomplete(null)
 			setIsFormulaPaletteOpen(false)
 			setContextMenuPosition(null)
+			setBlockMenuRequest(null)
+			setLinkPreviewPopoverRequest(null)
+			pastedLinkOfferRef.current = null
+			lastSyncedDocRef.current = null
+			setPastedLinkOffer(null)
+			setCursorBlockIndex(0)
 		}
 	}, [docId, readOnly, setIsFormulaPaletteOpen])
 
@@ -1323,6 +1560,14 @@ function useStemEditorController({
 		setAutocomplete,
 		contextMenuPosition,
 		setContextMenuPosition,
+		cursorBlockIndex,
+		blockLayoutVersion,
+		blockMenuRequest,
+		setBlockMenuRequest,
+		linkPreviewPopoverRequest,
+		setLinkPreviewPopoverRequest,
+		pastedLinkOffer,
+		setPastedLinkOffer,
 		openContextMenuAtCursor,
 		acceptAutocompleteMention,
 		acceptAutocompleteCommand
@@ -1550,7 +1795,7 @@ function StemLiveFormulaBar({
 					<span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
 						{copy.livePreviewLabel}
 					</span>
-					<span className="overflow-x-auto font-serif text-sm font-medium">
+					<span className="overflow-x-auto font-sans text-sm font-semibold tabular-nums">
 						{renderedActiveFormula}
 					</span>
 				</span>
@@ -1925,6 +2170,7 @@ function InlineFormulaPaletteButton({
 }
 
 function StemEditorSurfaceArea({
+	surfaceContainerRef,
 	mountRef,
 	paletteTriggerRef,
 	isEditorMounted,
@@ -1936,8 +2182,10 @@ function StemEditorSurfaceArea({
 	readOnly,
 	isFormulaPaletteOpen,
 	copy,
+	blockGutterOverlay,
 	onTogglePalette
 }: {
+	readonly surfaceContainerRef: RefObject<HTMLDivElement | null>
 	readonly mountRef: RefObject<HTMLDivElement | null>
 	readonly paletteTriggerRef: RefObject<HTMLButtonElement | null>
 	readonly isEditorMounted: boolean
@@ -1949,12 +2197,16 @@ function StemEditorSurfaceArea({
 	readonly readOnly: boolean
 	readonly isFormulaPaletteOpen: boolean
 	readonly copy: EditorLocaleCopy
+	readonly blockGutterOverlay?: ReactNode | undefined
 	readonly onTogglePalette: () => void
 }) {
 	const hasValue = value.length > 0
 
 	return (
-		<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+		<div
+			ref={surfaceContainerRef}
+			className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+		>
 			{!isEditorMounted ? (
 				<pre
 					data-slot="stem-markdown-editor-ssr-fallback"
@@ -1981,6 +2233,8 @@ function StemEditorSurfaceArea({
 					surfaceClassName
 				)}
 			/>
+
+			{blockGutterOverlay}
 
 			{variant === "inline" && !readOnly ? (
 				<InlineFormulaPaletteButton
@@ -2042,6 +2296,7 @@ function StemEditorAutocompletePopup({
 	autocompleteBaseId,
 	locale,
 	copy,
+	blockCopy,
 	categoryLabels,
 	onActiveIndexChange,
 	onAcceptMention,
@@ -2053,6 +2308,7 @@ function StemEditorAutocompletePopup({
 	readonly autocompleteBaseId: string
 	readonly locale: StemLocale
 	readonly copy: EditorLocaleCopy
+	readonly blockCopy: StemEditorBlockCopy
 	readonly categoryLabels: Readonly<Record<StemMathCategory, string>>
 	readonly onActiveIndexChange: (index: number) => void
 	readonly onAcceptMention: (mention: StemEditorMentionItem, match: MathCompletionMatch) => void
@@ -2152,7 +2408,7 @@ function StemEditorAutocompletePopup({
 									)}
 								/>
 								<span className="truncate text-sm font-semibold text-foreground">
-									{cmd.label[locale]}
+									{resolveSlashBlockLabel(cmd.id, blockCopy) ?? cmd.label[locale]}
 								</span>
 								<span className="shrink-0 text-xs text-muted-foreground">
 									· {categoryLabels[cmd.category]}
@@ -2308,9 +2564,13 @@ export function StemMarkdownEditor({
 	className,
 	surfaceClassName,
 	ariaLabel,
-	paletteClearSearchAriaLabel
+	paletteClearSearchAriaLabel,
+	blockCopy,
+	onUnfurlLinkPreview
 }: StemMarkdownEditorProps) {
 	const copy = EDITOR_COPY[locale]
+	const resolvedBlockCopy = useMemo(() => resolveStemEditorBlockCopy(blockCopy), [blockCopy])
+	const isBlockGutterEnabled = !readOnly && (variant === "document" || variant === "composer")
 	const categoryLabels = STEM_MATH_CATEGORY_LABELS[locale]
 	const resolvedPlaceholder = resolveEditorPlaceholder(placeholder, variant, copy)
 	const resolvedAriaLabel = ariaLabel ?? copy.editorAriaLabel
@@ -2331,6 +2591,8 @@ export function StemMarkdownEditor({
 	)
 	const paletteTriggerRef = useRef<HTMLButtonElement | null>(null)
 	const contextMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+	const surfaceContainerRef = useRef<HTMLDivElement | null>(null)
+	const dragHandleRef = useRef<HTMLButtonElement | null>(null)
 
 	const editor = useStemEditorController({
 		docId,
@@ -2486,6 +2748,7 @@ export function StemMarkdownEditor({
 				isSplitPreviewOpen={isSplitPreviewOpen}
 				editorMountElement={
 					<StemEditorSurfaceArea
+						surfaceContainerRef={surfaceContainerRef}
 						mountRef={editor.mountRef}
 						paletteTriggerRef={paletteTriggerRef}
 						isEditorMounted={editor.isEditorMounted}
@@ -2497,6 +2760,30 @@ export function StemMarkdownEditor({
 						readOnly={readOnly}
 						isFormulaPaletteOpen={isFormulaPaletteOpen}
 						copy={copy}
+						blockGutterOverlay={
+							isBlockGutterEnabled ? (
+								<StemEditorBlockGutter
+									enabled={isBlockGutterEnabled}
+									isEditorMounted={editor.isEditorMounted}
+									variant={variant}
+									viewRef={editor.viewRef}
+									surfaceContainerRef={surfaceContainerRef}
+									dragHandleRef={dragHandleRef}
+									cursorBlockIndex={editor.cursorBlockIndex}
+									layoutVersion={editor.blockLayoutVersion}
+									blockMenuRequest={editor.blockMenuRequest}
+									copy={resolvedBlockCopy}
+									onOpenBlockMenu={(request) => {
+										editor.setContextMenuPosition(null)
+										editor.setAutocomplete(null)
+										editor.setBlockMenuRequest(request)
+									}}
+									onCloseBlockMenu={() => {
+										editor.setBlockMenuRequest(null)
+									}}
+								/>
+							) : null
+						}
 						onTogglePalette={() => setIsFormulaPaletteOpen((open) => !open)}
 					/>
 				}
@@ -2519,6 +2806,21 @@ export function StemMarkdownEditor({
 				activeDiagnostic={editor.activeDiagnostic}
 				renderedActiveFormula={renderedActiveFormula}
 			/>
+
+			{isBlockGutterEnabled && !(variant === "composer" && composerTab === "preview") ? (
+				<StemPasteLinkBanner
+					offer={editor.pastedLinkOffer}
+					viewRef={editor.viewRef}
+					copy={resolvedBlockCopy}
+					onUnfurlLinkPreview={onUnfurlLinkPreview}
+					onDismiss={(options) => {
+						editor.setPastedLinkOffer(null)
+						if (options?.restoreFocus !== false) {
+							editor.viewRef.current?.focus()
+						}
+					}}
+				/>
+			) : null}
 
 			<StemMarkdownEditorFooter
 				footerExtra={footerExtra}
@@ -2551,6 +2853,43 @@ export function StemMarkdownEditor({
 				dataTestId="stem-editor-context-menu"
 			/>
 
+			{isBlockGutterEnabled ? (
+				<>
+					<StemBlockActionMenu
+						request={editor.blockMenuRequest}
+						viewRef={editor.viewRef}
+						dragHandleRef={dragHandleRef}
+						copy={resolvedBlockCopy}
+						clearSearchAriaLabel={paletteClearSearchAriaLabel}
+						onUnfurlLinkPreview={onUnfurlLinkPreview}
+						onOpenLinkPreviewPopover={(popoverRequest) => {
+							editor.setBlockMenuRequest(null)
+							editor.setLinkPreviewPopoverRequest(popoverRequest)
+						}}
+						onClose={(options) => {
+							editor.setBlockMenuRequest(null)
+							if (options?.restoreFocus !== false) {
+								editor.viewRef.current?.focus()
+							}
+						}}
+					/>
+
+					<StemLinkPreviewInsertPopover
+						request={editor.linkPreviewPopoverRequest}
+						viewRef={editor.viewRef}
+						fallbackAnchorRef={surfaceContainerRef}
+						copy={resolvedBlockCopy}
+						onUnfurlLinkPreview={onUnfurlLinkPreview}
+						onClose={(options) => {
+							editor.setLinkPreviewPopoverRequest(null)
+							if (options?.restoreFocus !== false) {
+								editor.viewRef.current?.focus()
+							}
+						}}
+					/>
+				</>
+			) : null}
+
 			<StemEditorAutocompletePopup
 				autocomplete={editor.autocomplete}
 				isEditorMounted={editor.isEditorMounted}
@@ -2558,6 +2897,7 @@ export function StemMarkdownEditor({
 				autocompleteBaseId={autocompleteBaseId}
 				locale={locale}
 				copy={copy}
+				blockCopy={resolvedBlockCopy}
 				categoryLabels={categoryLabels}
 				onActiveIndexChange={(index) =>
 					editor.setAutocomplete((prev) =>

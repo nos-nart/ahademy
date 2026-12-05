@@ -1,7 +1,4 @@
-import {
-	decodeStemBlockFence,
-	STEM_FENCE_LANGUAGES
-} from "@ahademy/domain"
+import { decodeStemBlockFence, STEM_FENCE_LANGUAGES } from "@ahademy/domain"
 import { Effect } from "effect"
 import {
 	filterStemMathCommands,
@@ -9,11 +6,7 @@ import {
 	type StemLocale,
 	type StemMathOperatorTrigger
 } from "./stem-math-catalog"
-import {
-	type InlineMathLineSpan,
-	isEscapedAt,
-	isLikelyCurrencyDollar
-} from "./stem-math-tokens"
+import { type InlineMathLineSpan, isEscapedAt, isLikelyCurrencyDollar } from "./stem-math-tokens"
 
 export { isLikelyCurrencyDollar }
 export type { InlineMathLineSpan, MathCompletionMatch }
@@ -126,6 +119,7 @@ function findCodeRanges(text: string): ReadonlyArray<TextRange> {
 	const ranges: Array<TextRange> = []
 	let offset = 0
 	let openFenceStart: number | null = null
+	let openFenceChar: "`" | "~" | null = null
 	let openFenceLen = 0
 
 	while (offset <= text.length) {
@@ -134,25 +128,22 @@ function findCodeRanges(text: string): ReadonlyArray<TextRange> {
 		const line = text.slice(offset, lineEnd)
 
 		if (openFenceStart === null) {
-			const fenceOpen = line.match(/^[ \t]{0,3}(`{3,})(.*)$/)
+			const fenceOpen = line.match(/^[ \t]{0,3}(`{3,}|~{3,})(.*)$/)
 			if (fenceOpen !== null) {
 				const fence = fenceOpen[1] ?? "```"
+				const fenceChar = fence[0] === "~" ? "~" : "`"
 				const rest = fenceOpen[2] ?? ""
-				const sameLineClose = rest.indexOf(fence)
+				const sameLineClose = fenceChar === "`" ? rest.indexOf(fence) : -1
 				if (sameLineClose !== -1) {
 					const fenceStartInLine = line.indexOf(fence)
 					ranges.push({
 						from: offset + fenceStartInLine,
-						to:
-							offset +
-							fenceStartInLine +
-							fence.length +
-							sameLineClose +
-							fence.length,
-						isFence: true
+						to: offset + fenceStartInLine + fence.length + sameLineClose + fence.length,
+						isFence: false
 					})
 				} else {
 					openFenceStart = offset
+					openFenceChar = fenceChar
 					openFenceLen = fence.length
 				}
 			} else {
@@ -187,14 +178,19 @@ function findCodeRanges(text: string): ReadonlyArray<TextRange> {
 				}
 			}
 		} else {
-			const fenceClose = line.match(/^[ \t]{0,3}(`{3,})[ \t]*$/)
-			if (fenceClose !== null && (fenceClose[1]?.length ?? 0) >= openFenceLen) {
+			const trimmedClose = line.trim()
+			const isValidClose =
+				openFenceChar !== null &&
+				trimmedClose.length >= openFenceLen &&
+				trimmedClose.split("").every((ch) => ch === openFenceChar)
+			if (isValidClose) {
 				ranges.push({
 					from: openFenceStart,
 					to: lineEnd,
 					isFence: true
 				})
 				openFenceStart = null
+				openFenceChar = null
 				openFenceLen = 0
 			}
 		}
@@ -244,11 +240,7 @@ function findDoubleDollarPositions(masked: string): ReadonlyArray<number> {
 	const positions: Array<number> = []
 	let i = 0
 	while (i < masked.length - 1) {
-		if (
-			masked[i] === "$" &&
-			masked[i + 1] === "$" &&
-			!isEscapedAt(masked, i)
-		) {
+		if (masked[i] === "$" && masked[i + 1] === "$" && !isEscapedAt(masked, i)) {
 			positions.push(i)
 			i += 2
 			continue
@@ -288,9 +280,7 @@ function collectLineMathDollars(
 			i += 1
 			continue
 		}
-		const insideDisplay = matchedDisplaySpans.some(
-			(span) => i >= span.from && i < span.to
-		)
+		const insideDisplay = matchedDisplaySpans.some((span) => i >= span.from && i < span.to)
 		if (insideDisplay) {
 			continue
 		}
@@ -320,12 +310,7 @@ export function collectLineInlineMathSpans(
 	lineEnd: number,
 	matchedDisplaySpans: ReadonlyArray<{ readonly from: number; readonly to: number }>
 ): ReadonlyArray<InlineMathLineSpan> {
-	const dollars = collectLineMathDollars(
-		masked,
-		lineStart,
-		lineEnd,
-		matchedDisplaySpans
-	)
+	const dollars = collectLineMathDollars(masked, lineStart, lineEnd, matchedDisplaySpans)
 	const spans: Array<InlineMathLineSpan> = []
 	for (let i = 0; i + 1 < dollars.length; i += 2) {
 		const open = dollars[i]
@@ -353,8 +338,7 @@ function analyzeMathSpanAtWithScan(
 	for (const range of codeRanges) {
 		if (range.isFence) {
 			const isUnclosedAtEof =
-				range.to === doc.length &&
-				!doc.slice(range.from).trimEnd().endsWith("```")
+				range.to === doc.length && !doc.slice(range.from).trimEnd().endsWith("```")
 			if (
 				(clamped > range.from && clamped < range.to) ||
 				(isUnclosedAtEof && clamped >= range.from)
@@ -367,8 +351,7 @@ function analyzeMathSpanAtWithScan(
 	}
 
 	const doublePositions = findDoubleDollarPositions(masked)
-	const matchedDisplaySpans: Array<{ readonly from: number; readonly to: number }> =
-		[]
+	const matchedDisplaySpans: Array<{ readonly from: number; readonly to: number }> = []
 
 	for (let i = 0; i + 1 < doublePositions.length; i += 2) {
 		const open = doublePositions[i]
@@ -393,10 +376,7 @@ function analyzeMathSpanAtWithScan(
 		const trailingOpen = doublePositions[doublePositions.length - 1]
 		if (trailingOpen !== undefined && clamped >= trailingOpen + 2) {
 			const hasFenceBetween = codeRanges.some(
-				(range) =>
-					range.isFence &&
-					range.from > trailingOpen &&
-					range.from < clamped
+				(range) => range.isFence && range.from > trailingOpen && range.from < clamped
 			)
 			if (!hasFenceBetween) {
 				return {
@@ -415,12 +395,7 @@ function analyzeMathSpanAtWithScan(
 	const nextNl = doc.indexOf("\n", clamped)
 	const lineEnd = nextNl === -1 ? doc.length : nextNl
 
-	const singleDollars = collectLineMathDollars(
-		masked,
-		lineStart,
-		lineEnd,
-		matchedDisplaySpans
-	)
+	const singleDollars = collectLineMathDollars(masked, lineStart, lineEnd, matchedDisplaySpans)
 
 	for (let i = 0; i + 1 < singleDollars.length; i += 2) {
 		const open = singleDollars[i]
@@ -537,10 +512,7 @@ function extractPrecedingBaseToken(prefix: string): ExtractedBaseToken | null {
 			}
 			break
 		}
-		if (
-			start > 0 &&
-			(prefix[start - 1] === "^" || prefix[start - 1] === "_")
-		) {
+		if (start > 0 && (prefix[start - 1] === "^" || prefix[start - 1] === "_")) {
 			const nested = extractPrecedingBaseToken(prefix.slice(0, start - 1))
 			if (nested !== null) {
 				start = nested.relFrom
@@ -577,9 +549,7 @@ function buildOperatorMatch(
 	beforeOperator: string
 ): MathCompletionMatch {
 	const base =
-		operator === "/" || operator === "^"
-			? extractPrecedingBaseToken(beforeOperator)
-			: null
+		operator === "/" || operator === "^" ? extractPrecedingBaseToken(beforeOperator) : null
 	if (base !== null) {
 		return {
 			kind: "operator",
@@ -627,12 +597,7 @@ function detectMathCompletionTriggerWithAnalysis(
 		) {
 			const opChar = before[before.length - 1]
 			if (opChar === "/" || opChar === "^" || opChar === "_") {
-				const candidate = buildOperatorMatch(
-					opChar,
-					clamped,
-					segmentStart,
-					before.slice(0, -1)
-				)
+				const candidate = buildOperatorMatch(opChar, clamped, segmentStart, before.slice(0, -1))
 				if (filterStemMathCommands(candidate, 1).length > 0) {
 					return candidate
 				}
@@ -685,9 +650,7 @@ function detectMathCompletionTriggerWithAnalysis(
 	const beforeProse = doc.slice(lineStart, clamped)
 
 	if (options.enableSlashBlocks === true) {
-		const slashBlockMatch = beforeProse.match(
-			/^[ \t]*\/([\p{L}0-9_-]{0,24})$/u
-		)
+		const slashBlockMatch = beforeProse.match(/^[ \t]*\/([\p{L}0-9_-]{0,24})$/u)
 		if (slashBlockMatch !== null) {
 			const slashRelIdx = beforeProse.indexOf("/")
 			const candidate: MathCompletionMatch = {
@@ -704,9 +667,7 @@ function detectMathCompletionTriggerWithAnalysis(
 	}
 
 	if (options.enableMentions === true) {
-		const mentionMatch = beforeProse.match(
-			/(?:^|[\s([{])@([\p{L}0-9_.-]{0,32})$/u
-		)
+		const mentionMatch = beforeProse.match(/(?:^|[\s([{])@([\p{L}0-9_.-]{0,32})$/u)
 		if (mentionMatch !== null) {
 			const rawMatch = mentionMatch[0]
 			const atOffsetInMatch = rawMatch.indexOf("@")
@@ -721,14 +682,11 @@ function detectMathCompletionTriggerWithAnalysis(
 		}
 	}
 
-	const proseSlash = beforeProse.match(
-		/(?:^|[\s([{])\\([a-zA-Z][a-zA-Z0-9-]{0,19})?$/
-	)
+	const proseSlash = beforeProse.match(/(?:^|[\s([{])\\([a-zA-Z][a-zA-Z0-9-]{0,19})?$/)
 	if (proseSlash !== null) {
 		const rawMatch = proseSlash[0]
 		const backslashOffsetInMatch = rawMatch.indexOf("\\")
-		const backslashRelIdx =
-			beforeProse.length - rawMatch.length + backslashOffsetInMatch
+		const backslashRelIdx = beforeProse.length - rawMatch.length + backslashOffsetInMatch
 		if (!isEscapedAt(beforeProse, backslashRelIdx)) {
 			const candidate: MathCompletionMatch = {
 				kind: "backslash",
@@ -752,8 +710,7 @@ function detectMathCompletionTriggerWithAnalysis(
 	if (bareWordMatch !== null) {
 		const word = bareWordMatch[1] ?? ""
 		const wordRelStart = beforeProse.length - word.length
-		const prevChar =
-			wordRelStart > 0 ? beforeProse[wordRelStart - 1] : undefined
+		const prevChar = wordRelStart > 0 ? beforeProse[wordRelStart - 1] : undefined
 		const blockedBefore =
 			prevChar !== undefined &&
 			(/\p{L}/u.test(prevChar) ||
@@ -787,18 +744,8 @@ export function detectMathCompletionTrigger(
 	options: EditorTriggerOptions = {}
 ): MathCompletionMatch | null {
 	const clamped = Math.max(0, Math.min(pos, doc.length))
-	const analysis = analyzeMathSpanAtWithScan(
-		doc,
-		clamped,
-		scanDocCodeRanges(doc)
-	)
-	return detectMathCompletionTriggerWithAnalysis(
-		doc,
-		clamped,
-		analysis,
-		hasSelection,
-		options
-	)
+	const analysis = analyzeMathSpanAtWithScan(doc, clamped, scanDocCodeRanges(doc))
+	return detectMathCompletionTriggerWithAnalysis(doc, clamped, analysis, hasSelection, options)
 }
 
 const STEM_FENCE_LANGUAGE_SET = new Set<string>(STEM_FENCE_LANGUAGES)
@@ -972,8 +919,7 @@ export function validateStemEditorDiagnostics(
 	const { codeRanges, masked } = scan
 
 	const doublePositions = findDoubleDollarPositions(masked)
-	const matchedDisplaySpans: Array<{ readonly from: number; readonly to: number }> =
-		[]
+	const matchedDisplaySpans: Array<{ readonly from: number; readonly to: number }> = []
 	for (let i = 0; i + 1 < doublePositions.length; i += 2) {
 		const open = doublePositions[i]
 		const close = doublePositions[i + 1]
@@ -1006,12 +952,7 @@ export function validateStemEditorDiagnostics(
 	while (lineStart <= doc.length) {
 		const nlIdx = doc.indexOf("\n", lineStart)
 		const lineEnd = nlIdx === -1 ? doc.length : nlIdx
-		const dollars = collectLineMathDollars(
-			masked,
-			lineStart,
-			lineEnd,
-			matchedDisplaySpans
-		)
+		const dollars = collectLineMathDollars(masked, lineStart, lineEnd, matchedDisplaySpans)
 		for (let i = 0; i + 1 < dollars.length; i += 2) {
 			const open = dollars[i]
 			const close = dollars[i + 1]
@@ -1060,9 +1001,7 @@ export interface ActiveMultiLineMathEnv {
 	readonly to: number
 }
 
-function isMultiLineMathEnv(
-	value: string
-): value is ActiveMultiLineMathEnv["env"] {
+function isMultiLineMathEnv(value: string): value is ActiveMultiLineMathEnv["env"] {
 	return (
 		value === "aligned" ||
 		value === "align" ||
@@ -1082,8 +1021,7 @@ export function parseAlignedOrCasesAtCursor(
 	if (!analysis.insideMath || !doc.includes("\\begin{")) {
 		return null
 	}
-	const envRegex =
-		/\\begin\{(aligned|align\*?|cases|orcases)\}([\s\S]*?)\\end\{\1\}/g
+	const envRegex = /\\begin\{(aligned|align\*?|cases|orcases)\}([\s\S]*?)\\end\{\1\}/g
 	let best: ActiveMultiLineMathEnv | null = null
 	for (const match of scan.masked.matchAll(envRegex)) {
 		const env = match[1]
@@ -1103,12 +1041,7 @@ export function parseAlignedOrCasesAtCursor(
 }
 
 export function isMatrixBracketEnv(value: string): value is MatrixBracketEnv {
-	return (
-		value === "pmatrix" ||
-		value === "bmatrix" ||
-		value === "Bmatrix" ||
-		value === "vmatrix"
-	)
+	return value === "pmatrix" || value === "bmatrix" || value === "Bmatrix" || value === "vmatrix"
 }
 
 interface ParsedCellSlice {
@@ -1117,9 +1050,7 @@ interface ParsedCellSlice {
 	readonly to: number
 }
 
-function splitMatrixRowsAndCells(
-	body: string
-): ReadonlyArray<ReadonlyArray<ParsedCellSlice>> {
+function splitMatrixRowsAndCells(body: string): ReadonlyArray<ReadonlyArray<ParsedCellSlice>> {
 	const rowBounds: Array<{ readonly from: number; readonly to: number }> = []
 	let rowStart = 0
 	let braceDepth = 0
@@ -1179,8 +1110,7 @@ function parseMatrixAtCursorWithScan(
 	}
 
 	const { masked } = scan
-	const matrixRegex =
-		/\\begin\{(pmatrix|bmatrix|Bmatrix|vmatrix)\}([\s\S]*?)\\end\{\1\}/g
+	const matrixRegex = /\\begin\{(pmatrix|bmatrix|Bmatrix|vmatrix)\}([\s\S]*?)\\end\{\1\}/g
 	let bestMatch: {
 		readonly env: MatrixBracketEnv
 		readonly from: number
@@ -1215,10 +1145,7 @@ function parseMatrixAtCursorWithScan(
 
 	const parsedRows = splitMatrixRowsAndCells(bestMatch.body)
 	const colCount = Math.max(1, ...parsedRows.map((row) => row.length))
-	const bodyOffset = Math.max(
-		0,
-		Math.min(clamped - bestMatch.bodyStart, bestMatch.body.length)
-	)
+	const bodyOffset = Math.max(0, Math.min(clamped - bestMatch.bodyStart, bestMatch.body.length))
 
 	let cursorRow = parsedRows.length - 1
 	let cursorCol = 0
@@ -1260,10 +1187,7 @@ function parseMatrixAtCursorWithScan(
 	}
 }
 
-export function parseMatrixAtCursor(
-	doc: string,
-	pos: number
-): ActiveMatrixContext | null {
+export function parseMatrixAtCursor(doc: string, pos: number): ActiveMatrixContext | null {
 	const clamped = Math.max(0, Math.min(pos, doc.length))
 	const scan = scanDocCodeRanges(doc)
 	const analysis = analyzeMathSpanAtWithScan(doc, clamped, scan)
@@ -1376,10 +1300,7 @@ function serializeMatrixTransform(
 			body += " \\\\ "
 		}
 		const row = rows[r] ?? []
-		const safeCol = Math.max(
-			0,
-			Math.min(selectCol, Math.max(0, row.length - 1))
-		)
+		const safeCol = Math.max(0, Math.min(selectCol, Math.max(0, row.length - 1)))
 		for (let c = 0; c < row.length; c += 1) {
 			if (c > 0) {
 				body += " & "
@@ -1404,9 +1325,7 @@ function serializeMatrixTransform(
 	}
 }
 
-export function insertMatrixRowBelow(
-	ctx: ActiveMatrixContext
-): MatrixTransformResult {
+export function insertMatrixRowBelow(ctx: ActiveMatrixContext): MatrixTransformResult {
 	const grid = normalizeRowsGrid(ctx.rows, ctx.colCount)
 	const insertAt = Math.min(ctx.cursorRow + 1, grid.length)
 	const newRow = Array.from({ length: ctx.colCount }, () => "0")
@@ -1414,9 +1333,7 @@ export function insertMatrixRowBelow(
 	return serializeMatrixTransform(ctx, ctx.env, grid, insertAt, 0)
 }
 
-export function removeMatrixLastRow(
-	ctx: ActiveMatrixContext
-): MatrixTransformResult {
+export function removeMatrixLastRow(ctx: ActiveMatrixContext): MatrixTransformResult {
 	const grid = normalizeRowsGrid(ctx.rows, ctx.colCount)
 	if (grid.length <= 1) {
 		return serializeMatrixTransform(ctx, ctx.env, grid, 0, ctx.cursorCol)
@@ -1426,9 +1343,7 @@ export function removeMatrixLastRow(
 	return serializeMatrixTransform(ctx, ctx.env, grid, nextRow, ctx.cursorCol)
 }
 
-export function insertMatrixColumnRight(
-	ctx: ActiveMatrixContext
-): MatrixTransformResult {
+export function insertMatrixColumnRight(ctx: ActiveMatrixContext): MatrixTransformResult {
 	const grid = normalizeRowsGrid(ctx.rows, ctx.colCount)
 	const insertAt = Math.min(ctx.cursorCol + 1, ctx.colCount)
 	const nextGrid = grid.map((row) => {
@@ -1436,18 +1351,10 @@ export function insertMatrixColumnRight(
 		copy.splice(insertAt, 0, "0")
 		return copy
 	})
-	return serializeMatrixTransform(
-		ctx,
-		ctx.env,
-		nextGrid,
-		ctx.cursorRow,
-		insertAt
-	)
+	return serializeMatrixTransform(ctx, ctx.env, nextGrid, ctx.cursorRow, insertAt)
 }
 
-export function removeMatrixLastColumn(
-	ctx: ActiveMatrixContext
-): MatrixTransformResult {
+export function removeMatrixLastColumn(ctx: ActiveMatrixContext): MatrixTransformResult {
 	const grid = normalizeRowsGrid(ctx.rows, ctx.colCount)
 	if (ctx.colCount <= 1) {
 		return serializeMatrixTransform(ctx, ctx.env, grid, ctx.cursorRow, 0)
@@ -1457,9 +1364,7 @@ export function removeMatrixLastColumn(
 	return serializeMatrixTransform(ctx, ctx.env, nextGrid, ctx.cursorRow, nextCol)
 }
 
-export function transposeMatrix(
-	ctx: ActiveMatrixContext
-): MatrixTransformResult {
+export function transposeMatrix(ctx: ActiveMatrixContext): MatrixTransformResult {
 	const grid = normalizeRowsGrid(ctx.rows, ctx.colCount)
 	const transposed: Array<Array<string>> = []
 	for (let c = 0; c < ctx.colCount; c += 1) {
@@ -1479,11 +1384,5 @@ export function setMatrixBracketStyle(
 	nextEnv: MatrixBracketEnv
 ): MatrixTransformResult {
 	const grid = normalizeRowsGrid(ctx.rows, ctx.colCount)
-	return serializeMatrixTransform(
-		ctx,
-		nextEnv,
-		grid,
-		ctx.cursorRow,
-		ctx.cursorCol
-	)
+	return serializeMatrixTransform(ctx, nextEnv, grid, ctx.cursorRow, ctx.cursorCol)
 }
