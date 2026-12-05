@@ -1,8 +1,10 @@
 import { Effect, Schema } from "effect"
 import { InvalidStemBlockError } from "./errors"
+import { parseGeometryDsl } from "./geometry-dsl"
 
 export const STEM_FENCE_LANGUAGES = [
 	"math-2d",
+	"math-geometry",
 	"math-3d",
 	"chem-2d",
 	"bio-diagram",
@@ -19,18 +21,14 @@ export type StemFenceLanguage = (typeof STEM_FENCE_LANGUAGES)[number]
 const Math2DDomainTuple = Schema.Tuple([Schema.Finite, Schema.Finite]).check(
 	Schema.makeFilter(
 		(domain) =>
-			(Number.isFinite(domain[0]) &&
-				Number.isFinite(domain[1]) &&
-				domain[0] < domain[1]) ||
+			(Number.isFinite(domain[0]) && Number.isFinite(domain[1]) && domain[0] < domain[1]) ||
 			"Domain bounds must be finite with domain[0] < domain[1]"
 	)
 )
 
 const Math2DFunctionExpression = Schema.NonEmptyString.check(
 	Schema.makeFilter(
-		(expr) =>
-			expr.trim().length > 0 ||
-			"Function expression must be a non-empty trimmed string"
+		(expr) => expr.trim().length > 0 || "Function expression must be a non-empty trimmed string"
 	)
 )
 
@@ -81,19 +79,37 @@ export const Math2DBlockSpec = Schema.Struct({
 				x: Schema.Finite,
 				y: Schema.Finite,
 				label: Schema.optional(Schema.String),
-				kind: Schema.optional(
-					Schema.Literals(["open", "closed", "extrema", "inflection"])
-				)
+				kind: Schema.optional(Schema.Literals(["open", "closed", "extrema", "inflection"]))
 			})
 		)
 	)
 })
 export type Math2DBlockSpec = typeof Math2DBlockSpec.Type
 
+export const Math3DVertexConstraint = Schema.Union([
+	Schema.Struct({
+		_tag: Schema.Literal("midpoint"),
+		aId: Schema.NonEmptyString,
+		bId: Schema.NonEmptyString
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("ratio"),
+		aId: Schema.NonEmptyString,
+		bId: Schema.NonEmptyString,
+		t: Schema.Finite
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("centroid"),
+		vertexIds: Schema.Array(Schema.NonEmptyString)
+	})
+]).pipe(Schema.toTaggedUnion("_tag"))
+export type Math3DVertexConstraint = typeof Math3DVertexConstraint.Type
+
 export const Math3DVertex = Schema.Struct({
 	id: Schema.NonEmptyString,
 	position: Schema.Tuple([Schema.Number, Schema.Number, Schema.Number]),
-	labelLatex: Schema.NonEmptyString
+	labelLatex: Schema.NonEmptyString,
+	constraint: Schema.optional(Math3DVertexConstraint)
 })
 export type Math3DVertex = typeof Math3DVertex.Type
 
@@ -108,10 +124,52 @@ export const Math3DPresetKind = Schema.Literals([
 	"pyramid_sabcd",
 	"tetrahedron_sabc",
 	"prism_abca1b1c1",
+	"cube_abcd_a1b1c1d1",
+	"rectangular_box",
+	"cone",
+	"cylinder",
+	"sphere",
+	"frustum_cone",
 	"axes_oxyz",
 	"custom"
 ])
 export type Math3DPresetKind = typeof Math3DPresetKind.Type
+
+export const Math3DConeSolid = Schema.Struct({
+	_tag: Schema.Literal("cone"),
+	center: Schema.Tuple([Schema.Finite, Schema.Finite, Schema.Finite]),
+	radius: Schema.Finite,
+	height: Schema.Finite
+})
+
+export const Math3DCylinderSolid = Schema.Struct({
+	_tag: Schema.Literal("cylinder"),
+	center: Schema.Tuple([Schema.Finite, Schema.Finite, Schema.Finite]),
+	radius: Schema.Finite,
+	height: Schema.Finite
+})
+
+export const Math3DSphereSolid = Schema.Struct({
+	_tag: Schema.Literal("sphere"),
+	center: Schema.Tuple([Schema.Finite, Schema.Finite, Schema.Finite]),
+	radius: Schema.Finite
+})
+
+export const Math3DFrustumConeSolid = Schema.Struct({
+	_tag: Schema.Literal("frustum_cone"),
+	center: Schema.Tuple([Schema.Finite, Schema.Finite, Schema.Finite]),
+	radius: Schema.Finite,
+	topRadius: Schema.Finite,
+	height: Schema.Finite
+})
+
+export const Math3DCurvedSolid = Schema.Union([
+	Math3DConeSolid,
+	Math3DCylinderSolid,
+	Math3DSphereSolid,
+	Math3DFrustumConeSolid
+]).pipe(Schema.toTaggedUnion("_tag"))
+export type Math3DCurvedSolid = typeof Math3DCurvedSolid.Type
 
 export const Math3DBlockSpec = Schema.Struct({
 	_tag: Schema.Literal("math-3d"),
@@ -121,6 +179,7 @@ export const Math3DBlockSpec = Schema.Struct({
 	cameraAzimuthDeg: Schema.Number,
 	cameraElevationDeg: Schema.Number,
 	surfaceExpression: Schema.optional(Schema.NonEmptyString),
+	curvedSolids: Schema.optional(Schema.Array(Math3DCurvedSolid)),
 	angles: Schema.optional(
 		Schema.Array(
 			Schema.Struct({
@@ -145,6 +204,142 @@ export const Math3DBlockSpec = Schema.Struct({
 })
 export type Math3DBlockSpec = typeof Math3DBlockSpec.Type
 
+export const MathGeometryLabelPos = Schema.Literals([
+	"auto",
+	"top",
+	"bottom",
+	"left",
+	"right",
+	"top-left",
+	"top-right",
+	"bottom-left",
+	"bottom-right"
+])
+export type MathGeometryLabelPos = typeof MathGeometryLabelPos.Type
+
+export const MathGeometryPointConstraint = Schema.Union([
+	Schema.Struct({
+		_tag: Schema.Literal("midpoint"),
+		aId: Schema.NonEmptyString,
+		bId: Schema.NonEmptyString
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("ratio"),
+		aId: Schema.NonEmptyString,
+		bId: Schema.NonEmptyString,
+		t: Schema.Finite
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("perpendicular_foot"),
+		pointId: Schema.NonEmptyString,
+		lineAId: Schema.NonEmptyString,
+		lineBId: Schema.NonEmptyString
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("on_circle"),
+		circleId: Schema.NonEmptyString,
+		angleDeg: Schema.Finite
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("intersection_ll"),
+		a1Id: Schema.NonEmptyString,
+		a2Id: Schema.NonEmptyString,
+		b1Id: Schema.NonEmptyString,
+		b2Id: Schema.NonEmptyString
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("parallel_offset"),
+		baseId: Schema.NonEmptyString,
+		vecFromId: Schema.NonEmptyString,
+		vecToId: Schema.NonEmptyString
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("circumcenter"),
+		aId: Schema.NonEmptyString,
+		bId: Schema.NonEmptyString,
+		cId: Schema.NonEmptyString
+	})
+]).pipe(Schema.toTaggedUnion("_tag"))
+export type MathGeometryPointConstraint = typeof MathGeometryPointConstraint.Type
+
+export const MathGeometryPoint = Schema.Struct({
+	id: Schema.NonEmptyString,
+	x: Schema.Finite,
+	y: Schema.Finite,
+	label: Schema.optional(Schema.String),
+	labelPos: Schema.optional(MathGeometryLabelPos),
+	showDot: Schema.optional(Schema.Boolean),
+	constraint: Schema.optional(MathGeometryPointConstraint)
+})
+export type MathGeometryPoint = typeof MathGeometryPoint.Type
+
+export const MathGeometrySegment = Schema.Struct({
+	id: Schema.NonEmptyString,
+	from: Schema.NonEmptyString,
+	to: Schema.NonEmptyString,
+	style: Schema.Literals(["solid", "dashed"]),
+	tickCount: Schema.optional(Schema.Literals([0, 1, 2, 3])),
+	parallelMarks: Schema.optional(Schema.Literals([0, 1, 2])),
+	label: Schema.optional(Schema.String)
+})
+export type MathGeometrySegment = typeof MathGeometrySegment.Type
+
+export const MathGeometryPolygon = Schema.Struct({
+	id: Schema.NonEmptyString,
+	vertexIds: Schema.Array(Schema.NonEmptyString),
+	fill: Schema.optional(Schema.Literals(["none", "primary", "muted", "accent", "warning"]))
+})
+export type MathGeometryPolygon = typeof MathGeometryPolygon.Type
+
+export const MathGeometryCircle = Schema.Struct({
+	id: Schema.NonEmptyString,
+	centerId: Schema.NonEmptyString,
+	radius: Schema.optional(Schema.Finite),
+	throughPointId: Schema.optional(Schema.NonEmptyString),
+	style: Schema.Literals(["solid", "dashed"]),
+	startAngleDeg: Schema.optional(Schema.Finite),
+	endAngleDeg: Schema.optional(Schema.Finite),
+	label: Schema.optional(Schema.String)
+})
+export type MathGeometryCircle = typeof MathGeometryCircle.Type
+
+export const MathGeometryAngle = Schema.Struct({
+	id: Schema.NonEmptyString,
+	vertexId: Schema.NonEmptyString,
+	fromId: Schema.NonEmptyString,
+	toId: Schema.NonEmptyString,
+	kind: Schema.Literals(["arc", "double-arc", "right"]),
+	label: Schema.optional(Schema.String)
+})
+export type MathGeometryAngle = typeof MathGeometryAngle.Type
+
+export const MathGeometryPresetKind = Schema.Literals([
+	"right_triangle",
+	"isosceles_triangle",
+	"circle_inscribed",
+	"parallelogram",
+	"trapezoid",
+	"custom"
+])
+export type MathGeometryPresetKind = typeof MathGeometryPresetKind.Type
+
+export const MathGeometryBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("math-geometry"),
+	preset: MathGeometryPresetKind,
+	points: Schema.Array(MathGeometryPoint),
+	segments: Schema.Array(MathGeometrySegment),
+	polygons: Schema.optional(Schema.Array(MathGeometryPolygon)),
+	circles: Schema.optional(Schema.Array(MathGeometryCircle)),
+	angles: Schema.optional(Schema.Array(MathGeometryAngle)),
+	showGrid: Schema.optional(Schema.Boolean)
+})
+export type MathGeometryBlockSpec = typeof MathGeometryBlockSpec.Type
+
+export const GeometryBlockSpec = Schema.Union([MathGeometryBlockSpec, Math3DBlockSpec]).pipe(
+	Schema.toTaggedUnion("_tag")
+)
+export type GeometryBlockSpec = typeof GeometryBlockSpec.Type
+
 export const Chem2DBlockSpec = Schema.Struct({
 	_tag: Schema.Literal("chem-2d"),
 	smiles: Schema.NonEmptyString,
@@ -164,12 +359,7 @@ export type Chem2DBlockSpec = typeof Chem2DBlockSpec.Type
 
 export const BioDiagramBlockSpec = Schema.Struct({
 	_tag: Schema.Literal("bio-diagram"),
-	diagramKind: Schema.Literals([
-		"pedigree",
-		"dna_strand",
-		"punnett_square",
-		"pathway"
-	]),
+	diagramKind: Schema.Literals(["pedigree", "dna_strand", "punnett_square", "pathway"]),
 	nodes: Schema.Array(
 		Schema.Struct({
 			id: Schema.NonEmptyString,
@@ -186,13 +376,7 @@ export const BioDiagramBlockSpec = Schema.Struct({
 			Schema.Struct({
 				from: Schema.NonEmptyString,
 				to: Schema.NonEmptyString,
-				kind: Schema.Literals([
-					"marriage",
-					"parent_child",
-					"twin",
-					"regulatory",
-					"catalysis"
-				])
+				kind: Schema.Literals(["marriage", "parent_child", "twin", "regulatory", "catalysis"])
 			})
 		)
 	),
@@ -225,15 +409,7 @@ export const CsGraphBlockSpec = Schema.Struct({
 		})
 	),
 	algorithmKind: Schema.optional(
-		Schema.Literals([
-			"bfs",
-			"dfs",
-			"dijkstra",
-			"mst",
-			"bst",
-			"flow",
-			"state_machine"
-		])
+		Schema.Literals(["bfs", "dfs", "dijkstra", "mst", "bst", "flow", "state_machine"])
 	),
 	highlightedPath: Schema.optional(Schema.Array(Schema.NonEmptyString)),
 	visitedOrder: Schema.optional(Schema.Array(Schema.NonEmptyString)),
@@ -260,9 +436,7 @@ export const VariationTableBlockSpec = Schema.Struct({
 	functionRow: Schema.Array(
 		Schema.Struct({
 			text: Schema.String,
-			trend: Schema.optional(
-				Schema.Literals(["up", "down", "flat", "asymptote", "none"])
-			)
+			trend: Schema.optional(Schema.Literals(["up", "down", "flat", "asymptote", "none"]))
 		})
 	),
 	asymptotes: Schema.optional(Schema.Array(Schema.String))
@@ -271,13 +445,7 @@ export type VariationTableBlockSpec = typeof VariationTableBlockSpec.Type
 
 export const LogicTreeBlockSpec = Schema.Struct({
 	_tag: Schema.Literal("logic-tree"),
-	treeKind: Schema.Literals([
-		"counting",
-		"probability",
-		"venn",
-		"implication",
-		"truth_table"
-	]),
+	treeKind: Schema.Literals(["counting", "probability", "venn", "implication", "truth_table"]),
 	title: Schema.optional(Schema.String),
 	rootLabel: Schema.optional(Schema.String),
 	branches: Schema.optional(
@@ -411,6 +579,7 @@ export type ChemDiagramBlockSpec = typeof ChemDiagramBlockSpec.Type
 
 export const StemBlockSpec = Schema.Union([
 	Math2DBlockSpec,
+	MathGeometryBlockSpec,
 	Math3DBlockSpec,
 	Chem2DBlockSpec,
 	BioDiagramBlockSpec,
@@ -423,9 +592,243 @@ export const StemBlockSpec = Schema.Union([
 ]).pipe(Schema.toTaggedUnion("_tag"))
 export type StemBlockSpec = typeof StemBlockSpec.Type
 
-export const makeMath3DPreset = (
-	preset: Exclude<Math3DPresetKind, "custom">
-): Math3DBlockSpec => {
+export const makeMathGeometryPreset = (
+	preset: Exclude<MathGeometryPresetKind, "custom"> | "blank"
+): MathGeometryBlockSpec => {
+	switch (preset) {
+		case "right_triangle":
+			return {
+				_tag: "math-geometry",
+				preset: "right_triangle",
+				points: [
+					{ id: "A", x: 90, y: 220, label: "A", showDot: true },
+					{ id: "B", x: 90, y: 70, label: "B", showDot: true },
+					{ id: "C", x: 310, y: 220, label: "C", showDot: true },
+					{
+						id: "H",
+						x: 159.8,
+						y: 117.6,
+						label: "H",
+						labelPos: "top-right",
+						showDot: true,
+						constraint: {
+							_tag: "perpendicular_foot",
+							pointId: "A",
+							lineAId: "B",
+							lineBId: "C"
+						}
+					}
+				],
+				segments: [
+					{ id: "s_ab", from: "A", to: "B", style: "solid" },
+					{ id: "s_ac", from: "A", to: "C", style: "solid" },
+					{ id: "s_bc", from: "B", to: "C", style: "solid" },
+					{ id: "s_ah", from: "A", to: "H", style: "dashed", label: "h" }
+				],
+				polygons: [{ id: "p_abc", vertexIds: ["A", "B", "C"], fill: "primary" }],
+				angles: [
+					{ id: "ang_a", vertexId: "A", fromId: "B", toId: "C", kind: "right" },
+					{ id: "ang_h", vertexId: "H", fromId: "A", toId: "C", kind: "right" }
+				]
+			}
+		case "isosceles_triangle":
+			return {
+				_tag: "math-geometry",
+				preset: "isosceles_triangle",
+				points: [
+					{ id: "A", x: 200, y: 50, label: "A", labelPos: "top", showDot: true },
+					{ id: "B", x: 95, y: 225, label: "B", showDot: true },
+					{ id: "C", x: 305, y: 225, label: "C", showDot: true },
+					{
+						id: "M",
+						x: 200,
+						y: 225,
+						label: "M",
+						labelPos: "bottom",
+						showDot: true,
+						constraint: {
+							_tag: "midpoint",
+							aId: "B",
+							bId: "C"
+						}
+					}
+				],
+				segments: [
+					{ id: "s_ab", from: "A", to: "B", style: "solid", tickCount: 1 },
+					{ id: "s_ac", from: "A", to: "C", style: "solid", tickCount: 1 },
+					{ id: "s_bm", from: "B", to: "M", style: "solid", tickCount: 2 },
+					{ id: "s_mc", from: "M", to: "C", style: "solid", tickCount: 2 },
+					{ id: "s_am", from: "A", to: "M", style: "dashed" }
+				],
+				polygons: [{ id: "p_abc", vertexIds: ["A", "B", "C"], fill: "primary" }],
+				angles: [
+					{ id: "ang_m", vertexId: "M", fromId: "A", toId: "C", kind: "right" },
+					{ id: "ang_b", vertexId: "B", fromId: "A", toId: "C", kind: "arc" },
+					{ id: "ang_c", vertexId: "C", fromId: "A", toId: "B", kind: "arc" }
+				]
+			}
+		case "circle_inscribed":
+			return {
+				_tag: "math-geometry",
+				preset: "circle_inscribed",
+				points: [
+					{
+						id: "O",
+						x: 200,
+						y: 145,
+						label: "O",
+						labelPos: "bottom",
+						showDot: true
+					},
+					{
+						id: "A",
+						x: 105,
+						y: 145,
+						label: "A",
+						labelPos: "left",
+						showDot: true,
+						constraint: { _tag: "on_circle", circleId: "c_o", angleDeg: 180 }
+					},
+					{
+						id: "B",
+						x: 295,
+						y: 145,
+						label: "B",
+						labelPos: "right",
+						showDot: true,
+						constraint: { _tag: "on_circle", circleId: "c_o", angleDeg: 0 }
+					},
+					{
+						id: "C",
+						x: 152.5,
+						y: 62.7,
+						label: "C",
+						labelPos: "top-left",
+						showDot: true,
+						constraint: { _tag: "on_circle", circleId: "c_o", angleDeg: -120 }
+					}
+				],
+				segments: [
+					{ id: "s_ab", from: "A", to: "B", style: "solid" },
+					{ id: "s_ac", from: "A", to: "C", style: "solid" },
+					{ id: "s_bc", from: "B", to: "C", style: "solid" },
+					{ id: "s_oc", from: "O", to: "C", style: "dashed", label: "R" }
+				],
+				circles: [{ id: "c_o", centerId: "O", radius: 95, style: "solid" }],
+				angles: [{ id: "ang_c", vertexId: "C", fromId: "A", toId: "B", kind: "right" }]
+			}
+		case "parallelogram":
+			return {
+				_tag: "math-geometry",
+				preset: "parallelogram",
+				points: [
+					{ id: "A", x: 130, y: 75, label: "A", showDot: true },
+					{ id: "B", x: 310, y: 75, label: "B", showDot: true },
+					{ id: "C", x: 265, y: 215, label: "C", showDot: true },
+					{
+						id: "D",
+						x: 85,
+						y: 215,
+						label: "D",
+						showDot: true,
+						constraint: {
+							_tag: "parallel_offset",
+							baseId: "A",
+							vecFromId: "B",
+							vecToId: "C"
+						}
+					},
+					{
+						id: "O",
+						x: 197.5,
+						y: 145,
+						label: "O",
+						labelPos: "bottom",
+						showDot: true
+					}
+				],
+				segments: [
+					{
+						id: "s_ab",
+						from: "A",
+						to: "B",
+						style: "solid",
+						tickCount: 1,
+						parallelMarks: 1
+					},
+					{
+						id: "s_dc",
+						from: "D",
+						to: "C",
+						style: "solid",
+						tickCount: 1,
+						parallelMarks: 1
+					},
+					{
+						id: "s_ad",
+						from: "A",
+						to: "D",
+						style: "solid",
+						tickCount: 2,
+						parallelMarks: 2
+					},
+					{
+						id: "s_bc",
+						from: "B",
+						to: "C",
+						style: "solid",
+						tickCount: 2,
+						parallelMarks: 2
+					},
+					{ id: "s_ac", from: "A", to: "C", style: "dashed" },
+					{ id: "s_bd", from: "B", to: "D", style: "dashed" }
+				],
+				polygons: [{ id: "p_abcd", vertexIds: ["A", "B", "C", "D"], fill: "muted" }]
+			}
+		case "trapezoid":
+			return {
+				_tag: "math-geometry",
+				preset: "trapezoid",
+				points: [
+					{ id: "A", x: 100, y: 75, label: "A", showDot: true },
+					{ id: "B", x: 245, y: 75, label: "B", showDot: true },
+					{ id: "C", x: 310, y: 215, label: "C", showDot: true },
+					{ id: "D", x: 100, y: 215, label: "D", showDot: true },
+					{
+						id: "H",
+						x: 245,
+						y: 215,
+						label: "H",
+						labelPos: "bottom",
+						showDot: true
+					}
+				],
+				segments: [
+					{ id: "s_ab", from: "A", to: "B", style: "solid", parallelMarks: 1 },
+					{ id: "s_bc", from: "B", to: "C", style: "solid" },
+					{ id: "s_cd", from: "D", to: "C", style: "solid", parallelMarks: 1 },
+					{ id: "s_ad", from: "A", to: "D", style: "solid" },
+					{ id: "s_bh", from: "B", to: "H", style: "dashed", label: "h" }
+				],
+				polygons: [{ id: "p_abcd", vertexIds: ["A", "B", "C", "D"], fill: "primary" }],
+				angles: [
+					{ id: "ang_a", vertexId: "A", fromId: "B", toId: "D", kind: "right" },
+					{ id: "ang_d", vertexId: "D", fromId: "A", toId: "C", kind: "right" },
+					{ id: "ang_h", vertexId: "H", fromId: "B", toId: "C", kind: "right" }
+				]
+			}
+		case "blank":
+			return {
+				_tag: "math-geometry",
+				preset: "custom",
+				points: [],
+				segments: [],
+				showGrid: true
+			}
+	}
+}
+
+export const makeMath3DPreset = (preset: Exclude<Math3DPresetKind, "custom">): Math3DBlockSpec => {
 	switch (preset) {
 		case "pyramid_sabcd":
 			return {
@@ -516,13 +919,140 @@ export const makeMath3DPreset = (
 				cameraAzimuthDeg: 40,
 				cameraElevationDeg: 25
 			}
+		case "cube_abcd_a1b1c1d1":
+			return {
+				_tag: "math-3d",
+				preset: "cube_abcd_a1b1c1d1",
+				vertices: [
+					{ id: "A", position: [-1, -1, 0], labelLatex: "A" },
+					{ id: "B", position: [1, -1, 0], labelLatex: "B" },
+					{ id: "C", position: [1, 1, 0], labelLatex: "C" },
+					{ id: "D", position: [-1, 1, 0], labelLatex: "D" },
+					{ id: "A1", position: [-1, -1, 2], labelLatex: "A'" },
+					{ id: "B1", position: [1, -1, 2], labelLatex: "B'" },
+					{ id: "C1", position: [1, 1, 2], labelLatex: "C'" },
+					{ id: "D1", position: [-1, 1, 2], labelLatex: "D'" }
+				],
+				edges: [
+					{ from: "A", to: "B", style: "dashed" },
+					{ from: "B", to: "C", style: "solid" },
+					{ from: "C", to: "D", style: "solid" },
+					{ from: "D", to: "A", style: "dashed" },
+					{ from: "A1", to: "B1", style: "solid" },
+					{ from: "B1", to: "C1", style: "solid" },
+					{ from: "C1", to: "D1", style: "solid" },
+					{ from: "D1", to: "A1", style: "solid" },
+					{ from: "A", to: "A1", style: "dashed" },
+					{ from: "B", to: "B1", style: "solid" },
+					{ from: "C", to: "C1", style: "solid" },
+					{ from: "D", to: "D1", style: "solid" }
+				],
+				cameraAzimuthDeg: 35,
+				cameraElevationDeg: 24
+			}
+		case "rectangular_box":
+			return {
+				_tag: "math-3d",
+				preset: "rectangular_box",
+				vertices: [
+					{ id: "A", position: [-1.3, -0.8, 0], labelLatex: "A" },
+					{ id: "B", position: [1.3, -0.8, 0], labelLatex: "B" },
+					{ id: "C", position: [1.3, 0.8, 0], labelLatex: "C" },
+					{ id: "D", position: [-1.3, 0.8, 0], labelLatex: "D" },
+					{ id: "A1", position: [-1.3, -0.8, 2], labelLatex: "A'" },
+					{ id: "B1", position: [1.3, -0.8, 2], labelLatex: "B'" },
+					{ id: "C1", position: [1.3, 0.8, 2], labelLatex: "C'" },
+					{ id: "D1", position: [-1.3, 0.8, 2], labelLatex: "D'" }
+				],
+				edges: [
+					{ from: "A", to: "B", style: "dashed" },
+					{ from: "B", to: "C", style: "solid" },
+					{ from: "C", to: "D", style: "solid" },
+					{ from: "D", to: "A", style: "dashed" },
+					{ from: "A1", to: "B1", style: "solid" },
+					{ from: "B1", to: "C1", style: "solid" },
+					{ from: "C1", to: "D1", style: "solid" },
+					{ from: "D1", to: "A1", style: "solid" },
+					{ from: "A", to: "A1", style: "dashed" },
+					{ from: "B", to: "B1", style: "solid" },
+					{ from: "C", to: "C1", style: "solid" },
+					{ from: "D", to: "D1", style: "solid" }
+				],
+				cameraAzimuthDeg: 35,
+				cameraElevationDeg: 24
+			}
+		case "cone":
+			return {
+				_tag: "math-3d",
+				preset: "cone",
+				vertices: [
+					{ id: "S", position: [0, 0, 2.8], labelLatex: "S" },
+					{ id: "O", position: [0, 0, 0], labelLatex: "O" },
+					{ id: "M", position: [1.5, 0, 0], labelLatex: "M" }
+				],
+				edges: [{ from: "O", to: "M", style: "dashed" }],
+				curvedSolids: [{ _tag: "cone", center: [0, 0, 0], radius: 1.5, height: 2.8 }],
+				heights: [{ apexId: "S", footId: "O", label: "h" }],
+				cameraAzimuthDeg: 35,
+				cameraElevationDeg: 22
+			}
+		case "cylinder":
+			return {
+				_tag: "math-3d",
+				preset: "cylinder",
+				vertices: [
+					{ id: "O", position: [0, 0, 0], labelLatex: "O" },
+					{ id: "O1", position: [0, 0, 2.5], labelLatex: "O'" },
+					{ id: "M", position: [1.35, 0, 0], labelLatex: "M" }
+				],
+				edges: [{ from: "O", to: "M", style: "dashed" }],
+				curvedSolids: [{ _tag: "cylinder", center: [0, 0, 0], radius: 1.35, height: 2.5 }],
+				heights: [{ apexId: "O1", footId: "O", label: "h" }],
+				cameraAzimuthDeg: 35,
+				cameraElevationDeg: 22
+			}
+		case "sphere":
+			return {
+				_tag: "math-3d",
+				preset: "sphere",
+				vertices: [
+					{ id: "O", position: [0, 0, 0], labelLatex: "O" },
+					{ id: "M", position: [1.75, 0, 0], labelLatex: "M" }
+				],
+				edges: [{ from: "O", to: "M", style: "dashed" }],
+				curvedSolids: [{ _tag: "sphere", center: [0, 0, 0], radius: 1.75 }],
+				cameraAzimuthDeg: 35,
+				cameraElevationDeg: 20
+			}
+		case "frustum_cone":
+			return {
+				_tag: "math-3d",
+				preset: "frustum_cone",
+				vertices: [
+					{ id: "O", position: [0, 0, 0], labelLatex: "O" },
+					{ id: "O1", position: [0, 0, 2.3], labelLatex: "O'" }
+				],
+				edges: [],
+				curvedSolids: [
+					{
+						_tag: "frustum_cone",
+						center: [0, 0, 0],
+						radius: 1.6,
+						topRadius: 0.9,
+						height: 2.3
+					}
+				],
+				heights: [{ apexId: "O1", footId: "O", label: "h" }],
+				cameraAzimuthDeg: 35,
+				cameraElevationDeg: 22
+			}
 	}
 }
 
-export const makeDefaultStemBlock = (
-	language: StemFenceLanguage
-): StemBlockSpec => {
+export const makeDefaultStemBlock = (language: StemFenceLanguage): StemBlockSpec => {
 	switch (language) {
+		case "math-geometry":
+			return makeMathGeometryPreset("right_triangle")
 		case "math-2d":
 			return {
 				_tag: "math-2d",
@@ -683,23 +1213,31 @@ export const makeDefaultStemBlock = (
 
 const UnknownJsonFromString = Schema.fromJsonString(Schema.Unknown)
 
-const isPlainRecord = (
-	value: unknown
-): value is Readonly<Record<string, unknown>> =>
+const isPlainRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 	typeof value === "object" && value !== null && !Array.isArray(value)
 
-const isPresetWithDefaults = (
-	preset: unknown
-): preset is Exclude<Math3DPresetKind, "custom"> =>
+const isPresetWithDefaults = (preset: unknown): preset is Exclude<Math3DPresetKind, "custom"> =>
 	preset === "pyramid_sabcd" ||
 	preset === "tetrahedron_sabc" ||
 	preset === "prism_abca1b1c1" ||
+	preset === "cube_abcd_a1b1c1d1" ||
+	preset === "rectangular_box" ||
+	preset === "cone" ||
+	preset === "cylinder" ||
+	preset === "sphere" ||
+	preset === "frustum_cone" ||
 	preset === "axes_oxyz"
 
-const normalizeStemBlockPayload = (
-	language: string,
-	rawParsed: unknown
-): unknown => {
+const isGeometryPresetWithDefaults = (
+	preset: unknown
+): preset is Exclude<MathGeometryPresetKind, "custom"> =>
+	preset === "right_triangle" ||
+	preset === "isosceles_triangle" ||
+	preset === "circle_inscribed" ||
+	preset === "parallelogram" ||
+	preset === "trapezoid"
+
+const normalizeStemBlockPayload = (language: string, rawParsed: unknown): unknown => {
 	if (!isPlainRecord(rawParsed)) {
 		return rawParsed
 	}
@@ -712,499 +1250,504 @@ const normalizeStemBlockPayload = (
 	}
 
 	switch (language) {
-		case "math-2d": {
-		const rawRange =
-			typeof record.range === "number" &&
-			Number.isFinite(record.range) &&
-			record.range > 0
-				? record.range
-				: typeof record.radius === "number" &&
-						Number.isFinite(record.radius) &&
-						record.radius > 0
-					? record.radius
-					: undefined
-		if (record.xDomain === undefined) {
-			if (
-				Array.isArray(record.domain) &&
-				record.domain.length === 2 &&
-				typeof record.domain[0] === "number" &&
-				typeof record.domain[1] === "number"
-			) {
-				record.xDomain = [record.domain[0], record.domain[1]]
-			} else if (rawRange !== undefined) {
-				record.xDomain = [-rawRange, rawRange]
-			} else {
-				record.xDomain = [-5, 5]
+		case "math-geometry": {
+			const hasExplicitGeometry =
+				Array.isArray(record.points) ||
+				Array.isArray(record.segments) ||
+				Array.isArray(record.circles) ||
+				Array.isArray(record.polygons) ||
+				Array.isArray(record.angles)
+			if (record.preset === undefined) {
+				record.preset = hasExplicitGeometry ? "custom" : "right_triangle"
 			}
+			if (isGeometryPresetWithDefaults(record.preset)) {
+				const defaults = makeMathGeometryPreset(record.preset)
+				if (!Array.isArray(record.points) || record.points.length === 0) {
+					record.points = defaults.points
+				}
+				if (!Array.isArray(record.segments) || record.segments.length === 0) {
+					record.segments = defaults.segments
+				}
+				if (record.polygons === undefined && defaults.polygons !== undefined) {
+					record.polygons = defaults.polygons
+				}
+				if (record.circles === undefined && defaults.circles !== undefined) {
+					record.circles = defaults.circles
+				}
+				if (record.angles === undefined && defaults.angles !== undefined) {
+					record.angles = defaults.angles
+				}
+			} else {
+				if (!Array.isArray(record.points)) {
+					record.points = []
+				}
+				if (!Array.isArray(record.segments)) {
+					record.segments = []
+				}
+			}
+			break
 		}
-		if (record.yDomain === undefined) {
-			record.yDomain = rawRange !== undefined ? [-rawRange, rawRange] : [-5, 5]
-		}
-		if (record.functions === undefined) {
-			const topExpr =
-				typeof record.expression === "string"
-					? record.expression.trim()
-					: typeof record.fn === "string"
-						? record.fn.trim()
-						: ""
-			record.functions =
-				topExpr.length > 0 ? [{ id: "f1", expression: topExpr }] : []
-		} else if (Array.isArray(record.functions)) {
-			record.functions = record.functions.map((item, idx) => {
-				if (typeof item === "string") {
-					return { id: `f${idx + 1}`, expression: item.trim() }
+		case "math-2d": {
+			const rawRange =
+				typeof record.range === "number" && Number.isFinite(record.range) && record.range > 0
+					? record.range
+					: typeof record.radius === "number" && Number.isFinite(record.radius) && record.radius > 0
+						? record.radius
+						: undefined
+			if (record.xDomain === undefined) {
+				if (
+					Array.isArray(record.domain) &&
+					record.domain.length === 2 &&
+					typeof record.domain[0] === "number" &&
+					typeof record.domain[1] === "number"
+				) {
+					record.xDomain = [record.domain[0], record.domain[1]]
+				} else if (rawRange !== undefined) {
+					record.xDomain = [-rawRange, rawRange]
+				} else {
+					record.xDomain = [-5, 5]
 				}
-				if (!isPlainRecord(item)) {
-					return item
-				}
-				const resolvedExpression =
-					typeof item.expression === "string"
-						? item.expression
-						: typeof item.fn === "string"
-							? item.fn
-							: typeof item.expr === "string"
-								? item.expr
-								: typeof item.formula === "string"
-									? item.formula
-									: undefined
-				return {
-					...item,
-					id:
-						typeof item.id === "string" && item.id.trim().length > 0
-							? item.id
-							: `f${idx + 1}`,
-					...(resolvedExpression !== undefined
-						? { expression: resolvedExpression }
-						: {})
-				}
-			})
-		}
-		if (record.vectors === undefined) {
-			record.vectors = []
-		} else if (Array.isArray(record.vectors)) {
-			record.vectors = record.vectors.map((item, idx) => {
-				if (!isPlainRecord(item)) {
-					return item
-				}
-				const resolvedTail = item.tail ?? item.from
-				const resolvedTip = item.tip ?? item.to
-				return {
-					...item,
-					id:
-						typeof item.id === "string" && item.id.trim().length > 0
-							? item.id
-							: `v${idx + 1}`,
-					...(resolvedTail !== undefined ? { tail: resolvedTail } : {}),
-					...(resolvedTip !== undefined ? { tip: resolvedTip } : {})
-				}
-			})
-		}
+			}
+			if (record.yDomain === undefined) {
+				record.yDomain = rawRange !== undefined ? [-rawRange, rawRange] : [-5, 5]
+			}
+			if (record.functions === undefined) {
+				const topExpr =
+					typeof record.expression === "string"
+						? record.expression.trim()
+						: typeof record.fn === "string"
+							? record.fn.trim()
+							: ""
+				record.functions = topExpr.length > 0 ? [{ id: "f1", expression: topExpr }] : []
+			} else if (Array.isArray(record.functions)) {
+				record.functions = record.functions.map((item, idx) => {
+					if (typeof item === "string") {
+						return { id: `f${idx + 1}`, expression: item.trim() }
+					}
+					if (!isPlainRecord(item)) {
+						return item
+					}
+					const resolvedExpression =
+						typeof item.expression === "string"
+							? item.expression
+							: typeof item.fn === "string"
+								? item.fn
+								: typeof item.expr === "string"
+									? item.expr
+									: typeof item.formula === "string"
+										? item.formula
+										: undefined
+					return {
+						...item,
+						id: typeof item.id === "string" && item.id.trim().length > 0 ? item.id : `f${idx + 1}`,
+						...(resolvedExpression !== undefined ? { expression: resolvedExpression } : {})
+					}
+				})
+			}
+			if (record.vectors === undefined) {
+				record.vectors = []
+			} else if (Array.isArray(record.vectors)) {
+				record.vectors = record.vectors.map((item, idx) => {
+					if (!isPlainRecord(item)) {
+						return item
+					}
+					const resolvedTail = item.tail ?? item.from
+					const resolvedTip = item.tip ?? item.to
+					return {
+						...item,
+						id: typeof item.id === "string" && item.id.trim().length > 0 ? item.id : `v${idx + 1}`,
+						...(resolvedTail !== undefined ? { tail: resolvedTail } : {}),
+						...(resolvedTip !== undefined ? { tip: resolvedTip } : {})
+					}
+				})
+			}
 			break
 		}
 		case "chem-2d": {
-		if (
-			(typeof record.smiles !== "string" || record.smiles.trim().length === 0) &&
-			typeof record.formula === "string" &&
-			record.formula.trim().length > 0
-		) {
-			record.smiles = record.formula.trim()
-		}
-		if (
-			typeof record.caption !== "string" ||
-			record.caption.trim().length === 0
-		) {
-			const fallbackCaption =
-				typeof record.label === "string" && record.label.trim().length > 0
-					? record.label.trim()
-					: typeof record.name === "string" && record.name.trim().length > 0
-						? record.name.trim()
-						: typeof record.title === "string" && record.title.trim().length > 0
-							? record.title.trim()
-							: undefined
-			if (fallbackCaption !== undefined) {
-				record.caption = fallbackCaption
+			if (
+				(typeof record.smiles !== "string" || record.smiles.trim().length === 0) &&
+				typeof record.formula === "string" &&
+				record.formula.trim().length > 0
+			) {
+				record.smiles = record.formula.trim()
 			}
-		}
+			if (typeof record.caption !== "string" || record.caption.trim().length === 0) {
+				const fallbackCaption =
+					typeof record.label === "string" && record.label.trim().length > 0
+						? record.label.trim()
+						: typeof record.name === "string" && record.name.trim().length > 0
+							? record.name.trim()
+							: typeof record.title === "string" && record.title.trim().length > 0
+								? record.title.trim()
+								: undefined
+				if (fallbackCaption !== undefined) {
+					record.caption = fallbackCaption
+				}
+			}
 			break
 		}
 		case "math-3d": {
-		const rawSurface =
-			typeof record.surfaceExpression === "string"
-				? record.surfaceExpression.trim()
-				: typeof record.expression === "string"
-					? record.expression.trim()
-					: typeof record.fn === "string"
-						? record.fn.trim()
-						: ""
-		if (rawSurface.length > 0) {
-			record.surfaceExpression = rawSurface
-		}
-		if (record.preset === undefined) {
-			record.preset =
-				Array.isArray(record.vertices) || rawSurface.length > 0
-					? "custom"
-					: "pyramid_sabcd"
-		}
-		if (isPresetWithDefaults(record.preset)) {
-			const defaults = makeMath3DPreset(record.preset)
-			if (!Array.isArray(record.vertices) || record.vertices.length === 0) {
-				record.vertices = defaults.vertices
+			const rawSurface =
+				typeof record.surfaceExpression === "string"
+					? record.surfaceExpression.trim()
+					: typeof record.expression === "string"
+						? record.expression.trim()
+						: typeof record.fn === "string"
+							? record.fn.trim()
+							: ""
+			if (rawSurface.length > 0) {
+				record.surfaceExpression = rawSurface
 			}
-			if (!Array.isArray(record.edges) || record.edges.length === 0) {
-				record.edges = defaults.edges
+			if (record.preset === undefined) {
+				record.preset =
+					Array.isArray(record.vertices) || rawSurface.length > 0 ? "custom" : "pyramid_sabcd"
 			}
-			if (typeof record.cameraAzimuthDeg !== "number") {
-				record.cameraAzimuthDeg = defaults.cameraAzimuthDeg
+			if (isPresetWithDefaults(record.preset)) {
+				const defaults = makeMath3DPreset(record.preset)
+				if (!Array.isArray(record.vertices) || record.vertices.length === 0) {
+					record.vertices = defaults.vertices
+				}
+				if (!Array.isArray(record.edges) || record.edges.length === 0) {
+					record.edges = defaults.edges
+				}
+				if (record.curvedSolids === undefined && defaults.curvedSolids !== undefined) {
+					record.curvedSolids = defaults.curvedSolids
+				}
+				if (record.heights === undefined && defaults.heights !== undefined) {
+					record.heights = defaults.heights
+				}
+				if (typeof record.cameraAzimuthDeg !== "number") {
+					record.cameraAzimuthDeg = defaults.cameraAzimuthDeg
+				}
+				if (typeof record.cameraElevationDeg !== "number") {
+					record.cameraElevationDeg = defaults.cameraElevationDeg
+				}
+			} else if (record.preset === "custom") {
+				const axesDefaults = makeMath3DPreset("axes_oxyz")
+				if (!Array.isArray(record.vertices)) {
+					record.vertices = rawSurface.length > 0 ? axesDefaults.vertices : []
+				}
+				if (!Array.isArray(record.edges)) {
+					record.edges = rawSurface.length > 0 ? axesDefaults.edges : []
+				}
+				if (typeof record.cameraAzimuthDeg !== "number") {
+					record.cameraAzimuthDeg = 35
+				}
+				if (typeof record.cameraElevationDeg !== "number") {
+					record.cameraElevationDeg = 25
+				}
 			}
-			if (typeof record.cameraElevationDeg !== "number") {
-				record.cameraElevationDeg = defaults.cameraElevationDeg
-			}
-		} else if (record.preset === "custom") {
-			const axesDefaults = makeMath3DPreset("axes_oxyz")
-			if (!Array.isArray(record.vertices)) {
-				record.vertices = rawSurface.length > 0 ? axesDefaults.vertices : []
-			}
-			if (!Array.isArray(record.edges)) {
-				record.edges = rawSurface.length > 0 ? axesDefaults.edges : []
-			}
-			if (typeof record.cameraAzimuthDeg !== "number") {
-				record.cameraAzimuthDeg = 35
-			}
-			if (typeof record.cameraElevationDeg !== "number") {
-				record.cameraElevationDeg = 25
-			}
-		}
 			break
 		}
 		case "bio-diagram": {
-		const hasStepsArray = Array.isArray(record.steps) && record.steps.length > 0
-		if (
-			record.diagramKind !== "pedigree" &&
-			record.diagramKind !== "dna_strand" &&
-			record.diagramKind !== "punnett_square" &&
-			record.diagramKind !== "pathway"
-		) {
-			record.diagramKind = hasStepsArray ? "pathway" : "pedigree"
-		}
-		const rawNodesSource =
-			Array.isArray(record.nodes) && record.nodes.length > 0
-				? record.nodes
-				: hasStepsArray
-					? (record.steps as ReadonlyArray<unknown>)
-					: []
-		record.nodes = rawNodesSource.map((item, idx) => {
-			if (typeof item === "string") {
-				const trimmedLabel = item.trim()
-				return {
-					id: `S${idx + 1}`,
-					generation: 1,
-					sex: "male",
-					phenotype: "unaffected",
-					label: trimmedLabel.length > 0 ? trimmedLabel : `S${idx + 1}`
+			const hasStepsArray = Array.isArray(record.steps) && record.steps.length > 0
+			if (
+				record.diagramKind !== "pedigree" &&
+				record.diagramKind !== "dna_strand" &&
+				record.diagramKind !== "punnett_square" &&
+				record.diagramKind !== "pathway"
+			) {
+				record.diagramKind = hasStepsArray ? "pathway" : "pedigree"
+			}
+			const rawNodesSource =
+				Array.isArray(record.nodes) && record.nodes.length > 0
+					? record.nodes
+					: hasStepsArray
+						? (record.steps as ReadonlyArray<unknown>)
+						: []
+			record.nodes = rawNodesSource.map((item, idx) => {
+				if (typeof item === "string") {
+					const trimmedLabel = item.trim()
+					return {
+						id: `S${idx + 1}`,
+						generation: 1,
+						sex: "male",
+						phenotype: "unaffected",
+						label: trimmedLabel.length > 0 ? trimmedLabel : `S${idx + 1}`
+					}
 				}
-			}
-			if (!isPlainRecord(item)) {
-				return item
-			}
-			const fallbackId = `B${idx + 1}`
-			const nodeId =
-				typeof item.id === "string" && item.id.trim().length > 0
-					? item.id
-					: fallbackId
-			const label =
-				typeof item.label === "string"
-					? item.label
-					: typeof item.name === "string"
-						? item.name
-						: typeof item.step === "string"
-							? item.step
-							: nodeId
-			return {
-				...item,
-				id: nodeId,
-				generation:
-					typeof item.generation === "number" && Number.isInteger(item.generation)
-						? item.generation
-						: 1,
-				sex: item.sex === "female" ? "female" : "male",
-				phenotype:
-					item.phenotype === "affected" || item.phenotype === "carrier"
-						? item.phenotype
-						: "unaffected",
-				label
-			}
-		})
+				if (!isPlainRecord(item)) {
+					return item
+				}
+				const fallbackId = `B${idx + 1}`
+				const nodeId =
+					typeof item.id === "string" && item.id.trim().length > 0 ? item.id : fallbackId
+				const label =
+					typeof item.label === "string"
+						? item.label
+						: typeof item.name === "string"
+							? item.name
+							: typeof item.step === "string"
+								? item.step
+								: nodeId
+				return {
+					...item,
+					id: nodeId,
+					generation:
+						typeof item.generation === "number" && Number.isInteger(item.generation)
+							? item.generation
+							: 1,
+					sex: item.sex === "female" ? "female" : "male",
+					phenotype:
+						item.phenotype === "affected" || item.phenotype === "carrier"
+							? item.phenotype
+							: "unaffected",
+					label
+				}
+			})
 			break
 		}
 		case "cs-graph": {
-		if (record.directed === undefined) {
-			record.directed = false
-		}
-		const normalizedEdges: Array<unknown> = Array.isArray(record.edges)
-			? record.edges.map((edge) => {
-					if (
-						Array.isArray(edge) &&
-						typeof edge[0] === "string" &&
-						typeof edge[1] === "string"
-					) {
+			if (record.directed === undefined) {
+				record.directed = false
+			}
+			const normalizedEdges: Array<unknown> = Array.isArray(record.edges)
+				? record.edges.map((edge) => {
+						if (Array.isArray(edge) && typeof edge[0] === "string" && typeof edge[1] === "string") {
+							return {
+								from: edge[0],
+								to: edge[1],
+								...(typeof edge[2] === "number" ? { weight: edge[2] } : {})
+							}
+						}
+						if (!isPlainRecord(edge)) {
+							return edge
+						}
+						const from =
+							typeof edge.from === "string"
+								? edge.from
+								: typeof edge.source === "string"
+									? edge.source
+									: typeof edge.u === "string"
+										? edge.u
+										: undefined
+						const to =
+							typeof edge.to === "string"
+								? edge.to
+								: typeof edge.target === "string"
+									? edge.target
+									: typeof edge.v === "string"
+										? edge.v
+										: undefined
 						return {
-							from: edge[0],
-							to: edge[1],
-							...(typeof edge[2] === "number" ? { weight: edge[2] } : {})
+							...edge,
+							...(from !== undefined ? { from } : {}),
+							...(to !== undefined ? { to } : {})
+						}
+					})
+				: []
+			record.edges = normalizedEdges
+
+			let rawNodes: Array<unknown> = Array.isArray(record.nodes) ? [...record.nodes] : []
+			if (rawNodes.length === 0 && normalizedEdges.length > 0) {
+				const seenIds = new Set<string>()
+				for (const edge of normalizedEdges) {
+					if (isPlainRecord(edge)) {
+						if (typeof edge.from === "string" && edge.from.length > 0) {
+							seenIds.add(edge.from)
+						}
+						if (typeof edge.to === "string" && edge.to.length > 0) {
+							seenIds.add(edge.to)
 						}
 					}
-					if (!isPlainRecord(edge)) {
-						return edge
-					}
-					const from =
-						typeof edge.from === "string"
-							? edge.from
-							: typeof edge.source === "string"
-								? edge.source
-								: typeof edge.u === "string"
-									? edge.u
-									: undefined
-					const to =
-						typeof edge.to === "string"
-							? edge.to
-							: typeof edge.target === "string"
-								? edge.target
-								: typeof edge.v === "string"
-									? edge.v
-									: undefined
+				}
+				rawNodes = Array.from(seenIds, (id) => ({ id, label: id }))
+			}
+			const total = Math.max(1, rawNodes.length)
+			record.nodes = rawNodes.map((node, idx) => {
+				const angle = (2 * Math.PI * idx) / total - Math.PI / 2
+				const defaultX = Math.round(160 + 75 * Math.cos(angle))
+				const defaultY = Math.round(80 + 50 * Math.sin(angle))
+				if (typeof node === "string") {
+					const trimmedId = node.trim() || `N${idx + 1}`
 					return {
-						...edge,
-						...(from !== undefined ? { from } : {}),
-						...(to !== undefined ? { to } : {})
-					}
-				})
-			: []
-		record.edges = normalizedEdges
-
-		let rawNodes: Array<unknown> = Array.isArray(record.nodes)
-			? [...record.nodes]
-			: []
-		if (rawNodes.length === 0 && normalizedEdges.length > 0) {
-			const seenIds = new Set<string>()
-			for (const edge of normalizedEdges) {
-				if (isPlainRecord(edge)) {
-					if (typeof edge.from === "string" && edge.from.length > 0) {
-						seenIds.add(edge.from)
-					}
-					if (typeof edge.to === "string" && edge.to.length > 0) {
-						seenIds.add(edge.to)
+						id: trimmedId,
+						label: trimmedId,
+						x: defaultX,
+						y: defaultY
 					}
 				}
-			}
-			rawNodes = Array.from(seenIds, (id) => ({ id, label: id }))
-		}
-		const total = Math.max(1, rawNodes.length)
-		record.nodes = rawNodes.map((node, idx) => {
-			const angle = (2 * Math.PI * idx) / total - Math.PI / 2
-			const defaultX = Math.round(160 + 75 * Math.cos(angle))
-			const defaultY = Math.round(80 + 50 * Math.sin(angle))
-			if (typeof node === "string") {
-				const trimmedId = node.trim() || `N${idx + 1}`
+				if (!isPlainRecord(node)) {
+					return node
+				}
+				const nodeId = typeof node.id === "string" && node.id.length > 0 ? node.id : `N${idx + 1}`
 				return {
-					id: trimmedId,
-					label: trimmedId,
-					x: defaultX,
-					y: defaultY
+					...node,
+					id: nodeId,
+					label: typeof node.label === "string" && node.label.length > 0 ? node.label : nodeId,
+					x: typeof node.x === "number" ? node.x : defaultX,
+					y: typeof node.y === "number" ? node.y : defaultY
 				}
-			}
-			if (!isPlainRecord(node)) {
-				return node
-			}
-			const nodeId =
-				typeof node.id === "string" && node.id.length > 0
-					? node.id
-					: `N${idx + 1}`
-			return {
-				...node,
-				id: nodeId,
-				label:
-					typeof node.label === "string" && node.label.length > 0
-						? node.label
-						: nodeId,
-				x: typeof node.x === "number" ? node.x : defaultX,
-				y: typeof node.y === "number" ? node.y : defaultY
-			}
-		})
+			})
 			break
 		}
 		case "variation-table": {
-		if (typeof record.variableName !== "string" || record.variableName.trim().length === 0) {
-			record.variableName = "x"
-		}
-		if (!Array.isArray(record.xValues)) {
-			record.xValues = Array.isArray(record.x)
-				? record.x.map((item) => String(item))
-				: ["-\\infty", "+\\infty"]
-		} else {
-			record.xValues = record.xValues.map((item) => String(item))
-		}
-		if (!Array.isArray(record.derivativeRow)) {
-			const altDeriv = Array.isArray(record.derivative)
-				? record.derivative
-				: Array.isArray(record.signs)
-					? record.signs
+			if (typeof record.variableName !== "string" || record.variableName.trim().length === 0) {
+				record.variableName = "x"
+			}
+			if (!Array.isArray(record.xValues)) {
+				record.xValues = Array.isArray(record.x)
+					? record.x.map((item) => String(item))
+					: ["-\\infty", "+\\infty"]
+			} else {
+				record.xValues = record.xValues.map((item) => String(item))
+			}
+			if (!Array.isArray(record.derivativeRow)) {
+				const altDeriv = Array.isArray(record.derivative)
+					? record.derivative
+					: Array.isArray(record.signs)
+						? record.signs
+						: []
+				record.derivativeRow = altDeriv.map((item) => String(item))
+			} else {
+				record.derivativeRow = record.derivativeRow.map((item) => String(item))
+			}
+			const rawFunctionRow = Array.isArray(record.functionRow)
+				? record.functionRow
+				: Array.isArray(record.y)
+					? record.y
 					: []
-			record.derivativeRow = altDeriv.map((item) => String(item))
-		} else {
-			record.derivativeRow = record.derivativeRow.map((item) => String(item))
-		}
-		const rawFunctionRow = Array.isArray(record.functionRow)
-			? record.functionRow
-			: Array.isArray(record.y)
-				? record.y
-				: []
-		record.functionRow = rawFunctionRow.map((item) => {
-			if (typeof item === "string" || typeof item === "number") {
-				return { text: String(item), trend: "none" }
-			}
-			if (!isPlainRecord(item)) {
-				return { text: "", trend: "none" }
-			}
-			return {
-				...item,
-				text: typeof item.text === "string" ? item.text : String(item.value ?? ""),
-				trend:
-					item.trend === "up" ||
-					item.trend === "down" ||
-					item.trend === "flat" ||
-					item.trend === "asymptote" ||
-					item.trend === "none"
-						? item.trend
-						: "none"
-			}
-		})
+			record.functionRow = rawFunctionRow.map((item) => {
+				if (typeof item === "string" || typeof item === "number") {
+					return { text: String(item), trend: "none" }
+				}
+				if (!isPlainRecord(item)) {
+					return { text: "", trend: "none" }
+				}
+				return {
+					...item,
+					text: typeof item.text === "string" ? item.text : String(item.value ?? ""),
+					trend:
+						item.trend === "up" ||
+						item.trend === "down" ||
+						item.trend === "flat" ||
+						item.trend === "asymptote" ||
+						item.trend === "none"
+							? item.trend
+							: "none"
+				}
+			})
 			break
 		}
 		case "logic-tree": {
-		if (
-			record.treeKind !== "counting" &&
-			record.treeKind !== "probability" &&
-			record.treeKind !== "venn" &&
-			record.treeKind !== "implication" &&
-			record.treeKind !== "truth_table"
-		) {
-			record.treeKind = Array.isArray(record.sets)
-				? "venn"
-				: Array.isArray(record.columns)
-					? "truth_table"
-					: "counting"
-		}
-		if (Array.isArray(record.branches)) {
-			record.branches = record.branches.map((branch, idx) => {
-				if (typeof branch === "string") {
-					return { id: `B${idx + 1}`, label: branch }
-				}
-				if (!isPlainRecord(branch)) {
-					return branch
-				}
-				const id =
-					typeof branch.id === "string" && branch.id.trim().length > 0
-						? branch.id.trim()
-						: `B${idx + 1}`
-				const label =
-					typeof branch.label === "string" && branch.label.trim().length > 0
-						? branch.label.trim()
-						: id
-				return { ...branch, id, label }
-			})
-		}
+			if (
+				record.treeKind !== "counting" &&
+				record.treeKind !== "probability" &&
+				record.treeKind !== "venn" &&
+				record.treeKind !== "implication" &&
+				record.treeKind !== "truth_table"
+			) {
+				record.treeKind = Array.isArray(record.sets)
+					? "venn"
+					: Array.isArray(record.columns)
+						? "truth_table"
+						: "counting"
+			}
+			if (Array.isArray(record.branches)) {
+				record.branches = record.branches.map((branch, idx) => {
+					if (typeof branch === "string") {
+						return { id: `B${idx + 1}`, label: branch }
+					}
+					if (!isPlainRecord(branch)) {
+						return branch
+					}
+					const id =
+						typeof branch.id === "string" && branch.id.trim().length > 0
+							? branch.id.trim()
+							: `B${idx + 1}`
+					const label =
+						typeof branch.label === "string" && branch.label.trim().length > 0
+							? branch.label.trim()
+							: id
+					return { ...branch, id, label }
+				})
+			}
 			break
 		}
 		case "data-chart": {
-		if (
-			record.chartKind !== "bar" &&
-			record.chartKind !== "grouped_bar" &&
-			record.chartKind !== "line" &&
-			record.chartKind !== "scatter" &&
-			record.chartKind !== "box_plot" &&
-			record.chartKind !== "histogram" &&
-			record.chartKind !== "pie"
-		) {
-			record.chartKind = "bar"
-		}
-		if (!Array.isArray(record.categories)) {
-			record.categories = []
-		} else {
-			record.categories = record.categories.map((c) => String(c))
-		}
-		if (!Array.isArray(record.series)) {
-			record.series = []
-		}
+			if (
+				record.chartKind !== "bar" &&
+				record.chartKind !== "grouped_bar" &&
+				record.chartKind !== "line" &&
+				record.chartKind !== "scatter" &&
+				record.chartKind !== "box_plot" &&
+				record.chartKind !== "histogram" &&
+				record.chartKind !== "pie"
+			) {
+				record.chartKind = "bar"
+			}
+			if (!Array.isArray(record.categories)) {
+				record.categories = []
+			} else {
+				record.categories = record.categories.map((c) => String(c))
+			}
+			if (!Array.isArray(record.series)) {
+				record.series = []
+			}
 			break
 		}
 		case "physics-diagram": {
-		if (
-			record.diagramKind !== "free_body" &&
-			record.diagramKind !== "circuit" &&
-			record.diagramKind !== "optics" &&
-			record.diagramKind !== "wave" &&
-			record.diagramKind !== "thermodynamics" &&
-			record.diagramKind !== "nuclear_decay"
-		) {
-			record.diagramKind = "free_body"
-		}
-		if (!Array.isArray(record.elements)) {
-			record.elements = []
-		} else {
-			record.elements = record.elements.map((el, idx) => {
-				if (!isPlainRecord(el)) {
-					return el
-				}
-				const id =
-					typeof el.id === "string" && el.id.trim().length > 0
-						? el.id.trim()
-						: `E${idx + 1}`
-				return {
-					...el,
-					id,
-					kind:
-						typeof el.kind === "string" && el.kind.trim().length > 0
-							? el.kind.trim()
-							: "node",
-					label: typeof el.label === "string" ? el.label : id,
-					x: typeof el.x === "number" ? el.x : 80 + idx * 50,
-					y: typeof el.y === "number" ? el.y : 100
-				}
-			})
-		}
+			if (
+				record.diagramKind !== "free_body" &&
+				record.diagramKind !== "circuit" &&
+				record.diagramKind !== "optics" &&
+				record.diagramKind !== "wave" &&
+				record.diagramKind !== "thermodynamics" &&
+				record.diagramKind !== "nuclear_decay"
+			) {
+				record.diagramKind = "free_body"
+			}
+			if (!Array.isArray(record.elements)) {
+				record.elements = []
+			} else {
+				record.elements = record.elements.map((el, idx) => {
+					if (!isPlainRecord(el)) {
+						return el
+					}
+					const id =
+						typeof el.id === "string" && el.id.trim().length > 0 ? el.id.trim() : `E${idx + 1}`
+					return {
+						...el,
+						id,
+						kind:
+							typeof el.kind === "string" && el.kind.trim().length > 0 ? el.kind.trim() : "node",
+						label: typeof el.label === "string" ? el.label : id,
+						x: typeof el.x === "number" ? el.x : 80 + idx * 50,
+						y: typeof el.y === "number" ? el.y : 100
+					}
+				})
+			}
 			break
 		}
 		case "chem-diagram": {
-		if (
-			record.diagramKind !== "galvanic_cell" &&
-			record.diagramKind !== "titration_curve" &&
-			record.diagramKind !== "energy_profile" &&
-			record.diagramKind !== "reaction_scheme" &&
-			record.diagramKind !== "phase_diagram"
-		) {
-			record.diagramKind = "energy_profile"
-		}
-		if (!Array.isArray(record.species)) {
-			record.species = []
-		} else {
-			record.species = record.species.map((sp, idx) => {
-				if (typeof sp === "string") {
-					return { id: `S${idx + 1}`, label: sp }
-				}
-				if (!isPlainRecord(sp)) {
-					return sp
-				}
-				const id =
-					typeof sp.id === "string" && sp.id.trim().length > 0
-						? sp.id.trim()
-						: `S${idx + 1}`
-				return {
-					...sp,
-					id,
-					label: typeof sp.label === "string" ? sp.label : id
-				}
-			})
-		}
+			if (
+				record.diagramKind !== "galvanic_cell" &&
+				record.diagramKind !== "titration_curve" &&
+				record.diagramKind !== "energy_profile" &&
+				record.diagramKind !== "reaction_scheme" &&
+				record.diagramKind !== "phase_diagram"
+			) {
+				record.diagramKind = "energy_profile"
+			}
+			if (!Array.isArray(record.species)) {
+				record.species = []
+			} else {
+				record.species = record.species.map((sp, idx) => {
+					if (typeof sp === "string") {
+						return { id: `S${idx + 1}`, label: sp }
+					}
+					if (!isPlainRecord(sp)) {
+						return sp
+					}
+					const id =
+						typeof sp.id === "string" && sp.id.trim().length > 0 ? sp.id.trim() : `S${idx + 1}`
+					return {
+						...sp,
+						id,
+						label: typeof sp.label === "string" ? sp.label : id
+					}
+				})
+			}
 			break
 		}
 	}
@@ -1216,10 +1759,27 @@ export const decodeStemBlockFence = (
 	language: string,
 	rawJson: string
 ): Effect.Effect<StemBlockSpec, InvalidStemBlockError> =>
-	Effect.gen(function*() {
-		const rawParsed = yield* Schema.decodeUnknownEffect(UnknownJsonFromString)(
-			rawJson.trim()
-		).pipe(
+	Effect.gen(function* () {
+		const trimmed = rawJson.trim()
+		if ((language === "math-geometry" || language === "math-3d") && !trimmed.startsWith("{")) {
+			const parsed = parseGeometryDsl(rawJson, language)
+			if (!parsed.ok) {
+				return yield* new InvalidStemBlockError({
+					language,
+					reason:
+						parsed.error.length > 0 ? parsed.error : `Invalid ${language} DSL in ${language} fence`
+				})
+			}
+			if (parsed.spec._tag !== language) {
+				return yield* new InvalidStemBlockError({
+					language,
+					reason: `Fence language ${language} does not match payload _tag ${parsed.spec._tag}`
+				})
+			}
+			return parsed.spec
+		}
+
+		const rawParsed = yield* Schema.decodeUnknownEffect(UnknownJsonFromString)(trimmed).pipe(
 			Effect.mapError(
 				(error) =>
 					new InvalidStemBlockError({
@@ -1231,9 +1791,7 @@ export const decodeStemBlockFence = (
 
 		const normalized = normalizeStemBlockPayload(language, rawParsed)
 
-		const decoded = yield* Schema.decodeUnknownEffect(StemBlockSpec)(
-			normalized
-		).pipe(
+		const decoded = yield* Schema.decodeUnknownEffect(StemBlockSpec)(normalized).pipe(
 			Effect.mapError(
 				(error) =>
 					new InvalidStemBlockError({
@@ -1281,7 +1839,7 @@ export const extractStemFencesFromMarkdown = (
 export const validateMarkdownStemBlocks = (
 	markdown: string
 ): Effect.Effect<ReadonlyArray<StemBlockSpec>, InvalidStemBlockError> =>
-	Effect.gen(function*() {
+	Effect.gen(function* () {
 		const fences = extractStemFencesFromMarkdown(markdown)
 		const results: Array<StemBlockSpec> = []
 		for (const fence of fences) {

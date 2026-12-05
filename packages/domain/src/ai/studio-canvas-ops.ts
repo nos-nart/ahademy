@@ -47,44 +47,25 @@ const MIN_WHITEBOARD_STROKE_WIDTH = 0.5
 const MAX_WHITEBOARD_STROKE_WIDTH = 32
 
 const RADIAL_ANGLES_DEG = [
-	0, 90, 180, 270, 45, 135, 225, 315, 22.5, 67.5, 112.5, 157.5, 202.5, 247.5,
-	292.5, 337.5
+	0, 90, 180, 270, 45, 135, 225, 315, 22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5
 ] as const
 
-const normalizeZero = (value: number): number =>
-	Object.is(value, -0) ? 0 : value
+const normalizeZero = (value: number): number => (Object.is(value, -0) ? 0 : value)
 
-const round2 = (value: number): number =>
-	normalizeZero(Math.round(value * 100) / 100)
+const round2 = (value: number): number => normalizeZero(Math.round(value * 100) / 100)
 
 const isOptionalFinite = (value: number | undefined): boolean =>
 	value === undefined || Number.isFinite(value)
 
 const clampWhiteboardCoord = (value: number): number =>
-	round2(
-		Math.max(
-			-MAX_WHITEBOARD_ABS_COORD,
-			Math.min(MAX_WHITEBOARD_ABS_COORD, value)
-		)
-	)
+	round2(Math.max(-MAX_WHITEBOARD_ABS_COORD, Math.min(MAX_WHITEBOARD_ABS_COORD, value)))
 
-const clampWhiteboardDimension = (
-	value: number,
-	min = MIN_WHITEBOARD_SHAPE_SIZE
-): number =>
+const clampWhiteboardDimension = (value: number, min = MIN_WHITEBOARD_SHAPE_SIZE): number =>
 	round2(Math.max(min, Math.min(MAX_WHITEBOARD_SHAPE_SIZE, value)))
 
-const clampWhiteboardStrokeWidth = (
-	value: number | undefined,
-	fallback: number
-): number => {
+const clampWhiteboardStrokeWidth = (value: number | undefined, fallback: number): number => {
 	const raw = value !== undefined && Number.isFinite(value) ? value : fallback
-	return round2(
-		Math.max(
-			MIN_WHITEBOARD_STROKE_WIDTH,
-			Math.min(MAX_WHITEBOARD_STROKE_WIDTH, raw)
-		)
-	)
+	return round2(Math.max(MIN_WHITEBOARD_STROKE_WIDTH, Math.min(MAX_WHITEBOARD_STROKE_WIDTH, raw)))
 }
 
 function deterministicSeed(key: string): number {
@@ -162,18 +143,14 @@ function normalizeFill(
 	return COLOR_ALIASES[key] ?? fallback
 }
 
-export const WhiteboardFillColorSchema = Schema.Union([
-	WhiteboardColor,
-	Schema.Literal("none")
-])
+export const WhiteboardFillColorSchema = Schema.Union([WhiteboardColor, Schema.Literal("none")])
 export type WhiteboardFillColor = typeof WhiteboardFillColorSchema.Type
 
 export const WhiteboardOptionalArrowheadSchema = Schema.Union([
 	WhiteboardArrowhead,
 	Schema.Literal("none")
 ])
-export type WhiteboardOptionalArrowhead =
-	typeof WhiteboardOptionalArrowheadSchema.Type
+export type WhiteboardOptionalArrowhead = typeof WhiteboardOptionalArrowheadSchema.Type
 
 const StudioFocusedGeoBaseFields = {
 	id: Schema.String,
@@ -254,6 +231,19 @@ export const StudioFocusedFreedrawShapeSchema = Schema.Struct({
 	note: Schema.optional(Schema.String)
 })
 
+export const StudioFocusedGeometryShapeSchema = Schema.Struct({
+	id: Schema.String,
+	type: Schema.Literal("geometry"),
+	x: Schema.Finite,
+	y: Schema.Finite,
+	w: Schema.Finite,
+	h: Schema.Finite,
+	kind: Schema.Literals(["math-geometry", "math-3d"]),
+	preset: Schema.String,
+	color: WhiteboardColor,
+	note: Schema.optional(Schema.String)
+})
+
 export const StudioFocusedShapeSchema = Schema.Union([
 	StudioFocusedRectangleShapeSchema,
 	StudioFocusedDiamondShapeSchema,
@@ -261,7 +251,8 @@ export const StudioFocusedShapeSchema = Schema.Union([
 	StudioFocusedArrowShapeSchema,
 	StudioFocusedLineShapeSchema,
 	StudioFocusedTextShapeSchema,
-	StudioFocusedFreedrawShapeSchema
+	StudioFocusedFreedrawShapeSchema,
+	StudioFocusedGeometryShapeSchema
 ])
 export type StudioFocusedShape = typeof StudioFocusedShapeSchema.Type
 
@@ -270,8 +261,7 @@ export function toFocusedWhiteboardShapes(
 ): ReadonlyArray<StudioFocusedShape> {
 	const elementsById = createWhiteboardElementsMap(scene.elements)
 	return scene.elements.map((el): StudioFocusedShape => {
-		const optionalNote =
-			el.note !== undefined && el.note.length > 0 ? { note: el.note } : {}
+		const optionalNote = el.note !== undefined && el.note.length > 0 ? { note: el.note } : {}
 		switch (el.type) {
 			case "rectangle":
 			case "diamond":
@@ -285,9 +275,7 @@ export function toFocusedWhiteboardShapes(
 					h: round2(Math.max(1, el.height)),
 					color: el.stroke,
 					fill: el.fill,
-					...(el.label !== undefined && el.label.length > 0
-						? { text: el.label }
-						: {}),
+					...(el.label !== undefined && el.label.length > 0 ? { text: el.label } : {}),
 					...optionalNote
 				}
 			case "arrow": {
@@ -304,9 +292,7 @@ export function toFocusedWhiteboardShapes(
 					kind: geo.kind,
 					bend: round2(el.bend ?? 0),
 					color: el.stroke,
-					...(el.label !== undefined && el.label.length > 0
-						? { text: el.label }
-						: {}),
+					...(el.label !== undefined && el.label.length > 0 ? { text: el.label } : {}),
 					...optionalNote
 				}
 			}
@@ -351,6 +337,19 @@ export function toFocusedWhiteboardShapes(
 					...optionalNote
 				}
 			}
+			case "geometry":
+				return {
+					id: el.id,
+					type: "geometry",
+					x: round2(el.x),
+					y: round2(el.y),
+					w: round2(Math.max(1, el.width)),
+					h: round2(Math.max(1, el.height)),
+					kind: el.spec._tag,
+					preset: el.spec.preset,
+					color: el.stroke,
+					...optionalNote
+				}
 		}
 	})
 }
@@ -370,9 +369,7 @@ export function toCompactMindMapOutline(root: MindMapNode): string {
 		lines.push("Cross-links:")
 		for (const link of crossLinks) {
 			const labelSuffix =
-				link.label !== undefined && link.label.trim().length > 0
-					? ` (${link.label.trim()})`
-					: ""
+				link.label !== undefined && link.label.trim().length > 0 ? ` (${link.label.trim()})` : ""
 			lines.push(`- [${link.fromNodeId}] -> [${link.toNodeId}]${labelSuffix}`)
 		}
 	}
@@ -395,16 +392,10 @@ export const WhiteboardPlacementRelationSchema = Schema.Literals([
 	"above",
 	"inside"
 ])
-export type WhiteboardPlacementRelation =
-	typeof WhiteboardPlacementRelationSchema.Type
+export type WhiteboardPlacementRelation = typeof WhiteboardPlacementRelationSchema.Type
 
-export const WhiteboardPlacementAlignSchema = Schema.Literals([
-	"start",
-	"center",
-	"end"
-])
-export type WhiteboardPlacementAlign =
-	typeof WhiteboardPlacementAlignSchema.Type
+export const WhiteboardPlacementAlignSchema = Schema.Literals(["start", "center", "end"])
+export type WhiteboardPlacementAlign = typeof WhiteboardPlacementAlignSchema.Type
 
 export const WhiteboardAlignmentKindSchema = Schema.Literals([
 	"left",
@@ -416,12 +407,8 @@ export const WhiteboardAlignmentKindSchema = Schema.Literals([
 ])
 export type WhiteboardAlignmentKind = typeof WhiteboardAlignmentKindSchema.Type
 
-export const WhiteboardDistributeAxisSchema = Schema.Literals([
-	"horizontal",
-	"vertical"
-])
-export type WhiteboardDistributeAxis =
-	typeof WhiteboardDistributeAxisSchema.Type
+export const WhiteboardDistributeAxisSchema = Schema.Literals(["horizontal", "vertical"])
+export type WhiteboardDistributeAxis = typeof WhiteboardDistributeAxisSchema.Type
 
 export const WhiteboardAddOpSchema = Schema.Struct({
 	op: Schema.Literal("add"),
@@ -572,12 +559,8 @@ export interface EstimatedWhiteboardTextDimensions {
 	readonly lineCount: number
 }
 
-function clampWhiteboardFontSize(
-	fontSize: number | undefined,
-	fallback: number
-): number {
-	const raw =
-		fontSize !== undefined && Number.isFinite(fontSize) ? fontSize : fallback
+function clampWhiteboardFontSize(fontSize: number | undefined, fallback: number): number {
+	const raw = fontSize !== undefined && Number.isFinite(fontSize) ? fontSize : fallback
 	return Math.max(8, Math.min(96, Math.round(raw)))
 }
 
@@ -586,10 +569,7 @@ export function estimateWhiteboardTextDimensions(
 	fontSize: number,
 	kind: "rectangle" | "diamond" | "ellipse" | "text"
 ): EstimatedWhiteboardTextDimensions {
-	const safeFontSize = clampWhiteboardFontSize(
-		fontSize,
-		DEFAULT_SHAPE_FONT_SIZE
-	)
+	const safeFontSize = clampWhiteboardFontSize(fontSize, DEFAULT_SHAPE_FONT_SIZE)
 	const charWidth = safeFontSize * 0.58
 	const lineHeight = safeFontSize * 1.35
 	const lines = text.split("\n")
@@ -666,7 +646,8 @@ function isSolidShapeElement(element: WhiteboardElement): boolean {
 		element.type === "rectangle" ||
 		element.type === "diamond" ||
 		element.type === "ellipse" ||
-		element.type === "text"
+		element.type === "text" ||
+		element.type === "geometry"
 	)
 }
 
@@ -689,11 +670,7 @@ function boxIntersectionArea(a: WhiteboardBox, b: WhiteboardBox): number {
 	return w > 0 && h > 0 ? w * h : 0
 }
 
-function boxesCollideWithClearance(
-	a: WhiteboardBox,
-	b: WhiteboardBox,
-	clearance: number
-): boolean {
+function boxesCollideWithClearance(a: WhiteboardBox, b: WhiteboardBox, clearance: number): boolean {
 	return (
 		a.x < b.x + b.width + clearance &&
 		a.x + a.width + clearance > b.x &&
@@ -738,11 +715,7 @@ function collectContainerIds(
 	return containerIds
 }
 
-function estimateWrappedLineCount(
-	text: string,
-	maxInnerWidth: number,
-	charWidth: number
-): number {
+function estimateWrappedLineCount(text: string, maxInnerWidth: number, charWidth: number): number {
 	const safeMaxWidth = Math.max(charWidth, maxInnerWidth)
 	let totalLines = 0
 	for (const rawLine of text.split("\n")) {
@@ -770,9 +743,7 @@ function estimateWrappedLineCount(
 	return Math.max(1, totalLines)
 }
 
-export function lintWhiteboardScene(
-	scene: WhiteboardScene
-): ReadonlyArray<WhiteboardLintIssue> {
+export function lintWhiteboardScene(scene: WhiteboardScene): ReadonlyArray<WhiteboardLintIssue> {
 	const issues: Array<WhiteboardLintIssue> = []
 	const elementsById = createWhiteboardElementsMap(scene.elements)
 	const solidElements = scene.elements.filter(isSolidShapeElement)
@@ -806,35 +777,25 @@ export function lintWhiteboardScene(
 
 	for (const el of scene.elements) {
 		if (
-			(el.type === "rectangle" ||
-				el.type === "diamond" ||
-				el.type === "ellipse") &&
+			(el.type === "rectangle" || el.type === "diamond" || el.type === "ellipse") &&
 			el.label !== undefined &&
 			el.label.trim().length > 0
 		) {
-			const fontSize = clampWhiteboardFontSize(
-				el.fontSize,
-				DEFAULT_SHAPE_FONT_SIZE
-			)
+			const fontSize = clampWhiteboardFontSize(el.fontSize, DEFAULT_SHAPE_FONT_SIZE)
 			const charWidth = fontSize * 0.58
 			const lineHeight = fontSize * 1.35
 			const est = estimateWhiteboardTextDimensions(el.label, fontSize, el.type)
 
 			const padX = el.type === "diamond" ? 28 : 24
 			const padY = el.type === "diamond" ? 20 : 16
-			const roomFactor =
-				el.type === "diamond" ? 1.45 : el.type === "ellipse" ? 1.35 : 1
+			const roomFactor = el.type === "diamond" ? 1.45 : el.type === "ellipse" ? 1.35 : 1
 
 			const innerW = Math.max(1, (el.width - padX) / roomFactor)
 			const innerH = Math.max(1, (el.height - padY) / roomFactor)
 			const wrappedLines = estimateWrappedLineCount(el.label, innerW, charWidth)
 			const wrappedHeight = wrappedLines * lineHeight
 
-			if (
-				est.maxWordWidth > innerW ||
-				est.textWidth > innerW ||
-				wrappedHeight > innerH
-			) {
+			if (est.maxWordWidth > innerW || est.textWidth > innerW || wrappedHeight > innerH) {
 				issues.push({
 					code: "text-overflow",
 					severity: "warning",
@@ -850,12 +811,9 @@ export function lintWhiteboardScene(
 		if (el.type !== "arrow") {
 			continue
 		}
-		const danglingStart =
-			el.startBinding != null && !elementsById.has(el.startBinding.targetId)
-		const danglingEnd =
-			el.endBinding != null && !elementsById.has(el.endBinding.targetId)
-		const unboundWithShapes =
-			el.startBinding == null && el.endBinding == null && shapeCount >= 2
+		const danglingStart = el.startBinding != null && !elementsById.has(el.startBinding.targetId)
+		const danglingEnd = el.endBinding != null && !elementsById.has(el.endBinding.targetId)
+		const unboundWithShapes = el.startBinding == null && el.endBinding == null && shapeCount >= 2
 
 		if (danglingStart || danglingEnd || unboundWithShapes) {
 			const reason =
@@ -872,10 +830,7 @@ export function lintWhiteboardScene(
 
 		if (el.label !== undefined && el.label.trim().length > 0) {
 			const geo = resolveWhiteboardArrowGeometry(el, elementsById)
-			const fontSize = clampWhiteboardFontSize(
-				el.fontSize,
-				DEFAULT_ARROW_FONT_SIZE
-			)
+			const fontSize = clampWhiteboardFontSize(el.fontSize, DEFAULT_ARROW_FONT_SIZE)
 			const lines = el.label.trim().split("\n")
 			let maxChars = 1
 			for (const line of lines) {
@@ -1008,11 +963,7 @@ function collectObstacleBoxes(
 			continue
 		}
 		const box = getWhiteboardElementBounds(el, elementsById)
-		if (
-			targetBox !== null &&
-			relation === "inside" &&
-			boxEncloses(box, targetBox)
-		) {
+		if (targetBox !== null && relation === "inside" && boxEncloses(box, targetBox)) {
 			continue
 		}
 		obstacles.push(box)
@@ -1096,8 +1047,7 @@ function solvePlacement(input: {
 		return base
 	}
 
-	const isHorizontalPrimary =
-		input.relation === "right_of" || input.relation === "left_of"
+	const isHorizontalPrimary = input.relation === "right_of" || input.relation === "left_of"
 
 	const candidates: Array<{
 		readonly x: number
@@ -1173,13 +1123,7 @@ function solvePlacement(input: {
 	}
 
 	for (const candidate of candidates) {
-		if (
-			!hasAnyCollision(
-				makeBox(candidate.x, candidate.y),
-				obstacles,
-				COLLISION_CLEARANCE
-			)
-		) {
+		if (!hasAnyCollision(makeBox(candidate.x, candidate.y), obstacles, COLLISION_CLEARANCE)) {
 			input.adjusted.push(
 				`${input.elementId}: ${candidate.reason} from (${base.x}, ${base.y}) to (${candidate.x}, ${candidate.y})`
 			)
@@ -1222,20 +1166,10 @@ function autoPlaceOnCanvas(
 		return { x: 80, y: 80 }
 	}
 	const preferRight = bounds.width <= bounds.height * 1.6
-	const startX = preferRight
-		? round2(bounds.x + bounds.width + 48)
-		: round2(bounds.x)
-	const startY = preferRight
-		? round2(bounds.y)
-		: round2(bounds.y + bounds.height + 48)
+	const startX = preferRight ? round2(bounds.x + bounds.width + 48) : round2(bounds.x)
+	const startY = preferRight ? round2(bounds.y) : round2(bounds.y + bounds.height + 48)
 
-	const obstacles = collectObstacleBoxes(
-		elements,
-		elementsById,
-		new Set(),
-		null,
-		null
-	)
+	const obstacles = collectObstacleBoxes(elements, elementsById, new Set(), null, null)
 	const candidate: WhiteboardBox = { x: startX, y: startY, width, height }
 	if (!hasAnyCollision(candidate, obstacles, COLLISION_CLEARANCE)) {
 		return { x: startX, y: startY }
@@ -1296,11 +1230,7 @@ function allocateElementId(
 	}
 }
 
-function shiftElementBy(
-	el: WhiteboardElement,
-	dx: number,
-	dy: number
-): WhiteboardElement {
+function shiftElementBy(el: WhiteboardElement, dx: number, dy: number): WhiteboardElement {
 	if (dx === 0 && dy === 0) {
 		return el
 	}
@@ -1331,21 +1261,15 @@ export function removeWhiteboardElementsWithBindingBake(
 			continue
 		}
 		if (el.type === "arrow") {
-			const startDetached =
-				el.startBinding != null && removeIds.has(el.startBinding.targetId)
-			const endDetached =
-				el.endBinding != null && removeIds.has(el.endBinding.targetId)
+			const startDetached = el.startBinding != null && removeIds.has(el.startBinding.targetId)
+			const endDetached = el.endBinding != null && removeIds.has(el.endBinding.targetId)
 			if (startDetached || endDetached) {
 				const geo = resolveWhiteboardArrowGeometry(el, elementsById)
 				const bakedX = round2(geo.startPoint.x)
 				const bakedY = round2(geo.startPoint.y)
 				const bakedDx = round2(geo.endPoint.x - geo.startPoint.x)
 				const bakedDy = round2(geo.endPoint.y - geo.startPoint.y)
-				const {
-					startBinding: prevStart,
-					endBinding: prevEnd,
-					...arrowRest
-				} = el
+				const { startBinding: prevStart, endBinding: prevEnd, ...arrowRest } = el
 				surviving.push({
 					...arrowRest,
 					x: bakedX,
@@ -1356,12 +1280,8 @@ export function removeWhiteboardElementsWithBindingBake(
 						[0, 0],
 						[bakedDx, bakedDy]
 					],
-					...(!startDetached && prevStart !== undefined
-						? { startBinding: prevStart }
-						: {}),
-					...(!endDetached && prevEnd !== undefined
-						? { endBinding: prevEnd }
-						: {})
+					...(!startDetached && prevStart !== undefined ? { startBinding: prevStart } : {}),
+					...(!endDetached && prevEnd !== undefined ? { endBinding: prevEnd } : {})
 				})
 				continue
 			}
@@ -1446,12 +1366,8 @@ export function compileWhiteboardOps(
 					DEFAULT_WHITEBOARD_STYLE.strokeWidth
 				)
 				const strokeStyle = op.strokeStyle ?? DEFAULT_WHITEBOARD_STYLE.strokeStyle
-				const angle =
-					op.angle !== undefined && Number.isFinite(op.angle)
-						? round2(op.angle)
-						: 0
-				const noteSpread =
-					op.note !== undefined && op.note.length > 0 ? { note: op.note } : {}
+				const angle = op.angle !== undefined && Number.isFinite(op.angle) ? round2(op.angle) : 0
+				const noteSpread = op.note !== undefined && op.note.length > 0 ? { note: op.note } : {}
 
 				if (op.kind === "line") {
 					if ((op.target !== undefined) !== (op.relation !== undefined)) {
@@ -1467,10 +1383,7 @@ export function compileWhiteboardOps(
 					}
 					const lineDx =
 						op.w !== undefined
-							? Math.max(
-									-MAX_WHITEBOARD_SHAPE_SIZE,
-									Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.w)
-								)
+							? Math.max(-MAX_WHITEBOARD_SHAPE_SIZE, Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.w))
 							: op.x2 !== undefined && op.x !== undefined
 								? Math.max(
 										-MAX_WHITEBOARD_SHAPE_SIZE,
@@ -1479,24 +1392,15 @@ export function compileWhiteboardOps(
 								: 160
 					const lineDy =
 						op.h !== undefined
-							? Math.max(
-									-MAX_WHITEBOARD_SHAPE_SIZE,
-									Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.h)
-								)
+							? Math.max(-MAX_WHITEBOARD_SHAPE_SIZE, Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.h))
 							: op.y2 !== undefined && op.y !== undefined
 								? Math.max(
 										-MAX_WHITEBOARD_SHAPE_SIZE,
 										Math.min(MAX_WHITEBOARD_SHAPE_SIZE, op.y2 - op.y)
 									)
 								: 0
-					const lineWidthHint = clampWhiteboardDimension(
-						Math.abs(lineDx),
-						1
-					)
-					const lineHeightHint = clampWhiteboardDimension(
-						Math.abs(lineDy),
-						1
-					)
+					const lineWidthHint = clampWhiteboardDimension(Math.abs(lineDx), 1)
+					const lineHeightHint = clampWhiteboardDimension(Math.abs(lineDy), 1)
 					let lineOrigin: { readonly x: number; readonly y: number }
 					if (op.target !== undefined && op.relation !== undefined) {
 						if (op.target === id) {
@@ -1523,9 +1427,7 @@ export function compileWhiteboardOps(
 							break
 						}
 						const placementGap =
-							op.gap !== undefined && Number.isFinite(op.gap)
-								? op.gap
-								: DEFAULT_PLACEMENT_GAP
+							op.gap !== undefined && Number.isFinite(op.gap) ? op.gap : DEFAULT_PLACEMENT_GAP
 						const solved = solvePlacement({
 							elementId: id,
 							width: lineWidthHint,
@@ -1539,20 +1441,11 @@ export function compileWhiteboardOps(
 							adjusted
 						})
 						lineOrigin = {
-							x: clampWhiteboardCoord(
-								lineDx < 0 ? solved.x + Math.abs(lineDx) : solved.x
-							),
-							y: clampWhiteboardCoord(
-								lineDy < 0 ? solved.y + Math.abs(lineDy) : solved.y
-							)
+							x: clampWhiteboardCoord(lineDx < 0 ? solved.x + Math.abs(lineDx) : solved.x),
+							y: clampWhiteboardCoord(lineDy < 0 ? solved.y + Math.abs(lineDy) : solved.y)
 						}
 					} else if (op.x === undefined && op.y === undefined) {
-						lineOrigin = autoPlaceOnCanvas(
-							elements,
-							elementsById,
-							lineWidthHint,
-							lineHeightHint
-						)
+						lineOrigin = autoPlaceOnCanvas(elements, elementsById, lineWidthHint, lineHeightHint)
 					} else {
 						lineOrigin = {
 							x: clampWhiteboardCoord(op.x ?? 80),
@@ -1600,15 +1493,9 @@ export function compileWhiteboardOps(
 				const defaultFontSize =
 					op.kind === "text" ? DEFAULT_TEXT_FONT_SIZE : DEFAULT_SHAPE_FONT_SIZE
 				const fontSize = clampWhiteboardFontSize(op.fontSize, defaultFontSize)
-				const estimated = estimateWhiteboardTextDimensions(
-					textContent,
-					fontSize,
-					op.kind
-				)
-				const width =
-					op.w !== undefined ? clampWhiteboardDimension(op.w) : estimated.width
-				const height =
-					op.h !== undefined ? clampWhiteboardDimension(op.h) : estimated.height
+				const estimated = estimateWhiteboardTextDimensions(textContent, fontSize, op.kind)
+				const width = op.w !== undefined ? clampWhiteboardDimension(op.w) : estimated.width
+				const height = op.h !== undefined ? clampWhiteboardDimension(op.h) : estimated.height
 
 				let pos: { readonly x: number; readonly y: number }
 				if (op.target !== undefined && op.relation !== undefined) {
@@ -1636,9 +1523,7 @@ export function compileWhiteboardOps(
 						break
 					}
 					const placementGap =
-						op.gap !== undefined && Number.isFinite(op.gap)
-							? op.gap
-							: DEFAULT_PLACEMENT_GAP
+						op.gap !== undefined && Number.isFinite(op.gap) ? op.gap : DEFAULT_PLACEMENT_GAP
 					const solved = solvePlacement({
 						elementId: id,
 						width,
@@ -1782,11 +1667,7 @@ export function compileWhiteboardOps(
 					}
 				}
 
-				if (
-					fromEl !== undefined &&
-					toEl !== undefined &&
-					fromEl.id === toEl.id
-				) {
+				if (fromEl !== undefined && toEl !== undefined && fromEl.id === toEl.id) {
 					usedIds.delete(id)
 					results.push({
 						index,
@@ -1799,13 +1680,8 @@ export function compileWhiteboardOps(
 				}
 
 				const fromBox =
-					fromEl !== undefined
-						? getWhiteboardElementBounds(fromEl, elementsById)
-						: null
-				const toBox =
-					toEl !== undefined
-						? getWhiteboardElementBounds(toEl, elementsById)
-						: null
+					fromEl !== undefined ? getWhiteboardElementBounds(fromEl, elementsById) : null
+				const toBox = toEl !== undefined ? getWhiteboardElementBounds(toEl, elementsById) : null
 
 				const sx = clampWhiteboardCoord(
 					fromBox !== null ? fromBox.x + fromBox.width / 2 : (op.x1 ?? 80)
@@ -1816,9 +1692,7 @@ export function compileWhiteboardOps(
 				const ex = clampWhiteboardCoord(
 					toBox !== null ? toBox.x + toBox.width / 2 : (op.x2 ?? sx + 120)
 				)
-				const ey = clampWhiteboardCoord(
-					toBox !== null ? toBox.y + toBox.height / 2 : (op.y2 ?? sy)
-				)
+				const ey = clampWhiteboardCoord(toBox !== null ? toBox.y + toBox.height / 2 : (op.y2 ?? sy))
 				const dx = round2(ex - sx)
 				const dy = round2(ey - sy)
 
@@ -1838,18 +1712,11 @@ export function compileWhiteboardOps(
 						: undefined
 
 				const safeBend =
-					op.bend !== undefined && Number.isFinite(op.bend)
-						? round2(op.bend)
-						: undefined
+					op.bend !== undefined && Number.isFinite(op.bend) ? round2(op.bend) : undefined
 				const resolvedKind =
-					op.kind ??
-					(safeBend !== undefined && Math.abs(safeBend) >= 1
-						? "arc"
-						: "straight")
+					op.kind ?? (safeBend !== undefined && Math.abs(safeBend) >= 1 ? "arc" : "straight")
 				const startArrowhead =
-					op.startArrowhead === undefined || op.startArrowhead === "none"
-						? null
-						: op.startArrowhead
+					op.startArrowhead === undefined || op.startArrowhead === "none" ? null : op.startArrowhead
 				const endArrowhead =
 					op.endArrowhead === undefined
 						? "arrow"
@@ -1890,9 +1757,7 @@ export function compileWhiteboardOps(
 					...(op.text !== undefined && op.text.length > 0
 						? { label: op.text, fontSize: DEFAULT_ARROW_FONT_SIZE }
 						: {}),
-					...(op.note !== undefined && op.note.length > 0
-						? { note: op.note }
-						: {})
+					...(op.note !== undefined && op.note.length > 0 ? { note: op.note } : {})
 				})
 
 				createdIds.push(id)
@@ -1957,10 +1822,7 @@ export function compileWhiteboardOps(
 						height: currentBounds.height,
 						target: targetEl,
 						relation: op.relation,
-						gap:
-							op.gap !== undefined && Number.isFinite(op.gap)
-								? op.gap
-								: DEFAULT_PLACEMENT_GAP,
+						gap: op.gap !== undefined && Number.isFinite(op.gap) ? op.gap : DEFAULT_PLACEMENT_GAP,
 						align: op.align ?? "center",
 						elements,
 						elementsById,
@@ -2012,10 +1874,8 @@ export function compileWhiteboardOps(
 					break
 				}
 
-				const nextStroke =
-					op.color !== undefined ? normalizeColor(op.color, el.stroke) : el.stroke
-				const nextFill =
-					op.fill !== undefined ? normalizeFill(op.fill, el.fill) : el.fill
+				const nextStroke = op.color !== undefined ? normalizeColor(op.color, el.stroke) : el.stroke
+				const nextFill = op.fill !== undefined ? normalizeFill(op.fill, el.fill) : el.fill
 				const nextFillStyle =
 					op.fill !== undefined && nextFill !== "none" && el.fill === "none"
 						? "solid"
@@ -2023,17 +1883,11 @@ export function compileWhiteboardOps(
 				const nextBase = {
 					x: op.x !== undefined ? clampWhiteboardCoord(op.x) : el.x,
 					y: op.y !== undefined ? clampWhiteboardCoord(op.y) : el.y,
-					angle:
-						op.angle !== undefined && Number.isFinite(op.angle)
-							? round2(op.angle)
-							: el.angle,
+					angle: op.angle !== undefined && Number.isFinite(op.angle) ? round2(op.angle) : el.angle,
 					stroke: nextStroke,
 					fill: nextFill,
 					fillStyle: nextFillStyle,
-					strokeWidth: clampWhiteboardStrokeWidth(
-						op.strokeWidth,
-						el.strokeWidth
-					),
+					strokeWidth: clampWhiteboardStrokeWidth(op.strokeWidth, el.strokeWidth),
 					strokeStyle: op.strokeStyle ?? el.strokeStyle,
 					...(op.note !== undefined
 						? op.note.length > 0
@@ -2056,11 +1910,7 @@ export function compileWhiteboardOps(
 						const nextLabel = op.text !== undefined ? op.text : el.label
 						const est =
 							op.text !== undefined
-								? estimateWhiteboardTextDimensions(
-										op.text,
-										nextFontSize,
-										el.type
-									)
+								? estimateWhiteboardTextDimensions(op.text, nextFontSize, el.type)
 								: null
 						const nextWidth =
 							op.w !== undefined
@@ -2090,25 +1940,16 @@ export function compileWhiteboardOps(
 					}
 					case "text": {
 						const nextText = op.text ?? el.text
-						const nextFontSize = clampWhiteboardFontSize(
-							op.fontSize,
-							el.fontSize
-						)
-						const est = estimateWhiteboardTextDimensions(
-							nextText,
-							nextFontSize,
-							"text"
-						)
+						const nextFontSize = clampWhiteboardFontSize(op.fontSize, el.fontSize)
+						const est = estimateWhiteboardTextDimensions(nextText, nextFontSize, "text")
 						const { note: _oldNote, ...rest } = el
 						updated = {
 							...rest,
 							...nextBase,
 							text: nextText,
 							fontSize: nextFontSize,
-							width:
-								op.w !== undefined ? clampWhiteboardDimension(op.w) : est.width,
-							height:
-								op.h !== undefined ? clampWhiteboardDimension(op.h) : est.height
+							width: op.w !== undefined ? clampWhiteboardDimension(op.w) : est.width,
+							height: op.h !== undefined ? clampWhiteboardDimension(op.h) : est.height
 						}
 						break
 					}
@@ -2116,10 +1957,7 @@ export function compileWhiteboardOps(
 						const nextLabel = op.text !== undefined ? op.text : el.label
 						const nextFontSize =
 							op.fontSize !== undefined || el.fontSize !== undefined
-								? clampWhiteboardFontSize(
-										op.fontSize ?? el.fontSize,
-										DEFAULT_ARROW_FONT_SIZE
-									)
+								? clampWhiteboardFontSize(op.fontSize ?? el.fontSize, DEFAULT_ARROW_FONT_SIZE)
 								: undefined
 						const nextKind = op.kind ?? el.kind
 						const nextBend =
@@ -2128,28 +1966,19 @@ export function compileWhiteboardOps(
 									? round2(op.bend)
 									: el.bend
 								: el.bend
-						const explicitMoveDetaches =
-							op.x !== undefined || op.y !== undefined
-						const hadBindings =
-							el.startBinding != null || el.endBinding != null
+						const explicitMoveDetaches = op.x !== undefined || op.y !== undefined
+						const hadBindings = el.startBinding != null || el.endBinding != null
 						const bakedGeometry =
 							explicitMoveDetaches && hadBindings
-								? resolveWhiteboardArrowGeometry(
-										el,
-										createWhiteboardElementsMap(elements)
-									)
+								? resolveWhiteboardArrowGeometry(el, createWhiteboardElementsMap(elements))
 								: null
 						const basePoints =
 							bakedGeometry !== null
 								? ([
 										[0, 0],
 										[
-											round2(
-												bakedGeometry.endPoint.x - bakedGeometry.startPoint.x
-											),
-											round2(
-												bakedGeometry.endPoint.y - bakedGeometry.startPoint.y
-											)
+											round2(bakedGeometry.endPoint.x - bakedGeometry.startPoint.x),
+											round2(bakedGeometry.endPoint.y - bakedGeometry.startPoint.y)
 										]
 									] as const)
 								: el.points
@@ -2157,43 +1986,26 @@ export function compileWhiteboardOps(
 							bakedGeometry !== null
 								? Math.max(
 										1,
-										round2(
-											Math.abs(
-												bakedGeometry.endPoint.x - bakedGeometry.startPoint.x
-											)
-										)
+										round2(Math.abs(bakedGeometry.endPoint.x - bakedGeometry.startPoint.x))
 									)
 								: el.width
 						const baseHeight =
 							bakedGeometry !== null
 								? Math.max(
 										1,
-										round2(
-											Math.abs(
-												bakedGeometry.endPoint.y - bakedGeometry.startPoint.y
-											)
-										)
+										round2(Math.abs(bakedGeometry.endPoint.y - bakedGeometry.startPoint.y))
 									)
 								: el.height
-						const nextWidth =
-							op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : baseWidth
-						const nextHeight =
-							op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : baseHeight
-						const shouldRescalePoints =
-							op.w !== undefined || op.h !== undefined
-						const scaleX =
-							shouldRescalePoints && baseWidth > 0 ? nextWidth / baseWidth : 1
-						const scaleY =
-							shouldRescalePoints && baseHeight > 0
-								? nextHeight / baseHeight
-								: 1
+						const nextWidth = op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : baseWidth
+						const nextHeight = op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : baseHeight
+						const shouldRescalePoints = op.w !== undefined || op.h !== undefined
+						const scaleX = shouldRescalePoints && baseWidth > 0 ? nextWidth / baseWidth : 1
+						const scaleY = shouldRescalePoints && baseHeight > 0 ? nextHeight / baseHeight : 1
 						const nextPoints = shouldRescalePoints
-							? basePoints.map(
-									([px, py]): readonly [number, number] => [
-										round2(px * scaleX),
-										round2(py * scaleY)
-									]
-								)
+							? basePoints.map(([px, py]): readonly [number, number] => [
+									round2(px * scaleX),
+									round2(py * scaleY)
+								])
 							: [...basePoints]
 						const arrowBaseX =
 							op.x !== undefined
@@ -2228,12 +2040,8 @@ export function compileWhiteboardOps(
 							...(explicitMoveDetaches
 								? { startBinding: null, endBinding: null }
 								: {
-										...(el.startBinding !== undefined
-											? { startBinding: el.startBinding }
-											: {}),
-										...(el.endBinding !== undefined
-											? { endBinding: el.endBinding }
-											: {})
+										...(el.startBinding !== undefined ? { startBinding: el.startBinding } : {}),
+										...(el.endBinding !== undefined ? { endBinding: el.endBinding } : {})
 									}),
 							...(nextKind !== undefined ? { kind: nextKind } : {}),
 							...(nextBend !== undefined ? { bend: nextBend } : {}),
@@ -2249,15 +2057,11 @@ export function compileWhiteboardOps(
 						break
 					}
 					case "line": {
-						const nextWidth =
-							op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : el.width
-						const nextHeight =
-							op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : el.height
+						const nextWidth = op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : el.width
+						const nextHeight = op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : el.height
 						const shouldRescale = op.w !== undefined || op.h !== undefined
-						const scaleX =
-							shouldRescale && el.width > 0 ? nextWidth / el.width : 1
-						const scaleY =
-							shouldRescale && el.height > 0 ? nextHeight / el.height : 1
+						const scaleX = shouldRescale && el.width > 0 ? nextWidth / el.width : 1
+						const scaleY = shouldRescale && el.height > 0 ? nextHeight / el.height : 1
 						const { note: _oldNote, ...rest } = el
 						updated = {
 							...rest,
@@ -2265,25 +2069,22 @@ export function compileWhiteboardOps(
 							width: nextWidth,
 							height: nextHeight,
 							points: shouldRescale
-								? el.points.map(
-										([px, py]): readonly [number, number] => [
-											round2(px * scaleX),
-											round2(py * scaleY)
-										]
-									)
+								? el.points.map(([px, py]): readonly [number, number] => [
+										round2(px * scaleX),
+										round2(py * scaleY)
+									])
 								: el.points
 						}
 						break
 					}
-					case "freedraw": {
+					case "freedraw":
+					case "geometry": {
 						const { note: _oldNote, ...rest } = el
 						updated = {
 							...rest,
 							...nextBase,
-							width:
-								op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : el.width,
-							height:
-								op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : el.height
+							width: op.w !== undefined ? clampWhiteboardDimension(op.w, 1) : el.width,
+							height: op.h !== undefined ? clampWhiteboardDimension(op.h, 1) : el.height
 						}
 						break
 					}
@@ -2332,11 +2133,9 @@ export function compileWhiteboardOps(
 				let maxY = Number.NEGATIVE_INFINITY
 				for (const entry of targetEntries) {
 					if (entry.box.x < minX) minX = entry.box.x
-					if (entry.box.x + entry.box.width > maxX)
-						maxX = entry.box.x + entry.box.width
+					if (entry.box.x + entry.box.width > maxX) maxX = entry.box.x + entry.box.width
 					if (entry.box.y < minY) minY = entry.box.y
-					if (entry.box.y + entry.box.height > maxY)
-						maxY = entry.box.y + entry.box.height
+					if (entry.box.y + entry.box.height > maxY) maxY = entry.box.y + entry.box.height
 				}
 
 				const centerX = (minX + maxX) / 2
@@ -2417,9 +2216,7 @@ export function compileWhiteboardOps(
 				}
 
 				const isHoriz = op.axis === "horizontal"
-				targetEntries.sort((a, b) =>
-					isHoriz ? a.box.x - b.box.x : a.box.y - b.box.y
-				)
+				targetEntries.sort((a, b) => (isHoriz ? a.box.x - b.box.x : a.box.y - b.box.y))
 
 				const first = targetEntries[0]
 				const last = targetEntries[targetEntries.length - 1]
@@ -2442,11 +2239,8 @@ export function compileWhiteboardOps(
 					spacing = (span - totalSizes) / (targetEntries.length - 1)
 				}
 
-				let cursor = isHoriz
-					? first.box.x + first.box.width
-					: first.box.y + first.box.height
-				const endIndex =
-					op.gap !== undefined ? targetEntries.length : targetEntries.length - 1
+				let cursor = isHoriz ? first.box.x + first.box.width : first.box.y + first.box.height
+				const endIndex = op.gap !== undefined ? targetEntries.length : targetEntries.length - 1
 
 				for (let i = 1; i < endIndex; i++) {
 					const entry = targetEntries[i]
@@ -2537,9 +2331,7 @@ export function compileWhiteboardOps(
 					...(op.text !== undefined && op.text.length > 0
 						? { label: op.text, fontSize: DEFAULT_ARROW_FONT_SIZE }
 						: {}),
-					...(op.note !== undefined && op.note.length > 0
-						? { note: op.note }
-						: {})
+					...(op.note !== undefined && op.note.length > 0 ? { note: op.note } : {})
 				}
 
 				elements.splice(minIdx, 0, container)
@@ -2554,8 +2346,7 @@ export function compileWhiteboardOps(
 					op.maxDistance !== undefined && Number.isFinite(op.maxDistance)
 						? Math.min(2000, Math.max(40, op.maxDistance))
 						: 320
-				const explicitFilter =
-					op.ids !== undefined && op.ids.length > 0 ? new Set(op.ids) : null
+				const explicitFilter = op.ids !== undefined && op.ids.length > 0 ? new Set(op.ids) : null
 				const initialMap = createWhiteboardElementsMap(elements)
 				const containerIds = collectContainerIds(elements, initialMap)
 
@@ -2586,11 +2377,7 @@ export function compileWhiteboardOps(
 					const obstacles: Array<WhiteboardBox> = []
 					if (explicitFilter !== null) {
 						for (const other of elements) {
-							if (
-								other.id === el.id ||
-								!isSolidShapeElement(other) ||
-								containerIds.has(other.id)
-							) {
+							if (other.id === el.id || !isSolidShapeElement(other) || containerIds.has(other.id)) {
 								continue
 							}
 							obstacles.push(getWhiteboardElementBounds(other, currentMap))
@@ -2629,11 +2416,7 @@ export function compileWhiteboardOps(
 								foundBox = candBox
 								break
 							}
-							const score = totalOverlapScore(
-								candBox,
-								obstacles,
-								COLLISION_CLEARANCE
-							)
+							const score = totalOverlapScore(candBox, obstacles, COLLISION_CLEARANCE)
 							if (score < bestFallback.score) {
 								bestFallback = { box: candBox, score }
 							}
@@ -2659,10 +2442,7 @@ export function compileWhiteboardOps(
 
 			case "remove": {
 				const removeSet = new Set(op.ids)
-				const baked = removeWhiteboardElementsWithBindingBake(
-					elements,
-					removeSet
-				)
+				const baked = removeWhiteboardElementsWithBindingBake(elements, removeSet)
 				for (const id of baked.removedIds) {
 					removedIds.push(id)
 					usedIds.delete(id)
@@ -2692,30 +2472,22 @@ export function compileWhiteboardOps(
 				const fitWidth =
 					op.viewportWidth !== undefined && Number.isFinite(op.viewportWidth)
 						? op.viewportWidth
-						: options?.viewportWidth !== undefined &&
-								Number.isFinite(options.viewportWidth)
+						: options?.viewportWidth !== undefined && Number.isFinite(options.viewportWidth)
 							? options.viewportWidth
 							: DEFAULT_FIT_VIEWPORT_WIDTH
 				const fitHeight =
 					op.viewportHeight !== undefined && Number.isFinite(op.viewportHeight)
 						? op.viewportHeight
-						: options?.viewportHeight !== undefined &&
-								Number.isFinite(options.viewportHeight)
+						: options?.viewportHeight !== undefined && Number.isFinite(options.viewportHeight)
 							? options.viewportHeight
 							: DEFAULT_FIT_VIEWPORT_HEIGHT
 				const fitPadding =
 					op.padding !== undefined && Number.isFinite(op.padding)
 						? op.padding
-						: options?.fitPadding !== undefined &&
-								Number.isFinite(options.fitPadding)
+						: options?.fitPadding !== undefined && Number.isFinite(options.fitPadding)
 							? options.fitPadding
 							: DEFAULT_FIT_PADDING
-				view = computeWhiteboardFitView(
-					elements,
-					fitWidth,
-					fitHeight,
-					fitPadding
-				)
+				view = computeWhiteboardFitView(elements, fitWidth, fitHeight, fitPadding)
 				didFitView = true
 				results.push({ index, op: "fit_view", ok: true })
 				break
@@ -2891,29 +2663,23 @@ function buildMindMapFromBranches(
 			return {
 				id: branchId,
 				label: branch.label.trim(),
-				...(branch.detailMarkdown !== undefined &&
-				branch.detailMarkdown.trim().length > 0
+				...(branch.detailMarkdown !== undefined && branch.detailMarkdown.trim().length > 0
 					? { detailMarkdown: branch.detailMarkdown.trim() }
 					: {}),
-				category: sanitizeNonRootMindMapCategory(
-					branch.category,
-					"problem_type"
-				),
+				category: sanitizeNonRootMindMapCategory(branch.category, "problem_type"),
 				children: (branch.children ?? []).map((child, cIdx): MindMapNode => {
 					const childId = `${branchId}.${cIdx}`
 					return {
 						id: childId,
 						label: child.label.trim(),
-						...(child.detailMarkdown !== undefined &&
-						child.detailMarkdown.trim().length > 0
+						...(child.detailMarkdown !== undefined && child.detailMarkdown.trim().length > 0
 							? { detailMarkdown: child.detailMarkdown.trim() }
 							: {}),
 						category: sanitizeNonRootMindMapCategory(child.category, "method"),
 						children: (child.children ?? []).map((leaf, lIdx): MindMapNode => ({
 							id: `${childId}.${lIdx}`,
 							label: leaf.label.trim(),
-							...(leaf.detailMarkdown !== undefined &&
-							leaf.detailMarkdown.trim().length > 0
+							...(leaf.detailMarkdown !== undefined && leaf.detailMarkdown.trim().length > 0
 								? { detailMarkdown: leaf.detailMarkdown.trim() }
 								: {}),
 							category: sanitizeNonRootMindMapCategory(leaf.category, "step"),
@@ -2983,10 +2749,7 @@ function findMindMapNodeTrail(
 	return search(root, [])
 }
 
-function allocateNextChildId(
-	parent: MindMapNode,
-	existingTreeIds: ReadonlySet<string>
-): string {
+function allocateNextChildId(parent: MindMapNode, existingTreeIds: ReadonlySet<string>): string {
 	let idx = parent.children.length
 	while (existingTreeIds.has(`${parent.id}.${idx}`)) {
 		idx += 1
@@ -3048,16 +2811,9 @@ export function compileMindMapOps(
 					})
 					break
 				}
-				const candidateRoot = buildMindMapFromBranches(
-					op.title,
-					op.detailMarkdown,
-					op.branches
-				)
+				const candidateRoot = buildMindMapFromBranches(op.title, op.detailMarkdown, op.branches)
 				const stats = measureMindMapStats(candidateRoot)
-				if (
-					stats.count > MAX_MINDMAP_NODES ||
-					stats.maxDepth > MAX_MINDMAP_DEPTH
-				) {
+				if (stats.count > MAX_MINDMAP_NODES || stats.maxDepth > MAX_MINDMAP_DEPTH) {
 					results.push({
 						index,
 						op: "replace_tree",
@@ -3131,8 +2887,7 @@ export function compileMindMapOps(
 				const newNode: MindMapNode = {
 					id: newId,
 					label: trimmedLabel,
-					...(op.detailMarkdown !== undefined &&
-					op.detailMarkdown.trim().length > 0
+					...(op.detailMarkdown !== undefined && op.detailMarkdown.trim().length > 0
 						? { detailMarkdown: op.detailMarkdown.trim() }
 						: {}),
 					category: sanitizeNonRootMindMapCategory(op.category, "step"),
@@ -3190,8 +2945,7 @@ export function compileMindMapOps(
 				if (existing === undefined) {
 					break
 				}
-				const trimmedNextLabel =
-					op.label !== undefined ? op.label.trim() : existing.label
+				const trimmedNextLabel = op.label !== undefined ? op.label.trim() : existing.label
 				const trimmedNextDetail =
 					op.detailMarkdown !== undefined
 						? op.detailMarkdown.trim()
@@ -3212,9 +2966,7 @@ export function compileMindMapOps(
 								...rest,
 								label: trimmedNextLabel,
 								category: resolvedNextCategory,
-								...(trimmedNextDetail.length > 0
-									? { detailMarkdown: trimmedNextDetail }
-									: {})
+								...(trimmedNextDetail.length > 0 ? { detailMarkdown: trimmedNextDetail } : {})
 							}
 						}
 						if (node.children.length === 0) {
@@ -3315,11 +3067,7 @@ export function compileMindMapOps(
 			}
 
 			case "connect_nodes": {
-				const validation = validateMindMapCrossLink(
-					currentRoot,
-					op.fromNodeId,
-					op.toNodeId
-				)
+				const validation = validateMindMapCrossLink(currentRoot, op.fromNodeId, op.toNodeId)
 				if (!validation.valid) {
 					results.push({
 						index,
@@ -3335,9 +3083,7 @@ export function compileMindMapOps(
 					id: validation.linkId,
 					fromNodeId: op.fromNodeId,
 					toNodeId: op.toNodeId,
-					...(trimmedLabel !== undefined && trimmedLabel.length > 0
-						? { label: trimmedLabel }
-						: {})
+					...(trimmedLabel !== undefined && trimmedLabel.length > 0 ? { label: trimmedLabel } : {})
 				}
 				currentRoot = {
 					...currentRoot,
@@ -3370,10 +3116,7 @@ export function compileMindMapOps(
 				const nextLinks = existingLinks.filter(
 					(link) =>
 						link.id !== targetId &&
-						!(
-							link.fromNodeId === op.fromNodeId &&
-							link.toNodeId === op.toNodeId
-						)
+						!(link.fromNodeId === op.fromNodeId && link.toNodeId === op.toNodeId)
 				)
 				if (nextLinks.length === existingLinks.length) {
 					results.push({

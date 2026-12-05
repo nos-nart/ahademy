@@ -11,6 +11,9 @@ import {
 	permuteFourOptions
 } from "./domains/curriculum/active-intuition"
 import { ConceptId, QuestionId, UserId } from "./ids"
+import { computeSvgBoundsBoxTransform, projectMathGeometry2DToSvg } from "./geometry-2d-projector"
+import { projectMath3DToSvg } from "./geometry-3d-projector"
+import { GeometryBlockSpec } from "./stem-blocks"
 import {
 	buildWhiteboardArrowheadPath,
 	computeWhiteboardContentBounds,
@@ -22,12 +25,7 @@ import {
 	WHITEBOARD_ZOOM_MIN
 } from "./whiteboard-geometry"
 
-export const FlashcardCategory = Schema.Literals([
-	"concept",
-	"formula",
-	"method",
-	"trap"
-])
+export const FlashcardCategory = Schema.Literals(["concept", "formula", "method", "trap"])
 export type FlashcardCategory = typeof FlashcardCategory.Type
 
 export const StudyFlashcard = Schema.Struct({
@@ -77,9 +75,7 @@ export function deriveFlashcardDeckFromConceptPack(
 	)
 	const primaryGoal = goalNodes[0]
 	const allCorrectRuleIds = new Set(goalNodes.map((g) => g.correctRuleNodeId))
-	const allDistractorRuleIds = new Set(
-		goalNodes.flatMap((g) => g.distractorRuleNodeIds)
-	)
+	const allDistractorRuleIds = new Set(goalNodes.flatMap((g) => g.distractorRuleNodeIds))
 
 	for (const rule of ruleNodes) {
 		const isTrap =
@@ -96,15 +92,11 @@ export function deriveFlashcardDeckFromConceptPack(
 					locale === "en"
 						? `Why is the formula $${rule.formulaLatex}$ a common trap in "${pack.title}"?`
 						: `Vì sao công thức $${rule.formulaLatex}$ là bẫy sai lầm phổ biến trong bài "${pack.title}"?`,
-				backMarkdown:
-					rule.distractorHint ??
-					rule.explanation,
+				backMarkdown: rule.distractorHint ?? rule.explanation,
 				hintText: rule.explanation
 			})
 		} else {
-			const matchingGoal =
-				goalNodes.find((g) => g.correctRuleNodeId === rule.nodeId) ??
-				primaryGoal
+			const matchingGoal = goalNodes.find((g) => g.correctRuleNodeId === rule.nodeId) ?? primaryGoal
 			cards.push({
 				id: `${pack.conceptId}:card:formula:${rule.nodeId}`,
 				category: "formula",
@@ -208,9 +200,7 @@ function buildFormulaDistractors(
 
 	const fallbacks = [
 		lhs.length > 0 ? `${lhs} = 2 \\cdot (${rhs})` : `2 \\cdot (${rhs})`,
-		lhs.length > 0
-			? `${lhs} = \\frac{1}{2} \\cdot (${rhs})`
-			: `\\frac{1}{${rhs}}`,
+		lhs.length > 0 ? `${lhs} = \\frac{1}{2} \\cdot (${rhs})` : `\\frac{1}{${rhs}}`,
 		lhs.length > 0 ? `${lhs} = (${rhs})^2` : `(${rhs})^2`,
 		lhs.length > 0 ? `${lhs} = -(${rhs})` : `-(${rhs})`,
 		lhs.length > 0 ? `${lhs} = 3 \\cdot (${rhs})` : `3 \\cdot (${rhs})`
@@ -229,16 +219,10 @@ function buildFormulaDistractors(
 			chosen.push(candidate)
 		}
 	}
-	return [
-		chosen[0] ?? fallbacks[0]!,
-		chosen[1] ?? fallbacks[1]!,
-		chosen[2] ?? fallbacks[2]!
-	]
+	return [chosen[0] ?? fallbacks[0]!, chosen[1] ?? fallbacks[1]!, chosen[2] ?? fallbacks[2]!]
 }
 
-function buildDistinctNumericQuizOptions(
-	ans: number
-): readonly [string, string, string, string] {
+function buildDistinctNumericQuizOptions(ans: number): readonly [string, string, string, string] {
 	if (!Number.isFinite(ans)) {
 		return ["0", "1", "2", "3"]
 	}
@@ -294,9 +278,7 @@ function buildDistinctNumericQuizOptions(
 	const baseStep = Math.max(3, unitScale)
 	while (chosen.length < 4 && step <= 64) {
 		const rawFallback = ans + step * baseStep
-		const fallback = Number.isFinite(rawFallback)
-			? formatCandidate(rawFallback)
-			: step
+		const fallback = Number.isFinite(rawFallback) ? formatCandidate(rawFallback) : step
 		const text = String(fallback)
 		const numKey = normalizeKey(fallback)
 		if (!seenStrings.has(text) && !seenNumeric.has(numKey)) {
@@ -326,13 +308,10 @@ export function deriveRapidQuizFromConceptPack(
 		(node): node is GoalNode => node._tag === "GoalNode"
 	)
 	const allCorrectRuleIds = new Set(goalNodes.map((g) => g.correctRuleNodeId))
-	const allDistractorRuleIds = new Set(
-		goalNodes.flatMap((g) => g.distractorRuleNodeIds)
-	)
+	const allDistractorRuleIds = new Set(goalNodes.flatMap((g) => g.distractorRuleNodeIds))
 	const primaryGoal = goalNodes[0]
 	const correctRule =
-		ruleNodes.find((r) => r.nodeId === primaryGoal?.correctRuleNodeId) ??
-		ruleNodes[0]
+		ruleNodes.find((r) => r.nodeId === primaryGoal?.correctRuleNodeId) ?? ruleNodes[0]
 	const defaultHint =
 		correctRule !== undefined
 			? locale === "en"
@@ -382,8 +361,7 @@ export function deriveRapidQuizFromConceptPack(
 					const formatPattern = (pattern: readonly [boolean, boolean, boolean, boolean]) =>
 						pattern
 							.map(
-								(val, idx) =>
-									`${["a", "b", "c", "d"][idx] ?? "a"})${val ? trueLabel : falseLabel}`
+								(val, idx) => `${["a", "b", "c", "d"][idx] ?? "a"})${val ? trueLabel : falseLabel}`
 							)
 							.join(" • ")
 					const correctPattern: readonly [boolean, boolean, boolean, boolean] = [
@@ -392,28 +370,11 @@ export function deriveRapidQuizFromConceptPack(
 						tf.statements[2].isTrue,
 						tf.statements[3].isTrue
 					]
-					const candidatePatterns: ReadonlyArray<
-						readonly [boolean, boolean, boolean, boolean]
-					> = [
+					const candidatePatterns: ReadonlyArray<readonly [boolean, boolean, boolean, boolean]> = [
 						correctPattern,
-						[
-							!correctPattern[0],
-							correctPattern[1],
-							correctPattern[2],
-							correctPattern[3]
-						],
-						[
-							correctPattern[0],
-							!correctPattern[1],
-							!correctPattern[2],
-							correctPattern[3]
-						],
-						[
-							!correctPattern[0],
-							!correctPattern[1],
-							!correctPattern[2],
-							!correctPattern[3]
-						]
+						[!correctPattern[0], correctPattern[1], correctPattern[2], correctPattern[3]],
+						[correctPattern[0], !correctPattern[1], !correctPattern[2], correctPattern[3]],
+						[!correctPattern[0], !correctPattern[1], !correctPattern[2], !correctPattern[3]]
 					]
 					const formattedOptions = candidatePatterns.map(formatPattern)
 					const permuted = permuteFourOptions(
@@ -427,10 +388,7 @@ export function deriveRapidQuizFromConceptPack(
 						`${pack.conceptId}:quiz:ex:${exercise.exerciseId}`
 					)
 					const statementsBlock = tf.statements
-						.map(
-							(stmt, idx) =>
-								`${["a", "b", "c", "d"][idx] ?? "a"}. ${stmt.textMarkdown}`
-						)
+						.map((stmt, idx) => `${["a", "b", "c", "d"][idx] ?? "a"}. ${stmt.textMarkdown}`)
 						.join("\n")
 					items.push({
 						id: `${pack.conceptId}:quiz:ex:${exercise.exerciseId}`,
@@ -471,14 +429,9 @@ export function deriveRapidQuizFromConceptPack(
 					r.distractorHint !== undefined ||
 					allDistractorRuleIds.size === 0)
 		)
-		const [trap1, trap2, trap3] = buildFormulaDistractors(
-			correctRule.formulaLatex,
-			trapRules
-		)
+		const [trap1, trap2, trap3] = buildFormulaDistractors(correctRule.formulaLatex, trapRules)
 
-		const syntheticQuestionId = QuestionId.makeUnsafe(
-			`quiz-rule-${pack.conceptId}`
-		)
+		const syntheticQuestionId = QuestionId.makeUnsafe(`quiz-rule-${pack.conceptId}`)
 		const promptMarkdown =
 			primaryGoal !== undefined
 				? `${primaryGoal.promptQuestion} ($${primaryGoal.targetSymbol}$)`
@@ -486,12 +439,7 @@ export function deriveRapidQuizFromConceptPack(
 					? `Which formula governs "${pack.title}"?`
 					: `Công thức đúng cần chọn cho bài "${pack.title}" là gì?`
 		const permuted = permuteFourOptions(
-			[
-				`$${correctRule.formulaLatex}$`,
-				`$${trap1}$`,
-				`$${trap2}$`,
-				`$${trap3}$`
-			],
+			[`$${correctRule.formulaLatex}$`, `$${trap1}$`, `$${trap2}$`, `$${trap3}$`],
 			0,
 			`${pack.conceptId}:quiz:rule`
 		)
@@ -544,10 +492,8 @@ export function deriveRapidQuizFromConceptPack(
 	}
 
 	if (items.length < 3) {
-		const eli5Question =
-			pack.eli5Block?.summaryQuestion ?? pack.realWorldHook.phenomenonQuestion
-		const eli5Answer =
-			pack.eli5Block?.bodyMarkdown ?? pack.realWorldHook.explanationMarkdown
+		const eli5Question = pack.eli5Block?.summaryQuestion ?? pack.realWorldHook.phenomenonQuestion
+		const eli5Answer = pack.eli5Block?.bodyMarkdown ?? pack.realWorldHook.explanationMarkdown
 		const permuted = permuteFourOptions(
 			[
 				eli5Answer,
@@ -621,10 +567,7 @@ export const MindMapCrossLinkSchema = Schema.Struct({
 })
 export type MindMapCrossLink = typeof MindMapCrossLinkSchema.Type
 
-export function makeMindMapCrossLinkId(
-	fromNodeId: string,
-	toNodeId: string
-): string {
+export function makeMindMapCrossLinkId(fromNodeId: string, toNodeId: string): string {
 	return `cross-link:${fromNodeId}->${toNodeId}`
 }
 
@@ -638,22 +581,18 @@ export interface MindMapNode {
 	readonly children: ReadonlyArray<MindMapNode>
 }
 
-export const MindMapNodeSchema: Schema.Codec<
-	MindMapNode,
-	MindMapNode,
-	never,
-	never
-> = Schema.suspend(() =>
-	Schema.Struct({
-		id: Schema.NonEmptyString,
-		label: Schema.NonEmptyString,
-		detailMarkdown: Schema.optional(Schema.String),
-		category: MindMapNodeCategory,
-		position: Schema.optional(MindMapNodePositionSchema),
-		crossLinks: Schema.optional(Schema.Array(MindMapCrossLinkSchema)),
-		children: Schema.Array(MindMapNodeSchema)
-	})
-)
+export const MindMapNodeSchema: Schema.Codec<MindMapNode, MindMapNode, never, never> =
+	Schema.suspend(() =>
+		Schema.Struct({
+			id: Schema.NonEmptyString,
+			label: Schema.NonEmptyString,
+			detailMarkdown: Schema.optional(Schema.String),
+			category: MindMapNodeCategory,
+			position: Schema.optional(MindMapNodePositionSchema),
+			crossLinks: Schema.optional(Schema.Array(MindMapCrossLinkSchema)),
+			children: Schema.Array(MindMapNodeSchema)
+		})
+	)
 
 export interface PlacedMindMapNode {
 	readonly node: MindMapNode
@@ -743,11 +682,7 @@ export function validateMindMapCrossLink(
 		return { valid: false, reason: "direct_tree_edge" }
 	}
 	const existingLinks = root.crossLinks ?? []
-	if (
-		existingLinks.some(
-			(link) => link.fromNodeId === fromNodeId && link.toNodeId === toNodeId
-		)
-	) {
+	if (existingLinks.some((link) => link.fromNodeId === fromNodeId && link.toNodeId === toNodeId)) {
 		return { valid: false, reason: "duplicate_link" }
 	}
 	return {
@@ -762,9 +697,7 @@ export function pruneOrphanMindMapCrossLinks(root: MindMapNode): MindMapNode {
 	let childrenChanged = false
 	const stripNonRootCrossLinks = (node: MindMapNode): MindMapNode => {
 		const mappedChildren = node.children.map(stripNonRootCrossLinks)
-		const hasChildDiff = mappedChildren.some(
-			(child, index) => child !== node.children[index]
-		)
+		const hasChildDiff = mappedChildren.some((child, index) => child !== node.children[index])
 		if (node.crossLinks !== undefined) {
 			childrenChanged = true
 			const { crossLinks: _ignored, ...rest } = node
@@ -807,9 +740,7 @@ export function pruneOrphanMindMapCrossLinks(root: MindMapNode): MindMapNode {
 		if (
 			link.id !== canonicalId ||
 			(link.label !== undefined &&
-				(trimmedLabel === undefined ||
-					trimmedLabel.length === 0 ||
-					trimmedLabel !== link.label))
+				(trimmedLabel === undefined || trimmedLabel.length === 0 || trimmedLabel !== link.label))
 		) {
 			linksChanged = true
 		}
@@ -817,9 +748,7 @@ export function pruneOrphanMindMapCrossLinks(root: MindMapNode): MindMapNode {
 			id: canonicalId,
 			fromNodeId: link.fromNodeId,
 			toNodeId: link.toNodeId,
-			...(trimmedLabel !== undefined && trimmedLabel.length > 0
-				? { label: trimmedLabel }
-				: {})
+			...(trimmedLabel !== undefined && trimmedLabel.length > 0 ? { label: trimmedLabel } : {})
 		})
 	}
 
@@ -850,9 +779,7 @@ export function hasAnyManualMindMapPosition(root: MindMapNode): boolean {
 export function clearAllMindMapPositions(root: MindMapNode): MindMapNode {
 	const strip = (node: MindMapNode): MindMapNode => {
 		const nextChildren = node.children.map(strip)
-		const childrenChanged = nextChildren.some(
-			(child, idx) => child !== node.children[idx]
-		)
+		const childrenChanged = nextChildren.some((child, idx) => child !== node.children[idx])
 		if (node.position === undefined && !childrenChanged) {
 			return node
 		}
@@ -889,10 +816,7 @@ export function collectShiftDragSubtreeNodeIds(
 	}
 
 	const collected: Array<string> = [target.id]
-	const visitDescendants = (
-		parent: MindMapNode,
-		ancestorsExpanded: boolean
-	): void => {
+	const visitDescendants = (parent: MindMapNode, ancestorsExpanded: boolean): void => {
 		const childrenVisible = ancestorsExpanded && expandedIds.has(parent.id)
 		for (const child of parent.children) {
 			if (childrenVisible || child.position !== undefined) {
@@ -918,10 +842,7 @@ export function buildMindMapBezierPath(
 	const dx = endX - startX
 	const dy = endY - startY
 	const dist = Math.hypot(dx, dy)
-	const cpOffset =
-		dx >= 0
-			? Math.max(36, dx * 0.5)
-			: Math.max(64, Math.min(220, dist * 0.45))
+	const cpOffset = dx >= 0 ? Math.max(36, dx * 0.5) : Math.max(64, Math.min(220, dist * 0.45))
 
 	const c1x = startX + cpOffset
 	const c1y = startY
@@ -1170,9 +1091,7 @@ export function layoutMindMapTree(
 	const edges: Array<MindMapEdge> = []
 
 	const getRightPortX = (placed: PlacedMindMapNode): number =>
-		placed.x +
-		placed.width +
-		(placed.node.children.length > 0 ? MIND_MAP_TOGGLE_SIZE + 8 : 0)
+		placed.x + placed.width + (placed.node.children.length > 0 ? MIND_MAP_TOGGLE_SIZE + 8 : 0)
 
 	const place = (
 		item: SubtreeItem,
@@ -1182,12 +1101,8 @@ export function layoutMindMapTree(
 		const autoX = depthX.get(item.depth) ?? MIND_MAP_PAD
 		const autoY = autoTopY + (item.subtreeHeight - MIND_MAP_NODE_HEIGHT) / 2
 		const hasManualPosition = item.node.position !== undefined
-		const x = hasManualPosition
-			? item.node.position.x
-			: (anchoredPos?.x ?? autoX)
-		const y = hasManualPosition
-			? item.node.position.y
-			: (anchoredPos?.y ?? autoY)
+		const x = hasManualPosition ? item.node.position.x : (anchoredPos?.x ?? autoX)
+		const y = hasManualPosition ? item.node.position.y : (anchoredPos?.y ?? autoY)
 		const currentPlaced: PlacedMindMapNode = {
 			node: item.node,
 			depth: item.depth,
@@ -1212,10 +1127,7 @@ export function layoutMindMapTree(
 		const parentCenterY = currentPlaced.y + MIND_MAP_NODE_HEIGHT / 2
 		let anchoredChildTop = parentCenterY - anchoredChildBandHeight / 2
 		const anchoredChildX =
-			currentPlaced.x +
-			currentPlaced.width +
-			MIND_MAP_TOGGLE_SIZE +
-			MIND_MAP_H_GAP
+			currentPlaced.x + currentPlaced.width + MIND_MAP_TOGGLE_SIZE + MIND_MAP_H_GAP
 
 		let childTop =
 			autoTopY +
@@ -1276,9 +1188,7 @@ export function layoutMindMapTree(
 			toId: link.toNodeId,
 			kind: "cross_link",
 			linkId: link.id,
-			...(trimmedLabel !== undefined && trimmedLabel.length > 0
-				? { label: trimmedLabel }
-				: {}),
+			...(trimmedLabel !== undefined && trimmedLabel.length > 0 ? { label: trimmedLabel } : {}),
 			d: bezier.d,
 			midX: bezier.midX,
 			midY: bezier.midY
@@ -1288,13 +1198,9 @@ export function layoutMindMapTree(
 	const rawMinX = Math.min(...placedNodes.map((n) => n.x))
 	const rawMinY = Math.min(...placedNodes.map((n) => n.y))
 	const rawMaxX = Math.max(
-		...placedNodes.map(
-			(n) => n.x + n.width + MIND_MAP_TOGGLE_SIZE + MIND_MAP_PAD
-		)
+		...placedNodes.map((n) => n.x + n.width + MIND_MAP_TOGGLE_SIZE + MIND_MAP_PAD)
 	)
-	const rawMaxY = Math.max(
-		...placedNodes.map((n) => n.y + n.height + MIND_MAP_PAD)
-	)
+	const rawMaxY = Math.max(...placedNodes.map((n) => n.y + n.height + MIND_MAP_PAD))
 	const minX = rawMinX - MIND_MAP_PAD
 	const minY = rawMinY - MIND_MAP_PAD
 	const totalWidth = Math.max(360, rawMaxX - minX)
@@ -1310,15 +1216,7 @@ export function layoutMindMapTree(
 	}
 }
 
-export const WHITEBOARD_COLORS = [
-	"ink",
-	"grey",
-	"red",
-	"green",
-	"blue",
-	"amber",
-	"violet"
-] as const
+export const WHITEBOARD_COLORS = ["ink", "grey", "red", "green", "blue", "amber", "violet"] as const
 export const WhiteboardColor = Schema.Literals(WHITEBOARD_COLORS)
 export type WhiteboardColor = typeof WhiteboardColor.Type
 
@@ -1382,11 +1280,7 @@ const WhiteboardElementBase = {
 export const WhiteboardPoint2D = Schema.Tuple([Schema.Finite, Schema.Finite])
 export type WhiteboardPoint2D = typeof WhiteboardPoint2D.Type
 
-export const WhiteboardPressurePoint = Schema.Tuple([
-	Schema.Finite,
-	Schema.Finite,
-	Schema.Finite
-])
+export const WhiteboardPressurePoint = Schema.Tuple([Schema.Finite, Schema.Finite, Schema.Finite])
 export type WhiteboardPressurePoint = typeof WhiteboardPressurePoint.Type
 
 export const WhiteboardRectangleElement = Schema.Struct({
@@ -1446,6 +1340,13 @@ export const WhiteboardTextElement = Schema.Struct({
 	fontSize: PositiveFinite
 })
 
+export const WhiteboardGeometryElement = Schema.Struct({
+	type: Schema.Literal("geometry"),
+	...WhiteboardElementBase,
+	spec: GeometryBlockSpec
+})
+export type WhiteboardGeometryElement = typeof WhiteboardGeometryElement.Type
+
 export const WhiteboardElement = Schema.Union([
 	WhiteboardRectangleElement,
 	WhiteboardDiamondElement,
@@ -1453,7 +1354,8 @@ export const WhiteboardElement = Schema.Union([
 	WhiteboardLineElement,
 	WhiteboardArrowElement,
 	WhiteboardFreedrawElement,
-	WhiteboardTextElement
+	WhiteboardTextElement,
+	WhiteboardGeometryElement
 ])
 export type WhiteboardElement = typeof WhiteboardElement.Type
 export type WhiteboardElementType = WhiteboardElement["type"]
@@ -1500,11 +1402,7 @@ export const DEFAULT_WHITEBOARD_STYLE: WhiteboardDrawStyle = {
 export const StudyStudioSurfaceSchema = Schema.Literals(["embedded", "canvas"])
 export type StudyStudioSurface = typeof StudyStudioSurfaceSchema.Type
 
-export const StudyStudioStorageModeSchema = Schema.Literals([
-	"db",
-	"hybrid",
-	"offline"
-])
+export const StudyStudioStorageModeSchema = Schema.Literals(["db", "hybrid", "offline"])
 export type StudyStudioStorageMode = typeof StudyStudioStorageModeSchema.Type
 
 export { WHITEBOARD_ZOOM_MAX, WHITEBOARD_ZOOM_MIN }
@@ -1529,9 +1427,7 @@ const roundCoord = (value: number): number => {
 	return Object.is(rounded, -0) ? 0 : rounded
 }
 
-const resolveActiveWhiteboardView = (
-	view: WhiteboardView | null
-): WhiteboardView => {
+const resolveActiveWhiteboardView = (view: WhiteboardView | null): WhiteboardView => {
 	if (view === null) {
 		return { x: 0, y: 0, zoom: 1 }
 	}
@@ -1557,29 +1453,18 @@ export function applyWhiteboardZoom(
 ): WhiteboardScene {
 	const current = resolveActiveWhiteboardView(scene.view)
 	const rawNextZoom =
-		input.factor !== undefined &&
-		Number.isFinite(input.factor) &&
-		input.factor > 0
+		input.factor !== undefined && Number.isFinite(input.factor) && input.factor > 0
 			? current.zoom * input.factor
 			: current.zoom + (Number.isFinite(input.delta) ? input.delta : 0)
-	const clampedZoom = Math.min(
-		WHITEBOARD_ZOOM_MAX,
-		Math.max(WHITEBOARD_ZOOM_MIN, rawNextZoom)
-	)
+	const clampedZoom = Math.min(WHITEBOARD_ZOOM_MAX, Math.max(WHITEBOARD_ZOOM_MIN, rawNextZoom))
 	const nextZoom = roundToFourDecimals(clampedZoom)
 	const rawNextX =
 		input.anchorX !== undefined && Number.isFinite(input.anchorX)
-			? roundToTwoDecimals(
-					input.anchorX -
-						((input.anchorX - current.x) / current.zoom) * nextZoom
-				)
+			? roundToTwoDecimals(input.anchorX - ((input.anchorX - current.x) / current.zoom) * nextZoom)
 			: current.x
 	const rawNextY =
 		input.anchorY !== undefined && Number.isFinite(input.anchorY)
-			? roundToTwoDecimals(
-					input.anchorY -
-						((input.anchorY - current.y) / current.zoom) * nextZoom
-				)
+			? roundToTwoDecimals(input.anchorY - ((input.anchorY - current.y) / current.zoom) * nextZoom)
 			: current.y
 	const nextX = Number.isFinite(rawNextX) ? rawNextX : current.x
 	const nextY = Number.isFinite(rawNextY) ? rawNextY : current.y
@@ -1604,12 +1489,7 @@ export function applyWhiteboardZoom(
 }
 
 export function resetWhiteboardView(scene: WhiteboardScene): WhiteboardScene {
-	if (
-		scene.view !== null &&
-		scene.view.x === 0 &&
-		scene.view.y === 0 &&
-		scene.view.zoom === 1
-	) {
+	if (scene.view !== null && scene.view.x === 0 && scene.view.y === 0 && scene.view.zoom === 1) {
 		return scene
 	}
 	return {
@@ -1618,11 +1498,7 @@ export function resetWhiteboardView(scene: WhiteboardScene): WhiteboardScene {
 	}
 }
 
-export function panWhiteboardView(
-	scene: WhiteboardScene,
-	x: number,
-	y: number
-): WhiteboardScene {
+export function panWhiteboardView(scene: WhiteboardScene, x: number, y: number): WhiteboardScene {
 	const current = resolveActiveWhiteboardView(scene.view)
 	const nextX = Number.isFinite(x) ? roundCoord(x) : current.x
 	const nextY = Number.isFinite(y) ? roundCoord(y) : current.y
@@ -1657,9 +1533,7 @@ export function setWhiteboardBackground(
 	}
 }
 
-export function cycleWhiteboardBackground(
-	current: WhiteboardBackground
-): WhiteboardBackground {
+export function cycleWhiteboardBackground(current: WhiteboardBackground): WhiteboardBackground {
 	switch (current) {
 		case "dots":
 			return "grid"
@@ -1722,10 +1596,8 @@ export function resolveWhiteboardTextOverlayPosition(
 	const rawLeft = activeView.x + safeDraftX * activeView.zoom
 	const rawTop = activeView.y + safeDraftY * activeView.zoom
 
-	const safeWidth =
-		Number.isFinite(bounds.width) && bounds.width > 0 ? bounds.width : 0
-	const safeHeight =
-		Number.isFinite(bounds.height) && bounds.height > 0 ? bounds.height : 0
+	const safeWidth = Number.isFinite(bounds.width) && bounds.width > 0 ? bounds.width : 0
+	const safeHeight = Number.isFinite(bounds.height) && bounds.height > 0 ? bounds.height : 0
 
 	const left =
 		safeWidth <= WHITEBOARD_TEXT_OVERLAY_PADDING
@@ -1734,9 +1606,7 @@ export function resolveWhiteboardTextOverlayPosition(
 					Math.min(
 						Math.max(
 							WHITEBOARD_TEXT_OVERLAY_PADDING,
-							safeWidth -
-								WHITEBOARD_TEXT_OVERLAY_WIDTH -
-								WHITEBOARD_TEXT_OVERLAY_PADDING
+							safeWidth - WHITEBOARD_TEXT_OVERLAY_WIDTH - WHITEBOARD_TEXT_OVERLAY_PADDING
 						),
 						Math.max(WHITEBOARD_TEXT_OVERLAY_PADDING, rawLeft)
 					)
@@ -1749,9 +1619,7 @@ export function resolveWhiteboardTextOverlayPosition(
 					Math.min(
 						Math.max(
 							WHITEBOARD_TEXT_OVERLAY_PADDING,
-							safeHeight -
-								WHITEBOARD_TEXT_OVERLAY_HEIGHT -
-								WHITEBOARD_TEXT_OVERLAY_PADDING
+							safeHeight - WHITEBOARD_TEXT_OVERLAY_HEIGHT - WHITEBOARD_TEXT_OVERLAY_PADDING
 						),
 						Math.max(WHITEBOARD_TEXT_OVERLAY_PADDING, rawTop)
 					)
@@ -1774,9 +1642,7 @@ const decodeViewOption = Schema.decodeUnknownOption(WhiteboardView)
 const decodeBackgroundOption = Schema.decodeUnknownOption(WhiteboardBackground)
 const decodeConceptIdOption = Schema.decodeUnknownOption(ConceptId)
 
-const sanitizeWhiteboardView = (
-	raw: unknown
-): WhiteboardView | null => {
+const sanitizeWhiteboardView = (raw: unknown): WhiteboardView | null => {
 	const viewOpt = decodeViewOption(raw)
 	if (viewOpt._tag !== "Some") {
 		return null
@@ -1858,9 +1724,7 @@ export function pushWhiteboardHistory(
 	}
 }
 
-export function undoWhiteboardHistory(
-	state: WhiteboardHistoryState
-): WhiteboardHistoryState {
+export function undoWhiteboardHistory(state: WhiteboardHistoryState): WhiteboardHistoryState {
 	if (state.past.length === 0) {
 		return state
 	}
@@ -1878,9 +1742,7 @@ export function undoWhiteboardHistory(
 	}
 }
 
-export function redoWhiteboardHistory(
-	state: WhiteboardHistoryState
-): WhiteboardHistoryState {
+export function redoWhiteboardHistory(state: WhiteboardHistoryState): WhiteboardHistoryState {
 	if (state.future.length === 0) {
 		return state
 	}
@@ -1933,17 +1795,15 @@ export function mergeFlashcardDeckWithCustomCards(
 ): FlashcardDeck {
 	const matchingCustom = customCards
 		.filter((card) => card.conceptId === baseDeck.conceptId)
-		.map(
-			(card): StudyFlashcard => ({
-				id: card.cardId,
-				category: card.category,
-				frontMarkdown: card.frontMarkdown,
-				backMarkdown: card.backMarkdown,
-				...(card.hintText !== undefined && card.hintText.trim().length > 0
-					? { hintText: card.hintText }
-					: {})
-			})
-		)
+		.map((card): StudyFlashcard => ({
+			id: card.cardId,
+			category: card.category,
+			frontMarkdown: card.frontMarkdown,
+			backMarkdown: card.backMarkdown,
+			...(card.hintText !== undefined && card.hintText.trim().length > 0
+				? { hintText: card.hintText }
+				: {})
+		}))
 	if (matchingCustom.length === 0) {
 		return baseDeck
 	}
@@ -2010,11 +1870,7 @@ export function decodeWhiteboardImportPayload(
 	}
 	try {
 		const parsed: unknown = JSON.parse(rawJson)
-		if (
-			typeof parsed !== "object" ||
-			parsed === null ||
-			Array.isArray(parsed)
-		) {
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
 			return { ok: false, reason: "invalid_scene" }
 		}
 		const record = parsed as Record<string, unknown>
@@ -2042,10 +1898,7 @@ export function decodeWhiteboardImportPayload(
 				validElements.push(decoded.value)
 			}
 		}
-		if (
-			candidateSceneRecord["elements"].length > 0 &&
-			validElements.length === 0
-		) {
+		if (candidateSceneRecord["elements"].length > 0 && validElements.length === 0) {
 			return { ok: false, reason: "invalid_scene" }
 		}
 		const bgOpt = decodeBackgroundOption(candidateSceneRecord["background"])
@@ -2053,8 +1906,7 @@ export function decodeWhiteboardImportPayload(
 			typeof record["conceptId"] === "string"
 				? decodeConceptIdOption(record["conceptId"].trim())
 				: { _tag: "None" as const }
-		const conceptIdOpt =
-			decodedConceptId._tag === "Some" ? decodedConceptId.value : undefined
+		const conceptIdOpt = decodedConceptId._tag === "Some" ? decodedConceptId.value : undefined
 		const titleOpt =
 			typeof record["title"] === "string" && record["title"].trim().length > 0
 				? record["title"].trim()
@@ -2097,11 +1949,7 @@ const WHITEBOARD_SVG_LABEL_HEX: Record<WhiteboardColor, string> = {
 }
 
 const escapeXmlText = (raw: string): string =>
-	raw
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;")
+	raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
 function renderSvgMultilineLabel(
 	label: string,
@@ -2137,10 +1985,7 @@ function renderSvgMultilineLabel(
 	return `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="4" fill="#fafaf9" fill-opacity="0.92" stroke="${fillHex}" stroke-opacity="0.25" stroke-width="1" />${textMarkup}`
 }
 
-function resolveSvgDashAttribute(
-	el: WhiteboardElement,
-	safeStrokeWidth: number
-): string {
+function resolveSvgDashAttribute(el: WhiteboardElement, safeStrokeWidth: number): string {
 	if (el.strokeStyle === "dashed") {
 		return ` stroke-dasharray="${safeStrokeWidth * 4} ${safeStrokeWidth * 3 + 4}"`
 	}
@@ -2159,33 +2004,19 @@ export function renderWhiteboardSceneToSvgMarkup(
 	const pad = 32
 	const vbX = contentBounds !== null ? Math.floor(contentBounds.x - pad) : 0
 	const vbY = contentBounds !== null ? Math.floor(contentBounds.y - pad) : 0
-	const vbW =
-		contentBounds !== null
-			? Math.max(120, Math.ceil(contentBounds.width + pad * 2))
-			: 960
+	const vbW = contentBounds !== null ? Math.max(120, Math.ceil(contentBounds.width + pad * 2)) : 960
 	const vbH =
-		contentBounds !== null
-			? Math.max(120, Math.ceil(contentBounds.height + pad * 2))
-			: 540
+		contentBounds !== null ? Math.max(120, Math.ceil(contentBounds.height + pad * 2)) : 540
 	const width =
-		options?.width !== undefined &&
-		Number.isFinite(options.width) &&
-		options.width > 0
+		options?.width !== undefined && Number.isFinite(options.width) && options.width > 0
 			? options.width
 			: vbW
 	const height =
-		options?.height !== undefined &&
-		Number.isFinite(options.height) &&
-		options.height > 0
+		options?.height !== undefined && Number.isFinite(options.height) && options.height > 0
 			? options.height
 			: vbH
 
-	const wrapGroup = (
-		el: WhiteboardElement,
-		cx: number,
-		cy: number,
-		inner: string
-	): string => {
+	const wrapGroup = (el: WhiteboardElement, cx: number, cy: number, inner: string): string => {
 		const attrs: Array<string> = []
 		if (el.angle !== 0) {
 			attrs.push(
@@ -2201,22 +2032,15 @@ export function renderWhiteboardSceneToSvgMarkup(
 	const shapes = scene.elements.map((el) => {
 		const strokeHex = WHITEBOARD_SVG_COLOR_HEX[el.stroke] ?? "#1c1917"
 		const labelHex = WHITEBOARD_SVG_LABEL_HEX[el.stroke] ?? "#1c1917"
-		const fillHex =
-			el.fill === "none"
-				? "none"
-				: (WHITEBOARD_SVG_COLOR_HEX[el.fill] ?? "none")
+		const fillHex = el.fill === "none" ? "none" : (WHITEBOARD_SVG_COLOR_HEX[el.fill] ?? "none")
 		const fillOpacityAttr = fillHex === "none" ? "" : ` fill-opacity="0.14"`
 		const safeStrokeWidth =
 			Number.isFinite(el.strokeWidth) && el.strokeWidth > 0 ? el.strokeWidth : 1
-		const safeOpacity = Number.isFinite(el.opacity)
-			? Math.max(0, Math.min(100, el.opacity))
-			: 100
+		const safeOpacity = Number.isFinite(el.opacity) ? Math.max(0, Math.min(100, el.opacity)) : 100
 		const safeShapeWidth = (raw: number): number =>
 			Math.max(1, Number.isFinite(raw) && raw >= 0 ? raw : 1)
-		const safeElementFontSize = (
-			raw: number | undefined,
-			fallback: number
-		): number => (raw !== undefined && Number.isFinite(raw) && raw > 0 ? raw : fallback)
+		const safeElementFontSize = (raw: number | undefined, fallback: number): number =>
+			raw !== undefined && Number.isFinite(raw) && raw > 0 ? raw : fallback
 		const dashAttr = resolveSvgDashAttribute(el, safeStrokeWidth)
 
 		switch (el.type) {
@@ -2285,12 +2109,7 @@ export function renderWhiteboardSceneToSvgMarkup(
 					.join(" ")
 				const bounds = getWhiteboardElementBounds(el, elementsById)
 				const lineMarkup = `<path d="${d}" fill="none" stroke="${strokeHex}" stroke-width="${safeStrokeWidth}"${dashAttr} stroke-linecap="round" stroke-linejoin="round" />`
-				return wrapGroup(
-					el,
-					bounds.x + bounds.width / 2,
-					bounds.y + bounds.height / 2,
-					lineMarkup
-				)
+				return wrapGroup(el, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, lineMarkup)
 			}
 			case "arrow": {
 				const geo = resolveWhiteboardArrowGeometry(el, elementsById)
@@ -2391,6 +2210,144 @@ export function renderWhiteboardSceneToSvgMarkup(
 								.join("")}</text>`
 				return wrapGroup(el, cx, cy, textMarkup)
 			}
+			case "geometry": {
+				const w = safeShapeWidth(el.width)
+				const h = safeShapeWidth(el.height)
+				const cx = el.x + w / 2
+				const cy = el.y + h / 2
+				const sw = roundToTwoDecimals(Math.max(1.2, safeStrokeWidth * 0.9))
+				const inner = GeometryBlockSpec.match(el.spec, {
+					"math-geometry": (geomSpec) => {
+						const proj = projectMathGeometry2DToSvg(geomSpec)
+						const fit = computeSvgBoundsBoxTransform(proj.bounds, {
+							x: el.x,
+							y: el.y,
+							width: w,
+							height: h
+						})
+						const svgParts: Array<string> = []
+						for (const poly of proj.polygons) {
+							if (poly.fill !== "none") {
+								svgParts.push(
+									`<polygon points="${poly.pointsStr}" fill="${strokeHex}" fill-opacity="0.09" stroke="none" />`
+								)
+							}
+						}
+						for (const circle of proj.circles) {
+							const dash =
+								circle.strokeDasharray !== undefined
+									? ` stroke-dasharray="${circle.strokeDasharray}"`
+									: ""
+							if (circle.arcPathD !== undefined) {
+								svgParts.push(
+									`<path d="${circle.arcPathD}" fill="none" stroke="${strokeHex}" stroke-width="${sw}"${dash} />`
+								)
+							} else {
+								svgParts.push(
+									`<circle cx="${circle.cx}" cy="${circle.cy}" r="${circle.r}" fill="none" stroke="${strokeHex}" stroke-width="${sw}"${dash} />`
+								)
+							}
+						}
+						for (const seg of proj.segments) {
+							const dash =
+								seg.strokeDasharray !== undefined
+									? ` stroke-dasharray="${seg.strokeDasharray}"`
+									: ""
+							svgParts.push(
+								`<line x1="${seg.x1}" y1="${seg.y1}" x2="${seg.x2}" y2="${seg.y2}" stroke="${strokeHex}" stroke-width="${sw}"${dash} stroke-linecap="round" />`
+							)
+							for (const tick of seg.tickLines) {
+								svgParts.push(
+									`<line x1="${tick.x1}" y1="${tick.y1}" x2="${tick.x2}" y2="${tick.y2}" stroke="${strokeHex}" stroke-width="1.4" />`
+								)
+							}
+							for (const pPath of seg.parallelPaths) {
+								svgParts.push(
+									`<path d="${pPath}" fill="none" stroke="${strokeHex}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />`
+								)
+							}
+							if (seg.label !== undefined && seg.label.length > 0) {
+								svgParts.push(
+									`<text x="${seg.labelX}" y="${seg.labelY}" text-anchor="middle" fill="${labelHex}" font-size="11" font-style="italic" font-family="sans-serif">${escapeXmlText(seg.label)}</text>`
+								)
+							}
+						}
+						for (const ang of proj.angles) {
+							svgParts.push(
+								`<path d="${ang.pathD}" fill="none" stroke="${strokeHex}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />`
+							)
+							if (ang.label !== undefined && ang.label.length > 0) {
+								svgParts.push(
+									`<text x="${ang.labelX}" y="${ang.labelY}" text-anchor="middle" fill="${labelHex}" font-size="11" font-family="sans-serif">${escapeXmlText(ang.label)}</text>`
+								)
+							}
+						}
+						for (const pt of proj.points) {
+							if (pt.showDot) {
+								svgParts.push(`<circle cx="${pt.x}" cy="${pt.y}" r="3" fill="${strokeHex}" />`)
+							}
+							if (pt.label.length > 0) {
+								svgParts.push(
+									`<text x="${pt.labelX}" y="${pt.labelY}" text-anchor="middle" fill="${labelHex}" font-size="12" font-weight="600" font-style="italic" font-family="sans-serif">${escapeXmlText(pt.label)}</text>`
+								)
+							}
+						}
+						return `<g transform="${fit.transform}">${svgParts.join("")}</g>`
+					},
+					"math-3d": (solidSpec) => {
+						const proj = projectMath3DToSvg(solidSpec)
+						const fit = computeSvgBoundsBoxTransform(
+							{ minX: 0, minY: 0, width: 320, height: 240 },
+							{ x: el.x, y: el.y, width: w, height: h }
+						)
+						const svgParts: Array<string> = []
+						for (const curved of proj.curvedSolids2D) {
+							if (curved.sphereOutline !== undefined) {
+								svgParts.push(
+									`<circle cx="${curved.sphereOutline.cx}" cy="${curved.sphereOutline.cy}" r="${curved.sphereOutline.r}" fill="none" stroke="${strokeHex}" stroke-width="${sw}" />`
+								)
+							}
+							for (const backD of curved.backDashedPaths) {
+								svgParts.push(
+									`<path d="${backD}" fill="none" stroke="${strokeHex}" stroke-width="${sw}" stroke-dasharray="5,5" />`
+								)
+							}
+							for (const frontD of curved.frontPaths) {
+								svgParts.push(
+									`<path d="${frontD}" fill="none" stroke="${strokeHex}" stroke-width="${sw}" />`
+								)
+							}
+							for (const sil of curved.silhouetteLines) {
+								svgParts.push(
+									`<line x1="${sil.x1}" y1="${sil.y1}" x2="${sil.x2}" y2="${sil.y2}" stroke="${strokeHex}" stroke-width="${sw}" stroke-linecap="round" />`
+								)
+							}
+						}
+						for (const edge of proj.edges2D) {
+							const dash =
+								edge.strokeDasharray !== undefined
+									? ` stroke-dasharray="${edge.strokeDasharray}"`
+									: ""
+							svgParts.push(
+								`<line x1="${edge.x1}" y1="${edge.y1}" x2="${edge.x2}" y2="${edge.y2}" stroke="${strokeHex}" stroke-width="${sw}"${dash} stroke-linecap="round" />`
+							)
+						}
+						for (const footPath of proj.heightFootMarks2D) {
+							svgParts.push(
+								`<path d="${footPath}" fill="none" stroke="${strokeHex}" stroke-width="1.2" />`
+							)
+						}
+						for (const v of proj.vertices2D) {
+							svgParts.push(
+								`<circle cx="${v.x}" cy="${v.y}" r="2.8" fill="${strokeHex}" />`,
+								`<text x="${v.x + 6}" y="${v.y - 5}" fill="${labelHex}" font-size="11" font-weight="600" font-style="italic" font-family="sans-serif">${escapeXmlText(v.labelLatex)}</text>`
+							)
+						}
+						return `<g transform="${fit.transform}">${svgParts.join("")}</g>`
+					}
+				})
+				return wrapGroup(el, cx, cy, inner)
+			}
 		}
 	})
 	return [
@@ -2419,8 +2376,7 @@ export function addCustomChildToMindMap(
 	const newNode: MindMapNode = {
 		id: trimmedId,
 		label: trimmedLabel,
-		...(child.detailMarkdown !== undefined &&
-		child.detailMarkdown.trim().length > 0
+		...(child.detailMarkdown !== undefined && child.detailMarkdown.trim().length > 0
 			? { detailMarkdown: child.detailMarkdown.trim() }
 			: {}),
 		category: child.category ?? "step",
@@ -2433,10 +2389,7 @@ export function addCustomChildToMindMap(
 			inserted = true
 			return {
 				...current,
-				children: [
-					...current.children.filter((c) => c.id !== newNode.id),
-					newNode
-				]
+				children: [...current.children.filter((c) => c.id !== newNode.id), newNode]
 			}
 		}
 		if (current.children.length === 0) {
@@ -2505,11 +2458,7 @@ export function decodeMindMapImportPayload(
 	}
 	try {
 		const parsed: unknown = JSON.parse(rawJson)
-		if (
-			typeof parsed !== "object" ||
-			parsed === null ||
-			Array.isArray(parsed)
-		) {
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
 			return { ok: false, reason: "invalid_mindmap" }
 		}
 		const record = parsed as Record<string, unknown>
@@ -2537,8 +2486,7 @@ export function decodeMindMapImportPayload(
 			typeof record["conceptId"] === "string"
 				? decodeConceptIdOption(record["conceptId"].trim())
 				: { _tag: "None" as const }
-		const conceptIdOpt =
-			decodedConceptId._tag === "Some" ? decodedConceptId.value : undefined
+		const conceptIdOpt = decodedConceptId._tag === "Some" ? decodedConceptId.value : undefined
 		const titleOpt =
 			typeof record["title"] === "string" && record["title"].trim().length > 0
 				? record["title"].trim()
@@ -2574,19 +2522,13 @@ export type QuizImportResult =
 			readonly reason: "empty_payload" | "invalid_json" | "invalid_quiz"
 	  }
 
-export function decodeQuizImportPayload(
-	rawJson: string | null | undefined
-): QuizImportResult {
+export function decodeQuizImportPayload(rawJson: string | null | undefined): QuizImportResult {
 	if (typeof rawJson !== "string" || rawJson.trim().length === 0) {
 		return { ok: false, reason: "empty_payload" }
 	}
 	try {
 		const parsed: unknown = JSON.parse(rawJson)
-		if (
-			typeof parsed !== "object" ||
-			parsed === null ||
-			Array.isArray(parsed)
-		) {
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
 			return { ok: false, reason: "invalid_quiz" }
 		}
 		const record = parsed as Record<string, unknown>

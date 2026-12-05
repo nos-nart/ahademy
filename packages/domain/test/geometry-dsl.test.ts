@@ -1,0 +1,301 @@
+import { Effect } from "effect"
+import { describe, expect, it } from "vite-plus/test"
+import {
+	decodeStemBlockFence,
+	exportGeometrySpecToTikz,
+	extractGeometrySpecFromAiResponse,
+	formatGeometrySpecToDsl,
+	GEOMETRY_AI_SYSTEM_PROMPT,
+	generateLocalGeometryFromPrompt,
+	makeMath3DPreset,
+	makeMathGeometryPreset,
+	parseGeometryDsl,
+	STUDENT_TUTOR_BASE_SYSTEM_PROMPT
+} from "../src"
+
+describe("geometry DSL, TikZ interop, and deterministic local generator", () => {
+	it("round-trips all 5 2D presets and all 10 3D presets through formatGeometrySpecToDsl and parseGeometryDsl", () => {
+		const presets2D = [
+			"right_triangle",
+			"isosceles_triangle",
+			"circle_inscribed",
+			"parallelogram",
+			"trapezoid"
+		] as const
+
+		for (const preset of presets2D) {
+			const original = makeMathGeometryPreset(preset)
+			const dsl = formatGeometrySpecToDsl(original)
+			const parsed = parseGeometryDsl(dsl, "math-geometry")
+			expect(parsed.ok).toBe(true)
+			if (parsed.ok && parsed.spec._tag === "math-geometry") {
+				expect(parsed.spec.points.length).toBe(original.points.length)
+				expect(parsed.spec.segments.length).toBe(original.segments.length)
+				expect(parsed.spec.circles?.length ?? 0).toBe(original.circles?.length ?? 0)
+				expect(parsed.spec.angles?.length ?? 0).toBe(original.angles?.length ?? 0)
+			}
+		}
+
+		const presets3D = [
+			"pyramid_sabcd",
+			"tetrahedron_sabc",
+			"prism_abca1b1c1",
+			"cube_abcd_a1b1c1d1",
+			"rectangular_box",
+			"cone",
+			"cylinder",
+			"sphere",
+			"frustum_cone",
+			"axes_oxyz"
+		] as const
+
+		for (const preset of presets3D) {
+			const original = makeMath3DPreset(preset)
+			const dsl = formatGeometrySpecToDsl(original)
+			const parsed = parseGeometryDsl(dsl, "math-3d")
+			expect(parsed.ok).toBe(true)
+			if (parsed.ok && parsed.spec._tag === "math-3d") {
+				expect(parsed.spec.vertices.length).toBe(original.vertices.length)
+				expect(parsed.spec.edges.length).toBe(original.edges.length)
+				expect(parsed.spec.curvedSolids?.length ?? 0).toBe(original.curvedSolids?.length ?? 0)
+				expect(parsed.spec.heights?.length ?? 0).toBe(original.heights?.length ?? 0)
+			}
+		}
+	})
+
+	it("parses all concise 2D and 3D DSL directives and constraints", () => {
+		const dsl2D = [
+			"grid on",
+			"point A 80 220 pos=bottom-left",
+			"point B 300 220 pos=bottom-right",
+			"point C 140 80 pos=top",
+			"point M = midpoint(B, C)",
+			"point H = foot(C, A, B)",
+			"point P = ratio(A, C, 0.5)",
+			"point O = circumcenter(A, B, C)",
+			"circle c_o O through=A",
+			"point K = on_circle(c_o, -45)",
+			"point D = parallel(A, B, C)",
+			"point I = intersection(A, M, B, P)",
+			"seg A B tick=1 parallel=1",
+			"seg C H dashed label=h",
+			"poly A B C fill=primary",
+			"right H C B",
+			'angle A C B arc label="60^\\circ"'
+		].join("\n")
+
+		const parsed2D = parseGeometryDsl(dsl2D, "math-geometry")
+		expect(parsed2D.ok).toBe(true)
+		if (parsed2D.ok && parsed2D.spec._tag === "math-geometry") {
+			expect(parsed2D.spec.showGrid).toBe(true)
+			expect(parsed2D.spec.points).toHaveLength(10)
+			expect(parsed2D.spec.points.find((p) => p.id === "M")?.constraint?._tag).toBe("midpoint")
+			expect(parsed2D.spec.points.find((p) => p.id === "H")?.constraint?._tag).toBe(
+				"perpendicular_foot"
+			)
+			expect(parsed2D.spec.points.find((p) => p.id === "P")?.constraint?._tag).toBe("ratio")
+			expect(parsed2D.spec.points.find((p) => p.id === "O")?.constraint?._tag).toBe("circumcenter")
+			expect(parsed2D.spec.points.find((p) => p.id === "K")?.constraint?._tag).toBe("on_circle")
+			expect(parsed2D.spec.points.find((p) => p.id === "D")?.constraint?._tag).toBe(
+				"parallel_offset"
+			)
+			expect(parsed2D.spec.points.find((p) => p.id === "I")?.constraint?._tag).toBe(
+				"intersection_ll"
+			)
+			expect(parsed2D.spec.angles).toHaveLength(2)
+		}
+
+		const dsl3D = [
+			"3d azimuth=40 elevation=25",
+			"vertex S 0 0 3",
+			"vertex A -1 -1 0",
+			"vertex B 1 -1 0",
+			"vertex C 0 1.4 0",
+			"vertex M = midpoint(S, C)",
+			"vertex G = centroid(A, B, C)",
+			"edge S A dashed",
+			"edge S B solid",
+			"edge S C solid",
+			"height S G label=h",
+			"plane A B M",
+			"solid cone center=0,0,0 r=1.2 h=2.5"
+		].join("\n")
+
+		const parsed3D = parseGeometryDsl(dsl3D, "math-3d")
+		expect(parsed3D.ok).toBe(true)
+		if (parsed3D.ok && parsed3D.spec._tag === "math-3d") {
+			expect(parsed3D.spec.cameraAzimuthDeg).toBe(40)
+			expect(parsed3D.spec.vertices.find((v) => v.id === "M")?.constraint?._tag).toBe("midpoint")
+			expect(parsed3D.spec.vertices.find((v) => v.id === "G")?.constraint?._tag).toBe("centroid")
+			expect(parsed3D.spec.crossSection).toEqual(["A", "B", "M"])
+			expect(parsed3D.spec.heights).toHaveLength(1)
+			expect(parsed3D.spec.curvedSolids).toHaveLength(1)
+		}
+	})
+
+	it("parses TikZ and tkz-euclide commands and auto-fits into the 400x280 canvas", () => {
+		const tikz = [
+			"\\begin{tikzpicture}",
+			"\\coordinate (A) at (0,0);",
+			"\\tkzDefPoint(4,0){B}",
+			"\\tkzDefPoint(0,3){C}",
+			"\\coordinate (O) at (2,1.5);",
+			"\\tkzDefMidPoint(B,C)\\tkzGetPoint{M}",
+			"\\draw[dashed] (A) -- (B) -- (C) -- cycle;",
+			"\\draw (O) circle (2.5);",
+			"\\tkzDrawSegment(A,M)",
+			"\\tkzDrawCircle[dashed](O,A)",
+			"\\tkzMarkRightAngle(B,A,C)",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		const parsed = parseGeometryDsl(tikz, "math-geometry")
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok && parsed.spec._tag === "math-geometry") {
+			expect(parsed.spec.points.map((p) => p.id)).toEqual(["A", "B", "C", "O", "M"])
+			expect(parsed.spec.points.find((p) => p.id === "M")?.constraint).toEqual({
+				_tag: "midpoint",
+				aId: "B",
+				bId: "C"
+			})
+			expect(parsed.spec.circles).toHaveLength(2)
+			expect(parsed.spec.angles?.[0]).toEqual({
+				id: "ang_1",
+				vertexId: "A",
+				fromId: "B",
+				toId: "C",
+				kind: "right"
+			})
+			for (const pt of parsed.spec.points) {
+				expect(pt.x).toBeGreaterThanOrEqual(0)
+				expect(pt.x).toBeLessThanOrEqual(400)
+				expect(pt.y).toBeGreaterThanOrEqual(0)
+				expect(pt.y).toBeLessThanOrEqual(280)
+			}
+			// Y-up (C at y=3) must flip above A (at y=0) on SVG canvas (smaller y)
+			const ptA = parsed.spec.points.find((p) => p.id === "A")!
+			const ptC = parsed.spec.points.find((p) => p.id === "C")!
+			expect(ptC.y).toBeLessThan(ptA.y)
+		}
+	})
+
+	it("exports 2D and 3D specs to TikZ and decodes non-JSON fences via decodeStemBlockFence", () => {
+		const tikz2D = exportGeometrySpecToTikz(makeMathGeometryPreset("isosceles_triangle"))
+		expect(tikz2D).toContain("\\begin{tikzpicture}")
+		expect(tikz2D).toContain("\\tkzDefMidPoint(B,C)\\tkzGetPoint{M}")
+		expect(tikz2D).toContain("\\tkzMarkRightAngle")
+		const reparsed = parseGeometryDsl(tikz2D, "math-geometry")
+		expect(reparsed.ok).toBe(true)
+
+		const tikz3D = exportGeometrySpecToTikz(makeMath3DPreset("pyramid_sabcd"))
+		expect(tikz3D).toContain("\\coordinate (S)")
+		expect(tikz3D).toContain("\\draw[dashed]")
+
+		const decoded2D = Effect.runSync(
+			decodeStemBlockFence("math-geometry", "point A 80 200\npoint B 300 200\nseg A B")
+		)
+		expect(decoded2D._tag).toBe("math-geometry")
+
+		const decoded3D = Effect.runSync(
+			decodeStemBlockFence("math-3d", "3d\nvertex S 0 0 3\nvertex A 1 0 0\nedge S A solid")
+		)
+		expect(decoded3D._tag).toBe("math-3d")
+
+		const invalidError = Effect.runSync(
+			Effect.flip(decodeStemBlockFence("math-geometry", "not_a_valid_directive foo bar"))
+		)
+		expect(invalidError._tag).toBe("InvalidStemBlockError")
+
+		const mismatchedError = Effect.runSync(
+			Effect.flip(decodeStemBlockFence("math-geometry", "3d\nvertex S 0 0 3"))
+		)
+		expect(mismatchedError._tag).toBe("InvalidStemBlockError")
+	})
+
+	it("extracts geometry specs from AI responses and documents DSL in tutor prompt", () => {
+		expect(GEOMETRY_AI_SYSTEM_PROMPT).toContain("math-geometry")
+		expect(GEOMETRY_AI_SYSTEM_PROMPT).toContain("math-3d")
+		expect(STUDENT_TUTOR_BASE_SYSTEM_PROMPT).toContain("midpoint")
+		expect(STUDENT_TUTOR_BASE_SYSTEM_PROMPT).toContain("vertex")
+
+		const aiText = [
+			"<think>Build a right triangle</think>",
+			"```math-geometry",
+			"point A 90 220",
+			"point B 90 70",
+			"point C 310 220",
+			"seg A B",
+			"seg A C",
+			"seg B C",
+			"right A B C",
+			"```"
+		].join("\n")
+
+		const extracted = extractGeometrySpecFromAiResponse(aiText, "math-geometry")
+		expect(extracted?._tag).toBe("math-geometry")
+		if (extracted?._tag === "math-geometry") {
+			expect(extracted.points).toHaveLength(3)
+			expect(extracted.angles?.[0]?.kind).toBe("right")
+		}
+
+		expect(extractGeometrySpecFromAiResponse("no geometry here", "math-geometry")).toBeNull()
+	})
+
+	it("generates Vietnamese and English 2D and 3D geometry deterministically", () => {
+		const pyramid = generateLocalGeometryFromPrompt(
+			"Hình chóp S.ABCD, SA vuông góc đáy, M trung điểm SC, thiết diện (ABM)"
+		)
+		expect(pyramid?._tag).toBe("math-3d")
+		if (pyramid?._tag === "math-3d") {
+			expect(pyramid.vertices.some((v) => v.id === "M")).toBe(true)
+			expect(pyramid.vertices.find((v) => v.id === "M")?.constraint).toEqual({
+				_tag: "midpoint",
+				aId: "S",
+				bId: "C"
+			})
+			expect(pyramid.heights).toContainEqual({ apexId: "S", footId: "A", label: "h" })
+			expect(pyramid.crossSection).toEqual(["A", "B", "M"])
+		}
+
+		const cases: ReadonlyArray<{
+			readonly prompt: string
+			readonly expectedTag: "math-geometry" | "math-3d"
+		}> = [
+			{ prompt: "Tam giac vuong ABC voi duong cao AH", expectedTag: "math-geometry" },
+			{ prompt: "Draw an inscribed angle on a circle", expectedTag: "math-geometry" },
+			{ prompt: "Hinh binh hanh ABCD", expectedTag: "math-geometry" },
+			{ prompt: "Hinh thang vuong ABCD", expectedTag: "math-geometry" },
+			{ prompt: "Tu dien S.ABC co M trung diem BC", expectedTag: "math-3d" },
+			{ prompt: "Lang tru tam giac ABC.A'B'C'", expectedTag: "math-3d" },
+			{ prompt: "Hinh lap phuong ABCD.A'B'C'D'", expectedTag: "math-3d" },
+			{ prompt: "Hinh non co duong cao SO", expectedTag: "math-3d" },
+			{ prompt: "Cylinder with height h", expectedTag: "math-3d" },
+			{ prompt: "Mat cau tam O", expectedTag: "math-3d" },
+			{ prompt: "Hinh non cut", expectedTag: "math-3d" }
+		]
+
+		for (const item of cases) {
+			const result = generateLocalGeometryFromPrompt(item.prompt)
+			expect(result?._tag).toBe(item.expectedTag)
+		}
+
+		const baseTri = makeMathGeometryPreset("isosceles_triangle")
+		const withCircumcenter = generateLocalGeometryFromPrompt("tam ngoai tiep O", baseTri)
+		expect(withCircumcenter?._tag).toBe("math-geometry")
+		if (withCircumcenter?._tag === "math-geometry") {
+			expect(withCircumcenter.points.some((p) => p.id === "O")).toBe(true)
+			expect(withCircumcenter.circles?.length).toBeGreaterThan(0)
+		}
+	})
+
+	it("splits single-line semicolon-separated TikZ statements", () => {
+		const singleLineTikz =
+			"\\coordinate (A) at (0,0); \\coordinate (B) at (4,0); \\coordinate (C) at (2,3); \\draw (A) -- (B) -- (C) -- cycle;"
+		const parsed = parseGeometryDsl(singleLineTikz, "math-geometry")
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok && parsed.spec._tag === "math-geometry") {
+			expect(parsed.spec.points.map((p) => p.id)).toEqual(["A", "B", "C"])
+			expect(parsed.spec.segments).toHaveLength(3)
+		}
+	})
+})

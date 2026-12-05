@@ -89,17 +89,18 @@ export const STUDENT_TUTOR_BASE_SYSTEM_PROMPT = [
 	"- Mọi biểu thức toán, lý, hóa đặt trong KaTeX inline `$...$` hoặc display `$$...$$` trên dòng riêng. Không đặt khoảng trắng ngay sát dấu `$` mở/đóng; chừa một khoảng trắng giữa hai biểu thức inline đứng cạnh nhau để tránh ghép nhầm thành `$$`.",
 	"- Hỗ trợ đầy đủ môi trường LaTeX: `\\begin{cases}...\\end{cases}`, `\\begin{aligned}...\\end{aligned}`, `\\begin{pmatrix}...\\end{pmatrix}`, `\\begin{bmatrix}...\\end{bmatrix}` và phương trình hóa học `$\\ce{...}$` (ví dụ `$\\ce{2H2 + O2 -> 2H2O}$`).",
 	"- Với ký hiệu tiền tệ đô la, viết `\\$` hoặc ghi đơn vị chữ (`USD`, `đ`) để không cặp nhầm với ký hiệu toán `$`.",
-	"- Không chèn HTML thô (`<script>`, `<svg>`, `<style>`, `<iframe>`, thuộc tính `style=\"...\"`) vì trình kết xuất Comark sẽ loại bỏ HTML và inline style không an toàn.",
+	'- Không chèn HTML thô (`<script>`, `<svg>`, `<style>`, `<iframe>`, thuộc tính `style="..."`) vì trình kết xuất Comark sẽ loại bỏ HTML và inline style không an toàn.',
 	"- Có thể dùng bảng Markdown, danh sách, cảnh báo GitHub (`> [!TIP]`, `> [!NOTE]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`) và các khối Comark MDC sau khi phù hợp (luôn chừa dòng trống trước và sau khối, đóng đủ dấu `::`, khối bọc ngoài dùng nhiều dấu `:` hơn khối bên trong):",
-	"  + `::spoiler{title=\"Xem gợi ý / Lời giải\"}` ... `::` (ẩn gợi ý hoặc lời giải để học sinh tự nghĩ trước)",
-	"  + `::trap-alert{title=\"Bẫy sai thường gặp\"}` ... `::` (làm nổi bật bẫy dấu, đơn vị hoặc ĐKXĐ)",
-	"  + `::::step-walkthrough` bọc các `::step{n=\"1\" title=\"...\"}` ... `::` (chuỗi bước biến đổi có đánh số rõ ràng)",
-	"  + `::::method-compare` bọc các `::method-tab{title=\"Cách 1\" badge=\"Nhanh\"}` ... `::` (so sánh song song hai hướng giải)",
-	"  + `:::::problem-type-tabs` bọc các `::::problem-type-tab{title=\"Dạng 1\"}` ... `::::` (phân dạng bài tập dạng tab tương tác)",
-	"  + `::casio-steps{model=\"fx-580VN X\" title=\"Bấm máy kiểm tra\"}` ... `::` (hướng dẫn kiểm tra nhanh bằng máy tính cầm tay)",
-	"- Khi cần đồ thị, bảng biến thiên hoặc sơ đồ STEM trực quan trong tin nhắn, dùng một trong 10 khối fenced JSON hợp lệ sau (không vẽ đồ thị bằng ký tự ASCII; giữ nguyên `_tag` khớp tên fence):",
+	'  + `::spoiler{title="Xem gợi ý / Lời giải"}` ... `::` (ẩn gợi ý hoặc lời giải để học sinh tự nghĩ trước)',
+	'  + `::trap-alert{title="Bẫy sai thường gặp"}` ... `::` (làm nổi bật bẫy dấu, đơn vị hoặc ĐKXĐ)',
+	'  + `::::step-walkthrough` bọc các `::step{n="1" title="..."}` ... `::` (chuỗi bước biến đổi có đánh số rõ ràng)',
+	'  + `::::method-compare` bọc các `::method-tab{title="Cách 1" badge="Nhanh"}` ... `::` (so sánh song song hai hướng giải)',
+	'  + `:::::problem-type-tabs` bọc các `::::problem-type-tab{title="Dạng 1"}` ... `::::` (phân dạng bài tập dạng tab tương tác)',
+	'  + `::casio-steps{model="fx-580VN X" title="Bấm máy kiểm tra"}` ... `::` (hướng dẫn kiểm tra nhanh bằng máy tính cầm tay)',
+	"- Khi cần đồ thị, bảng biến thiên hoặc sơ đồ STEM trực quan trong tin nhắn, dùng một trong 11 khối fenced JSON hợp lệ sau (không vẽ đồ thị bằng ký tự ASCII; giữ nguyên `_tag` khớp tên fence):",
 	'  + ```math-2d: {"_tag":"math-2d","xDomain":[-5,5],"yDomain":[-5,5],"functions":[{"id":"f1","expression":"x^2 - 2*x","labelLatex":"y=x^2-2x"}],"vectors":[{"id":"v1","tail":[0,0],"tip":[2,3],"labelLatex":"\\\\vec{v}"}]} (hỗ trợ thêm asymptotes, shadedRegions, points)',
-	'  + ```math-3d: {"_tag":"math-3d","preset":"pyramid_sabcd","vertices":[],"edges":[],"cameraAzimuthDeg":35,"cameraElevationDeg":24} (preset: "pyramid_sabcd", "tetrahedron_sabc", "prism_abca1b1c1", "axes_oxyz", hoặc "custom" kèm vertices/edges)',
+	'  + ```math-geometry: {"_tag":"math-geometry","preset":"right_triangle","points":[],"segments":[]} (preset: "right_triangle", "isosceles_triangle", "circle_inscribed", "parallelogram", "trapezoid", hoặc "custom" kèm points/segments/circles/angles/polygons) — HOẶC dùng Geometry DSL ngắn gọn: `point A 90 220`, `point M = midpoint(B, C)`, `point H = foot(A, B, C)`, `circle c_o O r=95`, `seg A B dashed`, `poly A B C fill=primary`, `right A B C`',
+	'  + ```math-3d: {"_tag":"math-3d","preset":"pyramid_sabcd","vertices":[],"edges":[],"cameraAzimuthDeg":35,"cameraElevationDeg":24} (preset: "pyramid_sabcd", "tetrahedron_sabc", "prism_abca1b1c1", "cube_abcd_a1b1c1d1", "rectangular_box", "cone", "cylinder", "sphere", "frustum_cone", "axes_oxyz", hoặc "custom" kèm vertices/edges) — HOẶC dùng Geometry DSL 3D ngắn gọn: `3d azimuth=35 elevation=24`, `vertex S 0 0 3`, `vertex M = midpoint(S, C)`, `edge S A dashed`, `height S A label=h`, `plane A M N`, `solid cone r=1.5 h=2.8`',
 	'  + ```variation-table: {"_tag":"variation-table","variableName":"x","derivativeLabel":"y\'","functionLabel":"y","xValues":["-∞","0","2","+∞"],"derivativeRow":["+","0","-","0","+"],"functionRow":[{"text":"-∞","trend":"up"},{"text":"4","trend":"down"},{"text":"0","trend":"up"},{"text":"+∞","trend":"none"}]}',
 	'  + ```physics-diagram: {"_tag":"physics-diagram","diagramKind":"free_body","elements":[{"id":"m","kind":"block","label":"m","x":180,"y":120},{"id":"P","kind":"vector","label":"P","x":180,"y":120,"dx":0,"dy":60}]} (diagramKind: "free_body", "circuit", "optics", "wave", "thermodynamics", "nuclear_decay")',
 	'  + ```chem-2d: {"_tag":"chem-2d","smiles":"CC(=O)O","caption":"Axit axetic"}',
@@ -123,7 +124,7 @@ export const SUBJECT_TUTOR_PROMPT_OVERLAYS: Readonly<Record<Subject, string>> = 
 		`Trọng tâm môn ${SUBJECT_VI_LABELS.math}: ${SUBJECT_METHODOLOGY_LABELS.math}.`,
 		"- Luôn kiểm tra điều kiện xác định (ĐKXĐ), miền giá trị và tương đương dấu trước khi rút gọn.",
 		"- Giữ kết quả ở dạng phân số, căn thức hoặc hằng số chính xác (π, e) trừ khi đề yêu cầu làm tròn.",
-		"- Khi trực quan hóa hàm số, bảng biến thiên, tổ hợp xác suất, thống kê hoặc hình không gian, ưu tiên dùng khối ```math-2d, ```variation-table, ```math-3d, ```logic-tree hoặc ```data-chart."
+		"- Khi trực quan hóa hàm số, hình phẳng, bảng biến thiên, tổ hợp xác suất, thống kê hoặc hình không gian, ưu tiên dùng khối ```math-2d, ```math-geometry, ```variation-table, ```math-3d, ```logic-tree hoặc ```data-chart."
 	].join("\n"),
 	physics: [
 		`Trọng tâm môn ${SUBJECT_VI_LABELS.physics}: ${SUBJECT_METHODOLOGY_LABELS.physics}.`,
@@ -726,10 +727,7 @@ const extractMappedOrDirectIpv4 = (
 		ipv6[3] === 0 &&
 		ipv6[4] === 0 &&
 		ipv6[5] === 0
-	const isLocalNat64 =
-		ipv6[0] === 0x0064 &&
-		ipv6[1] === 0xff9b &&
-		ipv6[2] === 0x0001
+	const isLocalNat64 = ipv6[0] === 0x0064 && ipv6[1] === 0xff9b && ipv6[2] === 0x0001
 	const is6to4 = ipv6[0] === 0x2002
 	if (is6to4) {
 		return [(ipv6[1] >> 8) & 0xff, ipv6[1] & 0xff, (ipv6[2] >> 8) & 0xff, ipv6[2] & 0xff]
@@ -742,21 +740,13 @@ const extractMappedOrDirectIpv4 = (
 		ipv6[4] === 0 &&
 		ipv6[5] === 0 &&
 		!(ipv6[6] === 0 && (ipv6[7] === 0 || ipv6[7] === 1))
-	if (
-		isIpv4Mapped ||
-		isIpv4Translated ||
-		isNat64 ||
-		isLocalNat64 ||
-		isDeprecatedIpv4Compatible
-	) {
+	if (isIpv4Mapped || isIpv4Translated || isNat64 || isLocalNat64 || isDeprecatedIpv4Compatible) {
 		return [(ipv6[6] >> 8) & 0xff, ipv6[6] & 0xff, (ipv6[7] >> 8) & 0xff, ipv6[7] & 0xff]
 	}
 	return null
 }
 
-const isPrivateNonLoopbackIpv4 = (
-	ipv4: readonly [number, number, number, number]
-): boolean =>
+const isPrivateNonLoopbackIpv4 = (ipv4: readonly [number, number, number, number]): boolean =>
 	ipv4[0] === 10 ||
 	(ipv4[0] === 172 && ipv4[1] >= 16 && ipv4[1] <= 31) ||
 	(ipv4[0] === 192 && ipv4[1] === 168) ||
@@ -844,14 +834,7 @@ const isBlockedEndpointHostname = (hostname: string): boolean => {
 		const isSiteLocal = (ipv6[0] & 0xffc0) === 0xfec0
 		const isMulticast = (ipv6[0] & 0xff00) === 0xff00
 		const isTeredo = ipv6[0] === 0x2001 && ipv6[1] === 0x0000
-		if (
-			isUnspecified ||
-			isUniqueLocal ||
-			isLinkLocal ||
-			isSiteLocal ||
-			isMulticast ||
-			isTeredo
-		) {
+		if (isUnspecified || isUniqueLocal || isLinkLocal || isSiteLocal || isMulticast || isTeredo) {
 			return true
 		}
 	}
@@ -1257,9 +1240,7 @@ export const classifyByokProviderError = (
 		lower.includes("econnrefused")
 	if (
 		codes.has("local_unreachable_or_cors") ||
-		(isNetworkSymptom &&
-			options?.provider !== undefined &&
-			isByokLocalProvider(options.provider))
+		(isNetworkSymptom && options?.provider !== undefined && isByokLocalProvider(options.provider))
 	) {
 		return {
 			class: "local_unreachable_or_cors",
@@ -2262,9 +2243,7 @@ export const buildGeminiWireContents = (
 		const parts: Array<Record<string, unknown>> = []
 		const rawText = extractTextFromModelMessage(msg)
 		const text =
-			options?.expectJson === true &&
-			msg.role === "user" &&
-			idx === options.lastMessageIdx
+			options?.expectJson === true && msg.role === "user" && idx === options.lastMessageIdx
 				? appendJsonInstructionIfNeeded(rawText, true)
 				: rawText
 		if (text.length > 0) {
@@ -2293,11 +2272,7 @@ export const buildGeminiWireContents = (
 				})
 			}
 		}
-		pushGeminiTurn(
-			contents,
-			msg.role === "assistant" ? "model" : "user",
-			parts
-		)
+		pushGeminiTurn(contents, msg.role === "assistant" ? "model" : "user", parts)
 	}
 
 	return contents
@@ -2495,11 +2470,7 @@ const createProviderStreamParser = (
 				| undefined
 			const parts = candidates?.[0]?.content?.parts ?? []
 			for (const part of parts) {
-				if (
-					part.thought !== true &&
-					typeof part.text === "string" &&
-					part.text.length > 0
-				) {
+				if (part.thought !== true && typeof part.text === "string" && part.text.length > 0) {
 					events.push({ kind: "text", delta: part.text })
 				}
 				if (
@@ -3017,24 +2988,19 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 			},
 			signal
 		)
-		const responseParts = (
-			payload.candidates?.[0]?.content?.parts ?? []
-		) as ReadonlyArray<{
+		const responseParts = (payload.candidates?.[0]?.content?.parts ?? []) as ReadonlyArray<{
 			readonly text?: string
 			readonly thought?: boolean
 		}>
 		const nonThoughtText = responseParts
-			.filter(
-				(part) => part.thought !== true && typeof part.text === "string"
-			)
+			.filter((part) => part.thought !== true && typeof part.text === "string")
 			.map((part) => part.text ?? "")
 			.join("")
 		const fallbackText = responseParts
 			.filter((part) => typeof part.text === "string")
 			.map((part) => part.text ?? "")
 			.join("")
-		const text =
-			nonThoughtText.trim().length > 0 ? nonThoughtText : fallbackText
+		const text = nonThoughtText.trim().length > 0 ? nonThoughtText : fallbackText
 		if (text.trim().length === 0) {
 			throw new Error("Gemini API returned an empty candidate response.")
 		}
@@ -3081,8 +3047,7 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 								(typeof block.text === "string" && block.text.trim().length > 0)
 						)
 			if (
-				(typeof filteredContent === "string" &&
-					filteredContent.trim().length === 0) ||
+				(typeof filteredContent === "string" && filteredContent.trim().length === 0) ||
 				(Array.isArray(filteredContent) && filteredContent.length === 0)
 			) {
 				return
@@ -3092,10 +3057,7 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 				merged.push({ role: entry.role, content: filteredContent })
 				return
 			}
-			if (
-				typeof prev.content === "string" &&
-				typeof filteredContent === "string"
-			) {
+			if (typeof prev.content === "string" && typeof filteredContent === "string") {
 				merged[merged.length - 1] = {
 					role: prev.role,
 					content: `${prev.content}\n\n${filteredContent}`
@@ -3136,11 +3098,7 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 					? appendJsonInstructionIfNeeded(rawText, true)
 					: rawText
 
-			if (
-				msg.role === "assistant" &&
-				Array.isArray(msg.toolCalls) &&
-				msg.toolCalls.length > 0
-			) {
+			if (msg.role === "assistant" && Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) {
 				const blocks: Array<Record<string, unknown>> = []
 				if (finalText.trim().length > 0) {
 					blocks.push({ type: "text", text: finalText })
@@ -3157,8 +3115,7 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 				continue
 			}
 
-			const role: "user" | "assistant" =
-				msg.role === "assistant" ? "assistant" : "user"
+			const role: "user" | "assistant" = msg.role === "assistant" ? "assistant" : "user"
 			if (images.length === 0) {
 				appendOrMergeTurn(merged, { role, content: finalText })
 				continue
@@ -3382,7 +3339,9 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 						throw new DOMException("The operation was aborted.", "AbortError")
 					}
 					const raw = extractHttpClientFailureMessage(cause)
-					throw new Error(this.scrubErrorText(`${providerLabel} API returned HTTP ${response.status}: ${raw}`))
+					throw new Error(
+						this.scrubErrorText(`${providerLabel} API returned HTTP ${response.status}: ${raw}`)
+					)
 				})
 				throw new Error(
 					this.scrubErrorText(`${providerLabel} API returned HTTP ${response.status}: ${errBody}`)
@@ -3433,9 +3392,7 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 								}
 								break
 							}
-							for (const event of drainSseBuffer(
-								decoder.decode(value, { stream: true })
-							)) {
+							for (const event of drainSseBuffer(decoder.decode(value, { stream: true }))) {
 								emittedAny = true
 								yield event
 							}
@@ -3449,9 +3406,7 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 						if (isSignalAborted(signal)) {
 							throw new DOMException("The operation was aborted.", "AbortError")
 						}
-						for (const event of drainSseBuffer(
-							decoder.decode(chunk, { stream: true })
-						)) {
+						for (const event of drainSseBuffer(decoder.decode(chunk, { stream: true }))) {
 							emittedAny = true
 							yield event
 						}
@@ -4053,8 +4008,7 @@ export const probeByokProviderConnection = Effect.fn("ByokTutor.probeByokProvide
 					? normalizeByokModelSlug(request.model, request.provider)
 					: BYOK_PROVIDER_CATALOG[request.provider].defaultModel
 
-			const hasParsedJsonObject =
-				parsedPayload !== null && typeof parsedPayload === "object"
+			const hasParsedJsonObject = parsedPayload !== null && typeof parsedPayload === "object"
 
 			let authStatus: ByokProviderAuthStatus = isByokLocalProvider(request.provider)
 				? "unknown"
@@ -4453,11 +4407,9 @@ export const buildTutorFollowUpHistoryMessages = (
 
 	const trimmedStudentQuestion = input.studentQuestion.trim()
 	const firstFollowUp = input.followUpMessages[0]
-	const canFoldContextIntoFirstFollowUp =
-		input.breakdown === null && firstFollowUp?.role === "user"
+	const canFoldContextIntoFirstFollowUp = input.breakdown === null && firstFollowUp?.role === "user"
 	const firstFollowUpDuplicatesQuestion =
-		canFoldContextIntoFirstFollowUp &&
-		firstFollowUp.content.trim() === trimmedStudentQuestion
+		canFoldContextIntoFirstFollowUp && firstFollowUp.content.trim() === trimmedStudentQuestion
 	const firstFollowUpMergesEmptyDraftContext =
 		canFoldContextIntoFirstFollowUp && trimmedStudentQuestion.length === 0
 	const shouldFoldFirstFollowUp =
@@ -4465,8 +4417,7 @@ export const buildTutorFollowUpHistoryMessages = (
 
 	const skipAnchoredHead =
 		input.breakdown === null &&
-		(shouldFoldFirstFollowUp ||
-			(trimmedStudentQuestion.length === 0 && !hasRichContext))
+		(shouldFoldFirstFollowUp || (trimmedStudentQuestion.length === 0 && !hasRichContext))
 
 	const effectiveFollowUps: ReadonlyArray<TutorFollowUpTurn> =
 		shouldFoldFirstFollowUp && hasRichContext
@@ -4740,16 +4691,14 @@ export const streamByokFollowUpWithTanStackAi = (
 							type: "text",
 							content: trimmedPrompt
 						},
-						...attachments.map(
-							(attachment): ContentPart => ({
-								type: "image",
-								source: {
-									type: "data",
-									value: attachment.dataUrl,
-									mimeType: attachment.mimeType
-								}
-							})
-						)
+						...attachments.map((attachment): ContentPart => ({
+							type: "image",
+							source: {
+								type: "data",
+								value: attachment.dataUrl,
+								mimeType: attachment.mimeType
+							}
+						}))
 					]
 					return {
 						role: "user" as const,

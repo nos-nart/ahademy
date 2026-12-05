@@ -21,10 +21,7 @@ export interface WhiteboardBox {
 	readonly height: number
 }
 
-export type WhiteboardArrowElementType = Extract<
-	WhiteboardElement,
-	{ readonly type: "arrow" }
->
+export type WhiteboardArrowElementType = Extract<WhiteboardElement, { readonly type: "arrow" }>
 
 export type WhiteboardBoxSide = "top" | "right" | "bottom" | "left"
 
@@ -46,11 +43,9 @@ const ELBOW_CLEARANCE = 24
 const ARC_SAMPLE_SEGMENTS = 16
 const ARROW_BEND_THRESHOLD = 4
 
-const normalizeZero = (value: number): number =>
-	Object.is(value, -0) ? 0 : value
+const normalizeZero = (value: number): number => (Object.is(value, -0) ? 0 : value)
 
-const round2 = (value: number): number =>
-	normalizeZero(Math.round(value * 100) / 100)
+const round2 = (value: number): number => normalizeZero(Math.round(value * 100) / 100)
 
 const fmt = (value: number): string => String(round2(value))
 
@@ -90,7 +85,8 @@ function getTargetShapeBox(target: WhiteboardElement): WhiteboardBox {
 		target.type === "rectangle" ||
 		target.type === "diamond" ||
 		target.type === "ellipse" ||
-		target.type === "text"
+		target.type === "text" ||
+		target.type === "geometry"
 	) {
 		return {
 			x: target.x,
@@ -145,13 +141,7 @@ function resolveBoundAnchorPoint(
 	if (target.angle === 0) {
 		return { x: localX, y: localY }
 	}
-	return rotatePoint(
-		localX,
-		localY,
-		box.x + box.width / 2,
-		box.y + box.height / 2,
-		target.angle
-	)
+	return rotatePoint(localX, localY, box.x + box.width / 2, box.y + box.height / 2, target.angle)
 }
 
 export function intersectRayWithShapeOutline(
@@ -311,11 +301,9 @@ function pickDefaultSides(
 
 	if (startBox !== null && endBox !== null) {
 		const sepHoriz =
-			endBox.x >= startBox.x + startBox.width ||
-			startBox.x >= endBox.x + endBox.width
+			endBox.x >= startBox.x + startBox.width || startBox.x >= endBox.x + endBox.width
 		const sepVert =
-			endBox.y >= startBox.y + startBox.height ||
-			startBox.y >= endBox.y + endBox.height
+			endBox.y >= startBox.y + startBox.height || startBox.y >= endBox.y + endBox.height
 		if (sepHoriz && !sepVert) {
 			return dx >= 0 ? ["right", "left"] : ["left", "right"]
 		}
@@ -336,10 +324,7 @@ function simplifyOrthogonalPoints(
 	const deduped: Array<WhiteboardPoint> = []
 	for (const pt of rawPoints) {
 		const prev = deduped[deduped.length - 1]
-		if (
-			prev === undefined ||
-			Math.hypot(pt.x - prev.x, pt.y - prev.y) > 1e-3
-		) {
+		if (prev === undefined || Math.hypot(pt.x - prev.x, pt.y - prev.y) > 1e-3) {
 			deduped.push(pt)
 		}
 	}
@@ -371,9 +356,7 @@ function simplifyOrthogonalPoints(
 	return simplified
 }
 
-function computePolylineLength(
-	points: ReadonlyArray<WhiteboardPoint>
-): number {
+function computePolylineLength(points: ReadonlyArray<WhiteboardPoint>): number {
 	let total = 0
 	for (let i = 1; i < points.length; i++) {
 		const prev = points[i - 1]
@@ -385,9 +368,7 @@ function computePolylineLength(
 	return total
 }
 
-function findLongestSegmentMidpoint(
-	points: ReadonlyArray<WhiteboardPoint>
-): WhiteboardPoint {
+function findLongestSegmentMidpoint(points: ReadonlyArray<WhiteboardPoint>): WhiteboardPoint {
 	const first = points[0] ?? { x: 0, y: 0 }
 	if (points.length < 2) {
 		return first
@@ -415,36 +396,25 @@ function resolveElbowArrowGeometry(
 	endTarget: WhiteboardElement | undefined,
 	gap: number
 ): ResolvedWhiteboardArrowGeometry {
-	const startBox =
-		startTarget !== undefined ? getTargetShapeBox(startTarget) : null
+	const startBox = startTarget !== undefined ? getTargetShapeBox(startTarget) : null
 	const endBox = endTarget !== undefined ? getTargetShapeBox(endTarget) : null
 
-	const [defaultStartSide, defaultEndSide] = pickDefaultSides(
-		rawStart,
-		rawEnd,
-		startBox,
-		endBox
-	)
-	const startSide =
-		pickPreciseAnchorSide(arrow.startBinding) ?? defaultStartSide
+	const [defaultStartSide, defaultEndSide] = pickDefaultSides(rawStart, rawEnd, startBox, endBox)
+	const startSide = pickPreciseAnchorSide(arrow.startBinding) ?? defaultStartSide
 	const endSide = pickPreciseAnchorSide(arrow.endBinding) ?? defaultEndSide
 
 	const sDir = sideNormal(startSide)
 	const eDir = sideNormal(endSide)
 
 	const startHit =
-		startTarget !== undefined &&
-		arrow.startBinding != null &&
-		arrow.startBinding.isExact !== true
+		startTarget !== undefined && arrow.startBinding != null && arrow.startBinding.isExact !== true
 			? intersectRayWithShapeOutline(startTarget, rawStart, {
 					x: rawStart.x + sDir.x * 1000,
 					y: rawStart.y + sDir.y * 1000
 				})
 			: null
 	const endHit =
-		endTarget !== undefined &&
-		arrow.endBinding != null &&
-		arrow.endBinding.isExact !== true
+		endTarget !== undefined && arrow.endBinding != null && arrow.endBinding.isExact !== true
 			? intersectRayWithShapeOutline(endTarget, rawEnd, {
 					x: rawEnd.x + eDir.x * 1000,
 					y: rawEnd.y + eDir.y * 1000
@@ -460,8 +430,7 @@ function resolveElbowArrowGeometry(
 	const oppositeSides = sDir.x === -eDir.x && sDir.y === -eDir.y
 	if (oppositeSides && startGap + endGap > 0) {
 		const facingDist =
-			(endOutline.x - startOutline.x) * sDir.x +
-			(endOutline.y - startOutline.y) * sDir.y
+			(endOutline.x - startOutline.x) * sDir.x + (endOutline.y - startOutline.y) * sDir.y
 		if (facingDist > 0 && startGap + endGap > facingDist - 2) {
 			const scale = Math.max(0, (facingDist - 2) / (startGap + endGap))
 			startGap *= scale
@@ -508,17 +477,9 @@ function resolveElbowArrowGeometry(
 				const above = Math.min(sTop, eTop) - ELBOW_CLEARANCE
 				const below = Math.max(sBottom, eBottom) + ELBOW_CLEARANCE
 				const midRef = (s.y + e.y) / 2
-				routeY =
-					Math.abs(midRef - above) <= Math.abs(below - midRef) ? above : below
+				routeY = Math.abs(midRef - above) <= Math.abs(below - midRef) ? above : below
 			}
-			rawRoute.push(
-				s,
-				sStub,
-				{ x: sStub.x, y: routeY },
-				{ x: eStub.x, y: routeY },
-				eStub,
-				e
-			)
+			rawRoute.push(s, sStub, { x: sStub.x, y: routeY }, { x: eStub.x, y: routeY }, eStub, e)
 		} else {
 			const sStub = { x: s.x, y: s.y + sDir.y * ELBOW_CLEARANCE }
 			const eStub = { x: e.x, y: e.y + eDir.y * ELBOW_CLEARANCE }
@@ -535,35 +496,22 @@ function resolveElbowArrowGeometry(
 				const left = Math.min(sLeft, eLeft) - ELBOW_CLEARANCE
 				const right = Math.max(sRight, eRight) + ELBOW_CLEARANCE
 				const midRef = (s.x + e.x) / 2
-				routeX =
-					Math.abs(midRef - left) <= Math.abs(right - midRef) ? left : right
+				routeX = Math.abs(midRef - left) <= Math.abs(right - midRef) ? left : right
 			}
-			rawRoute.push(
-				s,
-				sStub,
-				{ x: routeX, y: sStub.y },
-				{ x: routeX, y: eStub.y },
-				eStub,
-				e
-			)
+			rawRoute.push(s, sStub, { x: routeX, y: sStub.y }, { x: routeX, y: eStub.y }, eStub, e)
 		}
 	} else if (startSide === endSide) {
 		if (sHoriz) {
 			const outerX =
-				sDir.x > 0
-					? Math.max(s.x, e.x) + ELBOW_CLEARANCE
-					: Math.min(s.x, e.x) - ELBOW_CLEARANCE
+				sDir.x > 0 ? Math.max(s.x, e.x) + ELBOW_CLEARANCE : Math.min(s.x, e.x) - ELBOW_CLEARANCE
 			rawRoute.push(s, { x: outerX, y: s.y }, { x: outerX, y: e.y }, e)
 		} else {
 			const outerY =
-				sDir.y > 0
-					? Math.max(s.y, e.y) + ELBOW_CLEARANCE
-					: Math.min(s.y, e.y) - ELBOW_CLEARANCE
+				sDir.y > 0 ? Math.max(s.y, e.y) + ELBOW_CLEARANCE : Math.min(s.y, e.y) - ELBOW_CLEARANCE
 			rawRoute.push(s, { x: s.x, y: outerY }, { x: e.x, y: outerY }, e)
 		}
 	} else if (sHoriz && !eHoriz) {
-		const canDirectL =
-			(e.x - s.x) * sDir.x > 0 && (s.y - e.y) * eDir.y > 0
+		const canDirectL = (e.x - s.x) * sDir.x > 0 && (s.y - e.y) * eDir.y > 0
 		if (canDirectL) {
 			rawRoute.push(s, { x: e.x, y: s.y }, e)
 		} else {
@@ -572,8 +520,7 @@ function resolveElbowArrowGeometry(
 			rawRoute.push(s, sStub, { x: sStub.x, y: eStub.y }, eStub, e)
 		}
 	} else {
-		const canDirectL =
-			(e.y - s.y) * sDir.y > 0 && (s.x - e.x) * eDir.x > 0
+		const canDirectL = (e.y - s.y) * sDir.y > 0 && (s.x - e.x) * eDir.x > 0
 		if (canDirectL) {
 			rawRoute.push(s, { x: s.x, y: e.y }, e)
 		} else {
@@ -621,19 +568,12 @@ export function resolveWhiteboardArrowGeometry(
 	elementsById?: ReadonlyMap<string, WhiteboardElement>
 ): ResolvedWhiteboardArrowGeometry {
 	const firstPt = arrow.points[0] ?? [0, 0]
-	const lastPt = arrow.points[arrow.points.length - 1] ?? [
-		arrow.width,
-		arrow.height
-	]
+	const lastPt = arrow.points[arrow.points.length - 1] ?? [arrow.width, arrow.height]
 
 	const startTarget =
-		arrow.startBinding != null
-			? elementsById?.get(arrow.startBinding.targetId)
-			: undefined
+		arrow.startBinding != null ? elementsById?.get(arrow.startBinding.targetId) : undefined
 	const endTarget =
-		arrow.endBinding != null
-			? elementsById?.get(arrow.endBinding.targetId)
-			: undefined
+		arrow.endBinding != null ? elementsById?.get(arrow.endBinding.targetId) : undefined
 
 	const rawStart: WhiteboardPoint =
 		startTarget !== undefined && arrow.startBinding != null
@@ -651,21 +591,12 @@ export function resolveWhiteboardArrowGeometry(
 					y: Number.isFinite(arrow.y + lastPt[1]) ? arrow.y + lastPt[1] : 0
 				}
 
-	const safeStrokeWidth = Number.isFinite(arrow.strokeWidth)
-		? Math.max(0, arrow.strokeWidth)
-		: 2
+	const safeStrokeWidth = Number.isFinite(arrow.strokeWidth) ? Math.max(0, arrow.strokeWidth) : 2
 	const gap = 6 + safeStrokeWidth / 2
 	const explicitKind = arrow.kind ?? "straight"
 
 	if (explicitKind === "elbow") {
-		return resolveElbowArrowGeometry(
-			arrow,
-			rawStart,
-			rawEnd,
-			startTarget,
-			endTarget,
-			gap
-		)
+		return resolveElbowArrowGeometry(arrow, rawStart, rawEnd, startTarget, endTarget, gap)
 	}
 
 	const rawDx = rawEnd.x - rawStart.x
@@ -676,15 +607,11 @@ export function resolveWhiteboardArrowGeometry(
 		arrow.bend !== undefined && Number.isFinite(arrow.bend)
 			? arrow.bend
 			: explicitKind === "arc"
-				? Math.min(
-						48,
-						Math.max(16, (Number.isFinite(rawLen) ? rawLen : 0) * 0.18)
-					)
+				? Math.min(48, Math.max(16, (Number.isFinite(rawLen) ? rawLen : 0) * 0.18))
 				: 0
 
 	const useArc =
-		(explicitKind === "arc" && Math.abs(rawBend) >= 1) ||
-		Math.abs(rawBend) >= ARROW_BEND_THRESHOLD
+		(explicitKind === "arc" && Math.abs(rawBend) >= 1) || Math.abs(rawBend) >= ARROW_BEND_THRESHOLD
 
 	if (useArc && Number.isFinite(rawLen) && rawLen > EPSILON) {
 		// Left-of-travel unit normal in screen coords (+y down): +bend curves toward (dy, -dx).
@@ -718,11 +645,7 @@ export function resolveWhiteboardArrowGeometry(
 		}
 
 		let clippedEnd = rawEnd
-		if (
-			endTarget !== undefined &&
-			arrow.endBinding != null &&
-			arrow.endBinding.isExact !== true
-		) {
+		if (endTarget !== undefined && arrow.endBinding != null && arrow.endBinding.isExact !== true) {
 			const hit = intersectRayWithShapeOutline(endTarget, rawEnd, ctrl)
 			const dCtrl = Math.hypot(ctrl.x - rawEnd.x, ctrl.y - rawEnd.y)
 			if (hit !== null && Number.isFinite(dCtrl) && dCtrl > EPSILON) {
@@ -742,21 +665,12 @@ export function resolveWhiteboardArrowGeometry(
 			const t = i / ARC_SAMPLE_SEGMENTS
 			const inv = 1 - t
 			sampled.push({
-				x:
-					inv * inv * clippedStart.x +
-					2 * inv * t * ctrl.x +
-					t * t * clippedEnd.x,
-				y:
-					inv * inv * clippedStart.y +
-					2 * inv * t * ctrl.y +
-					t * t * clippedEnd.y
+				x: inv * inv * clippedStart.x + 2 * inv * t * ctrl.x + t * t * clippedEnd.x,
+				y: inv * inv * clippedStart.y + 2 * inv * t * ctrl.y + t * t * clippedEnd.y
 			})
 		}
 
-		const startAngle = Math.atan2(
-			clippedStart.y - ctrl.y,
-			clippedStart.x - ctrl.x
-		)
+		const startAngle = Math.atan2(clippedStart.y - ctrl.y, clippedStart.x - ctrl.x)
 		const endAngle = Math.atan2(clippedEnd.y - ctrl.y, clippedEnd.x - ctrl.x)
 		const labelPoint: WhiteboardPoint = {
 			x: 0.25 * clippedStart.x + 0.5 * ctrl.x + 0.25 * clippedEnd.x,
@@ -785,15 +699,11 @@ export function resolveWhiteboardArrowGeometry(
 		const uy = rawDy / rawLen
 
 		const startHit =
-			startTarget !== undefined &&
-			arrow.startBinding != null &&
-			arrow.startBinding.isExact !== true
+			startTarget !== undefined && arrow.startBinding != null && arrow.startBinding.isExact !== true
 				? intersectRayWithShapeOutline(startTarget, rawStart, rawEnd)
 				: null
 		const endHit =
-			endTarget !== undefined &&
-			arrow.endBinding != null &&
-			arrow.endBinding.isExact !== true
+			endTarget !== undefined && arrow.endBinding != null && arrow.endBinding.isExact !== true
 				? intersectRayWithShapeOutline(endTarget, rawEnd, rawStart)
 				: null
 
@@ -828,14 +738,8 @@ export function resolveWhiteboardArrowGeometry(
 	const segDx = clippedEnd.x - clippedStart.x
 	const segDy = clippedEnd.y - clippedStart.y
 	const shaftLength = Math.hypot(segDx, segDy)
-	const endAngle =
-		shaftLength > EPSILON
-			? Math.atan2(segDy, segDx)
-			: Math.atan2(rawDy, rawDx)
-	const startAngle =
-		shaftLength > EPSILON
-			? Math.atan2(-segDy, -segDx)
-			: Math.atan2(-rawDy, -rawDx)
+	const endAngle = shaftLength > EPSILON ? Math.atan2(segDy, segDx) : Math.atan2(rawDy, rawDx)
+	const startAngle = shaftLength > EPSILON ? Math.atan2(-segDy, -segDx) : Math.atan2(-rawDy, -rawDx)
 
 	return {
 		kind: "straight",
@@ -853,9 +757,7 @@ export function resolveWhiteboardArrowGeometry(
 	}
 }
 
-export function isWhiteboardArrowheadFilled(
-	kind: WhiteboardArrowhead
-): boolean {
+export function isWhiteboardArrowheadFilled(kind: WhiteboardArrowhead): boolean {
 	return kind === "triangle" || kind === "dot"
 }
 
@@ -866,11 +768,7 @@ export function buildWhiteboardArrowheadPath(
 	kind: WhiteboardArrowhead,
 	strokeWidth: number
 ): string {
-	if (
-		!Number.isFinite(tipX) ||
-		!Number.isFinite(tipY) ||
-		!Number.isFinite(angleRad)
-	) {
+	if (!Number.isFinite(tipX) || !Number.isFinite(tipY) || !Number.isFinite(angleRad)) {
 		return ""
 	}
 	const safeStroke = Number.isFinite(strokeWidth) ? Math.max(1, strokeWidth) : 2
@@ -1007,6 +905,7 @@ export function getWhiteboardElementBounds(
 		case "diamond":
 		case "ellipse":
 		case "text":
+		case "geometry":
 			return rotateBox(
 				{
 					x: element.x,
@@ -1037,14 +936,7 @@ function distPointToSegment(
 	return Math.hypot(px - (ax + t * abx), py - (ay + t * aby))
 }
 
-function cross2D(
-	ox: number,
-	oy: number,
-	px: number,
-	py: number,
-	qx: number,
-	qy: number
-): number {
+function cross2D(ox: number, oy: number, px: number, py: number, qx: number, qy: number): number {
 	return (px - ox) * (qy - oy) - (py - oy) * (qx - ox)
 }
 
@@ -1062,10 +954,7 @@ function segmentsProperlyIntersect(
 	const d2 = cross2D(ax, ay, bx, by, dx, dy)
 	const d3 = cross2D(cx, cy, dx, dy, ax, ay)
 	const d4 = cross2D(cx, cy, dx, dy, bx, by)
-	return (
-		((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
-		((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
-	)
+	return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
 }
 
 function segmentToSegmentDistance(
@@ -1090,10 +979,7 @@ function segmentToSegmentDistance(
 }
 
 function getElementPolylinePagePoints(
-	element: Extract<
-		WhiteboardElement,
-		{ readonly type: "freedraw" | "line" | "arrow" }
-	>,
+	element: Extract<WhiteboardElement, { readonly type: "freedraw" | "line" | "arrow" }>,
 	elementsById?: ReadonlyMap<string, WhiteboardElement>
 ): ReadonlyArray<WhiteboardPoint> {
 	if (element.type === "arrow") {
@@ -1124,11 +1010,7 @@ export function hitTestWhiteboardElement(
 	}
 	const safeMargin = Number.isFinite(margin) ? Math.max(0, margin) : 0
 
-	if (
-		element.type === "freedraw" ||
-		element.type === "line" ||
-		element.type === "arrow"
-	) {
+	if (element.type === "freedraw" || element.type === "line" || element.type === "arrow") {
 		const pts = getElementPolylinePagePoints(element, elementsById)
 		if (pts.length === 0) {
 			return false
@@ -1158,7 +1040,7 @@ export function hitTestWhiteboardElement(
 	const cy = element.y + h / 2
 	const testPt = rotatePoint(px, py, cx, cy, -element.angle)
 
-	if (element.type === "rectangle" || element.type === "text") {
+	if (element.type === "rectangle" || element.type === "text" || element.type === "geometry") {
 		return (
 			testPt.x >= element.x - safeMargin &&
 			testPt.x <= element.x + w + safeMargin &&
@@ -1209,12 +1091,7 @@ function segmentIntersectsBox(
 		return true
 	}
 
-	return (
-		clip(-dx, ax - minX) &&
-		clip(dx, maxX - ax) &&
-		clip(-dy, ay - minY) &&
-		clip(dy, maxY - ay)
-	)
+	return clip(-dx, ax - minX) && clip(dx, maxX - ax) && clip(-dy, ay - minY) && clip(dy, maxY - ay)
 }
 
 export function segmentIntersectsWhiteboardElement(
@@ -1243,11 +1120,7 @@ export function segmentIntersectsWhiteboardElement(
 		return true
 	}
 
-	if (
-		element.type === "freedraw" ||
-		element.type === "line" ||
-		element.type === "arrow"
-	) {
+	if (element.type === "freedraw" || element.type === "line" || element.type === "arrow") {
 		const pts = getElementPolylinePagePoints(element, elementsById)
 		if (pts.length === 0) {
 			return false
@@ -1278,7 +1151,7 @@ export function segmentIntersectsWhiteboardElement(
 	const aLocal = rotatePoint(ax, ay, cx, cy, -element.angle)
 	const bLocal = rotatePoint(bx, by, cx, cy, -element.angle)
 
-	if (element.type === "rectangle" || element.type === "text") {
+	if (element.type === "rectangle" || element.type === "text" || element.type === "geometry") {
 		return segmentIntersectsBox(
 			aLocal.x,
 			aLocal.y,
@@ -1404,10 +1277,7 @@ export function computeWhiteboardFitView(
 		return { x: 0, y: 0, zoom: 1 }
 	}
 	const maxFitZoom = Math.min(1, WHITEBOARD_ZOOM_MAX)
-	const clampedZoom = Math.min(
-		maxFitZoom,
-		Math.max(WHITEBOARD_ZOOM_MIN, rawZoom)
-	)
+	const clampedZoom = Math.min(maxFitZoom, Math.max(WHITEBOARD_ZOOM_MIN, rawZoom))
 	const zoom = round2(clampedZoom)
 	const contentCenterX = bounds.x + bounds.width / 2
 	const contentCenterY = bounds.y + bounds.height / 2
