@@ -38,13 +38,10 @@ export class ForbiddenAdminError extends Schema.TaggedError<ForbiddenAdminError>
 	}
 ) {}
 
-export class UserBannedError extends Schema.TaggedError<UserBannedError>()(
-	"UserBannedError",
-	{
-		userId: UserId,
-		banReason: Schema.String
-	}
-) {}
+export class UserBannedError extends Schema.TaggedError<UserBannedError>()("UserBannedError", {
+	userId: UserId,
+	banReason: Schema.String
+}) {}
 
 export class InvalidStemBlockError extends Schema.TaggedError<InvalidStemBlockError>()(
 	"InvalidStemBlockError",
@@ -88,11 +85,7 @@ export class DuplicateVoteError extends Schema.TaggedError<DuplicateVoteError>()
 	"DuplicateVoteError",
 	{
 		voterId: UserId,
-		targetType: Schema.Literals([
-			"thread_reply",
-			"community_analogy",
-			"concept_lesson"
-		]),
+		targetType: Schema.Literals(["thread_reply", "community_analogy", "concept_lesson"]),
 		targetId: Schema.String
 	}
 ) {}
@@ -162,12 +155,49 @@ export const ExamParseErrorReason = Schema.Literals([
 ])
 export type ExamParseErrorReason = typeof ExamParseErrorReason.Type
 
-export class ExamParseError extends Schema.TaggedError<ExamParseError>()(
-	"ExamParseError",
+export class ExamParseError extends Schema.TaggedError<ExamParseError>()("ExamParseError", {
+	format: ExamArchiveFormat,
+	reason: ExamParseErrorReason,
+	message: Schema.String
+}) {}
+
+export const LinkPreviewUrlErrorReason = Schema.Literals([
+	"empty_url",
+	"url_too_long",
+	"invalid_url",
+	"https_required",
+	"credentials_disallowed",
+	"non_default_port_disallowed",
+	"private_or_metadata_host",
+	"invalid_public_hostname",
+	"invalid_redirect_url"
+])
+export type LinkPreviewUrlErrorReason = typeof LinkPreviewUrlErrorReason.Type
+
+export const LinkPreviewFetchErrorReason = Schema.Literals([
+	"network_error",
+	"timeout",
+	"invalid_redirect",
+	"too_many_redirects",
+	"http_status",
+	"body_read_error"
+])
+export type LinkPreviewFetchErrorReason = typeof LinkPreviewFetchErrorReason.Type
+
+export class InvalidLinkPreviewUrlError extends Schema.TaggedError<InvalidLinkPreviewUrlError>()(
+	"InvalidLinkPreviewUrlError",
 	{
-		format: ExamArchiveFormat,
-		reason: ExamParseErrorReason,
+		url: Schema.String,
+		reason: LinkPreviewUrlErrorReason,
 		message: Schema.String
 	}
 ) {}
 
+export class LinkPreviewFetchError extends Schema.TaggedError<LinkPreviewFetchError>()(
+	"LinkPreviewFetchError",
+	{
+		url: Schema.String,
+		reason: LinkPreviewFetchErrorReason,
+		message: Schema.String
+	}
+) {}

@@ -55,6 +55,10 @@ import {
 	makeDrizzleAndR2ExamAndProgressLayer,
 	makeInMemoryExamAndProgressLayer
 } from "./domains/exam/in-memory-exam-progress-layer"
+import {
+	LinkPreviewRpcHandlersLive,
+	makeLinkPreviewServiceLayer
+} from "./domains/link-preview/link-preview-service"
 import { ProgressRpcHandlersLive } from "./domains/progress/progress-store"
 import { BackedScheduleStoreLive } from "./domains/schedule/backed-schedule-store"
 import { makeInMemoryScheduleStoreLayer } from "./domains/schedule/in-memory-schedule-store"
@@ -81,6 +85,7 @@ import { paraglideMiddleware } from "./paraglide/server"
 export interface AhademyRpcPersistenceOptions {
 	readonly databaseClient?: AhademyDrizzleDatabase | undefined
 	readonly r2Bucket?: R2BucketLike | undefined
+	readonly linkPreviewFetchImpl?: typeof fetch | undefined
 }
 
 export interface AhademyWorkerOptions extends AhademyRpcPersistenceOptions {
@@ -97,7 +102,7 @@ export interface AhademyWorkerOptions extends AhademyRpcPersistenceOptions {
 				actor: AuthUserActor,
 				headers: Headers,
 				nextImage: string | null
-			) => Effect.Effect<Response>)
+		  ) => Effect.Effect<Response>)
 		| undefined
 }
 
@@ -130,10 +135,7 @@ export const makeDefaultRpcHandlersLayer = (
 			const sharedExamsMap = new Map<ExamId, MockExam>()
 			const sharedUsersMap = new Map<UserId, AuthUserActor>()
 			const sharedThreadsMap = new Map<ThreadId, ForumThread>()
-			const sharedAnalogiesMap = new Map<
-				CommunityAnalogyId,
-				CommunityAnalogyRecord
-			>()
+			const sharedAnalogiesMap = new Map<CommunityAnalogyId, CommunityAnalogyRecord>()
 			const databaseClientLayer =
 				persistence?.databaseClient !== undefined
 					? Layer.succeed(DatabaseClient, persistence.databaseClient)
@@ -154,7 +156,7 @@ export const makeDefaultRpcHandlersLayer = (
 						})
 			const effectiveSessionAuthLayer = Layer.effect(
 				RpcSessionAuth,
-				Effect.gen(function*() {
+				Effect.gen(function* () {
 					const upstream = yield* RpcSessionAuth
 					return RpcSessionAuth.of({
 						resolveSessionActor: (headers) =>
@@ -175,9 +177,7 @@ export const makeDefaultRpcHandlersLayer = (
 											return {
 												...restActor,
 												banned: true,
-												...(nextBanReason !== undefined
-													? { banReason: nextBanReason }
-													: {}),
+												...(nextBanReason !== undefined ? { banReason: nextBanReason } : {}),
 												...(tracked.banExpires !== undefined
 													? { banExpires: tracked.banExpires }
 													: {})
@@ -205,9 +205,7 @@ export const makeDefaultRpcHandlersLayer = (
 				sharedCurriculumAdminStoreLayer,
 				effectiveSessionAuthLayer
 			)
-			const curriculumLayer = CurriculumRpcHandlersLive.pipe(
-				Layer.provide(curriculumDepsLayer)
-			)
+			const curriculumLayer = CurriculumRpcHandlersLive.pipe(Layer.provide(curriculumDepsLayer))
 			const examAndProgressStoreLayer =
 				databaseClientLayer !== undefined && persistence?.r2Bucket !== undefined
 					? makeDrizzleAndR2ExamAndProgressLayer(persistence.r2Bucket, {
@@ -231,10 +229,7 @@ export const makeDefaultRpcHandlersLayer = (
 				effectiveSessionAuthLayer
 			)
 			const communityLayer = CommunityRpcHandlersLive.pipe(Layer.provide(communityDepsLayer))
-			const adminDepsLayer = Layer.merge(
-				sharedCurriculumAdminStoreLayer,
-				effectiveSessionAuthLayer
-			)
+			const adminDepsLayer = Layer.merge(sharedCurriculumAdminStoreLayer, effectiveSessionAuthLayer)
 			const adminLayer = AdminRpcHandlersLive.pipe(Layer.provide(adminDepsLayer))
 			const scheduleStoreLayer =
 				databaseClientLayer !== undefined
@@ -245,11 +240,15 @@ export const makeDefaultRpcHandlersLayer = (
 							return BackedScheduleStoreLive.pipe(Layer.provide(configuredScheduleRepoLayer))
 						})()
 					: makeInMemoryScheduleStoreLayer()
-			const scheduleDepsLayer = Layer.merge(
-				scheduleStoreLayer,
-				effectiveSessionAuthLayer
-			)
+			const scheduleDepsLayer = Layer.merge(scheduleStoreLayer, effectiveSessionAuthLayer)
 			const scheduleLayer = ScheduleRpcHandlersLive.pipe(Layer.provide(scheduleDepsLayer))
+			const linkPreviewServiceLayer = makeLinkPreviewServiceLayer(
+				persistence?.linkPreviewFetchImpl !== undefined
+					? { fetchImpl: persistence.linkPreviewFetchImpl }
+					: undefined
+			)
+			const linkPreviewDepsLayer = Layer.merge(linkPreviewServiceLayer, effectiveSessionAuthLayer)
+			const linkPreviewLayer = LinkPreviewRpcHandlersLive.pipe(Layer.provide(linkPreviewDepsLayer))
 
 			return Layer.mergeAll(
 				curriculumLayer,
@@ -257,7 +256,8 @@ export const makeDefaultRpcHandlersLayer = (
 				progressLayer,
 				communityLayer,
 				adminLayer,
-				scheduleLayer
+				scheduleLayer,
+				linkPreviewLayer
 			)
 		})
 	)
@@ -465,9 +465,7 @@ const handleDevMagicLinkPreviewRequest = async (
 	url: URL,
 	matchedOrigin: string | undefined,
 	isDevelopment: boolean,
-	getLatestDevPreview?: (
-		email: string
-	) => Effect.Effect<
+	getLatestDevPreview?: (email: string) => Effect.Effect<
 		Option.Option<{
 			readonly messageId: string
 			readonly previewUrl?: string | undefined
@@ -549,10 +547,7 @@ export const rewriteAuthRedirectResponseForOrigins = (
 		const parsedLocationOpt = Effect.runSync(
 			Effect.try(() => new URL(location)).pipe(Effect.option)
 		)
-		if (
-			Option.isSome(parsedLocationOpt) &&
-			parsedLocationOpt.value.origin === betterAuthOrigin
-		) {
+		if (Option.isSome(parsedLocationOpt) && parsedLocationOpt.value.origin === betterAuthOrigin) {
 			const parsed = parsedLocationOpt.value
 			const candidateRelativeTarget = `${parsed.pathname}${parsed.search}${parsed.hash}` || "/"
 			if (isSafeRelativeRedirectLocation(candidateRelativeTarget)) {
@@ -660,8 +655,7 @@ export const makeAhademyWorkerHandler = (
 		resolveSessionActor: resolveActor,
 		updateUserImage:
 			customUpdateSessionUserImage !== undefined
-				? (actor, headers, nextImage) =>
-						customUpdateSessionUserImage(actor, headers, nextImage)
+				? (actor, headers, nextImage) => customUpdateSessionUserImage(actor, headers, nextImage)
 				: defaultUpdateUserImage
 	}
 
@@ -669,7 +663,8 @@ export const makeAhademyWorkerHandler = (
 		makeAhademyRpcRouterLayer(
 			makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveActor), {
 				databaseClient: options.databaseClient,
-				r2Bucket: options.r2Bucket
+				r2Bucket: options.r2Bucket,
+				linkPreviewFetchImpl: options.linkPreviewFetchImpl
 			})
 		),
 		{
@@ -713,12 +708,12 @@ export const makeAhademyWorkerHandler = (
 				)
 			}
 
-			if (normalizedRequest.method === "GET" && url.pathname === "/api/auth/dev/magic-link-preview") {
-				return handleDevMagicLinkPreviewRequest(
-					url,
-					matchedOrigin,
-					isDevelopment,
-					(email) => mailer.getLatestDevPreview(email)
+			if (
+				normalizedRequest.method === "GET" &&
+				url.pathname === "/api/auth/dev/magic-link-preview"
+			) {
+				return handleDevMagicLinkPreviewRequest(url, matchedOrigin, isDevelopment, (email) =>
+					mailer.getLatestDevPreview(email)
 				)
 			}
 
@@ -904,7 +899,8 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 			makeAhademyRpcRouterLayer(
 				makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveSessionActor), {
 					databaseClient: options.databaseClient,
-					r2Bucket: options.r2Bucket
+					r2Bucket: options.r2Bucket,
+					linkPreviewFetchImpl: options.linkPreviewFetchImpl
 				})
 			)
 		).pipe(Effect.provideService(Scope.Scope, routerScope))
@@ -940,10 +936,7 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 			if (Option.isNone(parsedUrlOpt)) {
 				return HttpServerResponse.fromWeb(
 					attachCorsHeaders(
-						jsonTextResponse(
-							encodeAuthRouteErrorJson({ error: "Invalid request URL" }),
-							400
-						),
+						jsonTextResponse(encodeAuthRouteErrorJson({ error: "Invalid request URL" }), 400),
 						matchedOrigin
 					)
 				)
@@ -951,11 +944,7 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 			const parsedUrl = parsedUrlOpt.value
 			if (serverRequest.method === "GET" && parsedUrl.pathname === "/api/auth/providers") {
 				return HttpServerResponse.fromWeb(
-					buildAuthProvidersResponse(
-						socialProviders?.google !== undefined,
-						false,
-						matchedOrigin
-					)
+					buildAuthProvidersResponse(socialProviders?.google !== undefined, false, matchedOrigin)
 				)
 			}
 
@@ -976,8 +965,7 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 					method: serverRequest.method,
 					url: parsedUrl,
 					headers: webHeaders,
-					readBodyBytes: (maxBytes) =>
-						readServerRequestBodyBytesWithLimit(serverRequest, maxBytes),
+					readBodyBytes: (maxBytes) => readServerRequestBodyBytesWithLimit(serverRequest, maxBytes),
 					betterAuthOrigin: publicOrigin,
 					trustedOrigins,
 					matchedOrigin,
@@ -1002,10 +990,7 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 			}
 
 			if (isApiAuthPath(parsedUrl.pathname)) {
-				const webRequest = yield* toWebRequestFromServerRequest(
-					serverRequest,
-					parsedUrl.toString()
-				)
+				const webRequest = yield* toWebRequestFromServerRequest(serverRequest, parsedUrl.toString())
 				const databaseUrl = yield* options.getDatabaseUrl
 				const authResponse = yield* withEdgeRequestAuth(databaseUrl, authConfig, sendMail, (auth) =>
 					Effect.promise(() => auth.handler(webRequest))
@@ -1205,8 +1190,7 @@ const createDefaultWorkerState = async (
 	hyperdriveUrl: string | undefined,
 	r2BucketBinding: WorkerR2BucketBinding | undefined
 ): Promise<ActiveDefaultWorkerState> => {
-	const persistenceScope =
-		hyperdriveUrl !== undefined ? Effect.runSync(Scope.make()) : undefined
+	const persistenceScope = hyperdriveUrl !== undefined ? Effect.runSync(Scope.make()) : undefined
 	const buildStateEffect = Effect.gen(function* () {
 		const databaseClient =
 			hyperdriveUrl !== undefined && persistenceScope !== undefined
@@ -1249,9 +1233,7 @@ const createDefaultWorkerState = async (
 		}
 	}).pipe(
 		Effect.onError(() =>
-			persistenceScope !== undefined
-				? Scope.close(persistenceScope, Exit.void)
-				: Effect.void
+			persistenceScope !== undefined ? Scope.close(persistenceScope, Exit.void) : Effect.void
 		)
 	)
 	return Effect.runPromise(buildStateEffect)

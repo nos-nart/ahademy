@@ -1,16 +1,9 @@
-import {
-	type AuthUserActor,
-	MailService,
-	makeTestMailServiceLayer
-} from "@ahademy/auth"
+import { type AuthUserActor, MailService, makeTestMailServiceLayer } from "@ahademy/auth"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import { type AhademyRpcTag, ExamId, QuestionId, UserId } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
-import {
-	makeAhademyWorkerHandler,
-	rewriteAuthRedirectResponseForOrigins
-} from "../src/worker"
+import { makeAhademyWorkerHandler, rewriteAuthRedirectResponseForOrigins } from "../src/worker"
 
 const makeRpcRequest = (
 	id: string,
@@ -64,7 +57,7 @@ const makeUpsertConceptPackRpcRequest = (cookie?: string): Request => {
 
 describe("Worker auth capability routes, dev mail preview, and fail-closed RPC admin guard", () => {
 	it.effect("reports real auth provider capabilities on GET /api/auth/providers", () =>
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const devWorker = makeAhademyWorkerHandler({
 				authConfig: {
 					BETTER_AUTH_URL: "http://localhost:3000",
@@ -96,9 +89,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 				}
 			})
 			const prodRes = yield* Effect.promise(() =>
-				prodWorker.fetch(
-					new Request("https://api.ahademy.vn/api/auth/providers")
-				)
+				prodWorker.fetch(new Request("https://api.ahademy.vn/api/auth/providers"))
 			)
 			expect(prodRes.status).toBe(200)
 			const prodJson = yield* Effect.promise(() => prodRes.json())
@@ -112,7 +103,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 	)
 
 	it.effect("serves GET /api/auth/dev/magic-link-preview only in development", () =>
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const testMail = makeTestMailServiceLayer()
 			const devWorker = makeAhademyWorkerHandler({
 				authConfig: {
@@ -124,7 +115,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 				mailLayer: testMail.layer
 			})
 
-			yield* Effect.gen(function*() {
+			yield* Effect.gen(function* () {
 				const mailer = yield* MailService
 				yield* mailer.sendMail({
 					to: "student@ahademy.vn",
@@ -169,92 +160,92 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 		})
 	)
 
-	it.effect("rejects unauthenticated and non-admin POST /rpc admin calls even with spoofed actorUserId, and allows verified admin sessions", () =>
-		Effect.gen(function*() {
-			const studentActor: AuthUserActor = {
-				id: UserId.make("student-session-1"),
-				email: "student@ahademy.vn",
-				role: "user",
-				banned: false
-			}
-			const verifiedAdminActor: AuthUserActor = {
-				id: UserId.make("pg-real-admin-99"),
-				email: "boss@ahademy.vn",
-				role: "admin",
-				banned: false
-			}
-
-			const worker = makeAhademyWorkerHandler({
-				resolveSessionActor: (headers) => {
-					const cookie = headers.get("cookie") ?? ""
-					if (cookie.includes("session=admin")) {
-						return Effect.succeed(Option.some(verifiedAdminActor))
-					}
-					if (cookie.includes("session=student")) {
-						return Effect.succeed(Option.some(studentActor))
-					}
-					return Effect.succeed(Option.none())
+	it.effect(
+		"rejects unauthenticated and non-admin POST /rpc admin calls even with spoofed actorUserId, and allows verified admin sessions",
+		() =>
+			Effect.gen(function* () {
+				const studentActor: AuthUserActor = {
+					id: UserId.make("student-session-1"),
+					email: "student@ahademy.vn",
+					role: "user",
+					banned: false
 				}
-			})
+				const verifiedAdminActor: AuthUserActor = {
+					id: UserId.make("pg-real-admin-99"),
+					email: "boss@ahademy.vn",
+					role: "admin",
+					banned: false
+				}
 
-			const guestResponse = yield* Effect.promise(() =>
-				worker.fetch(makeUpsertConceptPackRpcRequest())
-			)
-			expect(guestResponse.status).toBe(200)
-			const guestText = yield* Effect.promise(() => guestResponse.text())
-			expect(guestText).toContain("ForbiddenAdminError")
+				const worker = makeAhademyWorkerHandler({
+					resolveSessionActor: (headers) => {
+						const cookie = headers.get("cookie") ?? ""
+						if (cookie.includes("session=admin")) {
+							return Effect.succeed(Option.some(verifiedAdminActor))
+						}
+						if (cookie.includes("session=student")) {
+							return Effect.succeed(Option.some(studentActor))
+						}
+						return Effect.succeed(Option.none())
+					}
+				})
 
-			const studentResponse = yield* Effect.promise(() =>
-				worker.fetch(makeUpsertConceptPackRpcRequest("session=student"))
-			)
-			expect(studentResponse.status).toBe(200)
-			const studentText = yield* Effect.promise(() => studentResponse.text())
-			expect(studentText).toContain("ForbiddenAdminError")
-
-			const adminResponse = yield* Effect.promise(() =>
-				worker.fetch(makeUpsertConceptPackRpcRequest("session=admin"))
-			)
-			expect(adminResponse.status).toBe(200)
-			const adminText = yield* Effect.promise(() => adminResponse.text())
-			expect(adminText).not.toContain("ForbiddenAdminError")
-			expect(adminText).toContain(HIGH_SCHOOL_SEED_PACKS[0]?.conceptId ?? "")
-
-			const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
-			const badNestedPack = {
-				...basePack,
-				problemTypes: (basePack.problemTypes ?? []).map((pt, idx) =>
-					idx === 0
-						? {
-								...pt,
-								problemStatementMarkdown:
-									'```math-2d\n{"xDomain":[5,-5],"yDomain":[-5,5],"functions":[{"id":"f1","expression":"x"}],"vectors":[]}\n```'
-							}
-						: pt
+				const guestResponse = yield* Effect.promise(() =>
+					worker.fetch(makeUpsertConceptPackRpcRequest())
 				)
-			}
-			const badNestedResponse = yield* Effect.promise(() =>
-				worker.fetch(
-					makeRpcRequest(
-						"admin-bad-nested-1",
-						"UpsertConceptPack",
-						{ actorUserId: "user-admin-1", pack: badNestedPack },
-						"session=admin"
+				expect(guestResponse.status).toBe(200)
+				const guestText = yield* Effect.promise(() => guestResponse.text())
+				expect(guestText).toContain("ForbiddenAdminError")
+
+				const studentResponse = yield* Effect.promise(() =>
+					worker.fetch(makeUpsertConceptPackRpcRequest("session=student"))
+				)
+				expect(studentResponse.status).toBe(200)
+				const studentText = yield* Effect.promise(() => studentResponse.text())
+				expect(studentText).toContain("ForbiddenAdminError")
+
+				const adminResponse = yield* Effect.promise(() =>
+					worker.fetch(makeUpsertConceptPackRpcRequest("session=admin"))
+				)
+				expect(adminResponse.status).toBe(200)
+				const adminText = yield* Effect.promise(() => adminResponse.text())
+				expect(adminText).not.toContain("ForbiddenAdminError")
+				expect(adminText).toContain(HIGH_SCHOOL_SEED_PACKS[0]?.conceptId ?? "")
+
+				const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+				const badNestedPack = {
+					...basePack,
+					problemTypes: (basePack.problemTypes ?? []).map((pt, idx) =>
+						idx === 0
+							? {
+									...pt,
+									problemStatementMarkdown:
+										'```math-2d\n{"xDomain":[5,-5],"yDomain":[-5,5],"functions":[{"id":"f1","expression":"x"}],"vectors":[]}\n```'
+								}
+							: pt
+					)
+				}
+				const badNestedResponse = yield* Effect.promise(() =>
+					worker.fetch(
+						makeRpcRequest(
+							"admin-bad-nested-1",
+							"UpsertConceptPack",
+							{ actorUserId: "user-admin-1", pack: badNestedPack },
+							"session=admin"
+						)
 					)
 				)
-			)
-			const badNestedText = yield* Effect.promise(() =>
-				badNestedResponse.text()
-			)
-			expect(badNestedText).toContain("InvalidStemBlockError")
+				const badNestedText = yield* Effect.promise(() => badNestedResponse.text())
+				expect(badNestedText).toContain("InvalidStemBlockError")
 
-			yield* Effect.promise(() => worker.dispose())
-		})
+				yield* Effect.promise(() => worker.dispose())
+			})
 	)
 
 	it.effect(
 		"enforces verified session actors across TeacherVerification, Community, Exam, and Progress RPCs and syncs Admin UpsertMockExam into ExamStore",
 		() =>
-			Effect.gen(function*() {
+			Effect.gen(function* () {
 				const studentA: AuthUserActor = {
 					id: UserId.make("student-real-a"),
 					email: "a@ahademy.vn",
@@ -290,7 +281,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 					}
 				})
 
-				yield* Effect.gen(function*() {
+				yield* Effect.gen(function* () {
 					const unauthTeacherVerify = yield* Effect.promise(() =>
 						worker.fetch(
 							makeRpcRequest("tv-unauth", "RequestTeacherVerification", {
@@ -304,9 +295,9 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							})
 						)
 					)
-					expect(
-						yield* Effect.promise(() => unauthTeacherVerify.text())
-					).toContain("UnauthorizedError")
+					expect(yield* Effect.promise(() => unauthTeacherVerify.text())).toContain(
+						"UnauthorizedError"
+					)
 
 					const authedTeacherVerify = yield* Effect.promise(() =>
 						worker.fetch(
@@ -326,9 +317,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					const tvText = yield* Effect.promise(() =>
-						authedTeacherVerify.text()
-					)
+					const tvText = yield* Effect.promise(() => authedTeacherVerify.text())
 					expect(tvText).toContain("student-real-a")
 					expect(tvText).not.toContain("spoofed-teacher")
 
@@ -343,9 +332,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							})
 						)
 					)
-					expect(yield* Effect.promise(() => unauthThread.text())).toContain(
-						"UnauthorizedError"
-					)
+					expect(yield* Effect.promise(() => unauthThread.text())).toContain("UnauthorizedError")
 
 					const authedThread = yield* Effect.promise(() =>
 						worker.fetch(
@@ -399,9 +386,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(yield* Effect.promise(() => upsertExamRes.text())).toContain(
-						"shared-admin-exam-1"
-					)
+					expect(yield* Effect.promise(() => upsertExamRes.text())).toContain("shared-admin-exam-1")
 
 					const publicListExams = yield* Effect.promise(() =>
 						worker.fetch(
@@ -412,9 +397,9 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							})
 						)
 					)
-					expect(
-						yield* Effect.promise(() => publicListExams.text())
-					).toContain("shared-admin-exam-1")
+					expect(yield* Effect.promise(() => publicListExams.text())).toContain(
+						"shared-admin-exam-1"
+					)
 
 					const unauthStartExam = yield* Effect.promise(() =>
 						worker.fetch(
@@ -425,9 +410,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							})
 						)
 					)
-					expect(
-						yield* Effect.promise(() => unauthStartExam.text())
-					).toContain("UnauthorizedError")
+					expect(yield* Effect.promise(() => unauthStartExam.text())).toContain("UnauthorizedError")
 
 					const startExamA = yield* Effect.promise(() =>
 						worker.fetch(
@@ -443,14 +426,11 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					const startExamAText = yield* Effect.promise(() =>
-						startExamA.text()
-					)
+					const startExamAText = yield* Effect.promise(() => startExamA.text())
 					expect(startExamAText).toContain("student-real-a")
-					const attemptMatch =
-						/"attemptId":"(attempt-shared-admin-exam-1-\d+-[0-9a-f]{8})"/.exec(
-							startExamAText
-						)
+					const attemptMatch = /"attemptId":"(attempt-shared-admin-exam-1-\d+-[0-9a-f]{8})"/.exec(
+						startExamAText
+					)
 					expect(attemptMatch?.[1]).toBeDefined()
 					const attemptId = attemptMatch?.[1] ?? ""
 
@@ -464,9 +444,9 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(
-						yield* Effect.promise(() => crossUserReview.text())
-					).toContain("ExamAttemptNotFoundError")
+					expect(yield* Effect.promise(() => crossUserReview.text())).toContain(
+						"ExamAttemptNotFoundError"
+					)
 
 					const unauthProgress = yield* Effect.promise(() =>
 						worker.fetch(
@@ -475,9 +455,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							})
 						)
 					)
-					expect(yield* Effect.promise(() => unauthProgress.text())).toContain(
-						"UnauthorizedError"
-					)
+					expect(yield* Effect.promise(() => unauthProgress.text())).toContain("UnauthorizedError")
 
 					const publicLeaderboard = yield* Effect.promise(() =>
 						worker.fetch(
@@ -486,17 +464,16 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							})
 						)
 					)
-					expect(
-						yield* Effect.promise(() => publicLeaderboard.text())
-					).toContain('"exit":{"_tag":"Success"')
+					expect(yield* Effect.promise(() => publicLeaderboard.text())).toContain(
+						'"exit":{"_tag":"Success"'
+					)
 				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 
 				expect(() =>
 					makeAhademyWorkerHandler({
 						authConfig: {
 							BETTER_AUTH_URL: "https://api.ahademy.vn",
-							BETTER_AUTH_SECRET:
-								"ahademy-development-secret-at-least-32-characters",
+							BETTER_AUTH_SECRET: "ahademy-development-secret-at-least-32-characters",
 							CORS_ORIGIN: "https://ahademy.vn",
 							NODE_ENV: "production"
 						}
@@ -543,9 +520,9 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 	)
 
 	it.effect(
-		"enforces exhaustive auth policy across all 42 RPCs and shares ban/hide moderation between AdminStore and CommunityStore",
+		"enforces exhaustive auth policy across all 43 RPCs and shares ban/hide moderation between AdminStore and CommunityStore",
 		() =>
-			Effect.gen(function*() {
+			Effect.gen(function* () {
 				const samplePack = HIGH_SCHOOL_SEED_PACKS[0]!
 				const sampleExamId = ExamId.makeUnsafe("policy-exam-1")
 				const sampleExam = {
@@ -815,6 +792,10 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 					ReplaceStudentSchedule: {
 						access: "user",
 						payload: { userId: sampleUserId, entries: [], overrides: [] }
+					},
+					UnfurlLinkPreview: {
+						access: "user",
+						payload: { url: "http://127.0.0.1/blocked" }
 					}
 				}
 
@@ -827,7 +808,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 						}
 					]
 				>
-				expect(policyEntries).toHaveLength(42)
+				expect(policyEntries).toHaveLength(43)
 
 				const studentActor: AuthUserActor = {
 					id: UserId.make(sampleUserId),
@@ -884,24 +865,17 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 					}
 				})
 
-				yield* Effect.gen(function*() {
+				yield* Effect.gen(function* () {
 					for (const [tag, entry] of policyEntries) {
 						const guestRes = yield* Effect.promise(() =>
-							worker.fetch(
-								makeRpcRequest(`guest-${tag}`, tag, entry.payload)
-							)
+							worker.fetch(makeRpcRequest(`guest-${tag}`, tag, entry.payload))
 						)
 						const guestText = yield* Effect.promise(() => guestRes.text())
 						if (entry.access === "admin") {
 							expect(guestText).toContain("ForbiddenAdminError")
 							const studentRes = yield* Effect.promise(() =>
 								worker.fetch(
-									makeRpcRequest(
-										`student-${tag}`,
-										tag,
-										entry.payload,
-										"session=student"
-									)
+									makeRpcRequest(`student-${tag}`, tag, entry.payload, "session=student")
 								)
 							)
 							expect(yield* Effect.promise(() => studentRes.text())).toContain(
@@ -909,32 +883,18 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 							const bannedAdminRes = yield* Effect.promise(() =>
 								worker.fetch(
-									makeRpcRequest(
-										`banned-admin-${tag}`,
-										tag,
-										entry.payload,
-										"session=banned-admin"
-									)
+									makeRpcRequest(`banned-admin-${tag}`, tag, entry.payload, "session=banned-admin")
 								)
 							)
-							expect(
-								yield* Effect.promise(() => bannedAdminRes.text())
-							).toContain("UserBannedError")
+							expect(yield* Effect.promise(() => bannedAdminRes.text())).toContain(
+								"UserBannedError"
+							)
 						} else if (entry.access === "user") {
 							expect(guestText).toContain("UnauthorizedError")
 							const bannedRes = yield* Effect.promise(() =>
-								worker.fetch(
-									makeRpcRequest(
-										`banned-${tag}`,
-										tag,
-										entry.payload,
-										"session=banned"
-									)
-								)
+								worker.fetch(makeRpcRequest(`banned-${tag}`, tag, entry.payload, "session=banned"))
 							)
-							expect(yield* Effect.promise(() => bannedRes.text())).toContain(
-								"UserBannedError"
-							)
+							expect(yield* Effect.promise(() => bannedRes.text())).toContain("UserBannedError")
 						} else {
 							expect(guestText).not.toContain("UnauthorizedError")
 							expect(guestText).not.toContain("ForbiddenAdminError")
@@ -959,9 +919,9 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(
-						yield* Effect.promise(() => createStudentThread.text())
-					).toContain("Bài viết trước khi bị khóa")
+					expect(yield* Effect.promise(() => createStudentThread.text())).toContain(
+						"Bài viết trước khi bị khóa"
+					)
 
 					const peerThreadRes = yield* Effect.promise(() =>
 						worker.fetch(
@@ -1040,9 +1000,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(yield* Effect.promise(() => postBanCreate.text())).toContain(
-						"UserBannedError"
-					)
+					expect(yield* Effect.promise(() => postBanCreate.text())).toContain("UserBannedError")
 
 					const threadsAfterBan = yield* Effect.promise(() =>
 						worker.fetch(makeRpcRequest("threads-after-ban", "ListThreads", {}))
@@ -1067,9 +1025,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(yield* Effect.promise(() => postBanExamRes.text())).toContain(
-						"UserBannedError"
-					)
+					expect(yield* Effect.promise(() => postBanExamRes.text())).toContain("UserBannedError")
 				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 			})
 	)
@@ -1077,7 +1033,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 	it.effect(
 		"prevents expired upstream banExpires from bypassing permanent BanUserAccount overlay and clears ban fields on unban",
 		() =>
-			Effect.gen(function*() {
+			Effect.gen(function* () {
 				const studentId = UserId.make("student-expired-ban-1")
 				const adminId = UserId.make("admin-ban-overlay-1")
 				const expiredActor: AuthUserActor = {
@@ -1107,7 +1063,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 					}
 				})
 
-				yield* Effect.gen(function*() {
+				yield* Effect.gen(function* () {
 					const beforeBan = yield* Effect.promise(() =>
 						worker.fetch(
 							makeRpcRequest(
@@ -1124,9 +1080,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(yield* Effect.promise(() => beforeBan.text())).toContain(
-						'"_tag":"Success"'
-					)
+					expect(yield* Effect.promise(() => beforeBan.text())).toContain('"_tag":"Success"')
 
 					const banRes = yield* Effect.promise(() =>
 						worker.fetch(
@@ -1143,9 +1097,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(yield* Effect.promise(() => banRes.text())).toContain(
-						'"banned":true'
-					)
+					expect(yield* Effect.promise(() => banRes.text())).toContain('"banned":true')
 
 					const afterPermanentBan = yield* Effect.promise(() =>
 						worker.fetch(
@@ -1163,9 +1115,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(yield* Effect.promise(() => afterPermanentBan.text())).toContain(
-						"UserBannedError"
-					)
+					expect(yield* Effect.promise(() => afterPermanentBan.text())).toContain("UserBannedError")
 
 					const afterPermanentBanSchedule = yield* Effect.promise(() =>
 						worker.fetch(
@@ -1177,9 +1127,9 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(
-						yield* Effect.promise(() => afterPermanentBanSchedule.text())
-					).toContain("UserBannedError")
+					expect(yield* Effect.promise(() => afterPermanentBanSchedule.text())).toContain(
+						"UserBannedError"
+					)
 
 					const unbanRes = yield* Effect.promise(() =>
 						worker.fetch(
@@ -1194,9 +1144,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(yield* Effect.promise(() => unbanRes.text())).toContain(
-						'"banned":false'
-					)
+					expect(yield* Effect.promise(() => unbanRes.text())).toContain('"banned":false')
 
 					const afterUnban = yield* Effect.promise(() =>
 						worker.fetch(
@@ -1214,9 +1162,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(yield* Effect.promise(() => afterUnban.text())).toContain(
-						'"_tag":"Success"'
-					)
+					expect(yield* Effect.promise(() => afterUnban.text())).toContain('"_tag":"Success"')
 
 					const afterUnbanSchedule = yield* Effect.promise(() =>
 						worker.fetch(
@@ -1228,9 +1174,9 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							)
 						)
 					)
-					expect(
-						yield* Effect.promise(() => afterUnbanSchedule.text())
-					).toContain('"_tag":"Success"')
+					expect(yield* Effect.promise(() => afterUnbanSchedule.text())).toContain(
+						'"_tag":"Success"'
+					)
 				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 			})
 	)
