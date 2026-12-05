@@ -30,7 +30,6 @@ import {
 import {
 	Button,
 	type GeometryBuilderCopy,
-	GeometryBuilderDialog,
 	hasRenderableMath,
 	Input,
 	StemMarkdownRenderer
@@ -41,7 +40,7 @@ import { createMachineContext, useMachineResult } from "@typeonce/effect-machine
 import type { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { X } from "lucide-react"
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react"
+import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import { MESSAGES } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
 import { MachineAtoms } from "../../../shared/atom-runtime"
@@ -56,6 +55,13 @@ import {
 	type WhiteboardToolKind
 } from "./whiteboard-paths"
 import { WhiteboardToolbar } from "./WhiteboardToolbar"
+
+const loadWhiteboardGeometryBuilderDialog = () =>
+	import("@ahademy/ui/components/ui-geometry-builder").then((mod) => ({
+		default: mod.GeometryBuilderDialog
+	}))
+
+const LazyWhiteboardGeometryBuilderDialog = lazy(loadWhiteboardGeometryBuilderDialog)
 
 export type StemWhiteboardMachineAtom = AtomMachine.MachineAtom<
 	Machine.Machine.Snapshot<Machine.Machine.States<typeof StemWhiteboardMachine>>,
@@ -1752,19 +1758,23 @@ function StemWhiteboardSurface({
 					</div>
 				</>
 			)}
-			<GeometryBuilderDialog
-				open={geometryDialog !== null}
-				onOpenChange={(open) => {
-					if (!open) {
-						onCloseGeometryBuilder()
-					}
-				}}
-				mode={geometryDialog?.mode}
-				initialSpec={geometryDialog?.initialSpec}
-				copy={geometryCopy}
-				onGenerateFromPrompt={generateGeometryFromPrompt}
-				onApply={onApplyGeometry}
-			/>
+			{geometryDialog !== null ? (
+				<Suspense fallback={null}>
+					<LazyWhiteboardGeometryBuilderDialog
+						open
+						onOpenChange={(open) => {
+							if (!open) {
+								onCloseGeometryBuilder()
+							}
+						}}
+						mode={geometryDialog.mode}
+						initialSpec={geometryDialog.initialSpec}
+						copy={geometryCopy}
+						onGenerateFromPrompt={generateGeometryFromPrompt}
+						onApply={onApplyGeometry}
+					/>
+				</Suspense>
+			) : null}
 		</div>
 	)
 }

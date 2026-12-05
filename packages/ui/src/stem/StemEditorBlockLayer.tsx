@@ -469,15 +469,16 @@ async function resolveLinkPreviewComarkBlock(
 function computeBlockVerticalBounds(
 	view: EditorView,
 	surfaceEl: HTMLElement | null,
-	block: MarkdownBlock
+	block: MarkdownBlock,
+	rects?: { readonly surfaceRect: DOMRect | undefined; readonly scrollRect: DOMRect }
 ): BlockVerticalBounds {
 	const docLen = view.state.doc.length
 	const safeFrom = Math.max(0, Math.min(docLen, block.from))
 	const safeTo = Math.max(safeFrom, Math.min(docLen, block.to))
 	const startLineBlock = view.lineBlockAt(safeFrom)
 	const endLineBlock = view.lineBlockAt(safeTo)
-	const surfaceRect = surfaceEl?.getBoundingClientRect()
-	const scrollRect = view.scrollDOM.getBoundingClientRect()
+	const surfaceRect = rects !== undefined ? rects.surfaceRect : surfaceEl?.getBoundingClientRect()
+	const scrollRect = rects !== undefined ? rects.scrollRect : view.scrollDOM.getBoundingClientRect()
 	const hasRealLayout =
 		surfaceRect !== undefined &&
 		(surfaceRect.height > 0 || surfaceRect.width > 0 || scrollRect.height > 0)
@@ -544,11 +545,13 @@ function findBlockIndexFromPointerY(
 	if (surfaceRect === undefined || surfaceRect.height === 0) {
 		return null
 	}
+	const scrollRect = view.scrollDOM.getBoundingClientRect()
+	const measuredRects = { surfaceRect, scrollRect }
 	const relativeY = clientY - surfaceRect.top
 	let bestBlock = blocks[0]
 	let bestDist = Number.POSITIVE_INFINITY
 	for (const block of blocks) {
-		const bounds = computeBlockVerticalBounds(view, surfaceEl, block)
+		const bounds = computeBlockVerticalBounds(view, surfaceEl, block, measuredRects)
 		if (relativeY >= bounds.top && relativeY <= bounds.bottom) {
 			return block.index
 		}
@@ -571,9 +574,13 @@ function computeDropTargetFromPointerY(
 		return { gapIndex: 0, indicatorTopPx: 12 }
 	}
 	const surfaceRect = surfaceEl?.getBoundingClientRect()
+	const scrollRect = view.scrollDOM.getBoundingClientRect()
+	const measuredRects = { surfaceRect, scrollRect }
 	const surfaceTop = surfaceRect?.top ?? 0
 	const relativeY = clientY - surfaceTop
-	const allBounds = blocks.map((block) => computeBlockVerticalBounds(view, surfaceEl, block))
+	const allBounds = blocks.map((block) =>
+		computeBlockVerticalBounds(view, surfaceEl, block, measuredRects)
+	)
 
 	let gapIndex = blocks.length
 	for (let i = 0; i < allBounds.length; i += 1) {
@@ -720,7 +727,7 @@ export function StemEditorBlockGutter({
 	surfaceContainerRef,
 	dragHandleRef,
 	cursorBlockIndex,
-	layoutVersion,
+	layoutSyncRef,
 	blockMenuRequest,
 	copy,
 	onOpenBlockMenu,
@@ -733,7 +740,7 @@ export function StemEditorBlockGutter({
 	readonly surfaceContainerRef: RefObject<HTMLDivElement | null>
 	readonly dragHandleRef: RefObject<HTMLButtonElement | null>
 	readonly cursorBlockIndex: number
-	readonly layoutVersion: number
+	readonly layoutSyncRef?: RefObject<(() => void) | null> | undefined
 	readonly blockMenuRequest: BlockActionMenuRequest | null
 	readonly copy: StemEditorBlockCopy
 	readonly onOpenBlockMenu: (request: BlockActionMenuRequest) => void
@@ -750,6 +757,12 @@ export function StemEditorBlockGutter({
 	const dragCleanupRef = useRef<(() => void) | null>(null)
 	const suppressNextClickRef = useRef(false)
 	const hoveredBlockIndexRef = useRef<number | null>(null)
+	const isSurfaceHoveredRef = useRef(false)
+	const gutterTopPxRef = useRef(12)
+	const isOutOfViewportRef = useRef(false)
+	const pendingHoverYRef = useRef<number | null>(null)
+	const hoverRafRef = useRef<number | null>(null)
+	const recomputeRafRef = useRef<number | null>(null)
 	const dragStateRef = useRef<BlockDragState | null>(null)
 	const menuRequestRef = useRef<BlockActionMenuRequest | null>(null)
 	const onOpenBlockMenuRef = useRef(onOpenBlockMenu)
@@ -757,6 +770,9 @@ export function StemEditorBlockGutter({
 
 	useLayoutEffect(() => {
 		hoveredBlockIndexRef.current = hoveredBlockIndex
+		isSurfaceHoveredRef.current = isSurfaceHovered
+		gutterTopPxRef.current = gutterTopPx
+		isOutOfViewportRef.current = isOutOfViewport
 		dragStateRef.current = dragState
 		menuRequestRef.current = blockMenuRequest
 		onOpenBlockMenuRef.current = onOpenBlockMenu
@@ -778,32 +794,71 @@ export function StemEditorBlockGutter({
 		if (targetBlock === undefined) {
 			return
 		}
-		const bounds = computeBlockVerticalBounds(view, surfaceEl, targetBlock)
-		const nextTop = computeGutterTopPx(bounds)
-		setGutterTopPx(nextTop)
-
 		const surfaceRect = surfaceEl?.getBoundingClientRect()
+		const scrollRect = view.scrollDOM.getBoundingClientRect()
+		const bounds = computeBlockVerticalBounds(view, surfaceEl, targetBlock, {
+			surfaceRect,
+			scrollRect
+		})
+		const nextTop = computeGutterTopPx(bounds)
+		if (nextTop !== gutterTopPxRef.current) {
+			gutterTopPxRef.current = nextTop
+			setGutterTopPx(nextTop)
+		}
+
+		let nextOffscreen = false
 		if (surfaceRect !== undefined && surfaceRect.height > 0) {
 			const offscreen = bounds.bottom < 0 || bounds.top > surfaceRect.height
-			setIsOutOfViewport(
-				offscreen && dragStateRef.current === null && menuRequestRef.current === null
-			)
-		} else {
-			setIsOutOfViewport(false)
+			nextOffscreen = offscreen && dragStateRef.current === null && menuRequestRef.current === null
+		}
+		if (nextOffscreen !== isOutOfViewportRef.current) {
+			isOutOfViewportRef.current = nextOffscreen
+			setIsOutOfViewport(nextOffscreen)
 		}
 	}
 
 	const recomputeGutterPositionRef = useRef(recomputeGutterPosition)
+	const scheduleRecomputeGutterPositionRef = useRef<() => void>(() => {})
+
 	useLayoutEffect(() => {
 		recomputeGutterPositionRef.current = recomputeGutterPosition
 	})
+
+	useLayoutEffect(() => {
+		const schedule = () => {
+			if (typeof requestAnimationFrame !== "function") {
+				recomputeGutterPositionRef.current()
+				return
+			}
+			if (recomputeRafRef.current !== null) {
+				return
+			}
+			recomputeRafRef.current = requestAnimationFrame(() => {
+				recomputeRafRef.current = null
+				recomputeGutterPositionRef.current()
+			})
+		}
+		scheduleRecomputeGutterPositionRef.current = schedule
+		if (layoutSyncRef !== undefined) {
+			layoutSyncRef.current = schedule
+		}
+		return () => {
+			if (layoutSyncRef !== undefined) {
+				layoutSyncRef.current = null
+			}
+			if (recomputeRafRef.current !== null && typeof cancelAnimationFrame === "function") {
+				cancelAnimationFrame(recomputeRafRef.current)
+				recomputeRafRef.current = null
+			}
+		}
+	}, [layoutSyncRef])
 
 	useLayoutEffect(() => {
 		if (!enabled || !isEditorMounted) {
 			return
 		}
 		recomputeGutterPositionRef.current()
-	}, [enabled, isEditorMounted, activeBlockIndex, layoutVersion])
+	}, [enabled, isEditorMounted, activeBlockIndex])
 
 	useEffect(() => {
 		if (!enabled || !isEditorMounted) {
@@ -815,8 +870,25 @@ export function StemEditorBlockGutter({
 			return
 		}
 
+		const flushPendingHover = () => {
+			hoverRafRef.current = null
+			const clientY = pendingHoverYRef.current
+			pendingHoverYRef.current = null
+			if (clientY === null || dragStateRef.current !== null || menuRequestRef.current !== null) {
+				return
+			}
+			const nextIndex = findBlockIndexFromPointerY(view, surfaceEl, clientY)
+			if (nextIndex !== null && nextIndex !== hoveredBlockIndexRef.current) {
+				hoveredBlockIndexRef.current = nextIndex
+				setHoveredBlockIndex(nextIndex)
+			}
+		}
+
 		const handlePointerMove = (event: PointerEvent) => {
-			setIsSurfaceHovered(true)
+			if (!isSurfaceHoveredRef.current) {
+				isSurfaceHoveredRef.current = true
+				setIsSurfaceHovered(true)
+			}
 			if (dragStateRef.current !== null || menuRequestRef.current !== null) {
 				return
 			}
@@ -827,42 +899,62 @@ export function StemEditorBlockGutter({
 			) {
 				return
 			}
-			const nextIndex = findBlockIndexFromPointerY(view, surfaceEl, event.clientY)
-			if (nextIndex !== null) {
-				setHoveredBlockIndex(nextIndex)
+			pendingHoverYRef.current = event.clientY
+			if (typeof requestAnimationFrame !== "function") {
+				flushPendingHover()
+				return
+			}
+			if (hoverRafRef.current === null) {
+				hoverRafRef.current = requestAnimationFrame(flushPendingHover)
 			}
 		}
 
 		const handlePointerLeave = () => {
-			setIsSurfaceHovered(false)
-			if (dragStateRef.current === null && menuRequestRef.current === null) {
+			pendingHoverYRef.current = null
+			if (hoverRafRef.current !== null && typeof cancelAnimationFrame === "function") {
+				cancelAnimationFrame(hoverRafRef.current)
+				hoverRafRef.current = null
+			}
+			if (isSurfaceHoveredRef.current) {
+				isSurfaceHoveredRef.current = false
+				setIsSurfaceHovered(false)
+			}
+			if (
+				dragStateRef.current === null &&
+				menuRequestRef.current === null &&
+				hoveredBlockIndexRef.current !== null
+			) {
+				hoveredBlockIndexRef.current = null
 				setHoveredBlockIndex(null)
 			}
 		}
 
-		const handleScroll = () => {
-			recomputeGutterPositionRef.current()
+		const handleScrollOrResize = () => {
+			scheduleRecomputeGutterPositionRef.current()
 		}
 
 		let resizeObserver: ResizeObserver | null = null
 		if (typeof ResizeObserver !== "undefined") {
-			resizeObserver = new ResizeObserver(() => {
-				recomputeGutterPositionRef.current()
-			})
+			resizeObserver = new ResizeObserver(handleScrollOrResize)
 			resizeObserver.observe(surfaceEl)
 		}
 
 		surfaceEl.addEventListener("pointermove", handlePointerMove)
 		surfaceEl.addEventListener("pointerleave", handlePointerLeave)
-		view.scrollDOM.addEventListener("scroll", handleScroll, { passive: true })
-		window.addEventListener("resize", handleScroll)
+		view.scrollDOM.addEventListener("scroll", handleScrollOrResize, { passive: true })
+		window.addEventListener("resize", handleScrollOrResize)
 
 		return () => {
+			pendingHoverYRef.current = null
+			if (hoverRafRef.current !== null && typeof cancelAnimationFrame === "function") {
+				cancelAnimationFrame(hoverRafRef.current)
+				hoverRafRef.current = null
+			}
 			resizeObserver?.disconnect()
 			surfaceEl.removeEventListener("pointermove", handlePointerMove)
 			surfaceEl.removeEventListener("pointerleave", handlePointerLeave)
-			view.scrollDOM.removeEventListener("scroll", handleScroll)
-			window.removeEventListener("resize", handleScroll)
+			view.scrollDOM.removeEventListener("scroll", handleScrollOrResize)
+			window.removeEventListener("resize", handleScrollOrResize)
 		}
 	}, [enabled, isEditorMounted, surfaceContainerRef, viewRef])
 
@@ -1300,13 +1392,6 @@ export function StemBlockActionMenu({
 	readonly onClose: (options?: { readonly restoreFocus?: boolean }) => void
 }) {
 	const skipFocusRestoreRef = useRef(false)
-	const unfurlSeqRef = useRef(0)
-
-	useEffect(() => {
-		return () => {
-			unfurlSeqRef.current += 1
-		}
-	}, [])
 
 	const blocks = useMemo(() => {
 		if (request === null) {
@@ -1330,7 +1415,6 @@ export function StemBlockActionMenu({
 		if (request === null || targetBlock === null) {
 			return
 		}
-		unfurlSeqRef.current += 1
 		view.dispatch({
 			effects: setHighlightedBlockRangeEffect.of({
 				fromLine: targetBlock.startLine,
@@ -1548,14 +1632,12 @@ export function StemBlockActionMenu({
 		if (actionId === "turn-link-preview") {
 			const standaloneUrl = extractStandaloneHttpsUrl(block.text)
 			if (standaloneUrl !== null && validatePublicLinkPreviewUrl(standaloneUrl).ok) {
-				const seq = unfurlSeqRef.current + 1
-				unfurlSeqRef.current = seq
 				const capturedFrom = block.from
 				const capturedTo = block.to
 				const capturedText = block.text
 				void resolveLinkPreviewComarkBlock(standaloneUrl, onUnfurlLinkPreview).then(
 					(comarkBlock) => {
-						if (comarkBlock === null || unfurlSeqRef.current !== seq || viewRef.current !== view) {
+						if (comarkBlock === null || viewRef.current !== view) {
 							return
 						}
 						const latestDoc = view.state.doc.toString()

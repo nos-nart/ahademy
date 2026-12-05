@@ -33,8 +33,12 @@ import {
 	Sparkles
 } from "lucide-react"
 import {
+	lazy,
+	memo,
 	type ReactNode,
 	type RefObject,
+	Suspense,
+	useCallback,
 	useDeferredValue,
 	useEffect,
 	useId,
@@ -45,9 +49,8 @@ import {
 } from "react"
 import {
 	DEFAULT_GEOMETRY_BUILDER_COPY,
-	type GeometryBuilderCopy,
-	GeometryBuilderDialog
-} from "../components/ui-geometry-builder"
+	type GeometryBuilderCopy
+} from "../lib/geometry-builder-copy"
 import { Kbd } from "../components/kbd"
 import { Popover, PopoverPopup, PopoverPortal, PopoverPositioner } from "../components/popover"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable"
@@ -138,6 +141,17 @@ import {
 } from "./stem-math-context"
 
 export type StemEditorVariant = "inline" | "composer" | "document"
+
+const loadGeometryBuilderDialog = () =>
+	import("../components/ui-geometry-builder").then((mod) => ({
+		default: mod.GeometryBuilderDialog
+	}))
+
+const LazyGeometryBuilderDialog = lazy(loadGeometryBuilderDialog)
+
+const preloadGeometryBuilderDialog = () => {
+	void loadGeometryBuilderDialog()
+}
 
 export interface StemEditorMentionItem {
 	readonly id: string
@@ -1139,7 +1153,6 @@ function useStemEditorController({
 	const [autocomplete, setAutocomplete] = useState<AutocompletePopupState | null>(null)
 	const [contextMenuPosition, setContextMenuPosition] = useState<EditorOverlayPosition | null>(null)
 	const [cursorBlockIndex, setCursorBlockIndex] = useState(0)
-	const [blockLayoutVersion, setBlockLayoutVersion] = useState(0)
 	const [blockMenuRequest, setBlockMenuRequest] = useState<BlockActionMenuRequest | null>(null)
 	const [linkPreviewPopoverRequest, setLinkPreviewPopoverRequest] =
 		useState<LinkPreviewPopoverRequest | null>(null)
@@ -1166,6 +1179,7 @@ function useStemEditorController({
 	const pendingInputGuardRef = useRef<PendingInputGuard | null>(null)
 	const lastSyncedDocRef = useRef<EditorState["doc"] | null>(null)
 	const pastedLinkOfferRef = useRef<PastedLinkOffer | null>(null)
+	const blockLayoutSyncRef = useRef<(() => void) | null>(null)
 
 	const openContextMenuAtCursor = (
 		view: EditorView,
@@ -1262,7 +1276,7 @@ function useStemEditorController({
 				setCursorBlockIndex((prev) => (prev === activeBlock.index ? prev : activeBlock.index))
 			}
 			if (docChanged) {
-				setBlockLayoutVersion((prev) => prev + 1)
+				blockLayoutSyncRef.current?.()
 			}
 		}
 		const activeOffer = pastedLinkOfferRef.current
@@ -1578,7 +1592,7 @@ function useStemEditorController({
 		contextMenuPosition,
 		setContextMenuPosition,
 		cursorBlockIndex,
-		blockLayoutVersion,
+		blockLayoutSyncRef,
 		blockMenuRequest,
 		setBlockMenuRequest,
 		linkPreviewPopoverRequest,
@@ -1586,12 +1600,13 @@ function useStemEditorController({
 		pastedLinkOffer,
 		setPastedLinkOffer,
 		openContextMenuAtCursor,
+		openContextMenuRef,
 		acceptAutocompleteMention,
 		acceptAutocompleteCommand
 	}
 }
 
-function StemEditorPreviewPane({
+const StemEditorPreviewPane = memo(function StemEditorPreviewPane({
 	deferredPreviewValue,
 	previewMode,
 	locale,
@@ -1616,7 +1631,7 @@ function StemEditorPreviewPane({
 			)}
 		</div>
 	)
-}
+})
 
 function StemFormulaPaletteCommandRow({
 	command,
@@ -1757,7 +1772,7 @@ function StemFormulaPalettePopover({
 	)
 }
 
-function StemLiveFormulaBar({
+const StemLiveFormulaBar = memo(function StemLiveFormulaBar({
 	readOnly,
 	variant,
 	composerTab,
@@ -1819,9 +1834,9 @@ function StemLiveFormulaBar({
 			)}
 		</div>
 	)
-}
+})
 
-function StemEditorToolbar({
+const StemEditorToolbar = memo(function StemEditorToolbar({
 	variant,
 	locale,
 	copy,
@@ -1868,7 +1883,7 @@ function StemEditorToolbar({
 		<div
 			data-slot="stem-markdown-editor-toolbar"
 			className={cn(
-				"flex min-h-10 shrink-0 items-stretch border-border/70 bg-muted/25 px-2.5 py-0",
+				"flex min-h-10 shrink-0 items-stretch border-border/70 bg-muted/25 px-2 py-0",
 				variant === "document" ? "border-y" : "border-b"
 			)}
 		>
@@ -1876,7 +1891,7 @@ function StemEditorToolbar({
 				orientation="horizontal"
 				aria-label={copy.toolbarAriaLabel}
 				dataSlot="stem-markdown-editor-toolbar"
-				className="flex min-h-10 w-full flex-wrap items-center gap-1 sm:gap-0.5"
+				className="flex min-h-10 w-full flex-wrap items-center gap-0.5 sm:gap-1"
 			>
 				{PRIMARY_MATH_SNIPPETS.map((snippet) => {
 					const snippetTitle = getSnippetTitle(snippet, locale)
@@ -1946,6 +1961,8 @@ function StemEditorToolbar({
 					aria-expanded={isGeometryBuilderOpen}
 					aria-haspopup="dialog"
 					onMouseDown={(event) => event.preventDefault()}
+					onPointerEnter={preloadGeometryBuilderDialog}
+					onFocus={preloadGeometryBuilderDialog}
 					onClick={onOpenGeometryBuilder}
 					className={cn(
 						"inline-flex h-9 sm:h-7 shrink-0 items-center gap-1 rounded-sm border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
@@ -2038,7 +2055,7 @@ function StemEditorToolbar({
 			</UiToolbar.Root>
 		</div>
 	)
-}
+})
 
 function StemMatrixControlsBar({
 	activeMatrix,
@@ -2556,7 +2573,7 @@ function buildPaletteItems(locale: StemLocale): ReadonlyArray<UiMathPaletteItem>
 	}))
 }
 
-function StemMarkdownEditorFooter({
+const StemMarkdownEditorFooter = memo(function StemMarkdownEditorFooter({
 	footerExtra,
 	readOnly,
 	variant,
@@ -2588,7 +2605,7 @@ function StemMarkdownEditorFooter({
 			) : null}
 		</>
 	)
-}
+})
 
 interface GeometryDialogState {
 	readonly mode: "insert" | "edit"
@@ -2699,16 +2716,47 @@ export function StemMarkdownEditor({
 		setIsFormulaPaletteOpen
 	})
 
-	const handleSnippetClick = (snippet: StemMarkdownSnippet) => {
-		const view = editor.viewRef.current
-		if (view === null || readOnly) {
+	const contextMenuOpenRef = useRef(false)
+	contextMenuOpenRef.current = editor.contextMenuPosition !== null
+
+	const handleSnippetClick = useCallback(
+		(snippet: StemMarkdownSnippet) => {
+			const view = editor.viewRef.current
+			if (view === null || readOnly) {
+				return
+			}
+			if (snippet.commandId !== undefined) {
+				setRecentFormulaIds(recordRecentFormulaId(snippet.commandId))
+			}
+			insertStemSnippet(view, snippet)
+		},
+		[editor.viewRef, readOnly]
+	)
+
+	const handleToggleSplitPreview = useCallback(() => {
+		setIsSplitPreviewOpen((open) => !open)
+	}, [])
+
+	const handleTogglePalette = useCallback(() => {
+		setIsFormulaPaletteOpen((open) => !open)
+	}, [])
+
+	const handleOpenContextMenuToolbar = useCallback(() => {
+		if (contextMenuOpenRef.current) {
+			editor.setContextMenuPosition(null)
 			return
 		}
-		if (snippet.commandId !== undefined) {
-			setRecentFormulaIds(recordRecentFormulaId(snippet.commandId))
+		if (editor.viewRef.current) {
+			const triggerPosition = resolveOverlayPositionFromRect(
+				contextMenuTriggerRef.current?.getBoundingClientRect()
+			)
+			editor.openContextMenuRef.current(editor.viewRef.current, triggerPosition ?? undefined)
 		}
-		insertStemSnippet(view, snippet)
-	}
+	}, [editor.openContextMenuRef, editor.setContextMenuPosition, editor.viewRef])
+
+	const handleOpenGeometryToolbar = useCallback(() => {
+		openGeometryBuilder()
+	}, [readOnly])
 
 	const handlePaletteInsert = (command: StemMathCommand) => {
 		const view = editor.viewRef.current
@@ -2865,40 +2913,31 @@ export function StemMarkdownEditor({
 					contextMenuTriggerRef={contextMenuTriggerRef}
 					geometryTriggerRef={geometryTriggerRef}
 					onSnippetClick={handleSnippetClick}
-					onOpenContextMenu={() => {
-						if (editor.contextMenuPosition !== null) {
-							editor.setContextMenuPosition(null)
-							return
-						}
-						if (editor.viewRef.current) {
-							const triggerPosition = resolveOverlayPositionFromRect(
-								contextMenuTriggerRef.current?.getBoundingClientRect()
-							)
-							editor.openContextMenuAtCursor(editor.viewRef.current, triggerPosition ?? undefined)
-						}
-					}}
-					onOpenGeometryBuilder={() => openGeometryBuilder()}
+					onOpenContextMenu={handleOpenContextMenuToolbar}
+					onOpenGeometryBuilder={handleOpenGeometryToolbar}
 					onComposerTabChange={setComposerTab}
-					onToggleSplitPreview={() => setIsSplitPreviewOpen((open) => !open)}
-					onTogglePalette={() => setIsFormulaPaletteOpen((open) => !open)}
+					onToggleSplitPreview={handleToggleSplitPreview}
+					onTogglePalette={handleTogglePalette}
 				/>
 			) : null}
 
-			<StemFormulaPalettePopover
-				open={!readOnly && isFormulaPaletteOpen}
-				anchorEl={paletteTriggerRef.current}
-				portalContainer={portalContainer}
-				paletteCategories={paletteCategories}
-				paletteItems={paletteItems}
-				recentFormulaIds={recentFormulaIds}
-				paletteCategory={paletteCategory}
-				locale={locale}
-				copy={copy}
-				paletteClearSearchAriaLabel={paletteClearSearchAriaLabel}
-				onOpenChange={setIsFormulaPaletteOpen}
-				onCategoryChange={setPaletteCategory}
-				onSelectCommand={handlePaletteInsert}
-			/>
+			{!readOnly && isFormulaPaletteOpen ? (
+				<StemFormulaPalettePopover
+					open
+					anchorEl={paletteTriggerRef.current}
+					portalContainer={portalContainer}
+					paletteCategories={paletteCategories}
+					paletteItems={paletteItems}
+					recentFormulaIds={recentFormulaIds}
+					paletteCategory={paletteCategory}
+					locale={locale}
+					copy={copy}
+					paletteClearSearchAriaLabel={paletteClearSearchAriaLabel}
+					onOpenChange={setIsFormulaPaletteOpen}
+					onCategoryChange={setPaletteCategory}
+					onSelectCommand={handlePaletteInsert}
+				/>
+			) : null}
 
 			{!readOnly && editor.activeMatrix !== null ? (
 				<StemMatrixControlsBar
@@ -2936,7 +2975,7 @@ export function StemMarkdownEditor({
 									surfaceContainerRef={surfaceContainerRef}
 									dragHandleRef={dragHandleRef}
 									cursorBlockIndex={editor.cursorBlockIndex}
-									layoutVersion={editor.blockLayoutVersion}
+									layoutSyncRef={editor.blockLayoutSyncRef}
 									blockMenuRequest={editor.blockMenuRequest}
 									copy={resolvedBlockCopy}
 									onOpenBlockMenu={(request) => {
@@ -2950,7 +2989,7 @@ export function StemMarkdownEditor({
 								/>
 							) : null
 						}
-						onTogglePalette={() => setIsFormulaPaletteOpen((open) => !open)}
+						onTogglePalette={handleTogglePalette}
 					/>
 				}
 				previewPaneElement={
@@ -2973,7 +3012,9 @@ export function StemMarkdownEditor({
 				renderedActiveFormula={renderedActiveFormula}
 			/>
 
-			{isBlockGutterEnabled && !(variant === "composer" && composerTab === "preview") ? (
+			{isBlockGutterEnabled &&
+			editor.pastedLinkOffer !== null &&
+			!(variant === "composer" && composerTab === "preview") ? (
 				<StemPasteLinkBanner
 					offer={editor.pastedLinkOffer}
 					viewRef={editor.viewRef}
@@ -2995,69 +3036,71 @@ export function StemMarkdownEditor({
 				shortcutHint={copy.shortcutHint}
 			/>
 
-			<UiEditorCommandMenu
-				open={editor.contextMenuPosition !== null}
-				position={editor.contextMenuPosition ?? undefined}
-				triggerRef={contextMenuTriggerRef}
-				items={contextMenuItems}
-				ariaLabel={copy.contextMenuAriaLabel}
-				searchPlaceholder={copy.contextMenuPlaceholder}
-				clearSearchAriaLabel={paletteClearSearchAriaLabel}
-				emptyLabel={copy.contextMenuEmpty}
-				renderBadge={(item) =>
-					isContextActionId(item.id) ? <StemContextActionGlyph actionId={item.id} /> : item.badge
-				}
-				onAction={handleContextMenuAction}
-				onClose={() => {
-					editor.setContextMenuPosition(null)
-					if (variant === "composer" && composerTab === "preview") {
-						contextMenuTriggerRef.current?.focus()
-					} else {
-						editor.viewRef.current?.focus()
+			{editor.contextMenuPosition !== null ? (
+				<UiEditorCommandMenu
+					open
+					position={editor.contextMenuPosition}
+					triggerRef={contextMenuTriggerRef}
+					items={contextMenuItems}
+					ariaLabel={copy.contextMenuAriaLabel}
+					searchPlaceholder={copy.contextMenuPlaceholder}
+					clearSearchAriaLabel={paletteClearSearchAriaLabel}
+					emptyLabel={copy.contextMenuEmpty}
+					renderBadge={(item) =>
+						isContextActionId(item.id) ? <StemContextActionGlyph actionId={item.id} /> : item.badge
 					}
-				}}
-				dataTestId="stem-editor-context-menu"
-			/>
+					onAction={handleContextMenuAction}
+					onClose={() => {
+						editor.setContextMenuPosition(null)
+						if (variant === "composer" && composerTab === "preview") {
+							contextMenuTriggerRef.current?.focus()
+						} else {
+							editor.viewRef.current?.focus()
+						}
+					}}
+					dataTestId="stem-editor-context-menu"
+				/>
+			) : null}
 
-			{isBlockGutterEnabled ? (
-				<>
-					<StemBlockActionMenu
-						request={editor.blockMenuRequest}
-						viewRef={editor.viewRef}
-						dragHandleRef={dragHandleRef}
-						copy={resolvedBlockCopy}
-						clearSearchAriaLabel={paletteClearSearchAriaLabel}
-						onUnfurlLinkPreview={onUnfurlLinkPreview}
-						onOpenLinkPreviewPopover={(popoverRequest) => {
-							editor.setBlockMenuRequest(null)
-							editor.setLinkPreviewPopoverRequest(popoverRequest)
-						}}
-						onEditGeometryBlock={(blockIndex) => {
-							editor.setBlockMenuRequest(null)
-							openGeometryBuilder(blockIndex)
-						}}
-						onClose={(options) => {
-							editor.setBlockMenuRequest(null)
-							if (options?.restoreFocus !== false) {
-								editor.viewRef.current?.focus()
-							}
-						}}
-					/>
+			{isBlockGutterEnabled && editor.blockMenuRequest !== null ? (
+				<StemBlockActionMenu
+					request={editor.blockMenuRequest}
+					viewRef={editor.viewRef}
+					dragHandleRef={dragHandleRef}
+					copy={resolvedBlockCopy}
+					clearSearchAriaLabel={paletteClearSearchAriaLabel}
+					onUnfurlLinkPreview={onUnfurlLinkPreview}
+					onOpenLinkPreviewPopover={(popoverRequest) => {
+						editor.setBlockMenuRequest(null)
+						editor.setLinkPreviewPopoverRequest(popoverRequest)
+					}}
+					onEditGeometryBlock={(blockIndex) => {
+						editor.setBlockMenuRequest(null)
+						openGeometryBuilder(blockIndex)
+					}}
+					onClose={(options) => {
+						editor.setBlockMenuRequest(null)
+						if (options?.restoreFocus !== false) {
+							editor.viewRef.current?.focus()
+						}
+					}}
+				/>
+			) : null}
 
-					<StemLinkPreviewInsertPopover
-						request={editor.linkPreviewPopoverRequest}
-						viewRef={editor.viewRef}
-						fallbackAnchorRef={surfaceContainerRef}
-						copy={resolvedBlockCopy}
-						onUnfurlLinkPreview={onUnfurlLinkPreview}
-						onClose={(options) => {
-							editor.setLinkPreviewPopoverRequest(null)
-							if (options?.restoreFocus !== false) {
-								editor.viewRef.current?.focus()
-							}
-						}}
-					/>
-				</>
+			{isBlockGutterEnabled && editor.linkPreviewPopoverRequest !== null ? (
+				<StemLinkPreviewInsertPopover
+					request={editor.linkPreviewPopoverRequest}
+					viewRef={editor.viewRef}
+					fallbackAnchorRef={surfaceContainerRef}
+					copy={resolvedBlockCopy}
+					onUnfurlLinkPreview={onUnfurlLinkPreview}
+					onClose={(options) => {
+						editor.setLinkPreviewPopoverRequest(null)
+						if (options?.restoreFocus !== false) {
+							editor.viewRef.current?.focus()
+						}
+					}}
+				/>
 			) : null}
 
 			<StemEditorAutocompletePopup
@@ -3078,22 +3121,24 @@ export function StemMarkdownEditor({
 				onAcceptCommand={editor.acceptAutocompleteCommand}
 			/>
 
-			{!readOnly ? (
-				<GeometryBuilderDialog
-					open={geometryDialogState !== null}
-					onOpenChange={(open) => {
-						if (!open) {
-							setGeometryDialogState(null)
-							editor.viewRef.current?.focus()
-						}
-					}}
-					mode={geometryDialogState?.mode}
-					initialSpec={geometryDialogState?.initialSpec}
-					copy={resolvedGeometryCopy}
-					container={portalContainer}
-					onGenerateFromPrompt={onGenerateGeometryFromPrompt}
-					onApply={handleApplyGeometrySpec}
-				/>
+			{!readOnly && geometryDialogState !== null ? (
+				<Suspense fallback={null}>
+					<LazyGeometryBuilderDialog
+						open
+						onOpenChange={(open) => {
+							if (!open) {
+								setGeometryDialogState(null)
+								editor.viewRef.current?.focus()
+							}
+						}}
+						mode={geometryDialogState.mode}
+						initialSpec={geometryDialogState.initialSpec}
+						copy={resolvedGeometryCopy}
+						container={portalContainer}
+						onGenerateFromPrompt={onGenerateGeometryFromPrompt}
+						onApply={handleApplyGeometrySpec}
+					/>
+				</Suspense>
 			) : null}
 		</div>
 	)

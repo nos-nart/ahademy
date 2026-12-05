@@ -786,4 +786,43 @@ describe("GeometryBuilderDialog", () => {
 			/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i
 		)
 	})
+
+	it("renders zero DOM nodes when closed and lazily syncs DSL when switching to DSL tab", () => {
+		const closed = render(
+			<GeometryBuilderDialog
+				open={false}
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={vi.fn()}
+			/>
+		)
+		expect(closed.container.innerHTML).toBe("")
+		expect(document.querySelector('[data-slot="geometry-builder-dialog"]')).toBeNull()
+		closed.unmount()
+
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={vi.fn()}
+			/>
+		)
+
+		expect(document.querySelector('[data-slot="geometry-dsl-editor"]')).toBeNull()
+		const checkbox = screen.getByRole("checkbox", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.showGridLabel
+		})
+		fireEvent.click(checkbox)
+
+		const dslTab = document.querySelector<HTMLElement>('[data-item-id="geometry-tab-dsl"]')!
+		fireEvent.click(dslTab)
+
+		const dslEditor = document.querySelector<HTMLTextAreaElement>(
+			'[data-slot="geometry-dsl-textarea"]'
+		)
+		expect(dslEditor).not.toBeNull()
+		expect(dslEditor?.value).toContain("point A")
+		expect(dslEditor?.value).toContain("grid on")
+	})
 })

@@ -66,6 +66,7 @@ import { Button } from "./button"
 import { ButtonGroup } from "./button-group"
 import { Checkbox } from "./checkbox"
 import { Dialog } from "./dialog"
+import { DEFAULT_GEOMETRY_BUILDER_COPY, type GeometryBuilderCopy } from "../lib/geometry-builder-copy"
 import { Input } from "./input"
 import { InputGroup } from "./input-group"
 import { Label } from "./label"
@@ -77,253 +78,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tool
 import { UiSlider } from "./ui-slider"
 import { UiToolbar } from "./ui-toolbar"
 
-export interface GeometryBuilderCopy {
-	readonly toolbarButtonLabel: string
-	readonly toolbarButtonAria: string
-	readonly dialogTitle: string
-	readonly dialogDescription: string
-	readonly mode2dLabel: string
-	readonly mode3dLabel: string
-	readonly modeToggleAria: string
-	readonly presetLabel: string
-	readonly presets2d: {
-		readonly right_triangle: string
-		readonly isosceles_triangle: string
-		readonly circle_inscribed: string
-		readonly parallelogram: string
-		readonly trapezoid: string
-		readonly blank: string
-	}
-	readonly presets3d: {
-		readonly pyramid_sabcd: string
-		readonly tetrahedron_sabc: string
-		readonly prism_abca1b1c1: string
-		readonly cube_abcd_a1b1c1d1: string
-		readonly rectangular_box: string
-		readonly cone: string
-		readonly cylinder: string
-		readonly sphere: string
-		readonly frustum_cone: string
-		readonly axes_oxyz: string
-	}
-	readonly tools2dAria: string
-	readonly tools2d: {
-		readonly select: string
-		readonly point: string
-		readonly midpoint: string
-		readonly foot: string
-		readonly intersection: string
-		readonly segment: string
-		readonly circle: string
-		readonly right_angle: string
-		readonly angle_arc: string
-		readonly polygon: string
-	}
-	readonly tools3dAria: string
-	readonly tools3d: {
-		readonly orbit: string
-		readonly edge: string
-		readonly height: string
-		readonly ratio_point: string
-		readonly cross_section: string
-	}
-	readonly undoLabel: string
-	readonly resetPresetLabel: string
-	readonly deleteSelectedLabel: string
-	readonly showGridLabel: string
-	readonly interactiveRotationLabel: string
-	readonly azimuthLabel: string
-	readonly elevationLabel: string
-	readonly radiusLabel: string
-	readonly heightLabel: string
-	readonly topRadiusLabel: string
-	readonly styleSolidLabel: string
-	readonly styleDashedLabel: string
-	readonly styleAutoLabel: string
-	readonly tickMarksLabel: string
-	readonly parallelMarksLabel: string
-	readonly angleKindLabel: string
-	readonly angleKindArc: string
-	readonly angleKindDoubleArc: string
-	readonly angleKindRight: string
-	readonly labelFieldLabel: string
-	readonly resetAngleLabel: string
-	readonly hint2dSelect: string
-	readonly hint2dMidpoint: string
-	readonly hint2dFoot: string
-	readonly hint2dIntersection: string
-	readonly hint2dSegment: string
-	readonly hint2dCircle: string
-	readonly hint2dAngle: string
-	readonly hint2dPolygon: string
-	readonly hint3dOrbit: string
-	readonly hint3dEdge: string
-	readonly hint3dHeight: string
-	readonly hint3dRatioPoint: string
-	readonly hint3dCrossSection: string
-	readonly tabObjects: string
-	readonly tabDsl: string
-	readonly copyTikzLabel: string
-	readonly copiedTikzLabel: string
-	readonly dslPlaceholder: string
-	readonly dslValidStatus: string
-	readonly dslErrorPrefix: string
-	readonly aiPromptPlaceholder: string
-	readonly aiGenerateLabel: string
-	readonly aiGeneratingLabel: string
-	readonly aiErrorFallback: string
-	readonly constraintLabels: {
-		readonly free: string
-		readonly midpoint: string
-		readonly ratio: string
-		readonly perpendicular_foot: string
-		readonly on_circle: string
-		readonly intersection_ll: string
-		readonly parallel_offset: string
-		readonly circumcenter: string
-		readonly centroid: string
-	}
-	readonly unlockConstraintLabel: string
-	readonly objectsEmptyLabel: string
-	readonly ratioSliderLabel: string
-	readonly sectionPointsLabel: string
-	readonly sectionShapesLabel: string
-	readonly sectionAnglesLabel: string
-	readonly closeLabel: string
-	readonly cancelLabel: string
-	readonly insertLabel: string
-	readonly updateLabel: string
-	readonly canvasAria2d: string
-	readonly canvasAria3d: string
-	readonly zoomInLabel: string
-	readonly zoomOutLabel: string
-	readonly zoomResetLabel: string
-	readonly zoomFitLabel: string
-}
-
-export const DEFAULT_GEOMETRY_BUILDER_COPY: GeometryBuilderCopy = {
-	toolbarButtonLabel: "Geometry",
-	toolbarButtonAria: "Draw or insert 2D and 3D geometry",
-	dialogTitle: "2D & 3D Geometry Builder",
-	dialogDescription: "Pick a preset or visually construct 2D Euclidean figures and 3D solids.",
-	mode2dLabel: "2D Geometry",
-	mode3dLabel: "3D Solid",
-	modeToggleAria: "Choose 2D or 3D mode",
-	presetLabel: "Geometry preset",
-	presets2d: {
-		right_triangle: "Right triangle & altitude",
-		isosceles_triangle: "Isosceles triangle & median",
-		circle_inscribed: "Circle & inscribed right angle",
-		parallelogram: "Parallelogram",
-		trapezoid: "Right trapezoid",
-		blank: "Blank canvas"
-	},
-	presets3d: {
-		pyramid_sabcd: "Square pyramid S.ABCD",
-		tetrahedron_sabc: "Tetrahedron S.ABC",
-		prism_abca1b1c1: "Triangular prism ABC.A'B'C'",
-		cube_abcd_a1b1c1d1: "Cube ABCD.A'B'C'D'",
-		rectangular_box: "Rectangular prism",
-		cone: "Cone",
-		cylinder: "Cylinder",
-		sphere: "Sphere",
-		frustum_cone: "Frustum of a cone",
-		axes_oxyz: "3D axes Oxyz"
-	},
-	tools2dAria: "2D geometry drawing tools",
-	tools2d: {
-		select: "Select & drag",
-		point: "Point",
-		midpoint: "Midpoint",
-		foot: "Perp. foot",
-		intersection: "Intersection",
-		segment: "Segment",
-		circle: "Circle",
-		right_angle: "Right angle",
-		angle_arc: "Angle arc",
-		polygon: "Polygon"
-	},
-	tools3dAria: "3D solid editing tools",
-	tools3d: {
-		orbit: "Orbit view",
-		edge: "Connect edge",
-		height: "Altitude height",
-		ratio_point: "Point on edge",
-		cross_section: "Cross-section"
-	},
-	undoLabel: "Undo",
-	resetPresetLabel: "Reset preset",
-	deleteSelectedLabel: "Delete selected",
-	showGridLabel: "Show alignment grid",
-	interactiveRotationLabel: "Allow 3D rotation in preview",
-	azimuthLabel: "Horizontal azimuth",
-	elevationLabel: "Vertical elevation",
-	radiusLabel: "Radius",
-	heightLabel: "Height",
-	topRadiusLabel: "Top radius",
-	styleSolidLabel: "Solid",
-	styleDashedLabel: "Dashed",
-	styleAutoLabel: "Auto",
-	tickMarksLabel: "Congruence ticks",
-	parallelMarksLabel: "Parallel marks",
-	angleKindLabel: "Angle mark style",
-	angleKindArc: "Single arc",
-	angleKindDoubleArc: "Double arc",
-	angleKindRight: "Right angle",
-	labelFieldLabel: "Label",
-	resetAngleLabel: "Reset camera",
-	hint2dSelect: "Drag vertices to reshape or click an element to inspect.",
-	hint2dMidpoint: "Click a segment or two points in order to construct a midpoint.",
-	hint2dFoot: "Click a point, then click a segment to drop a perpendicular foot.",
-	hint2dIntersection: "Click two intersecting segments to construct their intersection.",
-	hint2dSegment: "Click two points in order to connect a segment.",
-	hint2dCircle: "Click the center point, then a point on the circle.",
-	hint2dAngle: "Click 3 points: first ray, vertex, second ray.",
-	hint2dPolygon: "Click vertices in order, then click the first vertex to close.",
-	hint3dOrbit: "Drag canvas to orbit camera or click a vertex to rename it.",
-	hint3dEdge: "Click two vertices to add or cycle an edge.",
-	hint3dHeight: "Click apex vertex, then foot vertex to add altitude.",
-	hint3dRatioPoint: "Click an edge or two vertices to place a ratio point.",
-	hint3dCrossSection: "Click 3 or more vertices to construct a cross-section plane.",
-	tabObjects: "Objects",
-	tabDsl: "DSL / TikZ",
-	copyTikzLabel: "Copy TikZ",
-	copiedTikzLabel: "Copied TikZ",
-	dslPlaceholder: "Write geometry DSL or paste TikZ snippet (\\coordinate, \\draw...)",
-	dslValidStatus: "Valid code • Live synced",
-	dslErrorPrefix: "Line error",
-	aiPromptPlaceholder: "Describe figure (e.g. Square pyramid S.ABCD, M midpoint of SC)",
-	aiGenerateLabel: "Generate",
-	aiGeneratingLabel: "Generating...",
-	aiErrorFallback: "Could not parse description; kept current figure.",
-	constraintLabels: {
-		free: "Free",
-		midpoint: "Midpoint",
-		ratio: "Ratio point",
-		perpendicular_foot: "Perpendicular foot",
-		on_circle: "On circle",
-		intersection_ll: "Intersection",
-		parallel_offset: "Parallel offset",
-		circumcenter: "Circumcenter",
-		centroid: "Centroid"
-	},
-	unlockConstraintLabel: "Detach constraint",
-	objectsEmptyLabel: "No elements yet",
-	ratioSliderLabel: "Position ratio t",
-	sectionPointsLabel: "Points & Vertices",
-	sectionShapesLabel: "Edges, Shapes & Solids",
-	sectionAnglesLabel: "Angles & Altitudes",
-	closeLabel: "Close",
-	cancelLabel: "Cancel",
-	insertLabel: "Insert geometry",
-	updateLabel: "Update geometry",
-	canvasAria2d: "Interactive 2D Euclidean geometry canvas",
-	canvasAria3d: "Interactive 3D solid geometry canvas",
-	zoomInLabel: "Zoom in",
-	zoomOutLabel: "Zoom out",
-	zoomResetLabel: "Reset view (100%)",
-	zoomFitLabel: "Fit to view"
-}
+export { DEFAULT_GEOMETRY_BUILDER_COPY, type GeometryBuilderCopy } from "../lib/geometry-builder-copy"
 
 export interface GeometryBuilderDialogProps {
 	readonly open: boolean
@@ -953,7 +708,36 @@ function getToolHint3D(tool: Tool3D, copy: GeometryBuilderCopy): string {
 	}
 }
 
-export function GeometryBuilderDialog({
+function isSameSnapCandidate(
+	a: Geometry2DSnapCandidate | null,
+	b: Geometry2DSnapCandidate | null
+): boolean {
+	if (a === b) {
+		return true
+	}
+	if (a === null || b === null || a.kind !== b.kind || a.x !== b.x || a.y !== b.y) {
+		return false
+	}
+	switch (a.kind) {
+		case "point":
+			return b.kind === "point" && a.pointId === b.pointId
+		case "midpoint":
+			return b.kind === "midpoint" && a.segmentId === b.segmentId
+		case "on_circle":
+			return b.kind === "on_circle" && a.circleId === b.circleId && a.angleDeg === b.angleDeg
+		case "free":
+			return b.kind === "free"
+	}
+}
+
+export function GeometryBuilderDialog(props: GeometryBuilderDialogProps) {
+	if (!props.open) {
+		return null
+	}
+	return <GeometryBuilderDialogContent {...props} />
+}
+
+function GeometryBuilderDialogContent({
 	open,
 	onOpenChange,
 	mode = "insert",
@@ -988,9 +772,7 @@ export function GeometryBuilderDialog({
 	const [selectedItem, setSelectedItem] = React.useState<SelectedItem | null>(null)
 	const [pendingVertexIds, setPendingVertexIds] = React.useState<ReadonlyArray<string>>([])
 	const [leftTab, setLeftTab] = React.useState<LeftPaneTab>("objects")
-	const [dslText, setDslText] = React.useState<string>(() =>
-		formatGeometrySpecToDsl(initial.mode === "math-geometry" ? initial.spec2D : initial.spec3D)
-	)
+	const [dslText, setDslText] = React.useState<string>("")
 	const [dslErrors, setDslErrors] = React.useState<ReadonlyArray<GeometryDslError>>([])
 	const [aiPrompt, setAiPrompt] = React.useState<string>("")
 	const [isAiGenerating, setIsAiGenerating] = React.useState<boolean>(false)
@@ -1011,15 +793,27 @@ export function GeometryBuilderDialog({
 		setSvg2DElement(node)
 	}, [])
 	const svg3DRef = React.useRef<SVGSVGElement | null>(null)
-	const prevOpenRef = React.useRef<boolean>(open)
+	const prevInitialSpecRef = React.useRef<GeometryBlockSpec | undefined>(initialSpec)
 	const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 	const isMountedRef = React.useRef<boolean>(true)
 	const draft2DRef = React.useRef<MathGeometryBlockSpec>(draft2D)
 	const draft3DRef = React.useRef<Math3DBlockSpec>(draft3D)
 	const viewport2DRef = React.useRef<Viewport2DState>(viewport2D)
+	const leftTabRef = React.useRef<LeftPaneTab>(leftTab)
+	const dslErrorsRef = React.useRef<ReadonlyArray<GeometryDslError>>(dslErrors)
+	const pendingVertexIdsRef = React.useRef<ReadonlyArray<string>>(pendingVertexIds)
+	const snapPreview2DRef = React.useRef<Geometry2DSnapCandidate | null>(snapPreview2D)
+	const hoverCoord2DRef = React.useRef<{ readonly x: number; readonly y: number } | null>(
+		hoverCoord2D
+	)
 	draft2DRef.current = draft2D
 	draft3DRef.current = draft3D
 	viewport2DRef.current = viewport2D
+	leftTabRef.current = leftTab
+	dslErrorsRef.current = dslErrors
+	pendingVertexIdsRef.current = pendingVertexIds
+	snapPreview2DRef.current = snapPreview2D
+	hoverCoord2DRef.current = hoverCoord2D
 
 	const drag2DRef = React.useRef<{
 		readonly pointId: string
@@ -1060,50 +854,70 @@ export function GeometryBuilderDialog({
 	}, [])
 
 	const syncDslFromSpec = React.useCallback((spec: GeometryBlockSpec) => {
+		if (leftTabRef.current !== "dsl") {
+			if (dslErrorsRef.current.length > 0) {
+				setDslErrors([])
+			}
+			return
+		}
 		setDslText(formatGeometrySpecToDsl(spec))
-		setDslErrors([])
+		if (dslErrorsRef.current.length > 0) {
+			setDslErrors([])
+		}
 	}, [])
 
 	React.useEffect(() => {
-		const wasOpen = prevOpenRef.current
-		prevOpenRef.current = open
-		if (open && !wasOpen) {
-			const next = initializeDraftState(initialSpec)
-			setActiveMode(next.mode)
-			setDraft2D(next.spec2D)
-			setDraft3D(next.spec3D)
-			setPreset2DKey(next.preset2D)
-			setPreset3DKey(next.preset3D)
-			setUndoStack2D([])
-			setUndoStack3D([])
-			setTool2D("select")
-			setTool3D("orbit")
-			setSelectedItem(null)
-			setPendingVertexIds([])
-			setLeftTab("objects")
-			setAiPrompt("")
-			setIsAiGenerating(false)
-			setAiError(null)
-			setCopiedTikz(false)
-			setSnapPreview2D(null)
-			setHoverCoord2D(null)
-			viewport2DRef.current = DEFAULT_VIEWPORT_2D
-			setViewport2D(DEFAULT_VIEWPORT_2D)
-			setIsPanning2D(false)
-			syncDslFromSpec(next.mode === "math-geometry" ? next.spec2D : next.spec3D)
+		if (prevInitialSpecRef.current === initialSpec) {
+			return
 		}
-	}, [open, initialSpec, syncDslFromSpec])
+		prevInitialSpecRef.current = initialSpec
+		const next = initializeDraftState(initialSpec)
+		setActiveMode(next.mode)
+		setDraft2D(next.spec2D)
+		setDraft3D(next.spec3D)
+		setPreset2DKey(next.preset2D)
+		setPreset3DKey(next.preset3D)
+		setUndoStack2D([])
+		setUndoStack3D([])
+		setTool2D("select")
+		setTool3D("orbit")
+		setSelectedItem(null)
+		setPendingVertexIds([])
+		leftTabRef.current = "objects"
+		setLeftTab("objects")
+		setDslText("")
+		setDslErrors([])
+		setAiPrompt("")
+		setIsAiGenerating(false)
+		setAiError(null)
+		setCopiedTikz(false)
+		setSnapPreview2D(null)
+		setHoverCoord2D(null)
+		viewport2DRef.current = DEFAULT_VIEWPORT_2D
+		setViewport2D(DEFAULT_VIEWPORT_2D)
+		setIsPanning2D(false)
+	}, [initialSpec])
 
-	const projection2D = React.useMemo(() => projectMathGeometry2DToSvg(draft2D), [draft2D])
-	const projection3D = React.useMemo(() => projectMath3DToSvg(draft3D), [draft3D])
+	const projection2D = React.useMemo(
+		() => (activeMode === "math-geometry" ? projectMathGeometry2DToSvg(draft2D) : null),
+		[activeMode, draft2D]
+	)
+	const projection3D = React.useMemo(
+		() => (activeMode === "math-3d" ? projectMath3DToSvg(draft3D) : null),
+		[activeMode, draft3D]
+	)
 	const vb2D = React.useMemo(() => compute2DViewBox(viewport2D), [viewport2D])
 	const activeViewBox2D = `${vb2D.x} ${vb2D.y} ${vb2D.width} ${vb2D.height}`
 
-	const solved2DMap = React.useMemo(() => solveMathGeometry2DPoints(draft2D), [draft2D])
+	const solved2DMap = React.useMemo(
+		() => (activeMode === "math-geometry" ? solveMathGeometry2DPoints(draft2D) : null),
+		[activeMode, draft2D]
+	)
 
 	const projectedVertex3DMap = React.useMemo(
-		() => new Map(projection3D.vertices2D.map((v) => [v.id, v])),
-		[projection3D.vertices2D]
+		() =>
+			projection3D !== null ? new Map(projection3D.vertices2D.map((v) => [v.id, v])) : null,
+		[projection3D]
 	)
 
 	const fit2DViewportToBounds = React.useCallback(
@@ -1478,6 +1292,9 @@ export function GeometryBuilderDialog({
 			return
 		}
 
+		if (projection2D === null || solved2DMap === null) {
+			return
+		}
 		const coords = clientToSvgPoint(
 			svg2DRef.current,
 			event.clientX,
@@ -1497,7 +1314,13 @@ export function GeometryBuilderDialog({
 				: undefined
 
 		if (tool2D === "point") {
-			const candidate = snapGeometry2DCandidate(draft2D, coords.x, coords.y)
+			const candidate = snapGeometry2DCandidate(
+				draft2D,
+				coords.x,
+				coords.y,
+				undefined,
+				solved2DMap
+			)
 			if (candidate.kind === "point") {
 				setSelectedItem({ kind: "point", id: candidate.pointId })
 				return
@@ -1835,18 +1658,34 @@ export function GeometryBuilderDialog({
 		const drag = drag2DRef.current
 		if (drag === null) {
 			if (tool2D !== "select") {
-				setHoverCoord2D(coords)
-				const candidate = snapGeometry2DCandidate(draft2DRef.current, coords.x, coords.y)
-				if (tool2D === "point") {
-					setSnapPreview2D(candidate)
-				} else {
-					setSnapPreview2D(candidate.kind === "point" ? candidate : null)
+				const needsHoverCoord =
+					pendingVertexIdsRef.current.length === 1 &&
+					(tool2D === "segment" || tool2D === "circle")
+				if (needsHoverCoord) {
+					setHoverCoord2D(coords)
+				} else if (hoverCoord2DRef.current !== null) {
+					setHoverCoord2D(null)
+				}
+				const candidate = snapGeometry2DCandidate(
+					draft2DRef.current,
+					coords.x,
+					coords.y,
+					undefined,
+					solved2DMap ?? undefined
+				)
+				const nextSnap =
+					tool2D === "point" ? candidate : candidate.kind === "point" ? candidate : null
+				if (!isSameSnapCandidate(snapPreview2DRef.current, nextSnap)) {
+					snapPreview2DRef.current = nextSnap
+					setSnapPreview2D(nextSnap)
 				}
 			} else {
-				if (snapPreview2D !== null) {
+				if (snapPreview2DRef.current !== null) {
+					snapPreview2DRef.current = null
 					setSnapPreview2D(null)
 				}
-				if (hoverCoord2D !== null) {
+				if (hoverCoord2DRef.current !== null) {
+					hoverCoord2DRef.current = null
 					setHoverCoord2D(null)
 				}
 			}
@@ -1861,18 +1700,21 @@ export function GeometryBuilderDialog({
 		setDraft2D((prev) => {
 			const next = resolveGeometry2DPointDrag(prev, drag.pointId, coords.x, coords.y, snapStep)
 			draft2DRef.current = next
-			syncDslFromSpec(next)
 			return next
 		})
 	}
 
 	const handle2DPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
+		const endedDrag = drag2DRef.current
 		drag2DRef.current = null
 		const pan = pan2DRef.current
 		pan2DRef.current = null
 		setIsPanning2D(false)
 		if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
 			event.currentTarget.releasePointerCapture(event.pointerId)
+		}
+		if (endedDrag !== null && endedDrag.pushedUndo) {
+			syncDslFromSpec(draft2DRef.current)
 		}
 		if (pan !== null && !pan.moved && tool2D === "select") {
 			setSelectedItem(
@@ -1915,7 +1757,12 @@ export function GeometryBuilderDialog({
 	}
 
 	const handle3DPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-		if (event.button !== 0 || svg3DRef.current === null) {
+		if (
+			event.button !== 0 ||
+			svg3DRef.current === null ||
+			projection3D === null ||
+			projectedVertex3DMap === null
+		) {
 			return
 		}
 		const coords = clientToSvgPoint(
@@ -2075,7 +1922,6 @@ export function GeometryBuilderDialog({
 				cameraElevationDeg: nextElevation
 			}
 			draft3DRef.current = next
-			syncDslFromSpec(next)
 			return next
 		})
 	}
@@ -2086,7 +1932,9 @@ export function GeometryBuilderDialog({
 		if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
 			event.currentTarget.releasePointerCapture(event.pointerId)
 		}
-		if (drag !== null && !drag.moved) {
+		if (drag !== null && drag.moved) {
+			syncDslFromSpec(draft3DRef.current)
+		} else if (drag !== null && !drag.moved) {
 			if (drag.hitVertexId !== undefined) {
 				setSelectedItem({ kind: "vertex3d", id: drag.hitVertexId })
 			} else {
@@ -2172,7 +2020,7 @@ export function GeometryBuilderDialog({
 		}
 		if (activeMode === "math-geometry" && selectedItem.kind === "point") {
 			const targetId = selectedItem.id
-			const pos = solved2DMap.get(targetId)
+			const pos = solved2DMap?.get(targetId)
 			commit2D((prev) => ({
 				...prev,
 				points: prev.points.map((pt): MathGeometryPoint => {
@@ -2592,7 +2440,13 @@ export function GeometryBuilderDialog({
 								value={leftTab}
 								onValueChange={(next) => {
 									if (next === "objects" || next === "dsl") {
+										leftTabRef.current = next
 										setLeftTab(next)
+										if (next === "dsl") {
+											syncDslFromSpec(
+												activeMode === "math-geometry" ? draft2DRef.current : draft3DRef.current
+											)
+										}
 									}
 								}}
 								className="shrink-0"
@@ -3234,7 +3088,7 @@ export function GeometryBuilderDialog({
 						)}
 
 						<div className="relative overflow-hidden rounded border border-border bg-background">
-							{activeMode === "math-geometry" ? (
+							{activeMode === "math-geometry" && projection2D !== null && solved2DMap !== null ? (
 								<svg
 									ref={handleSvg2DRef}
 									data-slot="geometry-canvas-2d"
@@ -3246,8 +3100,14 @@ export function GeometryBuilderDialog({
 									onPointerUp={handle2DPointerUp}
 									onPointerCancel={handle2DPointerUp}
 									onPointerLeave={() => {
-										setSnapPreview2D(null)
-										setHoverCoord2D(null)
+										if (snapPreview2DRef.current !== null) {
+											snapPreview2DRef.current = null
+											setSnapPreview2D(null)
+										}
+										if (hoverCoord2DRef.current !== null) {
+											hoverCoord2DRef.current = null
+											setHoverCoord2D(null)
+										}
 									}}
 									className={cn(
 										"block h-[19.5rem] w-full select-none touch-none",
@@ -3579,7 +3439,7 @@ export function GeometryBuilderDialog({
 										</g>
 									)}
 								</svg>
-							) : (
+							) : projection3D !== null && projectedVertex3DMap !== null ? (
 								<svg
 									ref={svg3DRef}
 									data-slot="geometry-canvas-3d"
@@ -3802,8 +3662,8 @@ export function GeometryBuilderDialog({
 										)
 									})}
 								</svg>
-							)}
-							{activeMode === "math-geometry" && (
+							) : null}
+							{activeMode === "math-geometry" && projection2D !== null && (
 								<div
 									data-slot="geometry-2d-viewport-controls"
 									className="absolute right-2 bottom-2 z-10"
@@ -3904,7 +3764,11 @@ export function GeometryBuilderDialog({
 															variant="outline"
 															data-item-id="geometry-2d-zoom-fit"
 															aria-label={copy.zoomFitLabel}
-															onClick={() => fit2DViewportToBounds(projection2D.bounds)}
+															onClick={() => {
+																if (projection2D !== null) {
+																	fit2DViewportToBounds(projection2D.bounds)
+																}
+															}}
 															className="h-7 px-1.5"
 														>
 															<Maximize2 className="size-3.5" aria-hidden="true" />

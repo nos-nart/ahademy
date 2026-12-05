@@ -4,6 +4,8 @@ import { undo } from "@codemirror/commands"
 import { EditorSelection } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test"
 import { StemMarkdownEditor } from "../src/editor"
 import {
@@ -1011,5 +1013,31 @@ describe("StemMarkdownEditor Notion-style block gutter, actions, drag reorder, a
 			expect(currentValue).toContain("```math-3d")
 			expect(currentValue).not.toContain("```math-geometry")
 		})
+	})
+
+	it("keeps GeometryBuilderDialog lazily split from StemMarkdownEditor and renders zero closed overlay DOM", () => {
+		const editorSource = readFileSync(
+			resolve(import.meta.dirname, "../src/stem/StemMarkdownEditor.tsx"),
+			"utf8"
+		)
+		expect(editorSource).not.toMatch(/from\s+["']\.\.\/components\/ui-geometry-builder["']/)
+		expect(editorSource).toContain('import("../components/ui-geometry-builder")')
+
+		const rendered = render(
+			<StemMarkdownEditor
+				docId="lazy-overlays-guard"
+				variant="document"
+				locale="en"
+				value="Plain paragraph"
+				onChange={vi.fn()}
+			/>
+		)
+
+		expect(document.querySelector('[data-slot="geometry-builder-dialog"]')).toBeNull()
+		expect(document.querySelector('[data-slot="stem-formula-palette-popover"]')).toBeNull()
+		expect(document.querySelector('[data-testid="stem-editor-context-menu"]')).toBeNull()
+		expect(document.querySelector('[data-testid="stem-block-action-menu"]')).toBeNull()
+		expect(document.querySelector('[data-slot="stem-link-preview-popover"]')).toBeNull()
+		expect(rendered.container.querySelector('[data-slot="stem-markdown-editor"]')).not.toBeNull()
 	})
 })

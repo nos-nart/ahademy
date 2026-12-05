@@ -771,8 +771,10 @@ export {
 } from "./stem/StemExtendedBlockRenderers"
 export * from "./study-studio"
 export {
-	GeometryBuilderDialog,
 	DEFAULT_GEOMETRY_BUILDER_COPY,
-	type GeometryBuilderCopy,
+	type GeometryBuilderCopy
+} from "./lib/geometry-builder-copy"
+export {
+	GeometryBuilderDialog,
 	type GeometryBuilderDialogProps
 } from "./components/ui-geometry-builder"
