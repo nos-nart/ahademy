@@ -6,6 +6,7 @@ import { Option, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { lazy, Suspense, useMemo } from "react"
 import { useI18n } from "../i18n"
+import { generateGeometryFromPrompt } from "./geometry-ai"
 import { callAhademyRpc } from "./rpc-client"
 import { useIsHydratedClient } from "./use-is-hydrated-client"
 
@@ -112,6 +113,10 @@ export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
 					<AsyncStemMarkdownEditor
 						{...editorProps}
 						blockCopy={editorProps.blockCopy ?? t.editorBlocks}
+						geometryCopy={editorProps.geometryCopy ?? t.geometryBuilder}
+						onGenerateGeometryFromPrompt={
+							editorProps.onGenerateGeometryFromPrompt ?? generateGeometryFromPrompt
+						}
 						onUnfurlLinkPreview={editorProps.onUnfurlLinkPreview ?? unfurlLinkPreviewViaRpc}
 						paletteClearSearchAriaLabel={
 							editorProps.paletteClearSearchAriaLabel ?? t.learnHero.searchClear

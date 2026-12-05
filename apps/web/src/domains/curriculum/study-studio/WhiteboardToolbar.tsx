@@ -28,6 +28,7 @@ import {
 	Pencil,
 	Redo2,
 	RotateCcw,
+	Shapes,
 	Square,
 	Trash2,
 	Type,
@@ -197,6 +198,8 @@ export interface WhiteboardToolbarProps {
 	readonly canRedo: boolean
 	readonly onSelectTool: (tool: WhiteboardToolKind) => void
 	readonly onInsertMath?: (() => void) | undefined
+	readonly canEditSelectedGeometry?: boolean | undefined
+	readonly onOpenGeometryBuilder?: (() => void) | undefined
 	readonly onSelectColor: (color: WhiteboardColor) => void
 	readonly onSelectStrokeWidth: (width: number) => void
 	readonly onSelectStrokeStyle: (strokeStyle: WhiteboardStrokeStyle) => void
@@ -218,16 +221,20 @@ function WhiteboardToolButtons({
 	inactiveVariant,
 	buttonClassName,
 	mathButtonClassName,
+	canEditSelectedGeometry,
 	onSelectTool,
-	onInsertMath
+	onInsertMath,
+	onOpenGeometryBuilder
 }: {
 	readonly copy: WhiteboardCopy
 	readonly activeTool: WhiteboardToolKind
 	readonly inactiveVariant: "secondary" | "ghost"
 	readonly buttonClassName?: string | undefined
 	readonly mathButtonClassName: string
+	readonly canEditSelectedGeometry?: boolean | undefined
 	readonly onSelectTool: (tool: WhiteboardToolKind) => void
 	readonly onInsertMath?: (() => void) | undefined
+	readonly onOpenGeometryBuilder?: (() => void) | undefined
 }) {
 	return (
 		<>
@@ -261,6 +268,30 @@ function WhiteboardToolButtons({
 					})}
 				>
 					fx
+				</UiToolbar.Button>
+			) : null}
+			{onOpenGeometryBuilder !== undefined ? (
+				<UiToolbar.Button
+					dataSlot="whiteboard-tool-geometry"
+					title={
+						canEditSelectedGeometry === true
+							? (copy.editGeometry ?? copy.tools.geometry ?? "Geometry")
+							: (copy.tools.geometry ?? "Geometry")
+					}
+					aria-label={
+						canEditSelectedGeometry === true
+							? (copy.editGeometry ?? copy.tools.geometry ?? "Geometry")
+							: (copy.tools.geometry ?? "Geometry")
+					}
+					aria-pressed={canEditSelectedGeometry === true ? true : undefined}
+					onClick={onOpenGeometryBuilder}
+					className={buttonVariants({
+						variant: canEditSelectedGeometry === true ? "default" : inactiveVariant,
+						size: "xs",
+						className: buttonClassName
+					})}
+				>
+					<Shapes className="size-3.5" aria-hidden="true" />
 				</UiToolbar.Button>
 			) : null}
 		</>
@@ -504,6 +535,8 @@ function WhiteboardCanvasDockToolbar({
 	canRedo,
 	onSelectTool,
 	onInsertMath,
+	canEditSelectedGeometry,
+	onOpenGeometryBuilder,
 	onSelectColor,
 	onSelectStrokeWidth,
 	onSelectStrokeStyle,
@@ -539,8 +572,10 @@ function WhiteboardCanvasDockToolbar({
 								inactiveVariant="secondary"
 								buttonClassName="h-8 px-2"
 								mathButtonClassName="h-8 px-2 font-serif text-xs font-semibold italic"
+								canEditSelectedGeometry={canEditSelectedGeometry}
 								onSelectTool={onSelectTool}
 								onInsertMath={onInsertMath}
+								onOpenGeometryBuilder={onOpenGeometryBuilder}
 							/>
 						</ButtonGroup>
 
@@ -760,6 +795,8 @@ function WhiteboardEmbeddedToolbar({
 	canRedo,
 	onSelectTool,
 	onInsertMath,
+	canEditSelectedGeometry,
+	onOpenGeometryBuilder,
 	onSelectColor,
 	onSelectStrokeWidth,
 	onSelectStrokeStyle,
@@ -788,8 +825,10 @@ function WhiteboardEmbeddedToolbar({
 					activeTool={activeTool}
 					inactiveVariant="ghost"
 					mathButtonClassName="font-serif text-xs font-semibold italic"
+					canEditSelectedGeometry={canEditSelectedGeometry}
 					onSelectTool={onSelectTool}
 					onInsertMath={onInsertMath}
+					onOpenGeometryBuilder={onOpenGeometryBuilder}
 				/>
 			</UiToolbar.Root>
 

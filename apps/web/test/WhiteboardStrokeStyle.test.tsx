@@ -14,10 +14,7 @@ import {
 import { MindMapTreeViewer, RapidQuizViewer } from "@ahademy/ui"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
-import {
-	StemWhiteboard,
-	StudyStudioStage
-} from "../src/domains/curriculum/study-studio"
+import { StemWhiteboard, StudyStudioStage } from "../src/domains/curriculum/study-studio"
 import { AhademyI18nProvider } from "../src/i18n"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
 
@@ -54,26 +51,17 @@ function makePointerEvent(
 	return event
 }
 
-function drawPoints(
-	svg: SVGSVGElement,
-	points: ReadonlyArray<readonly [number, number]>
-): void {
+function drawPoints(svg: SVGSVGElement, points: ReadonlyArray<readonly [number, number]>): void {
 	const first = points[0]
 	const last = points[points.length - 1]
 	if (first === undefined || last === undefined) {
 		return
 	}
-	fireEvent(
-		svg,
-		makePointerEvent("pointerdown", { clientX: first[0], clientY: first[1] })
-	)
+	fireEvent(svg, makePointerEvent("pointerdown", { clientX: first[0], clientY: first[1] }))
 	for (let i = 1; i < points.length; i++) {
 		const pt = points[i]
 		if (pt !== undefined) {
-			fireEvent(
-				svg,
-				makePointerEvent("pointermove", { clientX: pt[0], clientY: pt[1] })
-			)
+			fireEvent(svg, makePointerEvent("pointermove", { clientX: pt[0], clientY: pt[1] }))
 		}
 	}
 	fireEvent(
@@ -87,19 +75,14 @@ function drawPoints(
 }
 
 function getCanvasSvg(container: HTMLElement): SVGSVGElement {
-	const svg = container.querySelector<SVGSVGElement>(
-		'svg[data-slot="whiteboard-svg-canvas"]'
-	)
+	const svg = container.querySelector<SVGSVGElement>('svg[data-slot="whiteboard-svg-canvas"]')
 	if (svg === null) {
 		throw new Error("Expected whiteboard SVG canvas to be mounted")
 	}
 	return svg
 }
 
-function getRequiredElement<T extends Element>(
-	container: HTMLElement,
-	selector: string
-): T {
+function getRequiredElement<T extends Element>(container: HTMLElement, selector: string): T {
 	const el = container.querySelector<T>(selector)
 	if (el === null) {
 		throw new Error(`Expected element matching ${selector}`)
@@ -123,9 +106,7 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 		expect(solidRadio.getAttribute("aria-checked")).toBe("true")
 		expect(dashedRadio.getAttribute("aria-checked")).toBe("false")
 
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-tool-line"]')
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-tool-line"]'))
 
 		drawPoints(svg, [
 			[20, 30],
@@ -171,9 +152,7 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 		)
 
 		const svg = getCanvasSvg(container)
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-tool-freedraw"]')
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-tool-freedraw"]'))
 		fireEvent.click(screen.getByRole("radio", { name: "Nét đứt" }))
 
 		drawPoints(svg, [
@@ -221,10 +200,7 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 			/>
 		)
 
-		const root = getRequiredElement<HTMLDivElement>(
-			container,
-			'[data-slot="stem-whiteboard"]'
-		)
+		const root = getRequiredElement<HTMLDivElement>(container, '[data-slot="stem-whiteboard"]')
 		const svg = getCanvasSvg(container)
 		const solidRadio = screen.getByRole("radio", { name: "Nét liền" })
 		const dashedRadio = screen.getByRole("radio", { name: "Nét đứt" })
@@ -238,17 +214,9 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 		expect(solidRadio.getAttribute("aria-checked")).toBe("true")
 		expect(dashedRadio.getAttribute("aria-checked")).toBe("false")
 
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-tool-text"]')
-		)
-		fireEvent(
-			svg,
-			makePointerEvent("pointerdown", { clientX: 80, clientY: 80 })
-		)
-		fireEvent(
-			svg,
-			makePointerEvent("pointerup", { clientX: 80, clientY: 80, buttons: 0 })
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-tool-text"]'))
+		fireEvent(svg, makePointerEvent("pointerdown", { clientX: 80, clientY: 80 }))
+		fireEvent(svg, makePointerEvent("pointerup", { clientX: 80, clientY: 80, buttons: 0 }))
 
 		const textInput = getRequiredElement<HTMLInputElement>(
 			container,
@@ -304,29 +272,16 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 			/>
 		)
 
-		const root = getRequiredElement<HTMLDivElement>(
-			container,
-			'[data-slot="stem-whiteboard"]'
-		)
+		const root = getRequiredElement<HTMLDivElement>(container, '[data-slot="stem-whiteboard"]')
 		const svg = getCanvasSvg(container)
 		const solidRadio = screen.getByRole("radio", { name: "Nét liền" })
 		const dashedRadio = screen.getByRole("radio", { name: "Nét đứt" })
 
-		expect(
-			container.querySelector('[data-slot="whiteboard-selection-box"]')
-		).toBeNull()
+		expect(container.querySelector('[data-slot="whiteboard-selection-box"]')).toBeNull()
 
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-tool-select"]')
-		)
-		fireEvent(
-			svg,
-			makePointerEvent("pointerdown", { clientX: 120, clientY: 100 })
-		)
-		fireEvent(
-			svg,
-			makePointerEvent("pointerup", { clientX: 120, clientY: 100, buttons: 0 })
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-tool-select"]'))
+		fireEvent(svg, makePointerEvent("pointerdown", { clientX: 120, clientY: 100 }))
+		fireEvent(svg, makePointerEvent("pointerup", { clientX: 120, clientY: 100, buttons: 0 }))
 
 		const selectionBox = container.querySelector(
 			'[data-slot="whiteboard-selection-box"][data-selected-element="line-edge-1"]'
@@ -341,14 +296,10 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 			'[data-whiteboard-element="line-edge-1"] path'
 		)
 		expect(
-			Array.from(dashedLinePaths).some(
-				(path) => path.getAttribute("stroke-dasharray") !== null
-			)
+			Array.from(dashedLinePaths).some((path) => path.getAttribute("stroke-dasharray") !== null)
 		).toBe(true)
 
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-undo"]')
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-undo"]'))
 		expect(solidRadio.getAttribute("aria-checked")).toBe("true")
 		const restoredLinePaths = container.querySelectorAll(
 			'[data-whiteboard-element="line-edge-1"] path'
@@ -363,22 +314,12 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 		const latestScene = onSceneChange.mock.calls.at(-1)?.[0]
 		expect(latestScene?.elements[0]?.strokeStyle).toBe("dashed")
 
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-undo"]')
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-undo"]'))
 		expect(solidRadio.getAttribute("aria-checked")).toBe("true")
 
-		fireEvent(
-			svg,
-			makePointerEvent("pointerdown", { clientX: 400, clientY: 400 })
-		)
-		fireEvent(
-			svg,
-			makePointerEvent("pointerup", { clientX: 400, clientY: 400, buttons: 0 })
-		)
-		expect(
-			container.querySelector('[data-slot="whiteboard-selection-box"]')
-		).toBeNull()
+		fireEvent(svg, makePointerEvent("pointerdown", { clientX: 400, clientY: 400 }))
+		fireEvent(svg, makePointerEvent("pointerup", { clientX: 400, clientY: 400, buttons: 0 }))
+		expect(container.querySelector('[data-slot="whiteboard-selection-box"]')).toBeNull()
 
 		const radioGroup = screen.getByRole("radiogroup", { name: "Kiểu nét vẽ" })
 		expect(radioGroup.closest('[role="toolbar"]')).toBeNull()
@@ -387,14 +328,8 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 		expect(dashedRadio.getAttribute("aria-checked")).toBe("true")
 		expect(document.activeElement).toBe(dashedRadio)
 
-		fireEvent(
-			svg,
-			makePointerEvent("pointerdown", { clientX: 120, clientY: 100 })
-		)
-		fireEvent(
-			svg,
-			makePointerEvent("pointerup", { clientX: 120, clientY: 100, buttons: 0 })
-		)
+		fireEvent(svg, makePointerEvent("pointerdown", { clientX: 120, clientY: 100 }))
+		fireEvent(svg, makePointerEvent("pointerup", { clientX: 120, clientY: 100, buttons: 0 }))
 		expect(
 			container.querySelector(
 				'[data-slot="whiteboard-selection-box"][data-selected-element="line-edge-1"]'
@@ -402,17 +337,11 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 		).not.toBeNull()
 
 		const callsBeforeToolSwitch = onSceneChange.mock.calls.length
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-tool-line"]')
-		)
-		expect(
-			container.querySelector('[data-slot="whiteboard-selection-box"]')
-		).toBeNull()
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-tool-line"]'))
+		expect(container.querySelector('[data-slot="whiteboard-selection-box"]')).toBeNull()
 		fireEvent.keyDown(root, { key: "d" })
 		expect(onSceneChange).toHaveBeenCalledTimes(callsBeforeToolSwitch)
-		for (const path of container.querySelectorAll(
-			'[data-whiteboard-element="line-edge-1"] path'
-		)) {
+		for (const path of container.querySelectorAll('[data-whiteboard-element="line-edge-1"] path')) {
 			expect(path.getAttribute("stroke-dasharray")).toBeNull()
 		}
 	})
@@ -429,9 +358,7 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 		)
 
 		const svg = getCanvasSvg(container)
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-tool-line"]')
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-tool-line"]'))
 
 		// Pointer 1 starts drag, pointer 2 is ignored multi-touch
 		fireEvent(
@@ -478,21 +405,14 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 		expect(container.querySelectorAll("[data-whiteboard-element]")).toHaveLength(1)
 
 		// Non-empty text draft commits when switching tools
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-tool-text"]')
-		)
-		fireEvent(
-			svg,
-			makePointerEvent("pointerdown", { pointerId: 1, clientX: 50, clientY: 60 })
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-tool-text"]'))
+		fireEvent(svg, makePointerEvent("pointerdown", { pointerId: 1, clientX: 50, clientY: 60 }))
 		const textInput = getRequiredElement<HTMLInputElement>(
 			container,
 			'[data-slot="whiteboard-text-input"]'
 		)
 		fireEvent.change(textInput, { target: { value: "E = mc^2" } })
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="whiteboard-tool-select"]')
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-tool-select"]'))
 		expect(container.querySelectorAll("[data-whiteboard-element]")).toHaveLength(2)
 
 		// Undo & Redo emit exact post-send scene
@@ -542,10 +462,7 @@ describe("Study Studio viewer and whiteboard hardening regressions", () => {
 			<StemWhiteboard resetKey="wb-poison" initialScene={poisonedScene} />
 		)
 
-		const worldGroup = getRequiredElement(
-			container,
-			'[data-slot="whiteboard-viewport-layer"]'
-		)
+		const worldGroup = getRequiredElement(container, '[data-slot="whiteboard-viewport-layer"]')
 		expect(worldGroup.getAttribute("transform")).toBe("translate(0 0) scale(1)")
 		const strokedPaths = container.querySelectorAll("[stroke-width]")
 		expect(strokedPaths.length).toBeGreaterThan(0)
@@ -583,10 +500,7 @@ describe("Study Studio viewer and whiteboard hardening regressions", () => {
 
 		const opt0 = getRequiredElement(container, '[data-slot="rapid-quiz-option-0"]')
 		fireEvent.click(opt0)
-		const finishBtn = getRequiredElement(
-			container,
-			'[data-slot="rapid-quiz-next"]'
-		)
+		const finishBtn = getRequiredElement(container, '[data-slot="rapid-quiz-next"]')
 		await waitFor(() => {
 			expect(finishBtn.hasAttribute("disabled")).toBe(false)
 		})
@@ -603,10 +517,7 @@ describe("Study Studio viewer and whiteboard hardening regressions", () => {
 			getRequiredElement(container, '[data-slot="rapid-quiz-option-0"]')
 		)
 		fireEvent.click(opt0Again)
-		const finishBtnAgain = getRequiredElement(
-			container,
-			'[data-slot="rapid-quiz-next"]'
-		)
+		const finishBtnAgain = getRequiredElement(container, '[data-slot="rapid-quiz-next"]')
 		await waitFor(() => {
 			expect(finishBtnAgain.hasAttribute("disabled")).toBe(false)
 		})
@@ -641,13 +552,8 @@ describe("Study Studio viewer and whiteboard hardening regressions", () => {
 			/>
 		)
 
-		fireEvent.click(
-			getRequiredElement(container, '[data-slot="mind-map-edit-node-btn"]')
-		)
-		const labelInput = getRequiredElement(
-			container,
-			'[data-slot="mind-map-edit-label-input"]'
-		)
+		fireEvent.click(getRequiredElement(container, '[data-slot="mind-map-edit-node-btn"]'))
+		const labelInput = getRequiredElement(container, '[data-slot="mind-map-edit-label-input"]')
 		fireEvent.change(labelInput, { target: { value: "Stale Pending Edit" } })
 
 		const importedPayload = JSON.stringify({
@@ -663,17 +569,10 @@ describe("Study Studio viewer and whiteboard hardening regressions", () => {
 			configurable: true,
 			value: () => Promise.resolve(importedPayload)
 		})
-		const fileInput = getRequiredElement(
-			container,
-			'[data-slot="mindmap-import-file-input"]'
-		)
+		const fileInput = getRequiredElement(container, '[data-slot="mindmap-import-file-input"]')
 		fireEvent.change(fileInput, { target: { files: [file] } })
 
-		for (
-			let i = 0;
-			i < 30 && onImportJsonText.mock.calls.length === 0;
-			i++
-		) {
+		for (let i = 0; i < 30 && onImportJsonText.mock.calls.length === 0; i++) {
 			await Promise.resolve()
 		}
 		expect(onImportJsonText).toHaveBeenCalledWith(importedPayload)
@@ -728,10 +627,7 @@ describe("Study Studio viewer and whiteboard hardening regressions", () => {
 			</AhademyAtomRegistryProvider>
 		)
 
-		const input1 = getRequiredElement(
-			container,
-			'[data-slot="quiz-import-file-input"]'
-		)
+		const input1 = getRequiredElement(container, '[data-slot="quiz-import-file-input"]')
 		fireEvent.change(input1, { target: { files: [firstFile] } })
 
 		// Re-render on the same resetKey/concept must not abort in-flight import.
@@ -759,10 +655,7 @@ describe("Study Studio viewer and whiteboard hardening regressions", () => {
 					resolveSecond = resolve
 				})
 		})
-		const input2 = getRequiredElement(
-			container,
-			'[data-slot="quiz-import-file-input"]'
-		)
+		const input2 = getRequiredElement(container, '[data-slot="quiz-import-file-input"]')
 		fireEvent.change(input2, { target: { files: [secondFile] } })
 
 		rerender(
@@ -789,15 +682,85 @@ describe("Study Studio viewer and whiteboard hardening regressions", () => {
 					resolveThird = resolve
 				})
 		})
-		const input3 = getRequiredElement(
-			container,
-			'[data-slot="quiz-import-file-input"]'
-		)
+		const input3 = getRequiredElement(container, '[data-slot="quiz-import-file-input"]')
 		fireEvent.change(input3, { target: { files: [thirdFile] } })
 		unmount()
 		resolveThird(validQuizPayload)
 		await Promise.resolve()
 		await Promise.resolve()
 		expect(onSetImportedQuizJson).toHaveBeenCalledTimes(1)
+	})
+
+	it("inserts 2D geometry from WhiteboardToolbar Geometry button, renders on canvas, and supports editing via toolbar", async () => {
+		let latestScene: WhiteboardScene | undefined
+		const { container, unmount } = render(
+			<AhademyAtomRegistryProvider>
+				<AhademyI18nProvider initialLocale="en">
+					<StemWhiteboard
+						resetKey="wb-geometry-test"
+						initialScene={emptyWhiteboardScene()}
+						locale="en"
+						surface="canvas"
+						onSceneChange={(scene) => {
+							latestScene = scene
+						}}
+					/>
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		try {
+			const geomBtn = container.querySelector<HTMLButtonElement>(
+				'[data-slot="whiteboard-tool-geometry"]'
+			)
+			expect(geomBtn).not.toBeNull()
+			if (geomBtn !== null) {
+				fireEvent.click(geomBtn)
+			}
+
+			const applyBtn = await waitFor(() => {
+				const btn = document.querySelector<HTMLButtonElement>('[data-slot="geometry-apply-button"]')
+				expect(btn).not.toBeNull()
+				return btn!
+			})
+			fireEvent.click(applyBtn)
+
+			await waitFor(() => {
+				const renderedGeom = container.querySelector('[data-whiteboard-geometry="math-geometry"]')
+				expect(renderedGeom).not.toBeNull()
+			})
+
+			expect(latestScene?.elements).toHaveLength(1)
+			expect(latestScene?.elements[0]?.type).toBe("geometry")
+
+			const activeGeomBtn = container.querySelector<HTMLButtonElement>(
+				'[data-slot="whiteboard-tool-geometry"]'
+			)
+			expect(activeGeomBtn?.getAttribute("aria-pressed")).toBe("true")
+			if (activeGeomBtn !== null) {
+				fireEvent.click(activeGeomBtn)
+			}
+
+			const mode3dBtn = await waitFor(() => {
+				const buttons = Array.from(document.querySelectorAll<HTMLElement>('[role="radio"], button'))
+				const found = buttons.find((el) => el.textContent?.includes("3D Solid") === true)
+				expect(found).toBeDefined()
+				return found!
+			})
+			fireEvent.click(mode3dBtn)
+
+			const updateBtn = await waitFor(() => {
+				const btn = document.querySelector<HTMLButtonElement>('[data-slot="geometry-apply-button"]')
+				expect(btn).not.toBeNull()
+				return btn!
+			})
+			fireEvent.click(updateBtn)
+
+			await waitFor(() => {
+				expect(container.querySelector('[data-whiteboard-geometry="math-3d"]')).not.toBeNull()
+			})
+		} finally {
+			unmount()
+		}
 	})
 })

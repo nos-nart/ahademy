@@ -1,9 +1,15 @@
 import {
+	computeSvgBoundsBoxTransform,
 	createWhiteboardElementsMap,
+	formatSvgLatexLabel,
+	GeometryBlockSpec,
 	getWhiteboardElementBounds,
+	projectMath3DToSvg,
+	projectMathGeometry2DToSvg,
 	type StudyStudioSurface,
 	type WhiteboardBackground,
 	type WhiteboardElement,
+	type WhiteboardGeometryElement,
 	type WhiteboardScene
 } from "@ahademy/domain"
 import { hasRenderableMath, StemMarkdownRenderer, toSvgSafeId } from "@ahademy/ui"
@@ -19,10 +25,7 @@ import {
 
 // Committed unbound WhiteboardElement instances are immutable across renders,
 // while bound arrows depend on target positions and active drafts allocate on each move.
-const elementPathsCache = new WeakMap<
-	WhiteboardElement,
-	WhiteboardShapeDescription
->()
+const elementPathsCache = new WeakMap<WhiteboardElement, WhiteboardShapeDescription>()
 
 function getCachedWhiteboardElementPaths(
 	element: WhiteboardElement,
@@ -30,8 +33,7 @@ function getCachedWhiteboardElementPaths(
 	isDraft: boolean
 ): WhiteboardShapeDescription {
 	const isBoundArrow =
-		element.type === "arrow" &&
-		(element.startBinding != null || element.endBinding != null)
+		element.type === "arrow" && (element.startBinding != null || element.endBinding != null)
 	if (isDraft || isBoundArrow) {
 		return describeWhiteboardElementPaths(element, elementsById, isDraft)
 	}
@@ -215,24 +217,19 @@ export interface WhiteboardCanvasProps {
 	readonly surface?: StudyStudioSurface | undefined
 	readonly draftElementId?: string | null | undefined
 	readonly selectedIds?: ReadonlyArray<string> | undefined
-	readonly eraserTrailPathRef?:
-		| React.RefObject<SVGPathElement | null>
-		| undefined
+	readonly eraserTrailPathRef?: React.RefObject<SVGPathElement | null> | undefined
 	readonly viewportGroupRef?: React.RefObject<SVGGElement | null> | undefined
-	readonly mathOverlayLayerRef?:
-		| React.RefObject<HTMLDivElement | null>
-		| undefined
+	readonly mathOverlayLayerRef?: React.RefObject<HTMLDivElement | null> | undefined
 	readonly containerRef?:
 		| React.RefCallback<HTMLDivElement>
 		| React.RefObject<HTMLDivElement | null>
 		| undefined
 	readonly textComposerOverlay?: ReactNode | undefined
+	readonly onEditGeometryElement?: ((elementId: string) => void) | undefined
 	readonly onPointerDown: (event: React.PointerEvent<SVGSVGElement>) => void
 	readonly onPointerMove: (event: React.PointerEvent<SVGSVGElement>) => void
 	readonly onPointerUp: (event: React.PointerEvent<SVGSVGElement>) => void
-	readonly onPointerCancel?:
-		| ((event: React.PointerEvent<SVGSVGElement>) => void)
-		| undefined
+	readonly onPointerCancel?: ((event: React.PointerEvent<SVGSVGElement>) => void) | undefined
 }
 
 function computeGridPatternMetrics(
@@ -432,9 +429,7 @@ function resolveShapeGroupTransform(
 		return `translate(${element.x} ${element.y})`
 	}
 	const bounds =
-		element.type === "rectangle" ||
-		element.type === "diamond" ||
-		element.type === "ellipse"
+		element.type === "rectangle" || element.type === "diamond" || element.type === "ellipse"
 			? {
 					x: element.x,
 					y: element.y,
@@ -470,11 +465,7 @@ function WhiteboardTextElement({
 	const showMathLabel = !isDraftText && hasRenderableMath(element.text)
 
 	return (
-		<g
-			data-whiteboard-element={element.id}
-			transform={textTransform}
-			opacity={opacity}
-		>
+		<g data-whiteboard-element={element.id} transform={textTransform} opacity={opacity}>
 			{showMathLabel ? null : (
 				<text
 					x={0}
@@ -500,6 +491,359 @@ function WhiteboardTextElement({
 	)
 }
 
+function WhiteboardGeometryElementView({
+	element,
+	stroke,
+	fill,
+	opacity,
+	onDoubleClick
+}: {
+	readonly element: WhiteboardGeometryElement
+	readonly stroke: string
+	readonly fill: string
+	readonly opacity: number
+	readonly onDoubleClick?: (() => void) | undefined
+}) {
+	const w = Math.max(1, element.width)
+	const h = Math.max(1, element.height)
+	const cx = element.x + w / 2
+	const cy = element.y + h / 2
+	const strokeWidth = resolveFiniteStrokeWidth(element.strokeWidth)
+	const { bounds, content, kind } = GeometryBlockSpec.match(element.spec, {
+		"math-geometry": (spec2d) => {
+			const projection = projectMathGeometry2DToSvg(spec2d)
+			return {
+				kind: "math-geometry" as const,
+				bounds: projection.bounds,
+				content: (
+					<>
+						{projection.polygons.map((poly) => (
+							<polygon
+								key={poly.id}
+								points={poly.pointsStr}
+								fill={poly.fill === "none" ? fill : stroke}
+								fillOpacity={poly.fill === "none" ? (fill === "none" ? 0 : 0.1) : 0.08}
+								stroke="none"
+							/>
+						))}
+						{projection.circles.map((circle) => (
+							<g key={circle.id}>
+								{circle.arcPathD !== undefined ? (
+									<path
+										d={circle.arcPathD}
+										fill="none"
+										stroke={stroke}
+										strokeWidth={strokeWidth}
+										strokeDasharray={circle.strokeDasharray}
+									/>
+								) : (
+									<circle
+										cx={circle.cx}
+										cy={circle.cy}
+										r={circle.r}
+										fill="none"
+										stroke={stroke}
+										strokeWidth={strokeWidth}
+										strokeDasharray={circle.strokeDasharray}
+									/>
+								)}
+								{circle.label !== undefined && (
+									<text
+										x={circle.labelX}
+										y={circle.labelY}
+										textAnchor="middle"
+										fontSize={11}
+										fontStyle="italic"
+										fill={stroke}
+									>
+										{formatSvgLatexLabel(circle.label)}
+									</text>
+								)}
+							</g>
+						))}
+						{projection.angles.map((angle) => (
+							<g key={angle.id}>
+								<path
+									d={angle.pathD}
+									fill="none"
+									stroke="var(--color-math-command)"
+									strokeWidth={Math.max(1.2, strokeWidth * 0.8)}
+								/>
+								{angle.label !== undefined && (
+									<text
+										x={angle.labelX}
+										y={angle.labelY}
+										textAnchor="middle"
+										fontSize={10.5}
+										fill="var(--color-math-command)"
+									>
+										{formatSvgLatexLabel(angle.label)}
+									</text>
+								)}
+							</g>
+						))}
+						{projection.segments.map((seg) => (
+							<g key={seg.id}>
+								<line
+									x1={seg.x1}
+									y1={seg.y1}
+									x2={seg.x2}
+									y2={seg.y2}
+									stroke={stroke}
+									strokeWidth={strokeWidth}
+									strokeLinecap="round"
+									strokeDasharray={seg.strokeDasharray}
+								/>
+								{seg.tickLines.map((tick, tIdx) => (
+									<line
+										key={`${seg.id}-tick-${tIdx}`}
+										x1={tick.x1}
+										y1={tick.y1}
+										x2={tick.x2}
+										y2={tick.y2}
+										stroke={stroke}
+										strokeWidth={Math.max(1.1, strokeWidth * 0.75)}
+										strokeLinecap="round"
+									/>
+								))}
+								{seg.parallelPaths.map((pPath, pIdx) => (
+									<path
+										key={`${seg.id}-par-${pIdx}`}
+										d={pPath}
+										fill="none"
+										stroke={stroke}
+										strokeWidth={Math.max(1.1, strokeWidth * 0.75)}
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									/>
+								))}
+								{seg.label !== undefined && (
+									<text
+										x={seg.labelX}
+										y={seg.labelY}
+										textAnchor="middle"
+										fontSize={11}
+										fontStyle="italic"
+										fill={stroke}
+									>
+										{formatSvgLatexLabel(seg.label)}
+									</text>
+								)}
+							</g>
+						))}
+						{projection.points.map((pt) => (
+							<g key={pt.id}>
+								{pt.showDot && (
+									<circle cx={pt.x} cy={pt.y} r={3.2} fill="var(--color-math-command)" />
+								)}
+								<text
+									x={pt.labelX}
+									y={pt.labelY}
+									textAnchor="middle"
+									fontSize={12}
+									fontWeight={700}
+									fontStyle="italic"
+									fill={stroke}
+								>
+									{formatSvgLatexLabel(pt.label)}
+								</text>
+							</g>
+						))}
+					</>
+				)
+			}
+		},
+		"math-3d": (spec3d) => {
+			const projection = projectMath3DToSvg(spec3d)
+			const vertexById = new Map(projection.vertices2D.map((v) => [v.id, v]))
+			const crossSectionPoints =
+				spec3d.crossSection !== undefined
+					? spec3d.crossSection
+							.map((vid) => vertexById.get(vid))
+							.filter((v): v is NonNullable<typeof v> => v !== undefined)
+							.map((v) => `${v.x},${v.y}`)
+							.join(" ")
+					: ""
+			return {
+				kind: "math-3d" as const,
+				bounds: { minX: 0, minY: 0, width: 320, height: 240 },
+				content: (
+					<>
+						{crossSectionPoints.length > 0 && (
+							<polygon
+								points={crossSectionPoints}
+								fill="var(--color-math-command)"
+								fillOpacity={0.14}
+								stroke="var(--color-math-command)"
+								strokeWidth={1.2}
+							/>
+						)}
+						{spec3d.heights?.map((heightSeg, hIdx) => {
+							const apex = vertexById.get(heightSeg.apexId)
+							const foot = vertexById.get(heightSeg.footId)
+							if (apex === undefined || foot === undefined) {
+								return null
+							}
+							return (
+								<g key={`wb-h-${hIdx}`}>
+									<line
+										x1={apex.x}
+										y1={apex.y}
+										x2={foot.x}
+										y2={foot.y}
+										stroke="var(--color-destructive)"
+										strokeWidth={Math.max(1.2, strokeWidth * 0.8)}
+										strokeDasharray="3,3"
+									/>
+									{heightSeg.label !== undefined && (
+										<text
+											x={(apex.x + foot.x) / 2 + 4}
+											y={(apex.y + foot.y) / 2}
+											fontSize={10}
+											fill="var(--color-destructive)"
+										>
+											{formatSvgLatexLabel(heightSeg.label)}
+										</text>
+									)}
+								</g>
+							)
+						})}
+						{projection.heightFootMarks2D.map((pathD, footIdx) => (
+							<path
+								key={`wb-hf-${footIdx}`}
+								d={pathD}
+								fill="none"
+								stroke="var(--color-destructive)"
+								strokeWidth={1.25}
+							/>
+						))}
+						{projection.curvedSolids2D.map((solid, solidIdx) => (
+							<g key={`wb-cs-${solidIdx}`}>
+								{solid.backDashedPaths.map((pathD, backIdx) => (
+									<path
+										key={`wb-csb-${solidIdx}-${backIdx}`}
+										d={pathD}
+										fill="none"
+										stroke={stroke}
+										strokeWidth={Math.max(1.3, strokeWidth * 0.85)}
+										strokeDasharray="5,5"
+									/>
+								))}
+								{solid.frontPaths.map((pathD, frontIdx) => (
+									<path
+										key={`wb-csf-${solidIdx}-${frontIdx}`}
+										d={pathD}
+										fill="none"
+										stroke={stroke}
+										strokeWidth={strokeWidth}
+									/>
+								))}
+								{solid.silhouetteLines.map((line, lineIdx) => (
+									<line
+										key={`wb-css-${solidIdx}-${lineIdx}`}
+										x1={line.x1}
+										y1={line.y1}
+										x2={line.x2}
+										y2={line.y2}
+										stroke={stroke}
+										strokeWidth={strokeWidth}
+									/>
+								))}
+								{solid.sphereOutline !== undefined && (
+									<circle
+										cx={solid.sphereOutline.cx}
+										cy={solid.sphereOutline.cy}
+										r={solid.sphereOutline.r}
+										fill="none"
+										stroke={stroke}
+										strokeWidth={strokeWidth}
+									/>
+								)}
+							</g>
+						))}
+						{projection.angles2D.map((angle) => (
+							<g key={angle.id}>
+								<path
+									d={angle.pathD}
+									fill="none"
+									stroke="var(--color-math-command)"
+									strokeWidth={1.35}
+								/>
+								{angle.label !== undefined && (
+									<text
+										x={angle.labelX}
+										y={angle.labelY}
+										textAnchor="middle"
+										fontSize={10.5}
+										fill="var(--color-math-command)"
+									>
+										{formatSvgLatexLabel(angle.label)}
+									</text>
+								)}
+							</g>
+						))}
+						{projection.edges2D.map((edge) => (
+							<line
+								key={edge.id}
+								x1={edge.x1}
+								y1={edge.y1}
+								x2={edge.x2}
+								y2={edge.y2}
+								stroke={stroke}
+								strokeWidth={strokeWidth}
+								strokeLinecap="round"
+								strokeDasharray={edge.strokeDasharray}
+							/>
+						))}
+						{projection.vertices2D.map((vertex) => (
+							<g key={vertex.id}>
+								<circle cx={vertex.x} cy={vertex.y} r={3} fill={stroke} />
+								<text
+									x={vertex.x + 6}
+									y={vertex.y - 6}
+									fontSize={12}
+									fontStyle="italic"
+									fill={stroke}
+								>
+									{formatSvgLatexLabel(vertex.labelLatex)}
+								</text>
+							</g>
+						))}
+					</>
+				)
+			}
+		}
+	})
+	const fit = computeSvgBoundsBoxTransform(bounds, {
+		x: element.x,
+		y: element.y,
+		width: w,
+		height: h
+	})
+	const groupTransform =
+		element.angle !== 0 ? `rotate(${element.angle} ${cx} ${cy}) ${fit.transform}` : fit.transform
+
+	return (
+		<g
+			data-whiteboard-element={element.id}
+			data-whiteboard-geometry={kind}
+			transform={groupTransform}
+			opacity={opacity}
+			onDoubleClick={onDoubleClick}
+			className="cursor-pointer"
+		>
+			<rect
+				x={bounds.minX}
+				y={bounds.minY}
+				width={bounds.width}
+				height={bounds.height}
+				fill="transparent"
+			/>
+			{content}
+		</g>
+	)
+}
+
 function WhiteboardShapeElement({
 	element,
 	elementsById,
@@ -508,7 +852,7 @@ function WhiteboardShapeElement({
 	fill,
 	opacity
 }: {
-	readonly element: Exclude<WhiteboardElement, { readonly type: "text" }>
+	readonly element: Exclude<WhiteboardElement, { readonly type: "text" | "geometry" }>
 	readonly elementsById: ReadonlyMap<string, WhiteboardElement>
 	readonly isDraft: boolean
 	readonly stroke: string
@@ -520,16 +864,11 @@ function WhiteboardShapeElement({
 	const labelColor = COLOR_LABEL_CSS[element.stroke]
 	const shapeW = Math.max(1, element.width)
 	const shapeH = Math.max(1, element.height)
-	const hasHatchedFill =
-		element.fill !== "none" && element.fillStyle !== "solid"
+	const hasHatchedFill = element.fill !== "none" && element.fillStyle !== "solid"
 	const isLabeledShape =
-		element.type === "rectangle" ||
-		element.type === "diamond" ||
-		element.type === "ellipse"
+		element.type === "rectangle" || element.type === "diamond" || element.type === "ellipse"
 	const shapeLabel =
-		isLabeledShape &&
-		element.label !== undefined &&
-		element.label.trim().length > 0
+		isLabeledShape && element.label !== undefined && element.label.trim().length > 0
 			? renderEmbeddedShapeLabel(
 					element.label,
 					shapeW / 2,
@@ -555,20 +894,11 @@ function WhiteboardShapeElement({
 			: null
 
 	return (
-		<g
-			data-whiteboard-element={element.id}
-			transform={groupTransform}
-			opacity={opacity}
-		>
+		<g data-whiteboard-element={element.id} transform={groupTransform} opacity={opacity}>
 			{desc.paths.map((p, idx) => {
-				const pathFill =
-					p.role === "fill" ? fill : p.role === "ink" ? stroke : "none"
+				const pathFill = p.role === "fill" ? fill : p.role === "ink" ? stroke : "none"
 				const pathStroke =
-					p.role === "fill" || p.role === "ink"
-						? "none"
-						: p.role === "hachure"
-							? fill
-							: stroke
+					p.role === "fill" || p.role === "ink" ? "none" : p.role === "hachure" ? fill : stroke
 				return (
 					<path
 						key={`${p.role}-${idx}`}
@@ -579,9 +909,7 @@ function WhiteboardShapeElement({
 						fillOpacity={p.role === "fill" ? 0.14 : undefined}
 						stroke={pathStroke}
 						strokeOpacity={p.role === "hachure" ? 0.24 : undefined}
-						strokeWidth={
-							p.width ?? resolveFiniteStrokeWidth(element.strokeWidth)
-						}
+						strokeWidth={p.width ?? resolveFiniteStrokeWidth(element.strokeWidth)}
 						strokeDasharray={p.ignoreDash ? undefined : desc.dash}
 					/>
 				)
@@ -650,9 +978,7 @@ function WhiteboardMathOverlayLayer({
 	readonly viewX: number
 	readonly viewY: number
 	readonly viewZoom: number
-	readonly mathOverlayLayerRef?:
-		| React.RefObject<HTMLDivElement | null>
-		| undefined
+	readonly mathOverlayLayerRef?: React.RefObject<HTMLDivElement | null> | undefined
 }) {
 	return (
 		<div
@@ -669,9 +995,7 @@ function WhiteboardMathOverlayLayer({
 					return null
 				}
 				const isDraftText =
-					draftElementId !== undefined &&
-					draftElementId !== null &&
-					element.id === draftElementId
+					draftElementId !== undefined && draftElementId !== null && element.id === draftElementId
 				if (isDraftText || !hasRenderableMath(element.text)) {
 					return null
 				}
@@ -707,6 +1031,7 @@ export function WhiteboardCanvas({
 	mathOverlayLayerRef,
 	containerRef,
 	textComposerOverlay,
+	onEditGeometryElement,
 	onPointerDown,
 	onPointerMove,
 	onPointerUp,
@@ -720,9 +1045,7 @@ export function WhiteboardCanvas({
 	const viewZoom = safeView.zoom
 	const elementsById = createWhiteboardElementsMap(elements)
 	const selectedIdSet =
-		selectedIds !== undefined && selectedIds.length > 0
-			? new Set(selectedIds)
-			: null
+		selectedIds !== undefined && selectedIds.length > 0 ? new Set(selectedIds) : null
 
 	return (
 		<div
@@ -758,8 +1081,7 @@ export function WhiteboardCanvas({
 				>
 					{elements.map((element) => {
 						const stroke = COLOR_STROKE_CSS[element.stroke]
-						const fill =
-							element.fill === "none" ? "none" : COLOR_STROKE_CSS[element.fill]
+						const fill = element.fill === "none" ? "none" : COLOR_STROKE_CSS[element.fill]
 						const opacity = element.opacity / 100
 						const isDraft =
 							draftElementId !== undefined &&
@@ -774,6 +1096,23 @@ export function WhiteboardCanvas({
 									isDraftText={isDraft}
 									stroke={stroke}
 									opacity={opacity}
+								/>
+							)
+						}
+
+						if (element.type === "geometry") {
+							return (
+								<WhiteboardGeometryElementView
+									key={element.id}
+									element={element}
+									stroke={stroke}
+									fill={fill}
+									opacity={opacity}
+									onDoubleClick={
+										onEditGeometryElement !== undefined
+											? () => onEditGeometryElement(element.id)
+											: undefined
+									}
 								/>
 							)
 						}

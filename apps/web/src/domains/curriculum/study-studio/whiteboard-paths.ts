@@ -86,7 +86,10 @@ export const COLOR_SWATCH_CLASSES: Readonly<Record<WhiteboardColor, string>> = {
 }
 
 export interface WhiteboardCopy {
-	readonly tools: Readonly<Record<WhiteboardToolKind, string>>
+	readonly tools: Readonly<Record<WhiteboardToolKind, string>> & {
+		readonly geometry?: string | undefined
+	}
+	readonly editGeometry?: string | undefined
 	readonly undo: string
 	readonly redo: string
 	readonly clear: string
@@ -137,30 +140,21 @@ function convertRoughDrawableToPaths(
 	drawable: ReturnType<typeof roughGenerator.path>
 ): ReadonlyArray<WhiteboardShapePath> {
 	return roughGenerator.toPaths(drawable).map((path): WhiteboardShapePath => {
-		if (
-			path.fill === PLACEHOLDER_FILL &&
-			(!path.stroke || path.stroke === "none")
-		) {
+		if (path.fill === PLACEHOLDER_FILL && (!path.stroke || path.stroke === "none")) {
 			return { role: "fill", d: path.d }
 		}
 		if (path.stroke === PLACEHOLDER_FILL) {
 			return {
 				role: "hachure",
 				d: path.d,
-				...(typeof path.strokeWidth === "number"
-					? { width: path.strokeWidth }
-					: {})
+				...(typeof path.strokeWidth === "number" ? { width: path.strokeWidth } : {})
 			}
 		}
 		return { role: "stroke", d: path.d }
 	})
 }
 
-function buildFreehandDotPath(
-	cx: number,
-	cy: number,
-	strokeWidth: number
-): WhiteboardShapePath {
+function buildFreehandDotPath(cx: number, cy: number, strokeWidth: number): WhiteboardShapePath {
 	const r = Math.max(1.5, Math.round(strokeWidth * 1.4 * 100) / 100)
 	const rx = Math.round(cx * 100) / 100
 	const ry = Math.round(cy * 100) / 100
@@ -194,20 +188,13 @@ function buildFreehandPaths(
 		last: !isDraft
 	})
 	if (outline.length < 2) {
-		return firstRaw !== undefined
-			? [buildFreehandDotPath(firstRaw[0], firstRaw[1], safeWidth)]
-			: []
+		return firstRaw !== undefined ? [buildFreehandDotPath(firstRaw[0], firstRaw[1], safeWidth)] : []
 	}
 	const firstPt = outline[0]
 	if (firstPt === undefined) {
 		return []
 	}
-	const dParts: Array<string | number> = [
-		"M",
-		firstPt[0] ?? 0,
-		firstPt[1] ?? 0,
-		"Q"
-	]
+	const dParts: Array<string | number> = ["M", firstPt[0] ?? 0, firstPt[1] ?? 0, "Q"]
 	for (let i = 0; i < outline.length; i++) {
 		const curr = outline[i]
 		const next = outline[(i + 1) % outline.length]
@@ -220,9 +207,7 @@ function buildFreehandPaths(
 		}
 	}
 	const dString = `${dParts
-		.map((val) =>
-			typeof val === "number" ? Math.round(val * 100) / 100 : val
-		)
+		.map((val) => (typeof val === "number" ? Math.round(val * 100) / 100 : val))
 		.join(" ")} Z`
 	return [{ role: "ink", d: dString }]
 }
@@ -243,18 +228,14 @@ export function buildDashedFreehandCenterlinePath(
 	if (element.points.length === 1) {
 		return [buildFreehandDotPath(first[0], first[1], safeWidth)]
 	}
-	const parts: Array<string> = [
-		`M ${roundPathCoord(first[0])} ${roundPathCoord(first[1])}`
-	]
+	const parts: Array<string> = [`M ${roundPathCoord(first[0])} ${roundPathCoord(first[1])}`]
 	for (let i = 1; i < element.points.length - 1; i++) {
 		const curr = element.points[i]
 		const next = element.points[i + 1]
 		if (curr !== undefined && next !== undefined) {
 			const midX = roundPathCoord((curr[0] + next[0]) / 2)
 			const midY = roundPathCoord((curr[1] + next[1]) / 2)
-			parts.push(
-				`Q ${roundPathCoord(curr[0])} ${roundPathCoord(curr[1])} ${midX} ${midY}`
-			)
+			parts.push(`Q ${roundPathCoord(curr[0])} ${roundPathCoord(curr[1])} ${midX} ${midY}`)
 		}
 	}
 	const last = element.points[element.points.length - 1]
@@ -328,13 +309,7 @@ export function describeWhiteboardElementPaths(
 			return {
 				...(dash !== undefined ? { dash } : {}),
 				paths: convertRoughDrawableToPaths(
-					roughGenerator.ellipse(
-						w / 2,
-						h / 2,
-						w,
-						h,
-						buildRoughOptions(element)
-					)
+					roughGenerator.ellipse(w / 2, h / 2, w, h, buildRoughOptions(element))
 				)
 			}
 		}
@@ -342,9 +317,7 @@ export function describeWhiteboardElementPaths(
 			const pts = element.points.map(([x, y]): [number, number] => [x, y])
 			const basePaths =
 				pts.length >= 2
-					? convertRoughDrawableToPaths(
-							roughGenerator.linearPath(pts, buildRoughOptions(element))
-						)
+					? convertRoughDrawableToPaths(roughGenerator.linearPath(pts, buildRoughOptions(element)))
 					: []
 			return {
 				...(dash !== undefined ? { dash } : {}),
@@ -358,24 +331,21 @@ export function describeWhiteboardElementPaths(
 				element.startBinding == null &&
 				element.endBinding == null &&
 				element.roughness > 0
-			const shaftPaths: ReadonlyArray<WhiteboardShapePath> =
-				isUnboundStraightRough
-					? convertRoughDrawableToPaths(
-							roughGenerator.linearPath(
-								[
-									[geo.startPoint.x, geo.startPoint.y],
-									[geo.endPoint.x, geo.endPoint.y]
-								],
-								buildRoughOptions(element)
-							)
+			const shaftPaths: ReadonlyArray<WhiteboardShapePath> = isUnboundStraightRough
+				? convertRoughDrawableToPaths(
+						roughGenerator.linearPath(
+							[
+								[geo.startPoint.x, geo.startPoint.y],
+								[geo.endPoint.x, geo.endPoint.y]
+							],
+							buildRoughOptions(element)
 						)
-					: [{ role: "stroke", d: geo.pathD }]
+					)
+				: [{ role: "stroke", d: geo.pathD }]
 			const paths: Array<WhiteboardShapePath> = [...shaftPaths]
 			if (element.startArrowhead !== null) {
 				paths.push({
-					role: isWhiteboardArrowheadFilled(element.startArrowhead)
-						? "ink"
-						: "stroke",
+					role: isWhiteboardArrowheadFilled(element.startArrowhead) ? "ink" : "stroke",
 					d: buildWhiteboardArrowheadPath(
 						geo.startPoint.x,
 						geo.startPoint.y,
@@ -388,9 +358,7 @@ export function describeWhiteboardElementPaths(
 			}
 			if (element.endArrowhead !== null) {
 				paths.push({
-					role: isWhiteboardArrowheadFilled(element.endArrowhead)
-						? "ink"
-						: "stroke",
+					role: isWhiteboardArrowheadFilled(element.endArrowhead) ? "ink" : "stroke",
 					d: buildWhiteboardArrowheadPath(
 						geo.endPoint.x,
 						geo.endPoint.y,
@@ -411,6 +379,8 @@ export function describeWhiteboardElementPaths(
 			}
 		}
 		case "text":
+			return { paths: [] }
+		case "geometry":
 			return { paths: [] }
 	}
 }
