@@ -105,10 +105,7 @@ export const STEM_LATEX_SYMBOL_MAP: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\\[,;:!]/g, "\u2009"]
 ]
 
-export const STEM_BIG_OP_GLYPHS: ReadonlyMap<string, string> = new Map<
-	string,
-	string
->([
+export const STEM_BIG_OP_GLYPHS: ReadonlyMap<string, string> = new Map<string, string>([
 	["int", "∫"],
 	["oint", "∮"],
 	["iint", "∬"],
@@ -193,13 +190,9 @@ export function isStemMatrixEnv(value: string): value is StemMatrixEnv {
 }
 
 export const STEM_RADICAL_SVG_VIEWBOX = "0 0 12 20"
-export const STEM_RADICAL_SVG_PATH =
-	"M 0.7 11.6 L 2.7 10.6 L 5.4 18.6 L 11.4 0.85 L 12 0.85"
+export const STEM_RADICAL_SVG_PATH = "M 0.7 11.6 L 2.7 10.6 L 5.4 18.6 L 11.4 0.85 L 12 0.85"
 
-export function getMatrixBracketPath(
-	env: StemMatrixEnv,
-	side: "left" | "right"
-): string | null {
+export function getMatrixBracketPath(env: StemMatrixEnv, side: "left" | "right"): string | null {
 	if (env === "matrix" || env === "aligned" || env === "align" || env === "array") {
 		return null
 	}
@@ -211,9 +204,7 @@ export function getMatrixBracketPath(
 			: null
 	}
 	if (env === "pmatrix") {
-		return side === "left"
-			? "M6.5 2 C1.5 10 1.5 30 6.5 38"
-			: "M1.5 2 C6.5 10 6.5 30 1.5 38"
+		return side === "left" ? "M6.5 2 C1.5 10 1.5 30 6.5 38" : "M1.5 2 C6.5 10 6.5 30 1.5 38"
 	}
 	if (env === "bmatrix") {
 		return side === "left" ? "M7 2 H2 V38 H7" : "M1 2 H6 V38 H1"
@@ -226,10 +217,7 @@ export function getMatrixBracketPath(
 	return "M4 2 V38"
 }
 
-export function readBracedGroup(
-	input: string,
-	openBraceIdx: number
-): readonly [string, number] {
+export function readBracedGroup(input: string, openBraceIdx: number): readonly [string, number] {
 	if (input[openBraceIdx] !== "{") {
 		return [input[openBraceIdx] ?? "", openBraceIdx + 1]
 	}
@@ -248,20 +236,14 @@ export function readBracedGroup(
 	return [input.slice(openBraceIdx + 1), input.length]
 }
 
-export function readScriptOperand(
-	input: string,
-	idx: number
-): readonly [string, number] {
+export function readScriptOperand(input: string, idx: number): readonly [string, number] {
 	if (input[idx] === "{") {
 		return readBracedGroup(input, idx)
 	}
 	return [input[idx] ?? "", idx + 1]
 }
 
-export function readBigOpLimits(
-	input: string,
-	startIdx: number
-): ParsedBigOpLimits {
+export function readBigOpLimits(input: string, startIdx: number): ParsedBigOpLimits {
 	let idx = startIdx
 	let lower: string | null = null
 	let upper: string | null = null
@@ -288,9 +270,7 @@ export function readBigOpLimits(
 	return { lower, upper, nextIndex: idx }
 }
 
-function splitMatrixBodyToCells(
-	body: string
-): ReadonlyArray<ReadonlyArray<string>> {
+function splitMatrixBodyToCells(body: string): ReadonlyArray<ReadonlyArray<string>> {
 	const rawRows: Array<string> = []
 	let start = 0
 	let depth = 0
@@ -301,12 +281,7 @@ function splitMatrixBodyToCells(
 			depth += 1
 		} else if (ch === "}" && !isEscapedAt(body, i)) {
 			depth = Math.max(0, depth - 1)
-		} else if (
-			depth === 0 &&
-			ch === "\\" &&
-			body[i + 1] === "\\" &&
-			!isEscapedAt(body, i)
-		) {
+		} else if (depth === 0 && ch === "\\" && body[i + 1] === "\\" && !isEscapedAt(body, i)) {
 			rawRows.push(body.slice(start, i))
 			i += 2
 			start = i
@@ -336,10 +311,7 @@ function splitMatrixBodyToCells(
 	})
 }
 
-export function parseMatrixEnvAt(
-	input: string,
-	startIdx: number
-): ParsedStemMatrix | null {
+export function parseMatrixEnvAt(input: string, startIdx: number): ParsedStemMatrix | null {
 	const beginMatch = input
 		.slice(startIdx)
 		.match(
@@ -388,8 +360,7 @@ export function parseMatrixEnvAt(
 		}
 	}
 
-	const body =
-		endIdx === -1 ? input.slice(bodyStart) : input.slice(bodyStart, endIdx)
+	const body = endIdx === -1 ? input.slice(bodyStart) : input.slice(bodyStart, endIdx)
 	const nextIndex = endIdx === -1 ? input.length : endIdx + endTag.length
 	return {
 		env: normalizedEnv,
@@ -544,9 +515,7 @@ function isAsciiDigit(ch: string | undefined): boolean {
 	return ch >= "0" && ch <= "9"
 }
 
-export function tokenizeLatexSource(
-	source: string
-): ReadonlyArray<LatexSourceToken> {
+export function tokenizeLatexSource(source: string): ReadonlyArray<LatexSourceToken> {
 	const tokens: Array<LatexSourceToken> = []
 	let i = 0
 	const len = source.length
@@ -676,16 +645,81 @@ export interface RenderedMathRunToken {
 	readonly kind: RenderedMathRunKind
 }
 
+export type RenderedMathSpacingRole = "none" | "relation" | "binary" | "punctuation"
+
+export interface StyledPlainMathRunToken extends RenderedMathRunToken {
+	readonly spacing: RenderedMathSpacingRole
+}
+
+export interface StyledPlainMathRunResult {
+	readonly tokens: ReadonlyArray<StyledPlainMathRunToken>
+	readonly endsWithOperand: boolean
+}
+
 const PLAIN_MATH_RUN_REGEX =
-	/(\d+(?:[.,]\d+)?|[∞°∘]+|[()[\]{},|;]+|[+\-=<>/*≈⇔⇒→↔⇌⇋⟶⟷∈∉⊂⊆⊃⊇∪∩∀∃∧∨¬·×÷±∓≤≥≠∝∼≡≅∂∇∠⊥∥△…⋯⋮⊤∅'!]+|[A-Za-z]+|[α-ωΑ-Ωϵεφℓℝℤℕℚℂ]+)/g
+	/(\d+(?:[.,]\d+)?|[∞°∘]+|[()[\]{},|;]|<=|>=|!=|[+\-=<>/*≈⇔⇒→↔⇌⇋⟶⟷∈∉⊂⊆⊃⊇∪∩∀∃∧∨¬·×÷±∓≤≥≠∝∼≡≅∂∇∠⊥∥△…⋯⋮⊤∅'!]|[A-Za-z]+|[α-ωΑ-Ωϵεφℓℝℤℕℚℂ]+)/g
 
 const RENDERED_NUM_START = /^[0-9∞°]/
 const RENDERED_DELIM_START = /^[()[\]{},|;]/
 const RENDERED_VAR_START = /^[A-Za-zα-ωΑ-Ωϵεφℓℝℤℕℚℂ]/
 
-export function tokenizePlainMathRun(
-	text: string
-): ReadonlyArray<RenderedMathRunToken> {
+const MATH_RELATION_OPS = new Set<string>([
+	"=",
+	"<",
+	">",
+	"<=",
+	">=",
+	"!=",
+	"≤",
+	"≥",
+	"≠",
+	"≈",
+	"≡",
+	"≅",
+	"∼",
+	"∝",
+	"∈",
+	"∉",
+	"⊂",
+	"⊆",
+	"⊃",
+	"⊇",
+	"⇔",
+	"⇒",
+	"→",
+	"↔",
+	"⇌",
+	"⇋",
+	"⟶",
+	"⟷",
+	"⊥",
+	"∥",
+	"⋮"
+])
+
+const MATH_BINARY_OPS = new Set<string>(["×", "·", "÷", "∪", "∩", "∧", "∨"])
+const MATH_SIGN_OPS = new Set<string>(["+", "-", "±", "∓"])
+const MATH_POSTFIX_OPS = new Set<string>(["'", "!", "*"])
+const MATH_CLOSING_DELIMS = new Set<string>([")", "]", "}"])
+const MATH_PUNCT_DELIMS = new Set<string>([";", ","])
+
+const isOperandToken = (token: RenderedMathRunToken): boolean => {
+	if (token.kind === "num" || token.kind === "var") {
+		return true
+	}
+	if (token.kind === "delim") {
+		return MATH_CLOSING_DELIMS.has(token.text)
+	}
+	if (token.kind === "op") {
+		return MATH_POSTFIX_OPS.has(token.text)
+	}
+	return false
+}
+
+const isAsciiSpacePlainToken = (token: RenderedMathRunToken): boolean =>
+	token.kind === "plain" && /^[ ]+$/.test(token.text)
+
+export function tokenizePlainMathRun(text: string): ReadonlyArray<RenderedMathRunToken> {
 	if (text.length === 0) {
 		return []
 	}
@@ -715,6 +749,93 @@ export function tokenizePlainMathRun(
 	}
 
 	return tokens
+}
+
+export function buildStyledPlainMathRunTokens(
+	text: string,
+	options?: {
+		readonly hasPrecedingOperand?: boolean | undefined
+		readonly hasFollowingAtom?: boolean | undefined
+	}
+): StyledPlainMathRunResult {
+	const rawTokens = tokenizePlainMathRun(text)
+	if (rawTokens.length === 0) {
+		return {
+			tokens: [],
+			endsWithOperand: options?.hasPrecedingOperand ?? false
+		}
+	}
+
+	const nextNonSpaceExists = new Array<boolean>(rawTokens.length).fill(false)
+	let seenFollowing = options?.hasFollowingAtom ?? false
+	for (let idx = rawTokens.length - 1; idx >= 0; idx -= 1) {
+		const token = rawTokens[idx]
+		nextNonSpaceExists[idx] = seenFollowing
+		if (token !== undefined && !isAsciiSpacePlainToken(token)) {
+			seenFollowing = true
+		}
+	}
+
+	let prevOperand = options?.hasPrecedingOperand ?? false
+	let lastNonSpaceToken: RenderedMathRunToken | undefined
+	const classified: Array<StyledPlainMathRunToken> = []
+
+	for (let idx = 0; idx < rawTokens.length; idx += 1) {
+		const token = rawTokens[idx]
+		if (token === undefined) {
+			continue
+		}
+		if (isAsciiSpacePlainToken(token)) {
+			classified.push({ ...token, spacing: "none" })
+			continue
+		}
+		let spacing: RenderedMathSpacingRole = "none"
+		if (token.kind === "op") {
+			if (MATH_RELATION_OPS.has(token.text)) {
+				spacing = "relation"
+			} else if (MATH_BINARY_OPS.has(token.text)) {
+				spacing = "binary"
+			} else if (MATH_SIGN_OPS.has(token.text) && prevOperand) {
+				spacing = "binary"
+			}
+		} else if (
+			token.kind === "delim" &&
+			MATH_PUNCT_DELIMS.has(token.text) &&
+			nextNonSpaceExists[idx] === true
+		) {
+			spacing = "punctuation"
+		}
+		classified.push({ ...token, spacing })
+		prevOperand = isOperandToken(token)
+		lastNonSpaceToken = token
+	}
+
+	const deduped: Array<StyledPlainMathRunToken> = []
+	for (let idx = 0; idx < classified.length; idx += 1) {
+		const token = classified[idx]
+		if (token === undefined) {
+			continue
+		}
+		if (isAsciiSpacePlainToken(token)) {
+			const prev = deduped[deduped.length - 1]
+			const next = classified[idx + 1]
+			if (
+				(prev !== undefined && prev.spacing !== "none") ||
+				(next !== undefined && (next.spacing === "relation" || next.spacing === "binary"))
+			) {
+				continue
+			}
+		}
+		deduped.push(token)
+	}
+
+	return {
+		tokens: deduped,
+		endsWithOperand:
+			lastNonSpaceToken !== undefined
+				? isOperandToken(lastNonSpaceToken)
+				: (options?.hasPrecedingOperand ?? false)
+	}
 }
 
 export function formatChemEquationBodyToLatex(expr: string): string {
@@ -779,9 +900,7 @@ export function isEscapedAt(text: string, index: number): boolean {
 	return slashes % 2 === 1
 }
 
-export function findInlineMathSpansInLine(
-	line: string
-): ReadonlyArray<InlineMathLineSpan> {
+export function findInlineMathSpansInLine(line: string): ReadonlyArray<InlineMathLineSpan> {
 	if (!line.includes("$")) {
 		return []
 	}

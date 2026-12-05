@@ -346,7 +346,8 @@ describe("StemMarkdownEditor Notion-style block gutter, actions, drag reorder, a
 			expect(ghost).not.toBeNull()
 			expect(ghost?.textContent).toContain("Block A")
 			expect(ghost?.style.transform).toContain("translate3d(")
-			expect(ghost?.className).toContain("opacity-50")
+			expect(ghost?.className).toContain("opacity-75")
+			expect(ghost?.className).not.toContain("blur")
 			expect(ghost?.className).not.toContain("border-primary-border")
 			expect(ghost?.className).not.toContain("elevate")
 			expect(ghost?.querySelector("svg")).toBeNull()
@@ -382,6 +383,56 @@ describe("StemMarkdownEditor Notion-style block gutter, actions, drag reorder, a
 
 		undo(view)
 		expect(view.state.doc.toString()).toBe("Block A\n\nBlock B\n\nBlock C")
+	})
+
+	it("renders a full translucent mono pre ghost without line-clamp-6 when dragging a fenced code block", async () => {
+		const codeBlock = [
+			"```js",
+			"const a = 1",
+			"const b = 2",
+			"const c = 3",
+			"const d = 4",
+			"const e = 5",
+			"const f = 6",
+			"const g = 7",
+			"```"
+		].join("\n")
+		const rendered = render(
+			<StemMarkdownEditor
+				docId="gutter-drag-code"
+				variant="document"
+				value={`${codeBlock}\n\nFollowing paragraph`}
+				onChange={() => {}}
+			/>
+		)
+		const view = getEditorView(rendered.container)
+		view.dispatch({ selection: EditorSelection.cursor(0) })
+
+		const dragHandle = rendered.container.querySelector<HTMLButtonElement>(
+			'[data-slot="stem-block-drag-handle"]'
+		)
+		expect(dragHandle).not.toBeNull()
+		if (dragHandle === null) {
+			return
+		}
+
+		fireEvent.pointerDown(dragHandle, { button: 0, clientX: 20, clientY: 16 })
+		fireEvent.pointerMove(window, { clientX: 30, clientY: 140 })
+		await waitFor(() => {
+			const ghost = document.querySelector<HTMLElement>('[data-slot="stem-block-drag-ghost"]')
+			expect(ghost).not.toBeNull()
+			expect(ghost?.className).toContain("opacity-75")
+			const pre = ghost?.querySelector("pre")
+			expect(pre).not.toBeNull()
+			expect(pre?.className).toContain("font-mono")
+			expect(pre?.className).toContain("bg-muted/80")
+			expect(pre?.className).not.toContain("line-clamp-6")
+			expect(pre?.textContent).toContain("const g = 7")
+		})
+		fireEvent.keyDown(window, { key: "Escape" })
+		await waitFor(() => {
+			expect(document.querySelector('[data-slot="stem-block-drag-ghost"]')).toBeNull()
+		})
 	})
 
 	it("supports Mod-/, Mod-d, Alt-ArrowUp, and Alt-ArrowDown keyboard shortcuts", async () => {
@@ -871,6 +922,94 @@ describe("StemMarkdownEditor Notion-style block gutter, actions, drag reorder, a
 		})
 		await waitFor(() => {
 			expect(rendered.container.querySelector('[data-slot="stem-paste-link-banner"]')).toBeNull()
+		})
+	})
+
+	it("inserts math-geometry via toolbar Geometry button and edits existing math-geometry/math-3d blocks from the block menu", async () => {
+		const onChange = vi.fn()
+		let currentValue = "Intro paragraph"
+		const rendered = render(
+			<StemMarkdownEditor
+				docId="geometry-editor-doc"
+				variant="document"
+				locale="en"
+				value={currentValue}
+				onChange={(next) => {
+					currentValue = next
+					onChange(next)
+				}}
+			/>
+		)
+
+		const geomBtn = rendered.container.querySelector<HTMLButtonElement>(
+			'[data-slot="stem-toolbar-geometry"]'
+		)
+		expect(geomBtn).not.toBeNull()
+		if (geomBtn !== null) {
+			fireEvent.click(geomBtn)
+		}
+
+		const applyBtn = await waitFor(() => {
+			const btn = document.querySelector<HTMLButtonElement>('[data-slot="geometry-apply-button"]')
+			expect(btn).not.toBeNull()
+			return btn!
+		})
+		fireEvent.click(applyBtn)
+
+		await waitFor(() => {
+			expect(currentValue).toContain("```math-geometry")
+			expect(currentValue).toContain("point A 90 220")
+			expect(currentValue).toContain("right A B C")
+			expect(currentValue).not.toContain('"preset": "right_triangle"')
+		})
+
+		rendered.rerender(
+			<StemMarkdownEditor
+				docId="geometry-editor-doc"
+				variant="document"
+				locale="en"
+				value={currentValue}
+				onChange={(next) => {
+					currentValue = next
+					onChange(next)
+				}}
+			/>
+		)
+
+		const view = getEditorView(rendered.container)
+		const geomBlockStart = currentValue.indexOf("```math-geometry")
+		expect(geomBlockStart).toBeGreaterThanOrEqual(0)
+		view.dispatch({ selection: EditorSelection.cursor(geomBlockStart + 5) })
+
+		const dragHandle = rendered.container.querySelector<HTMLButtonElement>(
+			'[data-slot="stem-block-drag-handle"]'
+		)
+		expect(dragHandle).not.toBeNull()
+		if (dragHandle !== null) {
+			fireEvent.click(dragHandle)
+		}
+
+		const editGeomOption = await waitFor(() => findBlockMenuOption("Edit geometry"))
+		fireEvent.click(editGeomOption)
+
+		const mode3dBtn = await waitFor(() => {
+			const buttons = Array.from(document.querySelectorAll<HTMLElement>('[role="radio"], button'))
+			const found = buttons.find((el) => el.textContent?.includes("3D Solid") === true)
+			expect(found).toBeDefined()
+			return found!
+		})
+		fireEvent.click(mode3dBtn)
+
+		const updateBtn = await waitFor(() => {
+			const btn = document.querySelector<HTMLButtonElement>('[data-slot="geometry-apply-button"]')
+			expect(btn).not.toBeNull()
+			return btn!
+		})
+		fireEvent.click(updateBtn)
+
+		await waitFor(() => {
+			expect(currentValue).toContain("```math-3d")
+			expect(currentValue).not.toContain("```math-geometry")
 		})
 	})
 })

@@ -1,26 +1,22 @@
-export { toSvgSafeId } from "./lib/utils";
-export { useMediaQuery } from "./lib/use-media-query";
-export { AhademyBrandMark } from "./components/ahademy-brand-mark";
+export { toSvgSafeId } from "./lib/utils"
+export { useMediaQuery } from "./lib/use-media-query"
+export { AhademyBrandMark } from "./components/ahademy-brand-mark"
 export type {
 	AhademyBrandMarkFrame,
 	AhademyBrandMarkProps,
 	AhademyBrandMarkSize,
-	AhademyBrandMarkTone,
-} from "./components/ahademy-brand-mark";
-export { AiProviderIcon } from "./components/ai-provider-icon";
-export type { AiProviderIconKind, AiProviderIconProps } from "./components/ai-provider-icon";
-export { SubjectIcon } from "./components/subject-icon";
-export type {
-	SubjectIconKind,
-	SubjectIconProps,
-	SubjectIconSize,
-} from "./components/subject-icon";
+	AhademyBrandMarkTone
+} from "./components/ahademy-brand-mark"
+export { AiProviderIcon } from "./components/ai-provider-icon"
+export type { AiProviderIconKind, AiProviderIconProps } from "./components/ai-provider-icon"
+export { SubjectIcon } from "./components/subject-icon"
+export type { SubjectIconKind, SubjectIconProps, SubjectIconSize } from "./components/subject-icon"
 
-export { Button, buttonVariants } from "./components/button";
-export type { ButtonProps } from "./components/button";
+export { Button, buttonVariants } from "./components/button"
+export type { ButtonProps } from "./components/button"
 
-export { ButtonGroup, ButtonGroupSeparator, buttonGroupVariants } from "./components/button-group";
-export type { ButtonGroupProps } from "./components/button-group";
+export { ButtonGroup, ButtonGroupSeparator, buttonGroupVariants } from "./components/button-group"
+export type { ButtonGroupProps } from "./components/button-group"
 
 export {
 	Card,
@@ -29,10 +25,10 @@ export {
 	CardTitle,
 	CardAction,
 	CardDescription,
-	CardContent,
-} from "./components/card";
+	CardContent
+} from "./components/card"
 
-export { Calendar, CalendarDayButton } from "./components/calendar";
+export { Calendar, CalendarDayButton } from "./components/calendar"
 
 export {
 	Popover,
@@ -45,10 +41,10 @@ export {
 	PopoverArrow,
 	PopoverTitle,
 	PopoverDescription,
-	PopoverClose,
-} from "./components/popover";
+	PopoverClose
+} from "./components/popover"
 
-export { Select } from "./components/select";
+export { Select } from "./components/select"
 
 export {
 	Dialog,
@@ -62,59 +58,59 @@ export {
 	DialogTitle,
 	DialogDescription,
 	DialogClose,
-	DialogViewport,
-} from "./components/dialog";
+	DialogViewport
+} from "./components/dialog"
 
-export { Badge, badgeVariants } from "./components/badge";
-export type { BadgeProps } from "./components/badge";
+export { Badge, badgeVariants } from "./components/badge"
+export type { BadgeProps } from "./components/badge"
 
-export { Separator } from "./components/separator";
-export type { SeparatorProps } from "./components/separator";
+export { Separator } from "./components/separator"
+export type { SeparatorProps } from "./components/separator"
 
-export { Label } from "./components/label";
-export type { LabelProps } from "./components/label";
+export { Label } from "./components/label"
+export type { LabelProps } from "./components/label"
 
-export { Skeleton } from "./components/skeleton";
-export type { SkeletonProps } from "./components/skeleton";
+export { Skeleton } from "./components/skeleton"
+export type { SkeletonProps } from "./components/skeleton"
 
-export { Avatar } from "./components/avatar";
+export { Avatar } from "./components/avatar"
 
-export { ToggleButton, toggleButtonVariants } from "./components/toggle-button";
-export type { ToggleButtonProps } from "./components/toggle-button";
+export { ToggleButton, toggleButtonVariants } from "./components/toggle-button"
+export type { ToggleButtonProps } from "./components/toggle-button"
 
-export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group";
+export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group"
 
-export { Progress } from "./components/progress";
+export { Progress } from "./components/progress"
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "./components/tooltip";
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "./components/tooltip"
 
-export { Alert, alertVariants } from "./components/alert";
-export type { AlertProps } from "./components/alert";
+export { Alert, alertVariants } from "./components/alert"
+export type { AlertProps } from "./components/alert"
 
-export { Input } from "./components/input";
-export type { InputProps } from "./components/input";
+export { Input } from "./components/input"
+export type { InputProps } from "./components/input"
 
-export { Textarea } from "./components/textarea";
-export type { TextareaProps } from "./components/textarea";
+export { Textarea } from "./components/textarea"
+export type { TextareaProps } from "./components/textarea"
 
-export { Checkbox } from "./components/checkbox";
+export { Checkbox } from "./components/checkbox"
 
-export { Switch } from "./components/switch";
+export { Switch } from "./components/switch"
 
-export { Slider } from "./components/slider";
-export { UiChatScrollArea, type UiChatScrollAreaProps } from "./components/ui-chat-scroll-area";
-export { UiProgress, type UiProgressProps } from "./components/ui-progress";
-export { UiRadioGroup } from "./components/ui-radio-group";
+export { Slider } from "./components/slider"
+export { UiChatScrollArea, type UiChatScrollAreaProps } from "./components/ui-chat-scroll-area"
+export { UiProgress, type UiProgressProps } from "./components/ui-progress"
+export { UiRadioGroup } from "./components/ui-radio-group"
 export {
 	UiSegmentedControl,
 	UiSegmentedControlItem,
 	UiSegmentedControlRoot,
 	type UiSegmentedControlItemProps,
-	type UiSegmentedControlRootProps,
-} from "./components/ui-segmented-control";
-export { UiSlider, type UiSliderProps } from "./components/ui-slider";
-export { UiSwipeDeckCard, type UiSwipeDeckCardProps } from "./components/ui-swipe-card";
-export { UiToolbar } from "./components/ui-toolbar";
+	type UiSegmentedControlRootProps
+} from "./components/ui-segmented-control"
+export { UiSlider, type UiSliderProps } from "./components/ui-slider"
+export { UiSwipeDeckCard, type UiSwipeDeckCardProps } from "./components/ui-swipe-card"
+export { UiToolbar } from "./components/ui-toolbar"
 export {
 	UiEditorCommandMenu,
 	UiEditorTriggerListbox,
@@ -125,31 +121,31 @@ export {
 	type UiEditorTriggerListboxProps,
 	type UiMathPaletteCategory,
 	type UiMathPaletteItem,
-	type UiMathPaletteProps,
-} from "./components/ui-editor-overlays";
+	type UiMathPaletteProps
+} from "./components/ui-editor-overlays"
 export {
 	fuzzyMatchEditorText,
 	scoreEditorSearchCandidate,
-	type EditorSearchCandidate,
-} from "./lib/editor-search";
+	type EditorSearchCandidate
+} from "./lib/editor-search"
 export {
 	getRecentFormulaIds,
 	recordRecentFormulaId,
 	resetRecentFormulaIds
-} from "./lib/recent-formulas";
+} from "./lib/recent-formulas"
 
-export { RadioGroup, RadioGroupItem } from "./components/radio-group";
+export { RadioGroup, RadioGroupItem } from "./components/radio-group"
 
-export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/tabs";
+export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/tabs"
 
 export {
 	Accordion,
 	AccordionItem,
 	AccordionTrigger,
-	AccordionContent,
-} from "./components/accordion";
+	AccordionContent
+} from "./components/accordion"
 
-export { Collapsible, CollapsibleTrigger, CollapsibleContent } from "./components/collapsible";
+export { Collapsible, CollapsibleTrigger, CollapsibleContent } from "./components/collapsible"
 export {
 	Tree,
 	TreeGroup,
@@ -163,17 +159,17 @@ export {
 	type TreeItemTriggerProps,
 	type TreeKeyCommand,
 	type TreeKeyCommandInput,
-	type TreeRootProps,
-} from "./components/tree";
+	type TreeRootProps
+} from "./components/tree"
 
-export { ScrollArea, ScrollBar } from "./components/scroll-area";
+export { ScrollArea, ScrollBar } from "./components/scroll-area"
 export {
 	ResizableHandle,
 	ResizablePanel,
 	ResizablePanelGroup,
 	type ResizablePanelProps,
-	type ResizablePanelSize,
-} from "./components/resizable";
+	type ResizablePanelSize
+} from "./components/resizable"
 
 export {
 	DropdownMenu,
@@ -190,8 +186,8 @@ export {
 	DropdownMenuSub,
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
-	DropdownMenuRadioGroup,
-} from "./components/dropdown-menu";
+	DropdownMenuRadioGroup
+} from "./components/dropdown-menu"
 
 export {
 	ContextMenu,
@@ -208,8 +204,8 @@ export {
 	ContextMenuSub,
 	ContextMenuSubContent,
 	ContextMenuSubTrigger,
-	ContextMenuRadioGroup,
-} from "./components/context-menu";
+	ContextMenuRadioGroup
+} from "./components/context-menu"
 
 export {
 	Menubar,
@@ -227,8 +223,8 @@ export {
 	MenubarSubTrigger,
 	MenubarGroup,
 	MenubarSub,
-	MenubarShortcut,
-} from "./components/menubar";
+	MenubarShortcut
+} from "./components/menubar"
 
 export {
 	NavigationMenu,
@@ -240,10 +236,10 @@ export {
 	NavigationMenuIndicator,
 	NavigationMenuPositioner,
 	NavigationMenuViewport,
-	navigationMenuTriggerStyle,
-} from "./components/navigation-menu";
+	navigationMenuTriggerStyle
+} from "./components/navigation-menu"
 
-export { HoverCard, HoverCardTrigger, HoverCardContent } from "./components/hover-card";
+export { HoverCard, HoverCardTrigger, HoverCardContent } from "./components/hover-card"
 
 export {
 	Drawer,
@@ -255,8 +251,8 @@ export {
 	DrawerFooter,
 	DrawerTitle,
 	DrawerDescription,
-	DrawerClose,
-} from "./components/drawer";
+	DrawerClose
+} from "./components/drawer"
 export {
 	UiDrawer,
 	UiDrawerRoot,
@@ -275,8 +271,8 @@ export {
 	type UiDrawerCloseProps,
 	type DrawerController,
 	type DrawerOpenChangeReason,
-	type DrawerSide,
-} from "./components/ui-drawer";
+	type DrawerSide
+} from "./components/ui-drawer"
 export {
 	UiAlertDialog,
 	UiAlertDialogRoot,
@@ -295,9 +291,9 @@ export {
 	type UiAlertDialogCloseProps,
 	type ConfirmAlertDialogProps,
 	type AlertDialogController,
-	type AlertDialogOpenChangeReason,
-} from "./components/ui-alert-dialog";
-export { announceStatus } from "./components/ui-sdk-primitive";
+	type AlertDialogOpenChangeReason
+} from "./components/ui-alert-dialog"
+export { announceStatus } from "./components/ui-sdk-primitive"
 export {
 	Table,
 	TableHeader,
@@ -307,8 +303,8 @@ export {
 	TableRow,
 	TableCell,
 	TableCaption,
-	type TableProps,
-} from "./components/table";
+	type TableProps
+} from "./components/table"
 export {
 	DataTable,
 	createDataTableColumnHelper,
@@ -317,8 +313,8 @@ export {
 	type DataTableColumnMeta,
 	type DataTableCopy,
 	type DataTableFeatures,
-	type DataTableProps,
-} from "./components/data-table";
+	type DataTableProps
+} from "./components/data-table"
 export {
 	NumberField,
 	NumberFieldGroup,
@@ -326,9 +322,9 @@ export {
 	NumberFieldIncrement,
 	NumberFieldDecrement,
 	NumberFieldScrubArea,
-	NumberFieldScrubAreaCursor,
-} from "./components/number-field";
-export { OTPField, OTPFieldGroup, OTPFieldInput, OTPFieldSeparator } from "./components/otp-field";
+	NumberFieldScrubAreaCursor
+} from "./components/number-field"
+export { OTPField, OTPFieldGroup, OTPFieldInput, OTPFieldSeparator } from "./components/otp-field"
 export {
 	Sheet,
 	SheetRoot,
@@ -341,8 +337,8 @@ export {
 	SheetTitle,
 	SheetDescription,
 	SheetClose,
-	sheetVariants,
-} from "./components/sheet";
+	sheetVariants
+} from "./components/sheet"
 export {
 	Breadcrumb,
 	BreadcrumbList,
@@ -350,8 +346,8 @@ export {
 	BreadcrumbLink,
 	BreadcrumbPage,
 	BreadcrumbSeparator,
-	BreadcrumbEllipsis,
-} from "./components/breadcrumb";
+	BreadcrumbEllipsis
+} from "./components/breadcrumb"
 export {
 	Pagination,
 	PaginationContent,
@@ -359,8 +355,8 @@ export {
 	PaginationLink,
 	PaginationNext,
 	PaginationPrevious,
-	PaginationEllipsis,
-} from "./components/pagination";
+	PaginationEllipsis
+} from "./components/pagination"
 export {
 	Command,
 	CommandDialog,
@@ -370,24 +366,24 @@ export {
 	CommandGroup,
 	CommandItem,
 	CommandShortcut,
-	CommandSeparator,
-} from "./components/command";
+	CommandSeparator
+} from "./components/command"
 export {
 	type CarouselApi,
 	Carousel,
 	CarouselContent,
 	CarouselItem,
 	CarouselPrevious,
-	CarouselNext,
-} from "./components/carousel";
+	CarouselNext
+} from "./components/carousel"
 
 export {
 	LinkProvider,
 	useLinkComponent,
 	type LinkComponentProps,
-	type ForwardLinkComponent,
-} from "./lib/link-provider";
-export { PortalProvider, usePortalContainer, type PortalContainer } from "./lib/portal-provider";
+	type ForwardLinkComponent
+} from "./lib/link-provider"
+export { PortalProvider, usePortalContainer, type PortalContainer } from "./lib/portal-provider"
 
 export {
 	Meter,
@@ -403,8 +399,8 @@ export {
 	type MeterIndicatorProps,
 	type MeterLabelProps,
 	type MeterValueProps,
-	type SimpleMeterProps,
-} from "./components/meter";
+	type SimpleMeterProps
+} from "./components/meter"
 
 export {
 	Field,
@@ -420,16 +416,16 @@ export {
 	type FieldDescriptionProps,
 	type FieldErrorProps,
 	type FieldValidityProps,
-	type SimpleFieldProps,
-} from "./components/field";
+	type SimpleFieldProps
+} from "./components/field"
 
 export {
 	Fieldset,
 	FieldsetRoot,
 	FieldsetLegend,
 	type FieldsetRootProps,
-	type FieldsetLegendProps,
-} from "./components/fieldset";
+	type FieldsetLegendProps
+} from "./components/fieldset"
 
 export {
 	InputGroup,
@@ -442,15 +438,15 @@ export {
 	type InputGroupInputProps,
 	type InputGroupAddonProps,
 	type InputGroupButtonProps,
-	type InputGroupSuffixProps,
-} from "./components/input-group";
+	type InputGroupSuffixProps
+} from "./components/input-group"
 
 export {
 	PasswordInput,
 	SensitiveInput,
 	type PasswordInputProps,
-	type SensitiveInputProps,
-} from "./components/sensitive-input";
+	type SensitiveInputProps
+} from "./components/sensitive-input"
 
 export {
 	Toast,
@@ -469,8 +465,8 @@ export {
 	type ToastVariant,
 	type ToastOptions,
 	type ToastManagerOptions,
-	type ToasterProps,
-} from "./components/toast";
+	type ToasterProps
+} from "./components/toast"
 
 export {
 	Toolbar,
@@ -481,8 +477,8 @@ export {
 	type ToolbarRootProps,
 	type ToolbarButtonProps,
 	type ToolbarSeparatorProps,
-	type ToolbarGroupProps,
-} from "./components/toolbar";
+	type ToolbarGroupProps
+} from "./components/toolbar"
 
 export {
 	Banner,
@@ -491,19 +487,19 @@ export {
 	bannerVariants,
 	type BannerVariant,
 	type BannerProps,
-	type BannerActionProps,
-} from "./components/banner";
+	type BannerActionProps
+} from "./components/banner"
 
-export { Empty, type EmptyProps } from "./components/empty";
+export { Empty, type EmptyProps } from "./components/empty"
 
 export {
 	CopyButton,
 	ClipboardText,
 	type CopyButtonProps,
-	type ClipboardTextProps,
-} from "./components/clipboard-text";
+	type ClipboardTextProps
+} from "./components/clipboard-text"
 
-export { Kbd, kbdVariants, type KbdProps } from "./components/kbd";
+export { Kbd, kbdVariants, type KbdProps } from "./components/kbd"
 
 export {
 	Loader,
@@ -511,24 +507,24 @@ export {
 	loaderVariants,
 	type LoaderProps,
 	type LoaderTextProps,
-	type LoaderDotsProps,
-} from "./components/loader";
+	type LoaderDotsProps
+} from "./components/loader"
 
-export { Link, linkVariants, type LinkProps } from "./components/link";
+export { Link, linkVariants, type LinkProps } from "./components/link"
 
-export { Combobox } from "./components/combobox";
+export { Combobox } from "./components/combobox"
 export {
 	VirtualizedSchoolCombobox,
-	type VirtualizedSchoolComboboxProps,
-} from "./components/school-combobox";
+	type VirtualizedSchoolComboboxProps
+} from "./components/school-combobox"
 
 export {
 	DatePicker,
 	DateRangePicker,
 	DatePickerComponent,
 	type DatePickerProps,
-	type DateRangePickerProps,
-} from "./components/date-picker";
+	type DateRangePickerProps
+} from "./components/date-picker"
 
 export {
 	TimePicker,
@@ -542,8 +538,8 @@ export {
 	type TimeBoundsInput,
 	type TimePickerProps,
 	type GenerateTimePickerOptionsInput,
-	type TimeInputController,
-} from "./components/ui-time-picker";
+	type TimeInputController
+} from "./components/ui-time-picker"
 
 export {
 	Sidebar,
@@ -564,8 +560,8 @@ export {
 	useSidebar,
 	type SidebarProps,
 	type SidebarProviderProps,
-	type SidebarMenuButtonProps,
-} from "./components/sidebar";
+	type SidebarMenuButtonProps
+} from "./components/sidebar"
 
 export {
 	TagsInput,
@@ -573,8 +569,8 @@ export {
 	tagsInputVariants,
 	tagVariants,
 	type TagsInputProps,
-	type TagProps,
-} from "./components/tags-input";
+	type TagProps
+} from "./components/tags-input"
 
 export {
 	Timeline,
@@ -589,23 +585,23 @@ export {
 	timelineVariants,
 	timelineIconVariants,
 	type TimelineProps,
-	type TimelineIconProps,
-} from "./components/timeline";
+	type TimelineIconProps
+} from "./components/timeline"
 
 export {
 	ColorPicker,
 	ColorSwatch,
 	DEFAULT_COLOR_PRESETS,
 	type ColorPickerProps,
-	type ColorSwatchProps,
-} from "./components/color-picker";
+	type ColorSwatchProps
+} from "./components/color-picker"
 
 export {
 	StatusDot,
 	statusDotVariants,
 	statusColorVariants,
-	type StatusDotProps,
-} from "./components/status-dot";
+	type StatusDotProps
+} from "./components/status-dot"
 
 export {
 	Grid,
@@ -613,14 +609,14 @@ export {
 	gridVariants,
 	gridItemVariants,
 	type GridProps,
-	type GridItemProps,
-} from "./components/grid";
+	type GridItemProps
+} from "./components/grid"
 
-export { Flex, flexVariants, type FlexProps } from "./components/flex";
+export { Flex, flexVariants, type FlexProps } from "./components/flex"
 
-export { Stack, HStack, VStack, stackVariants, type StackProps } from "./components/stack";
+export { Stack, HStack, VStack, stackVariants, type StackProps } from "./components/stack"
 
-export { Text, textVariants, type TextProps, type TextElement } from "./components/text";
+export { Text, textVariants, type TextProps, type TextElement } from "./components/text"
 
 export {
 	Stepper,
@@ -647,8 +643,8 @@ export {
 	type StepperContentProps,
 	type StepperOrientation,
 	type StepState,
-	type StepIndicators,
-} from "./components/stepper";
+	type StepIndicators
+} from "./components/stepper"
 
 export {
 	FileUpload,
@@ -670,8 +666,8 @@ export {
 	type FileUploadProps,
 	type FileUploadDropzoneProps,
 	type FileUploadTriggerProps,
-	type FileUploadItemProps,
-} from "./components/file-upload";
+	type FileUploadItemProps
+} from "./components/file-upload"
 
 export {
 	ScheduleGrid,
@@ -682,37 +678,37 @@ export {
 	SCHEDULE_SHORT_SPAN_THRESHOLD_MINUTES,
 	type ScheduleGridProps,
 	type ScheduleGridDayColumn,
-	type ScheduleGridCopy,
-} from "./components/schedule-grid";
+	type ScheduleGridCopy
+} from "./components/schedule-grid"
 
 export {
 	ScheduleMonthGrid,
 	type ScheduleMonthGridProps,
-	type ScheduleMonthGridCopy,
-} from "./components/schedule-month-grid";
+	type ScheduleMonthGridCopy
+} from "./components/schedule-month-grid"
 
 export {
 	NodeFlowCanvas,
 	type NodeFlowCanvasProps,
-	type NodeFlowCanvasCopy,
-} from "./components/node-flow-canvas";
+	type NodeFlowCanvasCopy
+} from "./components/node-flow-canvas"
 
 export {
 	popupTransitionClasses,
 	overlayTransitionClasses,
-	drawerTransitionClasses,
-} from "./lib/styles";
+	drawerTransitionClasses
+} from "./lib/styles"
 
-export * from "./stem/stem-lru-cache";
-export * from "./stem/math-3d-projector";
-export * from "./stem/chem-2d-layout";
-export * from "./stem/StemMarkdownRenderer";
-export * from "./stem/ComarkMarkdownRenderer";
+export * from "./stem/stem-lru-cache"
+export * from "./stem/math-3d-projector"
+export * from "./stem/chem-2d-layout"
+export * from "./stem/StemMarkdownRenderer"
+export * from "./stem/ComarkMarkdownRenderer"
 export type {
 	StemEditorMentionItem,
 	StemEditorVariant,
-	StemMarkdownEditorProps,
-} from "./stem/StemMarkdownEditor";
+	StemMarkdownEditorProps
+} from "./stem/StemMarkdownEditor"
 export {
 	STEM_MATH_COMMANDS,
 	STEM_EDITOR_CONTEXT_ACTIONS,
@@ -734,9 +730,9 @@ export {
 	type StemMathTemplateSlot,
 	type ParsedStemMathTemplate,
 	type MathCompletionTriggerKind,
-	type MathCompletionMatch,
-} from "./stem/stem-math-catalog";
-export { StemMathPreviewGlyph } from "./stem/stem-math-preview-glyph";
+	type MathCompletionMatch
+} from "./stem/stem-math-catalog"
+export { StemMathPreviewGlyph } from "./stem/stem-math-preview-glyph"
 export {
 	STEM_LATEX_SYMBOL_MAP,
 	STEM_BIG_OP_GLYPHS,
@@ -759,9 +755,13 @@ export {
 	type LatexSourceTokenKind,
 	type LatexSourceToken,
 	type RenderedMathRunKind,
-	type RenderedMathRunToken,
-} from "./stem/stem-math-tokens";
-export { highlightCodeTokens, type CodeHighlightToken, type CodeHighlightTokenKind } from "./stem/code-highlight"
+	type RenderedMathRunToken
+} from "./stem/stem-math-tokens"
+export {
+	highlightCodeTokens,
+	type CodeHighlightToken,
+	type CodeHighlightTokenKind
+} from "./stem/code-highlight"
 export {
 	VariationTableCard,
 	LogicTreeCard,
@@ -769,5 +769,10 @@ export {
 	PhysicsDiagramCard,
 	ChemDiagramCard
 } from "./stem/StemExtendedBlockRenderers"
-export * from "./study-studio";
-
+export * from "./study-studio"
+export {
+	GeometryBuilderDialog,
+	DEFAULT_GEOMETRY_BUILDER_COPY,
+	type GeometryBuilderCopy,
+	type GeometryBuilderDialogProps
+} from "./components/ui-geometry-builder"

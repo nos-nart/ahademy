@@ -35,9 +35,12 @@ import {
 	PhysicsDiagramCard,
 	VariationTableCard
 } from "./StemExtendedBlockRenderers"
+import { StemGeometryBlockCard } from "./StemGeometryBlockCard"
 import { defaultStemRenderCache, type StemRenderCache } from "./stem-lru-cache"
+import { clientDeltaToSvgDelta } from "../lib/svg-coords"
 import { StemRadicalSvg } from "./stem-math-preview-glyph"
 import {
+	buildStyledPlainMathRunTokens,
 	findInlineMathSpansInLine,
 	formatChemEquationBodyToLatex,
 	getMatrixBracketPath,
@@ -47,10 +50,10 @@ import {
 	readBigOpLimits,
 	readBracedGroup,
 	readScriptOperand,
+	type RenderedMathSpacingRole,
 	STEM_BIG_OP_GLYPHS,
 	STEM_UPRIGHT_FUNCTIONS,
-	type StemMatrixEnv,
-	tokenizePlainMathRun
+	type StemMatrixEnv
 } from "./stem-math-tokens"
 
 const STEM_RENDERER_COPY: Readonly<
@@ -205,17 +208,36 @@ function renderMatrixBracketSvg(
 	)
 }
 
+function getMathSpacingClass(spacing: RenderedMathSpacingRole): string {
+	switch (spacing) {
+		case "relation":
+			return "mx-[0.26em]"
+		case "binary":
+			return "mx-[0.2em]"
+		case "punctuation":
+			return "mr-[0.24em]"
+		case "none":
+			return ""
+	}
+}
+
 function renderPlainMathRun(
 	text: string,
 	keyPrefix: string,
-	inUprightText: boolean
-): Array<ReactNode> {
+	inUprightText: boolean,
+	hasPrecedingOperand: boolean,
+	hasFollowingAtom: boolean
+): { readonly parts: Array<ReactNode>; readonly endsWithOperand: boolean } {
 	if (inUprightText) {
-		return [text]
+		return { parts: [text], endsWithOperand: true }
 	}
+	const styled = buildStyledPlainMathRunTokens(text, {
+		hasPrecedingOperand,
+		hasFollowingAtom
+	})
 	const parts: Array<ReactNode> = []
 	let idx = 0
-	for (const token of tokenizePlainMathRun(text)) {
+	for (const token of styled.tokens) {
 		if (token.kind === "plain") {
 			parts.push(token.text)
 			continue
@@ -231,27 +253,45 @@ function renderPlainMathRun(
 				<span
 					key={`${keyPrefix}-var-${idx++}`}
 					className={
-						LATIN_VAR_REGEX.test(token.text) ? "italic text-math-var" : "not-italic text-math-var"
+						LATIN_VAR_REGEX.test(token.text)
+							? "italic tracking-[0.04em] pr-[0.12em] text-math-var"
+							: "not-italic text-math-var"
 					}
 				>
 					{token.text}
 				</span>
 			)
 		} else if (token.kind === "op") {
+			const spacingClass = getMathSpacingClass(token.spacing)
 			parts.push(
-				<span key={`${keyPrefix}-op-${idx++}`} className="not-italic text-math-op">
+				<span
+					key={`${keyPrefix}-op-${idx++}`}
+					className={
+						spacingClass.length > 0
+							? `not-italic text-math-op ${spacingClass}`
+							: "not-italic text-math-op"
+					}
+				>
 					{token.text}
 				</span>
 			)
 		} else {
+			const spacingClass = getMathSpacingClass(token.spacing)
 			parts.push(
-				<span key={`${keyPrefix}-del-${idx++}`} className="not-italic text-math-delim">
+				<span
+					key={`${keyPrefix}-del-${idx++}`}
+					className={
+						spacingClass.length > 0
+							? `not-italic text-math-delim ${spacingClass}`
+							: "not-italic text-math-delim"
+					}
+				>
 					{token.text}
 				</span>
 			)
 		}
 	}
-	return parts
+	return { parts, endsWithOperand: styled.endsWithOperand }
 }
 
 const MAX_LATEX_RECURSION_DEPTH = 24
@@ -277,6 +317,7 @@ export function renderFormattedLatexNodes(
 	const nodes: Array<ReactNode> = []
 	let i = 0
 	let keyCounter = 0
+	let prevWasOperand = false
 
 	while (i < cleaned.length) {
 		const rem = cleaned.slice(i)
@@ -319,6 +360,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = envParsed.nextIndex
+			prevWasOperand = true
 			continue
 		}
 
@@ -356,6 +398,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = limits.nextIndex
+			prevWasOperand = false
 			continue
 		}
 
@@ -373,6 +416,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -389,6 +433,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -405,6 +450,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -423,6 +469,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -462,6 +509,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -501,6 +549,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -519,6 +568,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterCeIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -555,6 +605,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterArrowIdx
+			prevWasOperand = false
 			continue
 		}
 
@@ -576,6 +627,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -597,6 +649,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -640,6 +693,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = cursor
+			prevWasOperand = true
 			continue
 		}
 
@@ -652,6 +706,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i += 2
+			prevWasOperand = escapedBraceMatch[1] === "}"
 			continue
 		}
 
@@ -690,6 +745,7 @@ export function renderFormattedLatexNodes(
 					</span>
 				)
 				i = afterDenIdx
+				prevWasOperand = true
 				continue
 			}
 		}
@@ -724,6 +780,7 @@ export function renderFormattedLatexNodes(
 					</span>
 				)
 				i = afterBotIdx
+				prevWasOperand = true
 				continue
 			}
 		}
@@ -750,6 +807,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterRadIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -774,6 +832,7 @@ export function renderFormattedLatexNodes(
 				</span>
 			)
 			i = afterRadIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -791,6 +850,7 @@ export function renderFormattedLatexNodes(
 					</span>
 				)
 				i += fnMatch[0].length
+				prevWasOperand = false
 				continue
 			}
 		}
@@ -813,6 +873,7 @@ export function renderFormattedLatexNodes(
 				)
 			)
 			i = nextIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -851,6 +912,7 @@ export function renderFormattedLatexNodes(
 					</span>
 				)
 				i = afterSupIdx
+				prevWasOperand = true
 				continue
 			}
 			nodes.push(
@@ -864,6 +926,7 @@ export function renderFormattedLatexNodes(
 				</sub>
 			)
 			i = afterSubIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -902,6 +965,7 @@ export function renderFormattedLatexNodes(
 					</span>
 				)
 				i = afterSubIdx
+				prevWasOperand = true
 				continue
 			}
 			nodes.push(
@@ -915,6 +979,7 @@ export function renderFormattedLatexNodes(
 				</sup>
 			)
 			i = afterSupIdx
+			prevWasOperand = true
 			continue
 		}
 
@@ -938,16 +1003,19 @@ export function renderFormattedLatexNodes(
 					</span>
 				)
 				i += cmdMatch[0].length
+				prevWasOperand = true
 				continue
 			}
 		}
-		nodes.push(
-			...renderPlainMathRun(
-				cleaned.slice(i, runEnd),
-				`${keyPrefix}-run-${keyCounter++}`,
-				inUprightText
-			)
+		const plainRun = renderPlainMathRun(
+			cleaned.slice(i, runEnd),
+			`${keyPrefix}-run-${keyCounter++}`,
+			inUprightText,
+			prevWasOperand,
+			runEnd < cleaned.length
 		)
+		nodes.push(...plainRun.parts)
+		prevWasOperand = plainRun.endsWithOperand
 		i = runEnd
 	}
 
@@ -1192,7 +1260,7 @@ function renderProseSegmentWithInlineMath(
 			elements.push(
 				<span
 					key={`${prefix}-inl-${idx}`}
-					className="inline-flex max-w-full items-center overflow-x-auto align-middle font-sans font-bold not-italic tabular-nums text-foreground"
+					className="inline font-sans font-bold not-italic tabular-nums text-foreground"
 					data-math-inline={formula}
 				>
 					{renderFormattedLatexNodes(formula, `${prefix}-i-${idx}`)}
@@ -1349,7 +1417,7 @@ function renderProseChunkWithMathAndImages(
 			elements.push(
 				<div
 					key={`${prefix}-disp-${idx}`}
-					className="my-2 max-w-full overflow-x-auto font-sans text-[1.05em] font-semibold not-italic tabular-nums text-foreground"
+					className="my-2 max-w-full overflow-x-auto pr-1 font-sans text-[1.05em] font-semibold not-italic tabular-nums text-foreground"
 					data-math-display={formula}
 				>
 					{renderFormattedLatexNodes(formula, `${prefix}-d-${idx}`)}
@@ -2815,12 +2883,16 @@ function Math2DChartCard({
 		if (origin === null || svgEl === null || origin.pointerId !== event.pointerId) {
 			return
 		}
-		const rect = svgEl.getBoundingClientRect()
-		if (rect.width <= 0 || rect.height <= 0) {
+		const { dx: dxPlot, dy: dyPlot } = clientDeltaToSvgDelta(
+			svgEl,
+			event.clientX - origin.clientX,
+			event.clientY - origin.clientY,
+			360,
+			240
+		)
+		if (dxPlot === 0 && dyPlot === 0) {
 			return
 		}
-		const dxPlot = (event.clientX - origin.clientX) * (360 / rect.width)
-		const dyPlot = (event.clientY - origin.clientY) * (240 / rect.height)
 		const xSpan = origin.viewport.xMax - origin.viewport.xMin
 		const ySpan = origin.viewport.yMax - origin.viewport.yMin
 		const dxWorld = -(dxPlot / geometry.plotWidth) * xSpan
@@ -3096,6 +3168,80 @@ function Math3DBlockCard({
 						</g>
 					)
 				})}
+				{projection.heightFootMarks2D.map((pathD, footIdx) => (
+					<path
+						key={`height-foot-${footIdx}`}
+						d={pathD}
+						fill="none"
+						stroke="var(--color-destructive)"
+						strokeWidth={1.25}
+					/>
+				))}
+				{projection.curvedSolids2D.map((solid, solidIdx) => (
+					<g key={`curved-solid-${solidIdx}`}>
+						{solid.backDashedPaths.map((pathD, backIdx) => (
+							<path
+								key={`curved-back-${solidIdx}-${backIdx}`}
+								d={pathD}
+								fill="none"
+								stroke="currentColor"
+								strokeWidth={1.5}
+								strokeDasharray="5,5"
+							/>
+						))}
+						{solid.frontPaths.map((pathD, frontIdx) => (
+							<path
+								key={`curved-front-${solidIdx}-${frontIdx}`}
+								d={pathD}
+								fill="none"
+								stroke="currentColor"
+								strokeWidth={1.75}
+							/>
+						))}
+						{solid.silhouetteLines.map((line, lineIdx) => (
+							<line
+								key={`curved-sil-${solidIdx}-${lineIdx}`}
+								x1={line.x1}
+								y1={line.y1}
+								x2={line.x2}
+								y2={line.y2}
+								stroke="currentColor"
+								strokeWidth={1.75}
+							/>
+						))}
+						{solid.sphereOutline !== undefined && (
+							<circle
+								cx={solid.sphereOutline.cx}
+								cy={solid.sphereOutline.cy}
+								r={solid.sphereOutline.r}
+								fill="none"
+								stroke="currentColor"
+								strokeWidth={1.75}
+							/>
+						)}
+					</g>
+				))}
+				{projection.angles2D.map((angle) => (
+					<g key={angle.id}>
+						<path
+							d={angle.pathD}
+							fill="none"
+							stroke="var(--color-math-command)"
+							strokeWidth={1.35}
+						/>
+						{angle.label !== undefined && (
+							<text
+								x={angle.labelX}
+								y={angle.labelY}
+								textAnchor="middle"
+								fontSize={10.5}
+								fill="var(--color-math-command)"
+							>
+								{formatSvgLatexText(angle.label)}
+							</text>
+						)}
+					</g>
+				))}
 				{projection.edges2D.map((edge) => (
 					<line
 						key={edge.id}
@@ -3795,6 +3941,7 @@ export const MemoizedStemFenceBlock = memo(
 			"math-3d": (math3dSpec) => (
 				<Math3DBlockCard key={code} spec={math3dSpec} code={code} cache={cache} locale={locale} />
 			),
+			"math-geometry": (geomSpec) => <StemGeometryBlockCard spec={geomSpec} locale={locale} />,
 			"math-2d": (math2dSpec) => <Math2DChartCard key={code} spec={math2dSpec} locale={locale} />,
 			"chem-2d": (chem2dSpec) => (
 				<Chem2DBlockCard spec={chem2dSpec} cache={cache} locale={locale} />
@@ -3887,7 +4034,7 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 					return (
 						<div
 							key={segKey}
-							className="min-w-0 max-w-full space-y-2 leading-relaxed break-words whitespace-pre-wrap"
+							className="min-w-0 max-w-full leading-relaxed break-words whitespace-pre-wrap"
 						>
 							{renderProseWithMathAndImages(segment.text, segKey, locale)}
 						</div>

@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { EditorSelection, EditorState } from "@codemirror/state"
 import { EditorView, keymap } from "@codemirror/view"
-import { decodeStemBlockFence, makeMath3DPreset, STEM_FENCE_LANGUAGES } from "@ahademy/domain"
+import {
+	decodeStemBlockFence,
+	makeMath3DPreset,
+	makeMathGeometryPreset,
+	STEM_FENCE_LANGUAGES
+} from "@ahademy/domain"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { Effect } from "effect"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -161,8 +166,9 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(html).not.toContain("![Hình minh họa")
 		expect(html).toContain("Φ")
 		expect(html).toContain(
-			'class="inline-flex max-w-full items-center overflow-x-auto align-middle font-sans font-bold not-italic tabular-nums text-foreground"'
+			'class="inline font-sans font-bold not-italic tabular-nums text-foreground"'
 		)
+		expect(html).not.toContain('data-math-inline="\\Phi" class="inline-flex')
 		expect(html).toContain(
 			'<span class="mx-[0.05em] inline-flex flex-col items-end justify-center align-middle text-[0.72em] leading-[1.05] not-italic"><span><span class="not-italic tabular-nums text-math-num">56</span></span><span><span class="not-italic tabular-nums text-math-num">26</span></span></span><span class="not-italic font-bold text-foreground">Fe</span>'
 		)
@@ -471,8 +477,9 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		const tabIndexZeroMatches = editorHtml.match(/tabIndex="0"|tabindex="0"/g)
 		expect(tabIndexZeroMatches).toHaveLength(1)
 		const tabIndexNegMatches = editorHtml.match(/tabIndex="-1"|tabindex="-1"/g)
-		expect(tabIndexNegMatches).toHaveLength(PRIMARY_STEM_MARKDOWN_SNIPPETS.length + 1)
+		expect(tabIndexNegMatches).toHaveLength(PRIMARY_STEM_MARKDOWN_SNIPPETS.length + 2)
 		expect(editorHtml).toContain('data-slot="stem-context-menu-trigger"')
+		expect(editorHtml).toContain('data-slot="stem-toolbar-geometry"')
 		for (const snippet of PRIMARY_STEM_MARKDOWN_SNIPPETS) {
 			expect(editorHtml).toContain(`data-slot="stem-snippet-${snippet.id}"`)
 		}
@@ -2884,6 +2891,252 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			expect(sqrtBtn?.querySelector('svg[data-slot="stem-sqrt-radical"]')).not.toBeNull()
 		} finally {
 			editorView.unmount()
+		}
+	})
+
+	it("renders inline math spans without space-y parent margins or mb/my spacing classes", () => {
+		const rendered = render(
+			<StemMarkdownRenderer markdown="Trong hóa học, $1\\text{ mol}$ luôn chứa $6.022 \\times 10^{23}$ hạt, còn khối lượng mol $M$ chính là cân nặng." />
+		)
+		try {
+			const mathSpans = Array.from(rendered.container.querySelectorAll("[data-math-inline]"))
+			expect(mathSpans).toHaveLength(3)
+			for (const span of mathSpans) {
+				const parent = span.parentElement
+				expect(parent).not.toBeNull()
+				expect(parent?.className ?? "").not.toMatch(/\bspace-y-/)
+				expect(span.className).not.toMatch(/\b(?:mb|my)-/)
+			}
+		} finally {
+			rendered.unmount()
+		}
+	})
+
+	it("renders inline italic math without overflow clipping, adds loose italic tracking, and normalizes TeX operator and punctuation spacing", () => {
+		const rendered = render(
+			<StemMarkdownRenderer
+				markdown={
+					"Trên $(Oxy)$ đặt $A(3; 0; 0)$, $B(-3; 0; 0)$, $M$, với $x \\in \\mathbb{N}^*; 1 \\le x \\le 4800$, $F(x) = -0,01x^2 + 410x$, $G(x) = \\frac{23000}{x} + 200$."
+				}
+			/>
+		)
+		try {
+			const mathSpans = Array.from(
+				rendered.container.querySelectorAll<HTMLElement>("[data-math-inline]")
+			)
+			expect(mathSpans).toHaveLength(7)
+			for (const span of mathSpans) {
+				const tokens = span.className.split(/\s+/)
+				expect(tokens).toContain("inline")
+				expect(tokens).not.toContain("inline-flex")
+				expect(tokens).not.toContain("overflow-x-auto")
+			}
+
+			const varSpans = Array.from(
+				rendered.container.querySelectorAll<HTMLElement>("[data-math-inline] span.text-math-var")
+			)
+			const latinVarTexts = varSpans
+				.filter((el) => el.className.split(/\s+/).includes("italic"))
+				.map((el) => ({ text: el.textContent, className: el.className }))
+			expect(latinVarTexts.some((v) => v.text === "Oxy")).toBe(true)
+			expect(latinVarTexts.some((v) => v.text === "M")).toBe(true)
+			expect(latinVarTexts.some((v) => v.text === "A")).toBe(true)
+			expect(latinVarTexts.some((v) => v.text === "B")).toBe(true)
+			for (const entry of latinVarTexts) {
+				expect(entry.className).toContain("tracking-[0.04em]")
+				expect(entry.className).toContain("pr-[0.12em]")
+			}
+
+			const opSpans = Array.from(
+				rendered.container.querySelectorAll<HTMLElement>("[data-math-inline] span.text-math-op")
+			)
+			const eqOps = opSpans.filter((el) => el.textContent === "=")
+			const inOps = opSpans.filter((el) => el.textContent === "∈")
+			const leOps = opSpans.filter((el) => el.textContent === "≤")
+			const plusOps = opSpans.filter((el) => el.textContent === "+")
+			const minusOps = opSpans.filter((el) => el.textContent === "-")
+
+			expect(eqOps.length).toBeGreaterThanOrEqual(2)
+			expect(inOps).toHaveLength(1)
+			expect(leOps).toHaveLength(2)
+			expect(plusOps).toHaveLength(2)
+			expect(minusOps).toHaveLength(2)
+
+			for (const rel of [...eqOps, ...inOps, ...leOps]) {
+				expect(rel.className).toContain("mx-[0.26em]")
+			}
+			for (const bin of plusOps) {
+				expect(bin.className).toContain("mx-[0.2em]")
+			}
+			for (const unaryMinus of minusOps) {
+				expect(unaryMinus.className).not.toContain("mx-")
+			}
+
+			const semiSpans = Array.from(
+				rendered.container.querySelectorAll<HTMLElement>("[data-math-inline] span.text-math-delim")
+			).filter((el) => el.textContent === ";")
+			expect(semiSpans.length).toBeGreaterThanOrEqual(5)
+			for (const semi of semiSpans) {
+				expect(semi.className).toContain("mr-[0.24em]")
+			}
+
+			const stripRawAttr = (markup: string) => markup.replace(/ data-math-inline="[^"]*"/g, "")
+			const spacedHtml = renderToStaticMarkup(
+				<StemMarkdownRenderer
+					markdown={"$F(x) = -0,01x^2 + 410x$ và $A(3; 0; 0)$ và $G(x) = \\frac{23000}{x} + 200$"}
+				/>
+			)
+			const unspacedHtml = renderToStaticMarkup(
+				<StemMarkdownRenderer
+					markdown={"$F(x)=-0,01x^2+410x$ và $A(3;0;0)$ và $G(x)=\\frac{23000}{x}+200$"}
+				/>
+			)
+			expect(stripRawAttr(unspacedHtml)).toBe(stripRawAttr(spacedHtml))
+			expect(spacedHtml).not.toContain("\\<span")
+
+			const liveHost = document.createElement("div")
+			appendFormattedMathNodes(liveHost, "F(x)=-0,01x^2+410x; G(x)=\\frac{23000}{x}+200")
+			const liveRels = Array.from(liveHost.querySelectorAll(".cm-math-op-rel"))
+			const liveBins = Array.from(liveHost.querySelectorAll(".cm-math-op-bin"))
+			const livePuncts = Array.from(liveHost.querySelectorAll(".cm-math-delim-punct"))
+			const liveOps = Array.from(liveHost.querySelectorAll(".cm-math-op"))
+			const liveUnaryMinus = liveOps.find((el) => el.textContent === "-")
+			expect(liveRels.map((el) => el.textContent)).toEqual(["=", "="])
+			expect(liveBins.map((el) => el.textContent)).toEqual(["+", "+"])
+			expect(livePuncts.map((el) => el.textContent)).toEqual([";"])
+			expect(liveUnaryMinus).toBeDefined()
+			expect(liveUnaryMinus?.className).not.toContain("cm-math-op-bin")
+		} finally {
+			rendered.unmount()
+		}
+	})
+
+	it("renders math-geometry fenced block with 2D Euclidean polygons, circles, right-angle marks, ticks, and labels", () => {
+		const rightTri = makeMathGeometryPreset("right_triangle")
+		const circleInscribed = makeMathGeometryPreset("circle_inscribed")
+		const md = [
+			`\`\`\`math-geometry\n${JSON.stringify(rightTri)}\n\`\`\``,
+			`\`\`\`math-geometry\n${JSON.stringify(circleInscribed)}\n\`\`\``
+		].join("\n\n")
+
+		const rendered = render(<StemMarkdownRenderer markdown={md} />)
+		try {
+			const cards = rendered.container.querySelectorAll('[data-stem-block="math-geometry"]')
+			expect(cards).toHaveLength(2)
+
+			const rightTriSvg = cards[0]?.querySelector("svg")
+			expect(rightTriSvg).not.toBeNull()
+			expect(rightTriSvg?.getAttribute("viewBox")).toBe("0 0 400 280")
+			expect(rightTriSvg?.querySelectorAll("polygon").length).toBeGreaterThanOrEqual(1)
+			expect(rightTriSvg?.querySelectorAll("line").length).toBeGreaterThanOrEqual(4)
+			expect(rightTriSvg?.querySelectorAll("path").length).toBeGreaterThanOrEqual(2)
+			expect(cards[0]?.textContent).toContain("A")
+			expect(cards[0]?.textContent).toContain("H")
+
+			const circleSvg = cards[1]?.querySelector("svg")
+			expect(circleSvg?.querySelectorAll("circle").length).toBeGreaterThanOrEqual(1)
+		} finally {
+			rendered.unmount()
+		}
+	})
+
+	it("renders upgraded math-3d curved solids with dashed rear ellipses, silhouette lines, and height foot marks", () => {
+		const coneSpec = makeMath3DPreset("cone")
+		const frustumSpec = makeMath3DPreset("frustum_cone")
+		const sphereSpec = makeMath3DPreset("sphere")
+		const cylinderSpec = makeMath3DPreset("cylinder")
+		const md = [coneSpec, frustumSpec, sphereSpec, cylinderSpec]
+			.map((spec) => `\`\`\`math-3d\n${JSON.stringify(spec)}\n\`\`\``)
+			.join("\n\n")
+
+		const rendered = render(<StemMarkdownRenderer markdown={md} />)
+		try {
+			const cards = rendered.container.querySelectorAll('[data-stem-block="math-3d"]')
+			expect(cards).toHaveLength(4)
+
+			const coneSvg = cards[0]?.querySelector("svg")
+			expect(
+				coneSvg?.querySelectorAll('path[stroke-dasharray="5,5"]').length
+			).toBeGreaterThanOrEqual(1)
+			expect(coneSvg?.querySelectorAll("line").length).toBeGreaterThanOrEqual(3)
+
+			const sphereSvg = cards[2]?.querySelector("svg")
+			expect(sphereSvg?.querySelectorAll("circle").length).toBeGreaterThanOrEqual(1)
+		} finally {
+			rendered.unmount()
+		}
+	})
+
+	it("formats LaTeX SVG labels via formatSvgLatexLabel in StemGeometryBlockCard and decodes readable geometry DSL blocks", () => {
+		const md = [
+			"```math-geometry",
+			"point A 80 220 label=A_1",
+			"point B 80 80 label=B",
+			"point C 280 220 label=C",
+			"seg A B label=a\\sqrt{3}",
+			"seg A C",
+			"seg B C",
+			"angle A B C arc label=60^\\circ",
+			"```"
+		].join("\n")
+
+		const rendered = render(<StemMarkdownRenderer markdown={md} />)
+		try {
+			const card = rendered.container.querySelector('[data-stem-block="math-geometry"]')
+			expect(card).not.toBeNull()
+			const svgText = card?.querySelector("svg")?.textContent ?? ""
+			expect(svgText).toContain("A₁")
+			expect(svgText).toContain("a√3")
+			expect(svgText).toContain("60°")
+		} finally {
+			rendered.unmount()
+		}
+	})
+
+	it("pans Math2DChartCard horizontally using preserveAspectRatio=xMidYMid meet scale on letterboxed containers", () => {
+		const md =
+			'```math-2d\n{"_tag":"math-2d","xDomain":[-4,4],"yDomain":[-4,4],"functions":[{"id":"f1","expression":"x"}]}\n```'
+		const rendered = render(<StemMarkdownRenderer markdown={md} />)
+		try {
+			const figure = rendered.container.querySelector<HTMLElement>('[data-stem-block="math-2d"]')
+			const svg = rendered.container.querySelector<SVGSVGElement>('[data-slot="math2d-svg"]')
+			expect(figure).not.toBeNull()
+			expect(svg).not.toBeNull()
+			if (figure === null || svg === null) {
+				return
+			}
+			Object.defineProperty(svg, "getBoundingClientRect", {
+				configurable: true,
+				value: () => ({
+					left: 0,
+					top: 0,
+					width: 720,
+					height: 240,
+					right: 720,
+					bottom: 240,
+					x: 0,
+					y: 0,
+					toJSON: () => ({})
+				})
+			})
+			Object.defineProperty(svg, "getScreenCTM", {
+				configurable: true,
+				value: undefined
+			})
+
+			fireEvent.pointerDown(svg, { pointerId: 1, button: 0, clientX: 300, clientY: 120 })
+			fireEvent.pointerMove(svg, { pointerId: 1, clientX: 400, clientY: 120 })
+			fireEvent.pointerUp(svg, { pointerId: 1, clientX: 400, clientY: 120 })
+
+			const domainAttr = figure.getAttribute("data-math2d-x-domain") ?? ""
+			const [nextXMinStr, nextXMaxStr] = domainAttr.split(",")
+			const nextXMin = Number(nextXMinStr)
+			const nextXMax = Number(nextXMaxStr)
+			const expectedShift = (100 / 308) * 8
+			expect(nextXMin).toBeCloseTo(-4 - expectedShift, 1)
+			expect(nextXMax).toBeCloseTo(4 - expectedShift, 1)
+		} finally {
+			rendered.unmount()
 		}
 	})
 })

@@ -1,0 +1,789 @@
+// @vitest-environment jsdom
+import {
+	DEFAULT_GEOMETRY_BUILDER_COPY,
+	GeometryBuilderDialog
+} from "../src/components/ui-geometry-builder"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { createAgent } from "@ui-sdk/core/agent"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import {
+	GeometryBlockSpec,
+	Math3DCurvedSolid,
+	Math3DVertexConstraint,
+	MathGeometryPointConstraint,
+	makeMath3DPreset,
+	makeMathGeometryPreset
+} from "@ahademy/domain"
+import * as React from "react"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+
+afterEach(() => {
+	cleanup()
+})
+
+describe("GeometryBuilderDialog", () => {
+	it("switches 2D presets (circle_inscribed), adds a 2D point, preserves drafts across 2D <-> 3D switches, and emits updated spec", async () => {
+		const onApply = vi.fn()
+		const onOpenChange = vi.fn()
+
+		render(
+			<GeometryBuilderDialog
+				open
+				onOpenChange={onOpenChange}
+				onApply={onApply}
+				copy={DEFAULT_GEOMETRY_BUILDER_COPY}
+			/>
+		)
+
+		expect(
+			screen.getByRole("dialog", { name: DEFAULT_GEOMETRY_BUILDER_COPY.dialogTitle })
+		).toBeTruthy()
+		expect(
+			screen.getByRole("img", { name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d })
+		).toBeTruthy()
+
+		const user = userEvent.setup()
+		const presetTrigger = screen.getByRole("combobox", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.presetLabel
+		})
+		await user.click(presetTrigger)
+		const circleOption = await screen.findByRole("option", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.presets2d.circle_inscribed
+		})
+		await user.click(circleOption)
+		expect(presetTrigger.textContent).toContain(
+			DEFAULT_GEOMETRY_BUILDER_COPY.presets2d.circle_inscribed
+		)
+		const canvasAfterPreset = screen.getByRole("img", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d
+		})
+		expect(canvasAfterPreset.querySelector("circle[r='95']")).toBeTruthy()
+
+		const pointTool = screen.getByRole("button", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.tools2d.point
+		})
+		fireEvent.click(pointTool)
+
+		const canvas2d = screen.getByRole("img", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d
+		})
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 250, clientY: 180 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 250, clientY: 180 })
+		expect(canvas2d.querySelector("circle[r='95']")).toBeTruthy()
+
+		const mode3dBtn = screen.getByRole("button", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.mode3dLabel
+		})
+		fireEvent.click(mode3dBtn)
+
+		expect(
+			screen.getByRole("img", { name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria3d })
+		).toBeTruthy()
+
+		const mode2dBtn = screen.getByRole("button", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.mode2dLabel
+		})
+		fireEvent.click(mode2dBtn)
+		expect(
+			screen
+				.getByRole("img", { name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d })
+				.querySelector("circle[r='95']")
+		).toBeTruthy()
+
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel
+			})
+		)
+
+		expect(onApply).toHaveBeenCalledTimes(1)
+		expect(onOpenChange).toHaveBeenCalledWith(false)
+		const emitted = onApply.mock.calls[0]?.[0] as GeometryBlockSpec
+		GeometryBlockSpec.match(emitted, {
+			"math-geometry": (spec) => {
+				expect(spec.preset).toBe("circle_inscribed")
+				expect(spec.points.some((pt) => pt.id === "D")).toBe(true)
+			},
+			"math-3d": () => {
+				throw new Error("Expected math-geometry spec")
+			}
+		})
+	})
+
+	it("switches 3D presets (cone, cylinder, sphere), adjusts azimuth slider, and emits 3D spec", async () => {
+		const onApply = vi.fn()
+		const onOpenChange = vi.fn()
+
+		render(
+			<GeometryBuilderDialog
+				open
+				mode="edit"
+				initialSpec={makeMath3DPreset("pyramid_sabcd")}
+				onOpenChange={onOpenChange}
+				onApply={onApply}
+			/>
+		)
+
+		const user = userEvent.setup()
+		const presetTrigger = screen.getByRole("combobox", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.presetLabel
+		})
+
+		await user.click(presetTrigger)
+		await user.click(
+			await screen.findByRole("option", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.presets3d.cylinder
+			})
+		)
+		expect(
+			screen.getByRole("slider", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.heightLabel
+			})
+		).toBeTruthy()
+
+		await user.click(presetTrigger)
+		await user.click(
+			await screen.findByRole("option", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.presets3d.sphere
+			})
+		)
+		expect(
+			screen.queryByRole("slider", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.heightLabel
+			})
+		).toBeNull()
+		expect(
+			screen.getByRole("slider", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.radiusLabel
+			})
+		).toBeTruthy()
+
+		await user.click(presetTrigger)
+		await user.click(
+			await screen.findByRole("option", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.presets3d.cone
+			})
+		)
+
+		const azimuthSlider = screen.getByRole("slider", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.azimuthLabel
+		}) as HTMLInputElement
+		const startAzimuth = Number(azimuthSlider.value)
+		fireEvent.keyDown(azimuthSlider, { key: "ArrowRight" })
+		expect(Number(azimuthSlider.value)).toBe(startAzimuth + 1)
+
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.updateLabel
+			})
+		)
+
+		expect(onApply).toHaveBeenCalledTimes(1)
+		const emitted = onApply.mock.calls[0]?.[0] as GeometryBlockSpec
+		GeometryBlockSpec.match(emitted, {
+			"math-geometry": () => {
+				throw new Error("Expected math-3d spec")
+			},
+			"math-3d": (spec) => {
+				expect(spec.preset).toBe("cone")
+				expect(spec.cameraAzimuthDeg).toBe(startAzimuth + 1)
+				expect(spec.curvedSolids?.[0]).toBeDefined()
+				const firstSolid = spec.curvedSolids?.[0]
+				if (firstSolid !== undefined) {
+					expect(
+						Math3DCurvedSolid.match(firstSolid, {
+							cone: () => "cone",
+							cylinder: () => "cylinder",
+							sphere: () => "sphere",
+							frustum_cone: () => "frustum_cone"
+						})
+					).toBe("cone")
+				}
+			}
+		})
+	})
+
+	it("discovers every @ui-sdk control with explicit accessible names and interacts cleanly via createAgent()", async () => {
+		const onApply = vi.fn()
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+
+		const agent = createAgent()
+		const initialVisible = agent
+			.snapshot()
+			.filter((entry) => !entry.offPage && entry.component !== "more")
+
+		expect(initialVisible.length).toBeGreaterThan(0)
+		for (const entry of initialVisible) {
+			expect(
+				entry.label,
+				`${entry.component} (${entry.ref}) is missing an accessible label`
+			).toBeTruthy()
+		}
+
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.mode3dLabel
+			})
+		)
+
+		const visible3d = agent
+			.snapshot()
+			.filter((entry) => !entry.offPage && entry.component !== "more")
+
+		for (const entry of visible3d) {
+			expect(
+				entry.label,
+				`3D ${entry.component} (${entry.ref}) is missing an accessible label`
+			).toBeTruthy()
+		}
+
+		const azimuthEntry = visible3d.find(
+			(entry) =>
+				entry.component === "slider" && entry.label === DEFAULT_GEOMETRY_BUILDER_COPY.azimuthLabel
+		)
+		expect(azimuthEntry).toBeDefined()
+
+		const sliderActResult = await agent.act({
+			steps: [
+				{
+					ref: DEFAULT_GEOMETRY_BUILDER_COPY.azimuthLabel,
+					action: "setValue",
+					args: [60]
+				}
+			]
+		})
+		expect(sliderActResult.ok, sliderActResult.error?.message).toBe(true)
+
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel
+			})
+		)
+		expect(onApply).toHaveBeenCalledTimes(1)
+		const emitted = onApply.mock.calls[0]?.[0] as GeometryBlockSpec
+		GeometryBlockSpec.match(emitted, {
+			"math-geometry": () => {
+				throw new Error("Expected math-3d spec after agent mode switch")
+			},
+			"math-3d": (spec) => {
+				expect(spec.cameraAzimuthDeg).toBe(60)
+			}
+		})
+	})
+
+	it("supports frustum_cone topRadius slider, 2D drag/undo/delete selected, and 3D edge tool", async () => {
+		const user = userEvent.setup()
+		const onApply = vi.fn()
+
+		const { rerender } = render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+
+		const canvas2d = screen.getByRole("img", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d
+		})
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 90, clientY: 220 })
+		fireEvent.pointerMove(canvas2d, { button: 0, clientX: 110, clientY: 210 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 110, clientY: 210 })
+
+		const undoBtn = screen.getByRole("button", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.undoLabel
+		})
+		expect(undoBtn.hasAttribute("disabled")).toBe(false)
+		fireEvent.click(undoBtn)
+		expect(undoBtn.hasAttribute("disabled")).toBe(true)
+
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 90, clientY: 70 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 90, clientY: 70 })
+		const deleteBtn = screen.getByRole("button", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.deleteSelectedLabel
+		})
+		fireEvent.click(deleteBtn)
+
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel
+			})
+		)
+		const afterDelete = onApply.mock.calls[0]?.[0] as GeometryBlockSpec
+		GeometryBlockSpec.match(afterDelete, {
+			"math-geometry": (spec) => {
+				expect(spec.points.some((pt) => pt.id === "B")).toBe(false)
+			},
+			"math-3d": () => {
+				throw new Error("Expected math-geometry spec")
+			}
+		})
+
+		rerender(
+			<GeometryBuilderDialog
+				open={false}
+				initialSpec={makeMath3DPreset("frustum_cone")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+		rerender(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMath3DPreset("frustum_cone")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+
+		const presetTrigger = screen.getByRole("combobox", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.presetLabel
+		})
+		await user.click(presetTrigger)
+		await user.click(
+			await screen.findByRole("option", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.presets3d.frustum_cone
+			})
+		)
+		const topRadiusSlider = screen.getByRole("slider", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.topRadiusLabel
+		}) as HTMLInputElement
+		expect(Number(topRadiusSlider.value)).toBeCloseTo(0.9, 1)
+		fireEvent.keyDown(topRadiusSlider, { key: "ArrowRight" })
+		expect(Number(topRadiusSlider.value)).toBeCloseTo(1.0, 1)
+	})
+
+	it("keeps constrained point C on circle radius during drag on circle_inscribed and supports unlocking constraint", () => {
+		const onApply = vi.fn()
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("circle_inscribed")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+
+		const canvas2d = screen.getByRole("img", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d
+		})
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 152.5, clientY: 62.7 })
+		fireEvent.pointerMove(canvas2d, { button: 0, clientX: 280, clientY: 85 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 280, clientY: 85 })
+
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel
+			})
+		)
+
+		const emitted = onApply.mock.calls[0]?.[0] as GeometryBlockSpec
+		GeometryBlockSpec.match(emitted, {
+			"math-geometry": (spec) => {
+				const centerO = spec.points.find((p) => p.id === "O")
+				const pointC = spec.points.find((p) => p.id === "C")
+				expect(centerO).toBeDefined()
+				expect(pointC).toBeDefined()
+				if (centerO !== undefined && pointC !== undefined) {
+					const dist = Math.hypot(pointC.x - centerO.x, pointC.y - centerO.y)
+					expect(dist).toBeCloseTo(95, 0)
+					expect(pointC.constraint).toBeDefined()
+					if (pointC.constraint !== undefined) {
+						const tag = MathGeometryPointConstraint.match(pointC.constraint, {
+							on_circle: () => "on_circle",
+							midpoint: () => "midpoint",
+							ratio: () => "ratio",
+							perpendicular_foot: () => "perpendicular_foot",
+							intersection_ll: () => "intersection_ll",
+							parallel_offset: () => "parallel_offset",
+							circumcenter: () => "circumcenter"
+						})
+						expect(tag).toBe("on_circle")
+					}
+				}
+			},
+			"math-3d": () => {
+				throw new Error("Expected math-geometry spec")
+			}
+		})
+	})
+
+	it("creates midpoint and perpendicular foot constraints via 2D tools", () => {
+		const onApply = vi.fn()
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+
+		const canvas2d = screen.getByRole("img", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d
+		})
+
+		fireEvent.click(
+			screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tools2d.midpoint })
+		)
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 90, clientY: 220 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 90, clientY: 220 })
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 90, clientY: 70 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 90, clientY: 70 })
+
+		fireEvent.click(
+			screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tools2d.foot })
+		)
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 90, clientY: 145 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 90, clientY: 145 })
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 90, clientY: 70 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 90, clientY: 70 })
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 310, clientY: 220 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 310, clientY: 220 })
+
+		fireEvent.click(screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel }))
+
+		const emitted = onApply.mock.calls[0]?.[0] as GeometryBlockSpec
+		GeometryBlockSpec.match(emitted, {
+			"math-geometry": (spec) => {
+				const dPoint = spec.points.find((p) => p.id === "D")
+				const ePoint = spec.points.find((p) => p.id === "E")
+				expect(dPoint?.x).toBeCloseTo(90, 1)
+				expect(dPoint?.y).toBeCloseTo(145, 1)
+				expect(dPoint?.constraint).toBeDefined()
+				expect(ePoint?.constraint).toBeDefined()
+				if (ePoint?.constraint !== undefined) {
+					const tag = MathGeometryPointConstraint.match(ePoint.constraint, {
+						perpendicular_foot: () => "perpendicular_foot",
+						midpoint: () => "midpoint",
+						ratio: () => "ratio",
+						on_circle: () => "on_circle",
+						intersection_ll: () => "intersection_ll",
+						parallel_offset: () => "parallel_offset",
+						circumcenter: () => "circumcenter"
+					})
+					expect(tag).toBe("perpendicular_foot")
+				}
+				expect(
+					spec.segments.some(
+						(s) =>
+							((s.from === "D" && s.to === "E") || (s.from === "E" && s.to === "D")) &&
+							s.style === "dashed"
+					)
+				).toBe(true)
+			},
+			"math-3d": () => {
+				throw new Error("Expected math-geometry spec")
+			}
+		})
+	})
+
+	it("supports DSL live editing, TikZ paste import, Copy TikZ, and AI prompt generation", async () => {
+		const writeText = vi.fn().mockResolvedValue(undefined)
+		Object.defineProperty(globalThis.navigator, "clipboard", {
+			configurable: true,
+			value: { writeText }
+		})
+
+		const onApply = vi.fn()
+		const customGenerate = vi.fn(async (_prompt: string, _curr: GeometryBlockSpec) =>
+			makeMath3DPreset("cone")
+		)
+
+		const { rerender } = render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+
+		const copyBtn = screen.getByRole("button", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.copyTikzLabel
+		})
+		fireEvent.click(copyBtn)
+		expect(writeText).toHaveBeenCalledTimes(1)
+		expect(writeText.mock.calls[0]?.[0]).toContain("\\begin{tikzpicture}")
+		expect(screen.getByText(DEFAULT_GEOMETRY_BUILDER_COPY.copiedTikzLabel)).toBeTruthy()
+
+		fireEvent.click(screen.getByRole("tab", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tabDsl }))
+		const dslTextarea = document.querySelector<HTMLTextAreaElement>(
+			'[data-slot="geometry-dsl-textarea"]'
+		)!
+		expect(dslTextarea).not.toBeNull()
+		expect(dslTextarea.value).toContain("point A")
+
+		fireEvent.change(dslTextarea, { target: { value: "invalid_cmd XYZ" } })
+		expect(document.querySelector('[data-slot="geometry-dsl-error"]')?.textContent).toContain(
+			DEFAULT_GEOMETRY_BUILDER_COPY.dslErrorPrefix
+		)
+
+		const tikzSnippet = [
+			"\\coordinate (P) at (0,0);",
+			"\\coordinate (Q) at (3,0);",
+			"\\coordinate (R) at (1.5,2);",
+			"\\draw (P) -- (Q) -- (R) -- cycle;"
+		].join("\n")
+		fireEvent.change(dslTextarea, { target: { value: tikzSnippet } })
+		expect(document.querySelector('[data-slot="geometry-dsl-status"]')?.textContent).toContain(
+			DEFAULT_GEOMETRY_BUILDER_COPY.dslValidStatus
+		)
+
+		const promptInput = document.querySelector<HTMLInputElement>(
+			'[data-slot="geometry-ai-prompt-input"]'
+		)!
+		const generateBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="geometry-ai-generate-btn"]'
+		)!
+		fireEvent.change(promptInput, {
+			target: { value: "Square pyramid S.ABCD, M midpoint of SC" }
+		})
+		fireEvent.click(generateBtn)
+
+		expect(
+			screen.getByRole("img", { name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria3d })
+		).toBeTruthy()
+
+		fireEvent.click(screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel }))
+		const localGenerated = onApply.mock.calls[0]?.[0] as GeometryBlockSpec
+		GeometryBlockSpec.match(localGenerated, {
+			"math-geometry": () => {
+				throw new Error("Expected math-3d spec from local prompt")
+			},
+			"math-3d": (spec) => {
+				const vertexM = spec.vertices.find((v) => v.id === "M")
+				expect(vertexM?.constraint).toBeDefined()
+				if (vertexM?.constraint !== undefined) {
+					const tag = Math3DVertexConstraint.match(vertexM.constraint, {
+						midpoint: () => "midpoint",
+						ratio: () => "ratio",
+						centroid: () => "centroid"
+					})
+					expect(tag).toBe("midpoint")
+				}
+			}
+		})
+
+		rerender(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onGenerateFromPrompt={customGenerate}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+		const promptInput2 = document.querySelector<HTMLInputElement>(
+			'[data-slot="geometry-ai-prompt-input"]'
+		)!
+		const generateBtn2 = document.querySelector<HTMLButtonElement>(
+			'[data-slot="geometry-ai-generate-btn"]'
+		)!
+		fireEvent.change(promptInput2, { target: { value: "Draw a cone" } })
+		fireEvent.click(generateBtn2)
+		await vi.waitFor(() => {
+			expect(customGenerate).toHaveBeenCalledTimes(1)
+			expect(
+				screen.getByRole("img", { name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria3d })
+			).toBeTruthy()
+		})
+	})
+
+	it("maps letterboxed SVG and getScreenCTM coordinates accurately without cursor parallax drift and shows rubberband preview", () => {
+		const onApply = vi.fn()
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+
+		const canvas2d = screen.getByRole("img", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d
+		})
+		const rectLeft = 100
+		const rectTop = 50
+		const rectWidth = 680
+		const rectHeight = 352
+		const scale = Math.min(rectWidth / 400, rectHeight / 280)
+		const offsetX = (rectWidth - 400 * scale) / 2
+		const offsetY = (rectHeight - 280 * scale) / 2
+		const toClient = (svgX: number, svgY: number) => ({
+			clientX: rectLeft + offsetX + svgX * scale,
+			clientY: rectTop + offsetY + svgY * scale
+		})
+
+		Object.defineProperty(canvas2d, "getBoundingClientRect", {
+			configurable: true,
+			value: () => ({
+				left: rectLeft,
+				top: rectTop,
+				width: rectWidth,
+				height: rectHeight,
+				right: rectLeft + rectWidth,
+				bottom: rectTop + rectHeight,
+				x: rectLeft,
+				y: rectTop,
+				toJSON: () => ({})
+			})
+		})
+
+		fireEvent.click(
+			screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tools2d.segment })
+		)
+		fireEvent.pointerMove(canvas2d, { button: 0, ...toClient(360, 40) })
+		expect(document.querySelector('[data-slot="geometry-2d-snap-preview"]')).toBeNull()
+
+		fireEvent.pointerMove(canvas2d, { button: 0, ...toClient(90, 220) })
+		const snapCircle = document.querySelector<SVGCircleElement>(
+			'[data-slot="geometry-2d-snap-preview"] circle'
+		)
+		expect(snapCircle?.getAttribute("cx")).toBe("90")
+		expect(snapCircle?.getAttribute("cy")).toBe("220")
+
+		fireEvent.pointerDown(canvas2d, { button: 0, ...toClient(90, 220) })
+		fireEvent.pointerUp(canvas2d, { button: 0, ...toClient(90, 220) })
+		fireEvent.pointerMove(canvas2d, { button: 0, ...toClient(240, 150) })
+
+		const rubberband = document.querySelector<SVGLineElement>(
+			'[data-slot="geometry-2d-rubberband"]'
+		)
+		expect(rubberband).not.toBeNull()
+		expect(Number(rubberband?.getAttribute("x1"))).toBeCloseTo(90, 1)
+		expect(Number(rubberband?.getAttribute("y1"))).toBeCloseTo(220, 1)
+		expect(Number(rubberband?.getAttribute("x2"))).toBeCloseTo(240, 1)
+		expect(Number(rubberband?.getAttribute("y2"))).toBeCloseTo(150, 1)
+
+		fireEvent.click(
+			screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tools2d.point })
+		)
+		fireEvent.pointerDown(canvas2d, { button: 0, ...toClient(40, 140) })
+		fireEvent.pointerUp(canvas2d, { button: 0, ...toClient(40, 140) })
+
+		Object.defineProperty(canvas2d, "getScreenCTM", {
+			configurable: true,
+			value: () => ({ a: 1.5, b: 0, c: 0, d: 1.5, e: 120, f: 40 })
+		})
+		fireEvent.pointerDown(canvas2d, {
+			button: 0,
+			clientX: 120 + 1.5 * 55,
+			clientY: 40 + 1.5 * 85
+		})
+		fireEvent.pointerUp(canvas2d, {
+			button: 0,
+			clientX: 120 + 1.5 * 55,
+			clientY: 40 + 1.5 * 85
+		})
+
+		fireEvent.click(screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel }))
+		const emitted = onApply.mock.calls[0]?.[0] as GeometryBlockSpec
+		GeometryBlockSpec.match(emitted, {
+			"math-geometry": (spec) => {
+				const dPoint = spec.points.find((pt) => pt.id === "D")
+				const ePoint = spec.points.find((pt) => pt.id === "E")
+				expect(dPoint?.x).toBeCloseTo(40, 0)
+				expect(dPoint?.y).toBeCloseTo(140, 0)
+				expect(ePoint?.x).toBeCloseTo(55, 0)
+				expect(ePoint?.y).toBeCloseTo(85, 0)
+			},
+			"math-3d": () => {
+				throw new Error("Expected math-geometry spec")
+			}
+		})
+	})
+
+	it("uses InputGroup for AI prompt, keeps tool rail fixed-width on click, supports pan/zoom/reset/fit, and auto-fits overflowing circles", () => {
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={vi.fn()}
+			/>
+		)
+
+		const inputGroup = document.querySelector('[data-slot="input-group"]')
+		expect(inputGroup).not.toBeNull()
+		expect(inputGroup?.querySelector('[data-slot="geometry-ai-prompt-input"]')).not.toBeNull()
+		expect(inputGroup?.querySelector('[data-slot="geometry-ai-generate-btn"]')).not.toBeNull()
+
+		const activeToolLabel = document.querySelector('[data-slot="geometry-active-tool-label"]')
+		expect(activeToolLabel?.textContent).toBe(DEFAULT_GEOMETRY_BUILDER_COPY.tools2d.select)
+		const segmentBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="geometry-tool-2d-segment"]'
+		)!
+		expect(segmentBtn.textContent?.trim()).toBe("")
+		fireEvent.click(segmentBtn)
+		expect(segmentBtn.textContent?.trim()).toBe("")
+		expect(activeToolLabel?.textContent).toBe(DEFAULT_GEOMETRY_BUILDER_COPY.tools2d.segment)
+
+		const selectBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="geometry-tool-2d-select"]'
+		)!
+		fireEvent.click(selectBtn)
+		const canvas2d = screen.getByRole("img", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d
+		})
+		expect(canvas2d.getAttribute("viewBox")).toBe("0 0 400 280")
+
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 250, clientY: 50 })
+		fireEvent.pointerMove(canvas2d, { button: 0, clientX: 290, clientY: 80 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 290, clientY: 80 })
+		expect(canvas2d.getAttribute("viewBox")).toBe("-40 -30 400 280")
+
+		const zoomOutBtn = document.querySelector<HTMLButtonElement>(
+			'[data-item-id="geometry-2d-zoom-out"]'
+		)!
+		const zoomResetBtn = document.querySelector<HTMLButtonElement>(
+			'[data-item-id="geometry-2d-zoom-reset"]'
+		)!
+		const zoomFitBtn = document.querySelector<HTMLButtonElement>(
+			'[data-item-id="geometry-2d-zoom-fit"]'
+		)!
+		fireEvent.click(zoomOutBtn)
+		expect(zoomResetBtn.textContent).not.toBe("100%")
+		fireEvent.click(zoomResetBtn)
+		expect(zoomResetBtn.textContent).toBe("100%")
+		expect(canvas2d.getAttribute("viewBox")).toBe("0 0 400 280")
+
+		fireEvent.click(
+			document.querySelector<HTMLButtonElement>('[data-slot="geometry-tool-2d-circle"]')!
+		)
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 310, clientY: 220 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 310, clientY: 220 })
+		fireEvent.pointerDown(canvas2d, { button: 0, clientX: 90, clientY: 220 })
+		fireEvent.pointerUp(canvas2d, { button: 0, clientX: 90, clientY: 220 })
+
+		const autoFitParts = (canvas2d.getAttribute("viewBox") ?? "").split(" ").map(Number)
+		expect(autoFitParts[2] ?? 0).toBeGreaterThan(400)
+		expect(autoFitParts[3] ?? 0).toBeGreaterThan(280)
+
+		fireEvent.click(zoomFitBtn)
+		expect((canvas2d.getAttribute("viewBox") ?? "").split(" ").map(Number)[2]).toBeGreaterThan(400)
+	})
+
+	it("satisfies ui.test.tsx token compliance, English-only defaults, and no CodeMirror imports", () => {
+		const sourcePath = resolve(import.meta.dirname, "../src/components/ui-geometry-builder.tsx")
+		const source = readFileSync(sourcePath, "utf8")
+		expect(source).not.toMatch(/\brounded-(?:md|lg|xl|2xl|3xl)\b/)
+		expect(source).not.toMatch(/\bshadow-(?:xs|sm|md|lg)\b/)
+		expect(source).not.toContain("@codemirror/")
+		expect(source).not.toContain("@lezer/")
+		expect(source).not.toMatch(
+			/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i
+		)
+	})
+})

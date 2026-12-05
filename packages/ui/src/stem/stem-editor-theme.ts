@@ -85,12 +85,10 @@ export const stemEditorTheme = EditorView.theme({
 		backgroundColor: "color-mix(in oklab, var(--color-muted) 65%, transparent)"
 	},
 	".cm-stem-math-inline": {
-		display: "inline-flex",
-		alignItems: "center",
-		gap: "1px",
+		display: "inline-block",
 		maxWidth: "100%",
-		overflowX: "auto",
-		padding: "0 5px",
+		overflow: "visible",
+		padding: "0 6px",
 		marginInline: "1px",
 		borderRadius: "4px",
 		backgroundColor: "color-mix(in oklab, var(--color-primary) 9%, transparent)",
@@ -145,7 +143,9 @@ export const stemEditorTheme = EditorView.theme({
 		color: "var(--color-math-var)"
 	},
 	".cm-math-var-italic": {
-		fontStyle: "italic"
+		fontStyle: "italic",
+		letterSpacing: "0.04em",
+		paddingInlineEnd: "0.12em"
 	},
 	".cm-math-var-upright": {
 		fontStyle: "normal"
@@ -159,9 +159,18 @@ export const stemEditorTheme = EditorView.theme({
 		color: "var(--color-math-op)",
 		fontStyle: "normal"
 	},
+	".cm-math-op-rel": {
+		marginInline: "0.26em"
+	},
+	".cm-math-op-bin": {
+		marginInline: "0.2em"
+	},
 	".cm-math-delim": {
 		color: "var(--color-math-delim)",
 		fontStyle: "normal"
+	},
+	".cm-math-delim-punct": {
+		marginInlineEnd: "0.24em"
 	},
 	".cm-stem-frac": {
 		display: "inline-flex",
@@ -415,10 +424,8 @@ export const stemEditorTheme = EditorView.theme({
 		borderRadius: "2px"
 	},
 	".cm-block-dragging": {
-		opacity: "0.32",
-		filter: "blur(0.75px)",
-		backgroundColor: "transparent",
-		transition: "opacity 120ms ease, filter 120ms ease"
+		opacity: "0.35",
+		transition: "opacity 120ms ease"
 	}
 })
 

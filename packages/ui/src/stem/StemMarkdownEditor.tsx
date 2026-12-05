@@ -1,4 +1,10 @@
-import { type LinkPreviewMetadata, validatePublicLinkPreviewUrl } from "@ahademy/domain"
+import {
+	decodeStemBlockFence,
+	formatGeometrySpecToDsl,
+	GeometryBlockSpec,
+	type LinkPreviewMetadata,
+	validatePublicLinkPreviewUrl
+} from "@ahademy/domain"
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown"
 import { bracketMatching } from "@codemirror/language"
@@ -13,6 +19,7 @@ import {
 	keymap
 } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
+import { Effect, Exit, Option, Schema } from "effect"
 import {
 	AlertTriangle,
 	ArrowLeftRight,
@@ -22,6 +29,7 @@ import {
 	Minus,
 	PenLine,
 	Plus,
+	Shapes,
 	Sparkles
 } from "lucide-react"
 import {
@@ -35,6 +43,11 @@ import {
 	useRef,
 	useState
 } from "react"
+import {
+	DEFAULT_GEOMETRY_BUILDER_COPY,
+	type GeometryBuilderCopy,
+	GeometryBuilderDialog
+} from "../components/ui-geometry-builder"
 import { Kbd } from "../components/kbd"
 import { Popover, PopoverPopup, PopoverPortal, PopoverPositioner } from "../components/popover"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable"
@@ -159,6 +172,10 @@ export interface StemMarkdownEditorProps {
 	readonly ariaLabel?: string | undefined
 	readonly paletteClearSearchAriaLabel?: string | undefined
 	readonly blockCopy?: Partial<StemEditorBlockCopy> | undefined
+	readonly geometryCopy?: GeometryBuilderCopy | undefined
+	readonly onGenerateGeometryFromPrompt?:
+		| ((prompt: string, currentSpec: GeometryBlockSpec) => Promise<GeometryBlockSpec>)
+		| undefined
 	readonly onUnfurlLinkPreview?: ((url: string) => Promise<LinkPreviewMetadata | null>) | undefined
 }
 
@@ -1795,7 +1812,7 @@ function StemLiveFormulaBar({
 					<span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
 						{copy.livePreviewLabel}
 					</span>
-					<span className="overflow-x-auto font-sans text-sm font-semibold tabular-nums">
+					<span className="overflow-x-auto pr-1 font-sans text-sm font-semibold tabular-nums">
 						{renderedActiveFormula}
 					</span>
 				</span>
@@ -1808,15 +1825,20 @@ function StemEditorToolbar({
 	variant,
 	locale,
 	copy,
+	geometryButtonLabel,
+	geometryButtonAria,
 	composerTab,
 	enableSplitPreview,
 	isSplitPreviewOpen,
 	isFormulaPaletteOpen,
 	isContextMenuOpen,
+	isGeometryBuilderOpen,
 	paletteTriggerRef,
 	contextMenuTriggerRef,
+	geometryTriggerRef,
 	onSnippetClick,
 	onOpenContextMenu,
+	onOpenGeometryBuilder,
 	onComposerTabChange,
 	onToggleSplitPreview,
 	onTogglePalette
@@ -1824,15 +1846,20 @@ function StemEditorToolbar({
 	readonly variant: StemEditorVariant
 	readonly locale: StemLocale
 	readonly copy: EditorLocaleCopy
+	readonly geometryButtonLabel: string
+	readonly geometryButtonAria: string
 	readonly composerTab: "write" | "preview"
 	readonly enableSplitPreview: boolean
 	readonly isSplitPreviewOpen: boolean
 	readonly isFormulaPaletteOpen: boolean
 	readonly isContextMenuOpen: boolean
+	readonly isGeometryBuilderOpen: boolean
 	readonly paletteTriggerRef: RefObject<HTMLButtonElement | null>
 	readonly contextMenuTriggerRef: RefObject<HTMLButtonElement | null>
+	readonly geometryTriggerRef: RefObject<HTMLButtonElement | null>
 	readonly onSnippetClick: (snippet: StemMarkdownSnippet) => void
 	readonly onOpenContextMenu: () => void
+	readonly onOpenGeometryBuilder: () => void
 	readonly onComposerTabChange: (tab: "write" | "preview") => void
 	readonly onToggleSplitPreview: () => void
 	readonly onTogglePalette: () => void
@@ -1908,6 +1935,27 @@ function StemEditorToolbar({
 					)}
 				>
 					<Sparkles className="size-3.5" aria-hidden="true" />
+				</UiToolbar.Button>
+
+				<UiToolbar.Button
+					ref={geometryTriggerRef}
+					dataSlot="stem-toolbar-geometry"
+					data-open={isGeometryBuilderOpen ? "true" : "false"}
+					title={geometryButtonAria}
+					aria-label={geometryButtonAria}
+					aria-expanded={isGeometryBuilderOpen}
+					aria-haspopup="dialog"
+					onMouseDown={(event) => event.preventDefault()}
+					onClick={onOpenGeometryBuilder}
+					className={cn(
+						"inline-flex h-9 sm:h-7 shrink-0 items-center gap-1 rounded-sm border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
+						isGeometryBuilderOpen
+							? "border-primary-border/70 bg-primary/10 font-semibold text-foreground"
+							: "border-transparent font-medium text-muted-foreground hover:border-border/80 hover:bg-background hover:text-foreground"
+					)}
+				>
+					<Shapes className="size-3.5 shrink-0" aria-hidden="true" />
+					<span className="hidden sm:inline">{geometryButtonLabel}</span>
 				</UiToolbar.Button>
 
 				<div className="ml-auto flex self-stretch items-center gap-1.5">
@@ -2542,6 +2590,34 @@ function StemMarkdownEditorFooter({
 	)
 }
 
+interface GeometryDialogState {
+	readonly mode: "insert" | "edit"
+	readonly initialSpec?: GeometryBlockSpec | undefined
+	readonly replaceFrom?: number | undefined
+	readonly replaceTo?: number | undefined
+}
+
+function tryDecodeGeometryBlock(blockText: string): GeometryBlockSpec | null {
+	const lines = blockText.split("\n")
+	const firstLine = lines[0]?.trim() ?? ""
+	const match = /^```(math-geometry|math-3d)\b/.exec(firstLine)
+	if (match === null) {
+		return null
+	}
+	const language = match[1]
+	if (language === undefined) {
+		return null
+	}
+	const lastLine = lines[lines.length - 1]?.trim() ?? ""
+	const bodyLines = lastLine.startsWith("```") ? lines.slice(1, -1) : lines.slice(1)
+	const decodedExit = Effect.runSyncExit(decodeStemBlockFence(language, bodyLines.join("\n")))
+	if (!Exit.isSuccess(decodedExit)) {
+		return null
+	}
+	const geomOption = Schema.decodeUnknownOption(GeometryBlockSpec)(decodedExit.value)
+	return Option.isSome(geomOption) ? geomOption.value : null
+}
+
 export function StemMarkdownEditor({
 	docId,
 	value,
@@ -2566,9 +2642,12 @@ export function StemMarkdownEditor({
 	ariaLabel,
 	paletteClearSearchAriaLabel,
 	blockCopy,
+	geometryCopy,
+	onGenerateGeometryFromPrompt,
 	onUnfurlLinkPreview
 }: StemMarkdownEditorProps) {
 	const copy = EDITOR_COPY[locale]
+	const resolvedGeometryCopy = geometryCopy ?? DEFAULT_GEOMETRY_BUILDER_COPY
 	const resolvedBlockCopy = useMemo(() => resolveStemEditorBlockCopy(blockCopy), [blockCopy])
 	const isBlockGutterEnabled = !readOnly && (variant === "document" || variant === "composer")
 	const categoryLabels = STEM_MATH_CATEGORY_LABELS[locale]
@@ -2589,8 +2668,10 @@ export function StemMarkdownEditor({
 	const [isSplitPreviewOpen, setIsSplitPreviewOpen] = useState(
 		enableSplitPreview && defaultSplitPreview
 	)
+	const [geometryDialogState, setGeometryDialogState] = useState<GeometryDialogState | null>(null)
 	const paletteTriggerRef = useRef<HTMLButtonElement | null>(null)
 	const contextMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
+	const geometryTriggerRef = useRef<HTMLButtonElement | null>(null)
 	const surfaceContainerRef = useRef<HTMLDivElement | null>(null)
 	const dragHandleRef = useRef<HTMLButtonElement | null>(null)
 
@@ -2664,6 +2745,86 @@ export function StemMarkdownEditor({
 		applyStemContextTransform(view, actionId, locale)
 	}
 
+	const openGeometryBuilder = (blockIndex?: number) => {
+		if (readOnly) {
+			return
+		}
+		const view = editor.viewRef.current
+		if (view === null) {
+			setGeometryDialogState({ mode: "insert" })
+			return
+		}
+		const blocks = getCachedMarkdownBlocks(view.state.doc)
+		const targetBlock =
+			blockIndex !== undefined
+				? blocks[blockIndex]
+				: (findBlockAtPos(blocks, view.state.selection.main.head) ?? undefined)
+		if (targetBlock !== undefined && targetBlock.kind === "fenced_code") {
+			const decoded = tryDecodeGeometryBlock(targetBlock.text)
+			if (decoded !== null) {
+				setGeometryDialogState({
+					mode: "edit",
+					initialSpec: decoded,
+					replaceFrom: targetBlock.from,
+					replaceTo: targetBlock.to
+				})
+				return
+			}
+		}
+		setGeometryDialogState({ mode: "insert" })
+	}
+
+	const handleApplyGeometrySpec = (spec: GeometryBlockSpec) => {
+		const view = editor.viewRef.current
+		if (view === null || readOnly) {
+			setGeometryDialogState(null)
+			return
+		}
+		const fenceLang = GeometryBlockSpec.match(spec, {
+			"math-geometry": () => "math-geometry",
+			"math-3d": () => "math-3d"
+		})
+		const formattedFence = `\`\`\`${fenceLang}\n${formatGeometrySpecToDsl(spec)}\n\`\`\``
+		if (
+			geometryDialogState?.replaceFrom !== undefined &&
+			geometryDialogState.replaceTo !== undefined
+		) {
+			const { replaceFrom, replaceTo } = geometryDialogState
+			const safeFrom = Math.max(0, Math.min(replaceFrom, view.state.doc.length))
+			const safeTo = Math.max(safeFrom, Math.min(replaceTo, view.state.doc.length))
+			view.dispatch({
+				changes: {
+					from: safeFrom,
+					to: safeTo,
+					insert: formattedFence
+				},
+				selection: EditorSelection.cursor(safeFrom + formattedFence.length),
+				scrollIntoView: true,
+				userEvent: "input.geometry"
+			})
+		} else {
+			const sel = view.state.selection.main
+			const docLen = view.state.doc.length
+			const before =
+				sel.from > 0 ? view.state.doc.sliceString(Math.max(0, sel.from - 2), sel.from) : "\n\n"
+			const after =
+				sel.to < docLen ? view.state.doc.sliceString(sel.to, Math.min(docLen, sel.to + 2)) : "\n\n"
+			const prefix =
+				sel.from === 0 || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n"
+			const suffix =
+				sel.to === docLen || after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n"
+			const insertText = `${prefix}${formattedFence}${suffix}`
+			view.dispatch({
+				changes: { from: sel.from, to: sel.to, insert: insertText },
+				selection: EditorSelection.cursor(sel.from + insertText.length),
+				scrollIntoView: true,
+				userEvent: "input.geometry"
+			})
+		}
+		setGeometryDialogState(null)
+		view.focus()
+	}
+
 	const contextMenuItems = useMemo(() => buildContextMenuItems(locale), [locale])
 	const paletteCategories = useMemo(() => buildPaletteCategories(categoryLabels), [categoryLabels])
 	const paletteItems = useMemo(() => buildPaletteItems(locale), [locale])
@@ -2692,13 +2853,17 @@ export function StemMarkdownEditor({
 					variant={variant}
 					locale={locale}
 					copy={copy}
+					geometryButtonLabel={resolvedGeometryCopy.toolbarButtonLabel}
+					geometryButtonAria={resolvedGeometryCopy.toolbarButtonAria}
 					composerTab={composerTab}
 					enableSplitPreview={enableSplitPreview}
 					isSplitPreviewOpen={isSplitPreviewOpen}
 					isFormulaPaletteOpen={isFormulaPaletteOpen}
 					isContextMenuOpen={editor.contextMenuPosition !== null}
+					isGeometryBuilderOpen={geometryDialogState !== null}
 					paletteTriggerRef={paletteTriggerRef}
 					contextMenuTriggerRef={contextMenuTriggerRef}
+					geometryTriggerRef={geometryTriggerRef}
 					onSnippetClick={handleSnippetClick}
 					onOpenContextMenu={() => {
 						if (editor.contextMenuPosition !== null) {
@@ -2712,6 +2877,7 @@ export function StemMarkdownEditor({
 							editor.openContextMenuAtCursor(editor.viewRef.current, triggerPosition ?? undefined)
 						}
 					}}
+					onOpenGeometryBuilder={() => openGeometryBuilder()}
 					onComposerTabChange={setComposerTab}
 					onToggleSplitPreview={() => setIsSplitPreviewOpen((open) => !open)}
 					onTogglePalette={() => setIsFormulaPaletteOpen((open) => !open)}
@@ -2866,6 +3032,10 @@ export function StemMarkdownEditor({
 							editor.setBlockMenuRequest(null)
 							editor.setLinkPreviewPopoverRequest(popoverRequest)
 						}}
+						onEditGeometryBlock={(blockIndex) => {
+							editor.setBlockMenuRequest(null)
+							openGeometryBuilder(blockIndex)
+						}}
 						onClose={(options) => {
 							editor.setBlockMenuRequest(null)
 							if (options?.restoreFocus !== false) {
@@ -2907,6 +3077,24 @@ export function StemMarkdownEditor({
 				onAcceptMention={editor.acceptAutocompleteMention}
 				onAcceptCommand={editor.acceptAutocompleteCommand}
 			/>
+
+			{!readOnly ? (
+				<GeometryBuilderDialog
+					open={geometryDialogState !== null}
+					onOpenChange={(open) => {
+						if (!open) {
+							setGeometryDialogState(null)
+							editor.viewRef.current?.focus()
+						}
+					}}
+					mode={geometryDialogState?.mode}
+					initialSpec={geometryDialogState?.initialSpec}
+					copy={resolvedGeometryCopy}
+					container={portalContainer}
+					onGenerateFromPrompt={onGenerateGeometryFromPrompt}
+					onApply={handleApplyGeometrySpec}
+				/>
+			) : null}
 		</div>
 	)
 }

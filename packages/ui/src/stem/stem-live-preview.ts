@@ -45,6 +45,7 @@ import {
 	validateStemMathFormula
 } from "./stem-math-context"
 import {
+	buildStyledPlainMathRunTokens,
 	formatChemEquationBodyToLatex,
 	getMatrixBracketPath,
 	isEscapedAt,
@@ -54,13 +55,13 @@ import {
 	readBigOpLimits,
 	readBracedGroup,
 	readScriptOperand,
+	type RenderedMathSpacingRole,
 	STEM_BIG_OP_GLYPHS,
 	STEM_RADICAL_SVG_PATH,
 	STEM_RADICAL_SVG_VIEWBOX,
 	STEM_UPRIGHT_FUNCTIONS,
 	type StemMatrixEnv,
-	tokenizeLatexSource,
-	tokenizePlainMathRun
+	tokenizeLatexSource
 } from "./stem-math-tokens"
 
 const SUPERSCRIPT_MAP = new Map<string, string>([
@@ -528,19 +529,38 @@ function createSqrtRadicalDom(): SVGSVGElement {
 	return svg
 }
 
+function getLiveMathSpacingClass(spacing: RenderedMathSpacingRole): string {
+	switch (spacing) {
+		case "relation":
+			return " cm-math-op-rel"
+		case "binary":
+			return " cm-math-op-bin"
+		case "punctuation":
+			return " cm-math-delim-punct"
+		case "none":
+			return ""
+	}
+}
+
 function appendColorizedPlainRun(
 	container: HTMLElement,
 	text: string,
-	inUprightText: boolean
-): void {
+	inUprightText: boolean,
+	hasPrecedingOperand: boolean,
+	hasFollowingAtom: boolean
+): boolean {
 	if (text.length === 0) {
-		return
+		return hasPrecedingOperand
 	}
 	if (inUprightText) {
 		container.appendChild(document.createTextNode(text))
-		return
+		return true
 	}
-	for (const token of tokenizePlainMathRun(text)) {
+	const styled = buildStyledPlainMathRunTokens(text, {
+		hasPrecedingOperand,
+		hasFollowingAtom
+	})
+	for (const token of styled.tokens) {
 		if (token.kind === "plain") {
 			container.appendChild(document.createTextNode(token.text))
 			continue
@@ -551,11 +571,12 @@ function appendColorizedPlainRun(
 				? "cm-math-var cm-math-var-italic"
 				: "cm-math-var cm-math-var-upright"
 		} else {
-			span.className = `cm-math-${token.kind}`
+			span.className = `cm-math-${token.kind}${getLiveMathSpacingClass(token.spacing)}`
 		}
 		span.textContent = token.text
 		container.appendChild(span)
 	}
+	return styled.endsWithOperand
 }
 
 export function appendFormattedMathNodes(
@@ -565,16 +586,23 @@ export function appendFormattedMathNodes(
 	depth = 0
 ): void {
 	if (depth >= MAX_LATEX_RECURSION_DEPTH) {
-		appendColorizedPlainRun(container, rawLatex, inUprightText)
+		appendColorizedPlainRun(container, rawLatex, inUprightText, false, false)
 		return
 	}
 	const cleaned = normalizeStemLatexCommands(rawLatex)
 	let i = 0
 	let buffer = ""
+	let prevWasOperand = false
 
-	const flushBuffer = () => {
+	const flushBuffer = (hasFollowingAtom: boolean) => {
 		if (buffer.length > 0) {
-			appendColorizedPlainRun(container, buffer, inUprightText)
+			prevWasOperand = appendColorizedPlainRun(
+				container,
+				buffer,
+				inUprightText,
+				prevWasOperand,
+				hasFollowingAtom
+			)
 			buffer = ""
 		}
 	}
@@ -584,7 +612,7 @@ export function appendFormattedMathNodes(
 
 		const envParsed = parseMatrixEnvAt(cleaned, i)
 		if (envParsed !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const wrap = document.createElement("span")
 			wrap.className = "cm-stem-matrix"
 			wrap.dataset.mathMatrix = envParsed.env
@@ -622,12 +650,13 @@ export function appendFormattedMathNodes(
 
 			container.appendChild(wrap)
 			i = envParsed.nextIndex
+			prevWasOperand = true
 			continue
 		}
 
 		const bigOpMatch = rem.match(/^\\(iiint|iint|oint|int|sum|prod|lim)(?![A-Za-z])/)
 		if (bigOpMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const opName = bigOpMatch[1] ?? ""
 			const glyph = STEM_BIG_OP_GLYPHS.get(opName) ?? opName
 			const limits = readBigOpLimits(cleaned, i + bigOpMatch[0].length)
@@ -653,12 +682,13 @@ export function appendFormattedMathNodes(
 			}
 			container.appendChild(wrap)
 			i = limits.nextIndex
+			prevWasOperand = false
 			continue
 		}
 
 		const opNameMatch = rem.match(/^\\operatorname\s*\{/)
 		if (opNameMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const braceIdx = i + opNameMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const span = document.createElement("span")
@@ -667,12 +697,13 @@ export function appendFormattedMathNodes(
 			appendFormattedMathNodes(span, inner, true, depth + 1)
 			container.appendChild(span)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
 		const uprightMatch = rem.match(/^\\(?:mathrm|text|mathbf)\s*\{/)
 		if (uprightMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const braceIdx = i + uprightMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const span = document.createElement("span")
@@ -680,12 +711,13 @@ export function appendFormattedMathNodes(
 			appendFormattedMathNodes(span, inner, true, depth + 1)
 			container.appendChild(span)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
 		const ceMatch = rem.match(/^\\ce\s*\{/)
 		if (ceMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const braceIdx = i + ceMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const span = document.createElement("span")
@@ -694,12 +726,13 @@ export function appendFormattedMathNodes(
 			appendFormattedMathNodes(span, formatChemEquationBodyToLatex(inner), true, depth + 1)
 			container.appendChild(span)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
 		const xArrowMatch = rem.match(/^\\x(right|left)arrow\s*(\[[^\]]*\])?\s*\{/)
 		if (xArrowMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const direction = xArrowMatch[1]
 			const belowRaw = xArrowMatch[2] ? xArrowMatch[2].slice(1, -1).trim() : ""
 			const braceIdx = i + xArrowMatch[0].length - 1
@@ -725,12 +758,13 @@ export function appendFormattedMathNodes(
 			}
 			container.appendChild(wrap)
 			i = after
+			prevWasOperand = false
 			continue
 		}
 
 		const overlineMatch = rem.match(/^\\(?:overline|bar)\s*\{/)
 		if (overlineMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const braceIdx = i + overlineMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const span = document.createElement("span")
@@ -739,12 +773,13 @@ export function appendFormattedMathNodes(
 			appendFormattedMathNodes(span, inner, inUprightText, depth + 1)
 			container.appendChild(span)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
 		const hatOrTildeMatch = rem.match(/^\\(widehat|hat|widetilde|tilde)\s*\{/)
 		if (hatOrTildeMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const accentKind = hatOrTildeMatch[1] ?? "hat"
 			const braceIdx = i + hatOrTildeMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
@@ -760,12 +795,13 @@ export function appendFormattedMathNodes(
 			wrap.appendChild(body)
 			container.appendChild(wrap)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
 		const cancelMatch = rem.match(/^\\cancel\s*\{/)
 		if (cancelMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const braceIdx = i + cancelMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const span = document.createElement("span")
@@ -774,12 +810,13 @@ export function appendFormattedMathNodes(
 			appendFormattedMathNodes(span, inner, inUprightText, depth + 1)
 			container.appendChild(span)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
 		const boxedMatch = rem.match(/^\\boxed\s*\{/)
 		if (boxedMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const braceIdx = i + boxedMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const span = document.createElement("span")
@@ -788,12 +825,13 @@ export function appendFormattedMathNodes(
 			appendFormattedMathNodes(span, inner, inUprightText, depth + 1)
 			container.appendChild(span)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
 		const braceAnnMatch = rem.match(/^\\(under|over)brace\s*\{/)
 		if (braceAnnMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const kind = braceAnnMatch[1]
 			const braceIdx = i + braceAnnMatch[0].length - 1
 			const [inner, afterInner] = readBracedGroup(cleaned, braceIdx)
@@ -830,12 +868,13 @@ export function appendFormattedMathNodes(
 			}
 			container.appendChild(wrap)
 			i = cursor
+			prevWasOperand = true
 			continue
 		}
 
 		const vecMatch = rem.match(/^\\(?:overrightarrow|vec)\s*\{/)
 		if (vecMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const braceIdx = i + vecMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const span = document.createElement("span")
@@ -844,6 +883,7 @@ export function appendFormattedMathNodes(
 			span.appendChild(document.createTextNode("⃗"))
 			container.appendChild(span)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
@@ -856,7 +896,7 @@ export function appendFormattedMathNodes(
 				denStart += 1
 			}
 			if (cleaned[denStart] === "{") {
-				flushBuffer()
+				flushBuffer(true)
 				const [den, afterDen] = readBracedGroup(cleaned, denStart)
 				const fracEl = document.createElement("span")
 				fracEl.className = "cm-stem-frac"
@@ -870,6 +910,7 @@ export function appendFormattedMathNodes(
 				fracEl.appendChild(denEl)
 				container.appendChild(fracEl)
 				i = afterDen
+				prevWasOperand = true
 				continue
 			}
 		}
@@ -883,7 +924,7 @@ export function appendFormattedMathNodes(
 				botStart += 1
 			}
 			if (cleaned[botStart] === "{") {
-				flushBuffer()
+				flushBuffer(true)
 				const [bot, afterBot] = readBracedGroup(cleaned, botStart)
 				const binomEl = document.createElement("span")
 				binomEl.className = "cm-stem-binom"
@@ -907,13 +948,14 @@ export function appendFormattedMathNodes(
 				binomEl.appendChild(rp)
 				container.appendChild(binomEl)
 				i = afterBot
+				prevWasOperand = true
 				continue
 			}
 		}
 
 		const nthSqrtMatch = rem.match(/^\\sqrt\s*\[([^\]]*)\]\s*\{/)
 		if (nthSqrtMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const indexStr = nthSqrtMatch[1] ?? ""
 			const braceIdx = i + nthSqrtMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
@@ -931,12 +973,13 @@ export function appendFormattedMathNodes(
 			wrap.appendChild(radicand)
 			container.appendChild(wrap)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
 		const sqrtMatch = rem.match(/^\\sqrt\s*\{/)
 		if (sqrtMatch !== null) {
-			flushBuffer()
+			flushBuffer(true)
 			const braceIdx = i + sqrtMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const wrap = document.createElement("span")
@@ -948,6 +991,7 @@ export function appendFormattedMathNodes(
 			wrap.appendChild(radicand)
 			container.appendChild(wrap)
 			i = after
+			prevWasOperand = true
 			continue
 		}
 
@@ -955,13 +999,14 @@ export function appendFormattedMathNodes(
 		if (fnMatch !== null) {
 			const fnName = fnMatch[1] ?? ""
 			if (STEM_UPRIGHT_FUNCTIONS.has(fnName)) {
-				flushBuffer()
+				flushBuffer(true)
 				const span = document.createElement("span")
 				span.className = "cm-stem-upright cm-math-fn"
 				span.dataset.mathFn = fnName
 				span.textContent = fnName
 				container.appendChild(span)
 				i += fnMatch[0].length
+				prevWasOperand = false
 				continue
 			}
 		}
@@ -975,17 +1020,18 @@ export function appendFormattedMathNodes(
 
 		const ch = cleaned[i]
 		if (ch === "{") {
-			flushBuffer()
+			flushBuffer(true)
 			const [inner, after] = readBracedGroup(cleaned, i)
 			if (inner.length > 0) {
 				appendFormattedMathNodes(container, inner, inUprightText, depth + 1)
+				prevWasOperand = true
 			}
 			i = after
 			continue
 		}
 
 		if ((ch === "^" || ch === "_") && i + 1 < cleaned.length) {
-			flushBuffer()
+			flushBuffer(true)
 			const [firstOperand, afterFirst] = readScriptOperand(cleaned, i + 1)
 			let secondScan = afterFirst
 			while (secondScan < cleaned.length && cleaned[secondScan] === " ") {
@@ -1008,12 +1054,14 @@ export function appendFormattedMathNodes(
 				stack.appendChild(subEl)
 				container.appendChild(stack)
 				i = afterSecond
+				prevWasOperand = true
 				continue
 			}
 			const scriptEl = document.createElement(ch === "^" ? "sup" : "sub")
 			appendFormattedMathNodes(scriptEl, firstOperand, inUprightText, depth + 1)
 			container.appendChild(scriptEl)
 			i = afterFirst
+			prevWasOperand = true
 			continue
 		}
 
@@ -1021,7 +1069,7 @@ export function appendFormattedMathNodes(
 		i += 1
 	}
 
-	flushBuffer()
+	flushBuffer(false)
 }
 
 function activeLines(state: EditorState): Set<number> {

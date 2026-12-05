@@ -1312,6 +1312,26 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 			'```math-2d\n{"_tag":"math-2d","functions":[{"id":"f1","expression":"x^2 - 2*x"}]}\n```'
 	},
 	{
+		id: "math-geometry",
+		label: { vi: "2D Geometry", en: "2D Geometry" },
+		category: "visual_blocks",
+		triggers: [
+			"math-geometry",
+			"geometry",
+			"triangle",
+			"circle",
+			"tamgiac",
+			"duongtron",
+			"hinhhoc"
+		],
+		bareProseTriggers: ["math-geometry"],
+		previewKind: "glyph",
+		previewGlyph: "△",
+		signature: "```math-geometry",
+		kind: "block",
+		rawTemplate: '```math-geometry\n{"_tag":"math-geometry","preset":"right_triangle"}\n```'
+	},
+	{
 		id: "math-3d",
 		label: { vi: "Hình học 3D", en: "3D Geometry Block" },
 		category: "visual_blocks",
@@ -1832,6 +1852,7 @@ const SLASH_BLOCK_PRIORITY_ORDER: ReadonlyArray<string> = [
 	"display-math",
 	"math-2d",
 	"mdc-trap-alert",
+	"math-geometry",
 	"block-h3",
 	"block-numbered",
 	"block-quote",

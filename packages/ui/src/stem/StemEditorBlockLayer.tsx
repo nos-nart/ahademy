@@ -26,6 +26,7 @@ import {
 	Pilcrow,
 	Plus,
 	Quote,
+	Shapes,
 	Sigma,
 	Trash2,
 	X
@@ -107,6 +108,7 @@ export interface StemEditorBlockCopy {
 	readonly linkPreviewPastePrompt: string
 	readonly linkPreviewPasteCreateBtn: string
 	readonly linkPreviewPasteDismissBtn: string
+	readonly editGeometry?: string | undefined
 }
 
 export const DEFAULT_STEM_EDITOR_BLOCK_COPY: StemEditorBlockCopy = {
@@ -146,7 +148,8 @@ export const DEFAULT_STEM_EDITOR_BLOCK_COPY: StemEditorBlockCopy = {
 	linkPreviewCancelBtn: "Cancel",
 	linkPreviewPastePrompt: "Turn pasted URL into a link preview card?",
 	linkPreviewPasteCreateBtn: "Create preview card",
-	linkPreviewPasteDismissBtn: "Keep plain link"
+	linkPreviewPasteDismissBtn: "Keep plain link",
+	editGeometry: "Edit geometry"
 }
 
 export function resolveStemEditorBlockCopy(
@@ -205,7 +208,8 @@ export function resolveStemEditorBlockCopy(
 			DEFAULT_STEM_EDITOR_BLOCK_COPY.linkPreviewPasteCreateBtn,
 		linkPreviewPasteDismissBtn:
 			override.linkPreviewPasteDismissBtn ??
-			DEFAULT_STEM_EDITOR_BLOCK_COPY.linkPreviewPasteDismissBtn
+			DEFAULT_STEM_EDITOR_BLOCK_COPY.linkPreviewPasteDismissBtn,
+		editGeometry: override.editGeometry ?? DEFAULT_STEM_EDITOR_BLOCK_COPY.editGeometry
 	}
 }
 
@@ -604,6 +608,8 @@ function computeDropTargetFromPointerY(
 
 function renderBlockMenuActionIcon(item: UiEditorCommandItem): ReactNode {
 	switch (item.id) {
+		case "block-edit-geometry":
+			return <Shapes className="size-3.5" aria-hidden="true" />
 		case "block-duplicate":
 			return <Copy className="size-3.5" aria-hidden="true" />
 		case "block-move-up":
@@ -654,14 +660,16 @@ function renderDragGhostContent(
 	if (kind === "heading") {
 		const sizeClass =
 			headingLevel === 1
-				? "text-[1.45em] leading-tight"
+				? "text-[1.45em] leading-[1.3]"
 				: headingLevel === 2
-					? "text-[1.22em] leading-snug"
-					: "text-[1.08em] leading-snug"
+					? "text-[1.25em] leading-[1.35]"
+					: headingLevel === 3
+						? "text-[1.1em] leading-[1.4]"
+						: "text-[1em] leading-[1.5]"
 		return (
 			<div
 				className={cn(
-					"font-sans font-bold tracking-tight whitespace-pre-wrap line-clamp-2",
+					"max-h-[55vh] overflow-hidden font-display font-bold tracking-[-0.01em] whitespace-pre-wrap",
 					sizeClass
 				)}
 			>
@@ -685,20 +693,20 @@ function renderDragGhostContent(
 	}
 	if (kind === "fenced_code" || kind === "display_math") {
 		return (
-			<pre className="m-0 overflow-hidden rounded-sm bg-muted/65 px-2 py-1 font-mono text-[0.86em] leading-[1.6] whitespace-pre-wrap line-clamp-6">
+			<pre className="m-0 max-h-[55vh] overflow-hidden rounded bg-muted/80 px-3 py-2 font-mono text-[0.86em] leading-[1.7] whitespace-pre-wrap">
 				{text}
 			</pre>
 		)
 	}
 	if (kind === "blockquote") {
 		return (
-			<div className="border-l-[3px] border-border pl-3 font-sans text-[0.95rem] leading-[1.7] text-muted-foreground whitespace-pre-wrap line-clamp-4">
+			<div className="max-h-[55vh] overflow-hidden border-l-[3px] border-border pl-3 font-sans text-sm leading-[1.7] text-muted-foreground whitespace-pre-wrap">
 				{text}
 			</div>
 		)
 	}
 	return (
-		<div className="font-sans text-[0.95rem] leading-[1.7] whitespace-pre-wrap line-clamp-4">
+		<div className="max-h-[55vh] overflow-hidden font-sans text-sm leading-[1.7] whitespace-pre-wrap">
 			{text}
 		</div>
 	)
@@ -961,15 +969,23 @@ export function StemEditorBlockGutter({
 		const blockBounds = computeBlockVerticalBounds(view, surfaceContainerRef.current, block)
 		const surfaceRect = surfaceContainerRef.current?.getBoundingClientRect()
 		const contentRect = view.contentDOM.getBoundingClientRect()
+		const firstLineFrom = view.state.doc.line(startLine).from
+		const firstLineCoords =
+			typeof view.coordsAtPos === "function" ? view.coordsAtPos(firstLineFrom) : null
 		const originLeft =
-			surfaceRect !== undefined && surfaceRect.width > 0 ? surfaceRect.left + gutterOffset : startX
+			firstLineCoords !== null && firstLineCoords.left > 0
+				? firstLineCoords.left
+				: surfaceRect !== undefined && surfaceRect.width > 0
+					? surfaceRect.left + gutterOffset
+					: startX
 		const originTop =
 			surfaceRect !== undefined && surfaceRect.height > 0
 				? surfaceRect.top + blockBounds.top
 				: startY - 12
+		const trailingPadding = variant === "document" ? 20 : 14
 		const blockWidth =
-			contentRect.width > gutterOffset + 60
-				? Math.min(720, Math.round(contentRect.width - gutterOffset - 16))
+			contentRect.width > gutterOffset + trailingPadding + 40
+				? Math.round(contentRect.width - gutterOffset - trailingPadding)
 				: 380
 		let hasDragged = false
 		let latestGapIndex = dragBlockIndex
@@ -1179,7 +1195,7 @@ export function StemEditorBlockGutter({
 								</button>
 							}
 						/>
-						<TooltipContent side="top" align="start" sideOffset={6}>
+						<TooltipContent side="top" align="start" sideOffset={6} className="text-xs">
 							{copy.addTooltip}
 						</TooltipContent>
 					</Tooltip>
@@ -1216,7 +1232,7 @@ export function StemEditorBlockGutter({
 								</button>
 							}
 						/>
-						<TooltipContent side="top" align="start" sideOffset={6}>
+						<TooltipContent side="top" align="start" sideOffset={6} className="text-xs">
 							{copy.dragTooltip}
 						</TooltipContent>
 					</Tooltip>
@@ -1247,7 +1263,7 @@ export function StemEditorBlockGutter({
 								transform: `translate3d(${String(Math.round(dragState.originLeft + (dragState.pointerX - dragState.grabStartX)))}px, ${String(Math.round(dragState.originTop + (dragState.pointerY - dragState.grabStartY)))}px, 0)`,
 								width: `${String(dragState.blockWidth)}px`
 							}}
-							className="pointer-events-none fixed top-0 left-0 z-50 select-none text-foreground opacity-50"
+							className="pointer-events-none fixed top-0 left-0 z-50 select-none text-sm leading-[1.7] text-foreground opacity-75"
 						>
 							{renderDragGhostContent(
 								dragState.blockKind,
@@ -1270,6 +1286,7 @@ export function StemBlockActionMenu({
 	clearSearchAriaLabel,
 	onUnfurlLinkPreview,
 	onOpenLinkPreviewPopover,
+	onEditGeometryBlock,
 	onClose
 }: {
 	readonly request: BlockActionMenuRequest | null
@@ -1279,6 +1296,7 @@ export function StemBlockActionMenu({
 	readonly clearSearchAriaLabel?: string | undefined
 	readonly onUnfurlLinkPreview?: ((url: string) => Promise<LinkPreviewMetadata | null>) | undefined
 	readonly onOpenLinkPreviewPopover: (popoverRequest: LinkPreviewPopoverRequest) => void
+	readonly onEditGeometryBlock?: ((blockIndex: number) => void) | undefined
 	readonly onClose: (options?: { readonly restoreFocus?: boolean }) => void
 }) {
 	const skipFocusRestoreRef = useRef(false)
@@ -1331,7 +1349,22 @@ export function StemBlockActionMenu({
 		if (targetBlock === null) {
 			return []
 		}
+		const firstLine = targetBlock.text.split("\n")[0]?.trim() ?? ""
+		const isGeometryFence =
+			targetBlock.kind === "fenced_code" && /^```(?:math-geometry|math-3d)\b/.test(firstLine)
+		const editGeometryItem: ReadonlyArray<UiEditorCommandItem> =
+			isGeometryFence && onEditGeometryBlock !== undefined
+				? [
+						{
+							id: "block-edit-geometry",
+							group: copy.groupActions,
+							label: copy.editGeometry ?? "Edit geometry",
+							keywords: ["geometry", "2d", "3d", "edit", "shape", "block-edit-geometry"]
+						}
+					]
+				: []
 		return [
+			...editGeometryItem,
 			{
 				id: "block-duplicate",
 				group: copy.groupActions,
@@ -1462,6 +1495,13 @@ export function StemBlockActionMenu({
 		const currentBlocks = getCachedMarkdownBlocks(view.state.doc)
 		const block = currentBlocks[request.blockIndex]
 		if (block === undefined) {
+			return
+		}
+
+		if (actionId === "block-edit-geometry" && onEditGeometryBlock !== undefined) {
+			skipFocusRestoreRef.current = true
+			onClose({ restoreFocus: false })
+			onEditGeometryBlock(block.index)
 			return
 		}
 
