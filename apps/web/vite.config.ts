@@ -27,30 +27,43 @@ export default defineConfig({
 					groups: [
 						{
 							name: "vendor-effect",
+							priority: 40,
 							test: /node_modules\/(@effect|effect|@typeonce)\//
 						},
 						{
 							name: "vendor-codemirror",
+							priority: 40,
 							test: /node_modules\/(@codemirror|@lezer|codemirror)\//
 						},
 						{
 							name: "vendor-tanstack",
+							priority: 40,
 							test: /node_modules\/@tanstack\//
 						},
 						{
 							name: "vendor-ui",
+							priority: 40,
 							test: /node_modules\/(@base-ui|@ui-sdk|lucide-react)\//
 						},
 						{
 							name: "vendor-whiteboard",
+							priority: 40,
 							test: /node_modules\/(roughjs|perfect-freehand)\//
 						},
 						{
 							name: "vendor-comark",
+							priority: 40,
 							test: /node_modules\/comark\//
 						},
 						{
+							name: "domain-vietnam-schools",
+							priority: 25,
+							includeDependenciesRecursively: false,
+							test: /packages\/domain\/src\/domains\/identity\/vietnam-schools\.ts$/
+						},
+						{
 							name: "ahademy-domain",
+							priority: 10,
 							test: /packages\/domain\//
 						},
 						{

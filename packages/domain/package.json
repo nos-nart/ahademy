@@ -91,6 +91,10 @@
 		"./http-client": {
 			"types": "./src/http-client.ts",
 			"import": "./src/http-client.ts"
+		},
+		"./vietnam-schools": {
+			"types": "./src/domains/identity/vietnam-schools.ts",
+			"import": "./src/domains/identity/vietnam-schools.ts"
 		}
 	},
 	"scripts": {

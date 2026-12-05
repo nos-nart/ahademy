@@ -1,5 +1,6 @@
 "use client"
 
+import type { StudentGradeTrack } from "@ahademy/domain"
 import {
 	deriveSchoolStageFromGradeTrack,
 	doesVietnamSchoolMatchStage,
@@ -7,10 +8,9 @@ import {
 	searchVietnamSchools,
 	VIETNAM_PROVINCES,
 	VIETNAM_SCHOOL_CATALOG,
-	type StudentGradeTrack,
 	type VietnamSchoolEntry,
 	type VietnamSchoolStage
-} from "@ahademy/domain"
+} from "@ahademy/domain/vietnam-schools"
 import {
 	type Rect,
 	useVirtualizer,

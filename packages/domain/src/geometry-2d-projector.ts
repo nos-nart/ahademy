@@ -544,9 +544,10 @@ export function snapGeometry2DCandidate(
 	spec: MathGeometryBlockSpec,
 	cursorX: number,
 	cursorY: number,
-	snapRadius = 11
+	snapRadius = 11,
+	preSolved?: ReadonlyMap<string, { readonly x: number; readonly y: number }>
 ): Geometry2DSnapCandidate {
-	const solved = solveMathGeometry2DPoints(spec)
+	const solved = preSolved ?? solveMathGeometry2DPoints(spec)
 
 	let bestPoint:
 		| { readonly id: string; readonly x: number; readonly y: number; readonly dist: number }
