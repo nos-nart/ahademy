@@ -1,10 +1,24 @@
+import { LinkPreviewMetadata } from "@ahademy/domain"
 import { Input, Textarea } from "@ahademy/ui"
 import type { StemMarkdownEditorProps } from "@ahademy/ui/editor"
 import { useAtom } from "@effect/atom-react"
+import { Option, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { lazy, Suspense, useMemo } from "react"
 import { useI18n } from "../i18n"
+import { callAhademyRpc } from "./rpc-client"
 import { useIsHydratedClient } from "./use-is-hydrated-client"
+
+const decodeLinkPreviewMetadataOption = Schema.decodeUnknownOption(LinkPreviewMetadata)
+
+export async function unfurlLinkPreviewViaRpc(url: string): Promise<LinkPreviewMetadata | null> {
+	const raw = await callAhademyRpc("UnfurlLinkPreview", { url })
+	if (raw === null) {
+		return null
+	}
+	const decoded = decodeLinkPreviewMetadataOption(raw)
+	return Option.isSome(decoded) ? decoded.value : null
+}
 
 const AsyncStemMarkdownEditor = lazy(() =>
 	import("@ahademy/ui/editor").then((mod) => ({
@@ -97,6 +111,8 @@ export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
 				<Suspense fallback={<EditorFallbackInput {...editorProps} fallbackRows={fallbackRows} />}>
 					<AsyncStemMarkdownEditor
 						{...editorProps}
+						blockCopy={editorProps.blockCopy ?? t.editorBlocks}
+						onUnfurlLinkPreview={editorProps.onUnfurlLinkPreview ?? unfurlLinkPreviewViaRpc}
 						paletteClearSearchAriaLabel={
 							editorProps.paletteClearSearchAriaLabel ?? t.learnHero.searchClear
 						}

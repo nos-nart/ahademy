@@ -223,8 +223,12 @@ describe("ConceptPackJsonPreview", () => {
 		expect(labEl?.textContent).toContain("BalanceScaleManipulative")
 
 		const treeEl = previewRoot?.querySelector('[data-slot="json-preview-section-backwardTree"]')
-		expect(treeEl?.textContent).toContain("m(Fe_2O_3)")
+		expect(treeEl?.querySelector('[data-math-inline="m(Fe_2O_3)"]')).not.toBeNull()
+		expect(treeEl?.textContent).toContain("m(Fe2O3)")
 		expect(treeEl?.textContent).toContain("Đề bài cho n(Fe2O3) = 0.25 mol")
+		expect(treeEl?.textContent?.split("0.25 mol").length).toBe(2)
+		expect(treeEl?.textContent?.split("Fe = 56, O = 16").length).toBe(2)
+		expect(previewRoot?.querySelector('[class*="border-l-2"]')).toBeNull()
 
 		const forwardEl = previewRoot?.querySelector(
 			'[data-slot="json-preview-section-forwardExecution"]'

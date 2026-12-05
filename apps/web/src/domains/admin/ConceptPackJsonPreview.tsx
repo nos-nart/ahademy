@@ -153,9 +153,9 @@ function renderInteractiveLabSummary(lab: InteractiveLabBlock): ReactNode {
 function renderExerciseQuestion(question: ExamQuestion, ctx: PreviewRenderContext): ReactNode {
 	return ExamQuestion.match(question, {
 		MultipleChoiceQuestion: (mc) => (
-			<div className="space-y-2">
+			<div className="space-y-2.5">
 				<StemMarkdownRenderer markdown={mc.promptMarkdown} locale={ctx.locale} />
-				<ul className="grid gap-1.5 sm:grid-cols-2">
+				<ul className="grid gap-2 sm:grid-cols-2">
 					{mc.options.map((option, idx) => {
 						const letter = OPTION_LETTERS[idx] ?? String(idx + 1)
 						const isCorrect = idx === mc.correctOptionIndex
@@ -164,8 +164,8 @@ function renderExerciseQuestion(question: ExamQuestion, ctx: PreviewRenderContex
 								key={letter}
 								className={
 									isCorrect
-										? "flex items-start gap-2 rounded border border-success-border/60 bg-success/10 px-2.5 py-1.5 text-xs text-foreground"
-										: "flex items-start gap-2 rounded border border-border/60 bg-muted/15 px-2.5 py-1.5 text-xs text-muted-foreground"
+										? "flex items-start gap-2 rounded border border-success-border/60 bg-success/10 px-3 py-2 text-[13px] leading-relaxed text-foreground"
+										: "flex items-start gap-2 rounded border border-border/60 bg-muted/15 px-3 py-2 text-[13px] leading-relaxed text-muted-foreground"
 								}
 							>
 								<span
@@ -185,20 +185,23 @@ function renderExerciseQuestion(question: ExamQuestion, ctx: PreviewRenderContex
 					})}
 				</ul>
 				{mc.explanationMarkdown.trim().length > 0 ? (
-					<div className="border-l-2 border-border pl-3 text-xs text-muted-foreground">
+					<div className="rounded bg-muted/25 px-3 py-2 text-[13px] leading-relaxed text-muted-foreground">
 						<StemMarkdownRenderer markdown={mc.explanationMarkdown} locale={ctx.locale} />
 					</div>
 				) : null}
 			</div>
 		),
 		TrueFalseClusterQuestion: (tf) => (
-			<div className="space-y-2">
+			<div className="space-y-2.5">
 				<StemMarkdownRenderer markdown={tf.promptMarkdown} locale={ctx.locale} />
-				<ul className="space-y-1.5">
+				<ul className="space-y-2">
 					{tf.statements.map((stmt, idx) => {
 						const letter = STATEMENT_LETTERS[idx] ?? String(idx + 1)
 						return (
-							<li key={letter} className="flex items-start gap-2 text-xs text-foreground">
+							<li
+								key={letter}
+								className="flex items-start gap-2 text-[13px] leading-relaxed text-foreground"
+							>
 								<span className="mt-0.5 shrink-0 font-mono font-semibold text-muted-foreground">
 									{letter})
 								</span>
@@ -216,16 +219,16 @@ function renderExerciseQuestion(question: ExamQuestion, ctx: PreviewRenderContex
 					})}
 				</ul>
 				{tf.explanationMarkdown.trim().length > 0 ? (
-					<div className="border-l-2 border-border pl-3 text-xs text-muted-foreground">
+					<div className="rounded bg-muted/25 px-3 py-2 text-[13px] leading-relaxed text-muted-foreground">
 						<StemMarkdownRenderer markdown={tf.explanationMarkdown} locale={ctx.locale} />
 					</div>
 				) : null}
 			</div>
 		),
 		ShortResponseQuestion: (sr) => (
-			<div className="space-y-2">
+			<div className="space-y-2.5">
 				<StemMarkdownRenderer markdown={sr.promptMarkdown} locale={ctx.locale} />
-				<div className="flex flex-wrap items-baseline gap-2 border-l-2 border-primary-border bg-primary/5 px-2.5 py-1.5 text-xs">
+				<div className="flex flex-wrap items-baseline gap-2 rounded border border-primary-border/35 bg-primary/6 px-3 py-2 text-xs">
 					<span className="font-semibold text-foreground">{ctx.t.exam.officialAnswerLabel}</span>
 					<span className="font-mono font-semibold text-foreground">
 						{String(sr.expectedNumericAnswer)}
@@ -236,7 +239,7 @@ function renderExerciseQuestion(question: ExamQuestion, ctx: PreviewRenderContex
 					) : null}
 				</div>
 				{sr.explanationMarkdown.trim().length > 0 ? (
-					<div className="border-l-2 border-border pl-3 text-xs text-muted-foreground">
+					<div className="rounded bg-muted/25 px-3 py-2 text-[13px] leading-relaxed text-muted-foreground">
 						<StemMarkdownRenderer markdown={sr.explanationMarkdown} locale={ctx.locale} />
 					</div>
 				) : null}
@@ -255,20 +258,20 @@ function renderExerciseSolutionMethods(
 	return (
 		<div
 			data-slot="json-preview-exercise-methods"
-			className="space-y-1.5 border-t border-border/50 pt-2 text-xs"
+			className="space-y-3 border-t border-border/50 pt-3 text-[13px] leading-relaxed"
 		>
-			<p className="font-semibold text-muted-foreground">
+			<p className="text-xs font-semibold text-muted-foreground">
 				{ctx.t.admin.jsonPreviewMethodsLabelFormat(exercise.solutionMethods.length)}
 			</p>
-			<div className="space-y-1.5">
+			<div className="divide-y divide-border/50">
 				{exercise.solutionMethods.map((method, methodIdx) => (
 					<div
 						key={`${exercise.exerciseId}-${method.methodId}-${String(methodIdx)}`}
-						className="space-y-1 border-l-2 border-border/70 pl-2.5"
+						className="space-y-2 py-3 first:pt-0 last:pb-0"
 					>
 						<div className="flex flex-wrap items-baseline justify-between gap-2">
 							<span className="font-semibold text-foreground">{method.label}</span>
-							<span className="text-muted-foreground">
+							<span className="text-xs text-muted-foreground">
 								{ctx.t.admin.jsonPreviewSectionForwardFormat(method.steps.length)}
 							</span>
 						</div>
@@ -279,23 +282,25 @@ function renderExerciseSolutionMethods(
 							<p className="text-muted-foreground">{method.comparisonNote}</p>
 						) : null}
 						{method.steps.length > 0 ? (
-							<ol className="space-y-1 pt-0.5">
+							<ol className="space-y-2.5 pt-1">
 								{method.steps.map((step, stepIdx) => (
 									<li
 										key={`${method.methodId}-step-${String(step.stepNumber)}-${String(stepIdx)}`}
-										className="space-y-0.5 text-foreground"
+										className="space-y-1.5 text-foreground"
 									>
-										<div>
-											<span className="font-semibold">
+										<div className="flex flex-wrap items-baseline gap-2">
+											<span className="shrink-0 font-semibold text-foreground">
 												{ctx.t.admin.jsonPreviewStepPrefixFormat(step.stepNumber)}:
-											</span>{" "}
+											</span>
 											<span>{step.description}</span>
 										</div>
 										{step.latexExpression.trim().length > 0 ? (
-											<StemMarkdownRenderer
-												markdown={`$${step.latexExpression}$`}
-												locale={ctx.locale}
-											/>
+											<div className="rounded bg-muted/25 px-3 py-1.5">
+												<StemMarkdownRenderer
+													markdown={`$${step.latexExpression}$`}
+													locale={ctx.locale}
+												/>
+											</div>
 										) : null}
 									</li>
 								))}
@@ -319,19 +324,19 @@ function renderExerciseCheckpointSteps(
 	return (
 		<div
 			data-slot="json-preview-exercise-checkpoints"
-			className="space-y-1.5 border-t border-border/50 pt-2 text-xs"
+			className="space-y-3 border-t border-border/50 pt-3 text-[13px] leading-relaxed"
 		>
-			<p className="font-semibold text-muted-foreground">
+			<p className="text-xs font-semibold text-muted-foreground">
 				{ctx.t.stepper.hintHeading} ({String(checkpoints.length)})
 			</p>
-			<ol className="space-y-2">
+			<ol className="divide-y divide-border/50">
 				{checkpoints.map((chk, chkIdx) => {
 					const correctLetter = OPTION_LETTERS[chk.correctOptionIndex] ?? "A"
 					const correctOption = chk.options[chk.correctOptionIndex] ?? ""
 					return (
 						<li
 							key={`${exercise.exerciseId}-${chk.stepId}-${String(chkIdx)}`}
-							className="space-y-1 border-l-2 border-border/70 pl-2.5"
+							className="space-y-2 py-3 first:pt-0 last:pb-0"
 						>
 							<div className="flex flex-wrap items-center gap-2">
 								<Badge variant="subtle">
@@ -375,7 +380,7 @@ function renderExerciseWhatIfTwist(
 	return (
 		<div
 			data-slot="json-preview-exercise-twist"
-			className="space-y-1.5 border-t border-border/50 pt-2 text-xs"
+			className="space-y-2.5 border-t border-border/50 pt-3 text-[13px] leading-relaxed"
 		>
 			<div className="flex items-center gap-2">
 				<Badge variant="subtle" className="font-mono text-[11px]">
@@ -383,7 +388,7 @@ function renderExerciseWhatIfTwist(
 				</Badge>
 			</div>
 			<StemMarkdownRenderer markdown={twist.promptMarkdown} locale={ctx.locale} />
-			<ul className="space-y-1">
+			<ul className="space-y-1.5">
 				{twist.options.map((option, idx) => {
 					const letter = OPTION_LETTERS[idx] ?? String(idx + 1)
 					const isCorrect = idx === twist.correctOptionIndex
@@ -392,8 +397,8 @@ function renderExerciseWhatIfTwist(
 							key={`${exercise.exerciseId}-twist-opt-${letter}`}
 							className={
 								isCorrect
-									? "flex items-start gap-2 rounded border border-success-border/60 bg-success/10 px-2 py-1 text-foreground"
-									: "flex items-start gap-2 rounded border border-border/60 bg-muted/15 px-2 py-1 text-muted-foreground"
+									? "flex items-start gap-2 rounded border border-success-border/60 bg-success/10 px-2.5 py-1.5 text-foreground"
+									: "flex items-start gap-2 rounded border border-border/60 bg-muted/15 px-2.5 py-1.5 text-muted-foreground"
 							}
 						>
 							<span
@@ -413,7 +418,7 @@ function renderExerciseWhatIfTwist(
 				})}
 			</ul>
 			{twist.explanationMarkdown.trim().length > 0 ? (
-				<div className="border-l-2 border-border pl-2.5 text-muted-foreground">
+				<div className="rounded bg-muted/25 px-3 py-2 text-muted-foreground">
 					<StemMarkdownRenderer markdown={twist.explanationMarkdown} locale={ctx.locale} />
 				</div>
 			) : null}
@@ -447,11 +452,15 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 		}
 		return (
 			<>
-				<h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+				<h5 className="text-sm font-semibold text-foreground">
 					{ctx.t.admin.jsonPreviewSectionEli5}
 				</h5>
-				<p className="text-sm font-semibold text-foreground">{pack.eli5Block.summaryQuestion}</p>
-				<StemMarkdownRenderer markdown={pack.eli5Block.bodyMarkdown} locale={ctx.locale} />
+				<p className="text-[13.5px] font-medium leading-relaxed text-foreground">
+					{pack.eli5Block.summaryQuestion}
+				</p>
+				<div className="leading-relaxed">
+					<StemMarkdownRenderer markdown={pack.eli5Block.bodyMarkdown} locale={ctx.locale} />
+				</div>
 			</>
 		)
 	},
@@ -459,19 +468,21 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 		const articleMarkdown = pack.realWorldHook.articleMarkdown
 		return (
 			<>
-				<h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+				<h5 className="text-sm font-semibold text-foreground">
 					{ctx.t.admin.jsonPreviewSectionRealWorld}
 				</h5>
-				<p className="text-sm font-semibold text-foreground">
+				<p className="text-[13.5px] font-medium leading-relaxed text-foreground">
 					{pack.realWorldHook.phenomenonQuestion}
 				</p>
-				<StemMarkdownRenderer
-					markdown={pack.realWorldHook.explanationMarkdown}
-					locale={ctx.locale}
-				/>
+				<div className="leading-relaxed">
+					<StemMarkdownRenderer
+						markdown={pack.realWorldHook.explanationMarkdown}
+						locale={ctx.locale}
+					/>
+				</div>
 				{articleMarkdown !== undefined && articleMarkdown.trim().length > 0 ? (
-					<div className="space-y-2 border-t border-border/60 pt-3">
-						<h6 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+					<div className="space-y-3 border-t border-border/60 pt-4">
+						<h6 className="text-sm font-semibold text-foreground">
 							{ctx.t.admin.jsonPreviewSectionArticle}
 						</h6>
 						<ComarkMarkdownRenderer
@@ -487,11 +498,15 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 	},
 	analogyBlock: (pack, ctx) => (
 		<>
-			<h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+			<h5 className="text-sm font-semibold text-foreground">
 				{ctx.t.admin.jsonPreviewSectionAnalogy}
 			</h5>
-			<p className="text-sm font-semibold text-foreground">{pack.analogyBlock.title}</p>
-			<StemMarkdownRenderer markdown={pack.analogyBlock.bodyMarkdown} locale={ctx.locale} />
+			<p className="text-[13.5px] font-medium leading-relaxed text-foreground">
+				{pack.analogyBlock.title}
+			</p>
+			<div className="leading-relaxed">
+				<StemMarkdownRenderer markdown={pack.analogyBlock.bodyMarkdown} locale={ctx.locale} />
+			</div>
 		</>
 	),
 	interactiveLab: (pack, ctx) => {
@@ -502,17 +517,19 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 		return (
 			<>
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+					<h5 className="text-sm font-semibold text-foreground">
 						{ctx.t.admin.jsonPreviewSectionLab}
 					</h5>
 					<Badge variant="subtle" className="font-mono text-[11px]">
 						{lab._tag}
 					</Badge>
 				</div>
-				<p className="text-sm font-semibold text-foreground">{lab.title}</p>
+				<p className="text-[13.5px] font-medium leading-relaxed text-foreground">{lab.title}</p>
 				{renderInteractiveLabSummary(lab)}
-				<StemMarkdownRenderer markdown={lab.instructionMarkdown} locale={ctx.locale} />
-				<div className="border-l-2 border-primary-border bg-primary/5 px-3 py-2 text-xs">
+				<div className="leading-relaxed">
+					<StemMarkdownRenderer markdown={lab.instructionMarkdown} locale={ctx.locale} />
+				</div>
+				<div className="rounded border border-primary-border/35 bg-primary/6 px-3.5 py-2.5 text-[13px] leading-relaxed">
 					<StemMarkdownRenderer markdown={lab.deductionTakeawayMarkdown} locale={ctx.locale} />
 				</div>
 			</>
@@ -520,49 +537,71 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 	},
 	backwardTree: (pack, ctx) => (
 		<>
-			<h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+			<h5 className="text-sm font-semibold text-foreground">
 				{ctx.t.admin.jsonPreviewSectionBackwardTreeFormat(pack.backwardTree.nodes.length)}
 			</h5>
-			<ul className="space-y-2">
+			<ul className="divide-y divide-border/50">
 				{pack.backwardTree.nodes.map((node, idx) => (
 					<li
 						key={`${node.nodeId}-${String(idx)}`}
-						className="space-y-1 border-l-2 border-border/80 pl-3"
+						className="space-y-2 py-3.5 first:pt-0 last:pb-0"
 					>
 						{BackwardNode.match(node, {
-							GoalNode: (goal) => (
-								<>
-									<div className="flex flex-wrap items-center gap-2">
-										<Badge variant="info">{ctx.t.admin.jsonPreviewGoalNode}</Badge>
-										<span className="font-mono text-xs font-semibold text-foreground">
-											{goal.targetSymbol}
-										</span>
-									</div>
-									<p className="text-xs text-foreground">{goal.promptQuestion}</p>
-								</>
-							),
+							GoalNode: (goal) => {
+								const trimmedSymbol = goal.targetSymbol.trim()
+								const symbolMarkdown = trimmedSymbol.includes("$")
+									? trimmedSymbol
+									: `$${trimmedSymbol}$`
+								return (
+									<>
+										<div className="flex flex-wrap items-center gap-2.5">
+											<Badge variant="info">{ctx.t.admin.jsonPreviewGoalNode}</Badge>
+											{trimmedSymbol.length > 0 ? (
+												<span className="text-[13.5px] font-semibold text-foreground">
+													<StemMarkdownRenderer markdown={symbolMarkdown} locale={ctx.locale} />
+												</span>
+											) : null}
+										</div>
+										<p className="text-[13.5px] leading-relaxed text-foreground">
+											{goal.promptQuestion}
+										</p>
+									</>
+								)
+							},
 							FormulaOrRuleNode: (rule) => (
 								<>
 									<div className="flex flex-wrap items-center gap-2">
 										<Badge variant="secondary">{ctx.t.admin.jsonPreviewRuleNode}</Badge>
 									</div>
 									{rule.formulaLatex.trim().length > 0 ? (
-										<StemMarkdownRenderer
-											markdown={`$$${rule.formulaLatex}$$`}
-											locale={ctx.locale}
-										/>
+										<div className="rounded bg-muted/25 px-3.5 py-0.5">
+											<StemMarkdownRenderer
+												markdown={`$$${rule.formulaLatex}$$`}
+												locale={ctx.locale}
+											/>
+										</div>
 									) : null}
-									<p className="text-xs text-muted-foreground">{rule.explanation}</p>
+									<p className="text-[13.5px] leading-relaxed text-muted-foreground">
+										{rule.explanation}
+									</p>
 								</>
 							),
 							GivenFactNode: (fact) => {
-								const factValue = fact.valueOrExpression ?? fact.valueText
+								const rawFactValue = (fact.valueOrExpression ?? fact.valueText)?.trim()
+								const shouldShowFactValue =
+									rawFactValue !== undefined &&
+									rawFactValue.length > 0 &&
+									!fact.factLabel.toLowerCase().includes(rawFactValue.toLowerCase())
 								return (
-									<div className="flex flex-wrap items-baseline gap-2">
+									<div className="flex flex-wrap items-baseline gap-2.5">
 										<Badge variant="subtle">{ctx.t.admin.jsonPreviewFactNode}</Badge>
-										<span className="text-xs text-foreground">{fact.factLabel}</span>
-										{factValue !== undefined && factValue.trim().length > 0 ? (
-											<span className="font-mono text-xs text-muted-foreground">{factValue}</span>
+										<span className="text-[13.5px] leading-relaxed text-foreground">
+											{fact.factLabel}
+										</span>
+										{shouldShowFactValue ? (
+											<span className="font-mono text-xs text-muted-foreground">
+												{rawFactValue}
+											</span>
 										) : null}
 									</div>
 								)
@@ -575,29 +614,31 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 	),
 	forwardExecution: (pack, ctx) => (
 		<>
-			<h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+			<h5 className="text-sm font-semibold text-foreground">
 				{ctx.t.admin.jsonPreviewSectionForwardFormat(pack.forwardExecution.steps.length)}
 			</h5>
-			<ol className="space-y-2">
+			<ol className="divide-y divide-border/50">
 				{pack.forwardExecution.steps.map((step, idx) => (
 					<li
 						key={`${String(step.stepNumber)}-${String(idx)}`}
-						className="space-y-1 border-l-2 border-border/80 pl-3"
+						className="space-y-2 py-3.5 first:pt-0 last:pb-0"
 					>
-						<div className="flex flex-wrap items-baseline gap-2 text-xs">
-							<span className="font-semibold text-foreground">
+						<div className="flex flex-wrap items-baseline gap-2.5 text-[13.5px] leading-relaxed">
+							<Badge variant="subtle" className="shrink-0">
 								{ctx.t.admin.jsonPreviewStepPrefixFormat(step.stepNumber)}
-							</span>
-							<span className="text-foreground">{step.description}</span>
+							</Badge>
+							<span className="min-w-0 flex-1 text-foreground">{step.description}</span>
 						</div>
 						{step.latexExpression.trim().length > 0 ? (
-							<StemMarkdownRenderer markdown={`$${step.latexExpression}$`} locale={ctx.locale} />
+							<div className="rounded bg-muted/25 px-3.5 py-2">
+								<StemMarkdownRenderer markdown={`$${step.latexExpression}$`} locale={ctx.locale} />
+							</div>
 						) : null}
 					</li>
 				))}
 			</ol>
-			<div className="flex flex-wrap items-baseline gap-2 border-l-2 border-primary-border bg-primary/5 px-3 py-2 text-sm">
-				<span className="text-xs font-semibold text-foreground">
+			<div className="flex flex-wrap items-baseline gap-2 rounded border border-primary-border/35 bg-primary/6 px-3.5 py-2.5 text-[13.5px]">
+				<span className="font-semibold text-muted-foreground">
 					{ctx.t.admin.jsonPreviewFinalAnswer}
 				</span>
 				<span className="font-semibold text-foreground">
@@ -613,40 +654,47 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 		}
 		return (
 			<>
-				<h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+				<h5 className="text-sm font-semibold text-foreground">
 					{ctx.t.admin.jsonPreviewSectionProblemTypesFormat(problemTypes.length)}
 				</h5>
-				<div className="space-y-4">
+				<div className="space-y-6">
 					{problemTypes.map((pt, ptIdx) => {
 						const commonTraps = pt.commonTraps ?? []
 						const exercises = pt.practiceExercises ?? []
 						return (
 							<div
 								key={`${pt.typeId}-${String(ptIdx)}`}
-								className="space-y-3 border-t border-border/60 pt-3 first:border-t-0 first:pt-0"
+								className="space-y-4 border-t border-border/60 pt-5 first:border-t-0 first:pt-0"
 							>
 								<div className="flex flex-wrap items-center justify-between gap-2">
-									<p className="text-sm font-semibold text-foreground">{pt.title}</p>
+									<p className="text-[14px] font-semibold leading-snug text-foreground">
+										{pt.title}
+									</p>
 									{pt.examFrequency !== undefined && pt.examFrequency.trim().length > 0 ? (
 										<Badge variant="subtle">{pt.examFrequency}</Badge>
 									) : null}
 								</div>
 
-								<div className="space-y-1 text-xs text-muted-foreground">
-									<span className="font-semibold text-foreground">
+								<div className="space-y-1.5 text-[13px] leading-relaxed text-muted-foreground">
+									<p className="text-xs font-semibold text-muted-foreground">
 										{ctx.t.admin.jsonPreviewSignalsLabel}
-									</span>
+									</p>
 									<StemMarkdownRenderer markdown={pt.recognitionSignals} locale={ctx.locale} />
 								</div>
 
-								<StemMarkdownRenderer markdown={pt.problemStatementMarkdown} locale={ctx.locale} />
+								<div className="rounded border border-border/70 bg-muted/20 px-4 py-3 text-[13.5px] leading-relaxed">
+									<StemMarkdownRenderer
+										markdown={pt.problemStatementMarkdown}
+										locale={ctx.locale}
+									/>
+								</div>
 
 								{commonTraps.length > 0 ? (
-									<div className="space-y-1 border-l-2 border-warning-border/70 pl-3 text-xs">
-										<p className="font-semibold text-warning-border">
+									<div className="space-y-1.5 rounded border border-warning-border/45 bg-warning/8 px-3.5 py-2.5 text-[13px] leading-relaxed">
+										<p className="text-xs font-semibold text-warning-border">
 											{ctx.t.admin.jsonPreviewTrapsLabel}
 										</p>
-										<ul className="space-y-1 text-foreground">
+										<ul className="space-y-1.5 text-foreground">
 											{commonTraps.map((trap, trapIdx) => (
 												<li key={`${pt.typeId}-trap-${String(trapIdx)}`}>
 													<StemMarkdownRenderer markdown={trap} locale={ctx.locale} />
@@ -657,8 +705,8 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 								) : null}
 
 								{pt.casioGuideMarkdown !== undefined && pt.casioGuideMarkdown.trim().length > 0 ? (
-									<div className="space-y-1 border-l-2 border-border pl-3 text-xs">
-										<p className="font-semibold text-foreground">
+									<div className="space-y-1.5 rounded border border-border/70 bg-muted/20 px-3.5 py-2.5 text-[13px] leading-relaxed">
+										<p className="text-xs font-semibold text-foreground">
 											{ctx.t.admin.jsonPreviewCasioLabel}
 										</p>
 										<StemMarkdownRenderer markdown={pt.casioGuideMarkdown} locale={ctx.locale} />
@@ -666,19 +714,19 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 								) : null}
 
 								{pt.methods.length > 0 ? (
-									<div className="space-y-2">
+									<div className="space-y-2.5 pt-1">
 										<p className="text-xs font-semibold text-muted-foreground">
 											{ctx.t.admin.jsonPreviewMethodsLabelFormat(pt.methods.length)}
 										</p>
-										<div className="space-y-2">
+										<div className="divide-y divide-border/50">
 											{pt.methods.map((method, methodIdx) => (
 												<div
 													key={`${method.methodId}-${String(methodIdx)}`}
-													className="space-y-1 border-l-2 border-border/80 pl-3 text-xs"
+													className="space-y-2.5 py-3.5 text-[13px] leading-relaxed first:pt-0 last:pb-0"
 												>
 													<div className="flex flex-wrap items-baseline justify-between gap-2">
 														<span className="font-semibold text-foreground">{method.label}</span>
-														<span className="text-muted-foreground">
+														<span className="text-xs text-muted-foreground">
 															{ctx.t.admin.jsonPreviewSectionForwardFormat(
 																method.forwardExecution.steps.length
 															)}
@@ -689,23 +737,25 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 														<p className="text-muted-foreground">{method.comparisonNote}</p>
 													) : null}
 													{method.forwardExecution.steps.length > 0 ? (
-														<ol className="space-y-1 pt-1">
+														<ol className="space-y-2.5 pt-1">
 															{method.forwardExecution.steps.map((step, stepIdx) => (
 																<li
 																	key={`${method.methodId}-step-${String(step.stepNumber)}-${String(stepIdx)}`}
-																	className="space-y-0.5 text-foreground"
+																	className="space-y-1.5 text-foreground"
 																>
-																	<div>
-																		<span className="font-semibold">
+																	<div className="flex flex-wrap items-baseline gap-2">
+																		<span className="shrink-0 font-semibold text-foreground">
 																			{ctx.t.admin.jsonPreviewStepPrefixFormat(step.stepNumber)}:
-																		</span>{" "}
+																		</span>
 																		<span>{step.description}</span>
 																	</div>
 																	{step.latexExpression.trim().length > 0 ? (
-																		<StemMarkdownRenderer
-																			markdown={`$${step.latexExpression}$`}
-																			locale={ctx.locale}
-																		/>
+																		<div className="rounded bg-muted/25 px-3 py-1.5">
+																			<StemMarkdownRenderer
+																				markdown={`$${step.latexExpression}$`}
+																				locale={ctx.locale}
+																			/>
+																		</div>
 																	) : null}
 																</li>
 															))}
@@ -714,9 +764,9 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 													{method.forwardExecution.finalAnswerText.trim().length > 0 ? (
 														<div
 															data-slot="json-preview-method-final-answer"
-															className="flex flex-wrap items-baseline gap-1.5 border-l-2 border-primary-border bg-primary/5 px-2.5 py-1 text-xs"
+															className="flex flex-wrap items-baseline gap-2 rounded border border-primary-border/35 bg-primary/6 px-3 py-2 text-[13px]"
 														>
-															<span className="font-semibold text-foreground">
+															<span className="font-semibold text-muted-foreground">
 																{ctx.t.admin.jsonPreviewFinalAnswer}
 															</span>
 															<span className="font-semibold text-foreground">
@@ -731,18 +781,18 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 								) : null}
 
 								{exercises.length > 0 ? (
-									<div className="space-y-2">
+									<div className="space-y-2.5 pt-1">
 										<p className="text-xs font-semibold text-muted-foreground">
 											{ctx.t.admin.jsonPreviewExercisesLabelFormat(exercises.length)}
 										</p>
-										<div className="space-y-3">
+										<div className="divide-y divide-border/50">
 											{exercises.map((exercise, exIdx) => (
 												<div
 													key={`${exercise.exerciseId}-${String(exIdx)}`}
-													className="space-y-2 border-l-2 border-border/80 pl-3"
+													className="space-y-3 py-4 first:pt-0 last:pb-0"
 												>
 													<div className="flex flex-wrap items-center justify-between gap-2">
-														<span className="text-xs font-semibold text-foreground">
+														<span className="text-[13.5px] font-semibold text-foreground">
 															{exercise.title}
 														</span>
 														<Badge variant="subtle">
@@ -819,8 +869,8 @@ export function ConceptPackJsonPreview({
 				)}
 			</div>
 
-			<div className="min-h-[24rem] max-h-[36rem] flex-1 space-y-5 overflow-y-auto p-5 text-sm">
-				<header className="space-y-1.5">
+			<div className="min-h-[24rem] max-h-[36rem] flex-1 space-y-7 overflow-y-auto px-6 py-6 text-sm leading-relaxed">
+				<header className="space-y-2">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<h4 className="font-serif text-lg font-bold tracking-tight text-foreground">
 							{pack.title}
@@ -864,7 +914,7 @@ export function ConceptPackJsonPreview({
 						<section
 							key={key}
 							data-slot={`json-preview-section-${key}`}
-							className="space-y-2 border-t border-border/70 pt-4"
+							className="space-y-3.5 border-t border-border/70 pt-6"
 						>
 							{rendered}
 						</section>

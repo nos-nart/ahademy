@@ -1322,6 +1322,45 @@ export interface I18nMessages {
 		readonly jsonEmptyLabel: string
 		readonly jsonErrorPositionFormat: (line: number, column: number) => string
 	}
+	readonly editorBlocks: {
+		readonly addTooltip: string
+		readonly addAria: string
+		readonly dragTooltip: string
+		readonly dragAria: string
+		readonly menuAria: string
+		readonly menuSearchPlaceholder: string
+		readonly menuEmpty: string
+		readonly groupActions: string
+		readonly groupTurnInto: string
+		readonly actionDuplicate: string
+		readonly actionMoveUp: string
+		readonly actionMoveDown: string
+		readonly actionCopy: string
+		readonly actionDelete: string
+		readonly turnParagraph: string
+		readonly turnH1: string
+		readonly turnH2: string
+		readonly turnH3: string
+		readonly turnBullet: string
+		readonly turnNumbered: string
+		readonly turnTodo: string
+		readonly turnQuote: string
+		readonly turnCode: string
+		readonly turnDivider: string
+		readonly turnMath: string
+		readonly turnTrap: string
+		readonly turnLinkPreview: string
+		readonly defaultTrapTitle: string
+		readonly linkPreviewPopoverTitle: string
+		readonly linkPreviewUrlPlaceholder: string
+		readonly linkPreviewInsertBtn: string
+		readonly linkPreviewFetching: string
+		readonly linkPreviewInvalidUrl: string
+		readonly linkPreviewCancelBtn: string
+		readonly linkPreviewPastePrompt: string
+		readonly linkPreviewPasteCreateBtn: string
+		readonly linkPreviewPasteDismissBtn: string
+	}
 	readonly whiteboard: WhiteboardCopy
 }
 
@@ -2661,6 +2700,45 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			jsonInvalidLabel: m.editor_json_invalid_label({}, opt),
 			jsonEmptyLabel: m.editor_json_empty_label({}, opt),
 			jsonErrorPositionFormat: (line, column) => m.editor_json_error_position({ line, column }, opt)
+		},
+		editorBlocks: {
+			addTooltip: m.editor_block_add_tooltip({}, opt),
+			addAria: m.editor_block_add_aria({}, opt),
+			dragTooltip: m.editor_block_drag_tooltip({}, opt),
+			dragAria: m.editor_block_drag_aria({}, opt),
+			menuAria: m.editor_block_menu_aria({}, opt),
+			menuSearchPlaceholder: m.editor_block_menu_search_placeholder({}, opt),
+			menuEmpty: m.editor_block_menu_empty({}, opt),
+			groupActions: m.editor_block_group_actions({}, opt),
+			groupTurnInto: m.editor_block_group_turn_into({}, opt),
+			actionDuplicate: m.editor_block_action_duplicate({}, opt),
+			actionMoveUp: m.editor_block_action_move_up({}, opt),
+			actionMoveDown: m.editor_block_action_move_down({}, opt),
+			actionCopy: m.editor_block_action_copy({}, opt),
+			actionDelete: m.editor_block_action_delete({}, opt),
+			turnParagraph: m.editor_block_turn_paragraph({}, opt),
+			turnH1: m.editor_block_turn_h1({}, opt),
+			turnH2: m.editor_block_turn_h2({}, opt),
+			turnH3: m.editor_block_turn_h3({}, opt),
+			turnBullet: m.editor_block_turn_bullet({}, opt),
+			turnNumbered: m.editor_block_turn_numbered({}, opt),
+			turnTodo: m.editor_block_turn_todo({}, opt),
+			turnQuote: m.editor_block_turn_quote({}, opt),
+			turnCode: m.editor_block_turn_code({}, opt),
+			turnDivider: m.editor_block_turn_divider({}, opt),
+			turnMath: m.editor_block_turn_math({}, opt),
+			turnTrap: m.editor_block_turn_trap({}, opt),
+			turnLinkPreview: m.editor_block_turn_link_preview({}, opt),
+			defaultTrapTitle: m.editor_block_default_trap_title({}, opt),
+			linkPreviewPopoverTitle: m.editor_link_preview_popover_title({}, opt),
+			linkPreviewUrlPlaceholder: m.editor_link_preview_url_placeholder({}, opt),
+			linkPreviewInsertBtn: m.editor_link_preview_insert_btn({}, opt),
+			linkPreviewFetching: m.editor_link_preview_fetching({}, opt),
+			linkPreviewInvalidUrl: m.editor_link_preview_invalid_url({}, opt),
+			linkPreviewCancelBtn: m.editor_link_preview_cancel_btn({}, opt),
+			linkPreviewPastePrompt: m.editor_link_preview_paste_prompt({}, opt),
+			linkPreviewPasteCreateBtn: m.editor_link_preview_paste_create_btn({}, opt),
+			linkPreviewPasteDismissBtn: m.editor_link_preview_paste_dismiss_btn({}, opt)
 		},
 		whiteboard: {
 			tools: {

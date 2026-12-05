@@ -33,11 +33,11 @@ import { AsyncResult } from "effect/reactivity"
 import { type ReactNode, useCallback, useMemo, useRef } from "react"
 import { useI18n } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
+import { readFileTextEffect, runAbortableImportEffect } from "../../../shared/file-import"
 import {
-	readFileTextEffect,
-	runAbortableImportEffect
-} from "../../../shared/file-import"
-import { LazyStemMarkdownEditor } from "../../../shared/LazyStemMarkdownEditor"
+	LazyStemMarkdownEditor,
+	unfurlLinkPreviewViaRpc
+} from "../../../shared/LazyStemMarkdownEditor"
 import {
 	clearStoredMindMapForConcept,
 	deleteStudioCustomFlashcardInAtoms,
@@ -60,11 +60,7 @@ import {
 } from "./studio-machines"
 import type { StudyStudioTab } from "./studio-tool-catalog"
 
-function downloadTextFile(
-	filename: string,
-	content: string,
-	mimeType: string
-): void {
+function downloadTextFile(filename: string, content: string, mimeType: string): void {
 	if (typeof window === "undefined" || typeof document === "undefined") {
 		return
 	}
@@ -110,8 +106,7 @@ function buildMindMapAiCoachingRequest(
 	node: MindMapNode,
 	breadcrumb: string
 ): QuestionAiCoachingRequest {
-	const nodeDetail =
-		node.detailMarkdown ?? pack.realWorldHook.explanationMarkdown
+	const nodeDetail = node.detailMarkdown ?? pack.realWorldHook.explanationMarkdown
 	return {
 		question: MultipleChoiceQuestion.make({
 			_tag: "MultipleChoiceQuestion",
@@ -151,9 +146,7 @@ export interface StudyStudioStageProps {
 	readonly onUpdateCustomBranchLabel: (value: string) => void
 	readonly onSetImportedQuizJson: (json: string | null) => void
 	readonly mindMapCanvasHeaderSlot?: ReactNode | undefined
-	readonly onAskAiAboutExercise?:
-		| ((request: QuestionAiCoachingRequest) => void)
-		| undefined
+	readonly onAskAiAboutExercise?: ((request: QuestionAiCoachingRequest) => void) | undefined
 }
 
 function buildCustomFlashcardRecord({
@@ -293,16 +286,13 @@ function CustomFlashcardForm({
 	const { locale, t } = useI18n()
 	const registry = useAhademyAtomRegistry()
 	const nextCustomFlashcardSeqRef = useRef(0)
-	const categoryOptions: ReadonlyArray<
-		readonly [FlashcardCategory, string]
-	> = [
+	const categoryOptions: ReadonlyArray<readonly [FlashcardCategory, string]> = [
 		["concept", t.studio.categoryIntuition],
 		["formula", t.studio.categoryFormula],
 		["trap", t.studio.categoryTrap],
 		["method", t.studio.categoryPractice]
 	]
-	const canSubmit =
-		customCardFront.trim().length > 0 && customCardBack.trim().length > 0
+	const canSubmit = customCardFront.trim().length > 0 && customCardBack.trim().length > 0
 
 	const handleSubmitCustomCard = () => {
 		const front = customCardFront.trim()
@@ -334,12 +324,8 @@ function CustomFlashcardForm({
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div>
-					<p className="text-xs font-bold text-foreground">
-						{t.studio.customFlashcardTitle}
-					</p>
-					<p className="text-[11px] text-muted-foreground">
-						{t.studio.customFlashcardSubtitle}
-					</p>
+					<p className="text-xs font-bold text-foreground">{t.studio.customFlashcardTitle}</p>
+					<p className="text-[11px] text-muted-foreground">{t.studio.customFlashcardSubtitle}</p>
 				</div>
 				<Badge variant="outline">{t.studio.storageDb}</Badge>
 			</div>
@@ -407,9 +393,7 @@ function CustomFlashcardForm({
 
 			<CustomFlashcardsList
 				cards={conceptCustomFlashcards}
-				onDeleteCard={(cardId) =>
-					deleteStudioCustomFlashcardInAtoms(registry, userId, cardId)
-				}
+				onDeleteCard={(cardId) => deleteStudioCustomFlashcardInAtoms(registry, userId, cardId)}
 			/>
 		</div>
 	)
@@ -446,28 +430,17 @@ function FlashcardsStagePanel({
 	const registry = useAhademyAtomRegistry()
 	const allCustomFlashcards = useStudioCustomFlashcards()
 	const conceptCustomFlashcards = useMemo(
-		() =>
-			allCustomFlashcards.filter((card) => card.conceptId === pack.conceptId),
+		() => allCustomFlashcards.filter((card) => card.conceptId === pack.conceptId),
 		[allCustomFlashcards, pack.conceptId]
 	)
 	const mergedFlashcardDeck = useMemo(
-		() =>
-			mergeFlashcardDeckWithCustomCards(
-				studyStudio.flashcards,
-				conceptCustomFlashcards
-			),
+		() => mergeFlashcardDeckWithCustomCards(studyStudio.flashcards, conceptCustomFlashcards),
 		[studyStudio.flashcards, conceptCustomFlashcards]
 	)
 	const isCanvas = surface === "canvas"
 
 	return (
-		<div
-			className={
-				isCanvas
-					? "mx-auto flex w-full max-w-2xl flex-col gap-5"
-					: "space-y-4"
-			}
-		>
+		<div className={isCanvas ? "mx-auto flex w-full max-w-2xl flex-col gap-5" : "space-y-4"}>
 			<FlashcardDeckViewer
 				resetKey={`${resetKey}:${pack.conceptId}:flashcards:${mergedFlashcardDeck.cards.length}`}
 				deck={mergedFlashcardDeck}
@@ -518,9 +491,7 @@ function QuizStagePanel({
 	readonly studyStudio: StudyStudioBundle
 	readonly importedQuizDeck: RapidQuizDeck | null
 	readonly onSetImportedQuizJson: (json: string | null) => void
-	readonly onAskAiAboutExercise?:
-		| ((request: QuestionAiCoachingRequest) => void)
-		| undefined
+	readonly onAskAiAboutExercise?: ((request: QuestionAiCoachingRequest) => void) | undefined
 }) {
 	const { locale, t } = useI18n()
 	const registry = useAhademyAtomRegistry()
@@ -538,10 +509,7 @@ function QuizStagePanel({
 	}, [])
 
 	const conceptQuizAttempts = useMemo(
-		() =>
-			allQuizAttempts
-				.filter((attempt) => attempt.conceptId === pack.conceptId)
-				.slice(0, 5),
+		() => allQuizAttempts.filter((attempt) => attempt.conceptId === pack.conceptId).slice(0, 5),
 		[allQuizAttempts, pack.conceptId]
 	)
 
@@ -570,11 +538,7 @@ function QuizStagePanel({
 	}
 
 	return (
-		<div
-			className={
-				isCanvas ? "mx-auto flex w-full max-w-2xl flex-col gap-4" : "space-y-4"
-			}
-		>
+		<div className={isCanvas ? "mx-auto flex w-full max-w-2xl flex-col gap-4" : "space-y-4"}>
 			<div
 				data-slot="studio-quiz-toolbar"
 				className={
@@ -587,9 +551,7 @@ function QuizStagePanel({
 					data-slot="studio-quiz-attempts-history"
 					className="flex flex-wrap items-center gap-1.5 text-xs"
 				>
-					<span className="font-semibold text-muted-foreground">
-						{t.studio.quizAttemptsTitle}
-					</span>
+					<span className="font-semibold text-muted-foreground">{t.studio.quizAttemptsTitle}</span>
 					{conceptQuizAttempts.length === 0 ? (
 						<Badge variant="outline">0</Badge>
 					) : (
@@ -664,10 +626,7 @@ function QuizStagePanel({
 						exerciseId: item.id,
 						source: "practice_exercise",
 						isCorrect,
-						promptSummary: item.promptMarkdown
-							.replace(/\s+/g, " ")
-							.trim()
-							.slice(0, 140),
+						promptSummary: item.promptMarkdown.replace(/\s+/g, " ").trim().slice(0, 140),
 						repairHintMarkdown: item.explanationMarkdown
 					})
 				}}
@@ -689,8 +648,7 @@ function QuizStagePanel({
 				}}
 				onAskAi={
 					onAskAiAboutExercise !== undefined
-						? (item) =>
-								onAskAiAboutExercise(buildQuizAiCoachingRequest(pack, item))
+						? (item) => onAskAiAboutExercise(buildQuizAiCoachingRequest(pack, item))
 						: undefined
 				}
 			/>
@@ -839,11 +797,9 @@ function MindMapStagePanel({
 	readonly customBranchLabel: string
 	readonly mindMapCanvasHeaderSlot?: ReactNode | undefined
 	readonly onUpdateCustomBranchLabel: (value: string) => void
-	readonly onAskAiAboutExercise?:
-		| ((request: QuestionAiCoachingRequest) => void)
-		| undefined
+	readonly onAskAiAboutExercise?: ((request: QuestionAiCoachingRequest) => void) | undefined
 }) {
-	const { locale } = useI18n()
+	const { locale, t } = useI18n()
 	const registry = useAhademyAtomRegistry()
 	const fallbackMindMapRoot = studyStudio.mindMap
 	const mindMapMachineAtom = useMemo(() => {
@@ -857,11 +813,7 @@ function MindMapStagePanel({
 		if (trimmed.length === 0) {
 			return
 		}
-		const liveRoot = readConceptMindMapRoot(
-			registry,
-			pack.conceptId,
-			fallbackMindMapRoot
-		)
+		const liveRoot = readConceptMindMapRoot(registry, pack.conceptId, fallbackMindMapRoot)
 		const machineResult = registry.get(mindMapMachineAtom.result)
 		const selectedParentId = AsyncResult.isSuccess(machineResult)
 			? machineResult.value.value.selectedNodeId
@@ -898,12 +850,10 @@ function MindMapStagePanel({
 		machineAtom: mindMapMachineAtom,
 		locale,
 		surface,
+		editorBlockCopy: t.editorBlocks,
+		onUnfurlLinkPreview: unfurlLinkPreviewViaRpc,
 		onExportJson: () => {
-			const liveRoot = readConceptMindMapRoot(
-				registry,
-				pack.conceptId,
-				fallbackMindMapRoot
-			)
+			const liveRoot = readConceptMindMapRoot(registry, pack.conceptId, fallbackMindMapRoot)
 			downloadTextFile(
 				`ahademy-mindmap-${pack.conceptId}.json`,
 				encodeMindMapExportPayload({
@@ -925,16 +875,12 @@ function MindMapStagePanel({
 					rootNode: decoded.root
 				})
 			)
-			if (
-				registry.get(studioSessionGenerationAtom) === studioSessionGeneration
-			) {
+			if (registry.get(studioSessionGenerationAtom) === studioSessionGeneration) {
 				saveStoredMindMapForConcept(pack.conceptId, decoded.root, pack.title)
 			}
 		},
 		onRootChange: (nextRoot: MindMapNode) => {
-			if (
-				registry.get(studioSessionGenerationAtom) !== studioSessionGeneration
-			) {
+			if (registry.get(studioSessionGenerationAtom) !== studioSessionGeneration) {
 				return
 			}
 			saveStoredMindMapForConcept(pack.conceptId, nextRoot, pack.title)
@@ -947,10 +893,7 @@ function MindMapStagePanel({
 					}: {
 						readonly node: MindMapNode
 						readonly breadcrumb: string
-					}) =>
-						onAskAiAboutExercise(
-							buildMindMapAiCoachingRequest(pack, node, breadcrumb)
-						)
+					}) => onAskAiAboutExercise(buildMindMapAiCoachingRequest(pack, node, breadcrumb))
 				}
 			: {})
 	}
@@ -1069,10 +1012,7 @@ export function StudyStudioStage({
 					locale={locale}
 					surface={surface}
 					onSceneChange={(nextScene) => {
-						if (
-							registry.get(studioSessionGenerationAtom) !==
-							studioSessionGeneration
-						) {
+						if (registry.get(studioSessionGenerationAtom) !== studioSessionGeneration) {
 							return
 						}
 						saveStoredWhiteboardForConcept(pack.conceptId, nextScene)
