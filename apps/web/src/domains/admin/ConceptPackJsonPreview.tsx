@@ -13,7 +13,7 @@ import {
 import { Badge, type BadgeProps, ComarkMarkdownRenderer, StemMarkdownRenderer } from "@ahademy/ui"
 import { Exit, Schema } from "effect"
 import { AlertCircle, CheckCircle2, Eye } from "lucide-react"
-import { type ReactNode, useMemo } from "react"
+import { memo, type ReactNode, useMemo } from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 
 export type ConceptPackContentKey = Exclude<keyof ConceptPack, keyof ConceptSummary>
@@ -820,16 +820,18 @@ const CONCEPT_PACK_PREVIEW_RENDERERS: Readonly<
 export interface ConceptPackJsonPreviewProps {
 	readonly jsonInputText: string
 	readonly fallbackPack: ConceptPack
+	readonly precomputedResolution?: JsonPreviewResolution | undefined
 }
 
-export function ConceptPackJsonPreview({
+export const ConceptPackJsonPreview = memo(function ConceptPackJsonPreview({
 	jsonInputText,
-	fallbackPack
+	fallbackPack,
+	precomputedResolution
 }: ConceptPackJsonPreviewProps) {
 	const { locale, t } = useI18n()
 	const resolution = useMemo(
-		() => resolveConceptPackJsonPreview(jsonInputText, fallbackPack),
-		[jsonInputText, fallbackPack]
+		() => precomputedResolution ?? resolveConceptPackJsonPreview(jsonInputText, fallbackPack),
+		[precomputedResolution, jsonInputText, fallbackPack]
 	)
 	const pack = resolution.pack
 	const effectiveStatus: ConceptPublicationStatus = pack.status ?? "published"
@@ -923,4 +925,4 @@ export function ConceptPackJsonPreview({
 			</div>
 		</div>
 	)
-}
+})

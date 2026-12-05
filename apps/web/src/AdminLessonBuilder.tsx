@@ -29,12 +29,16 @@ import {
 	TabsTrigger
 } from "@ahademy/ui"
 import { useAtom } from "@effect/atom-react"
-import { Effect, Exit, Schema } from "effect"
+import { Effect, Exit } from "effect"
 import { Atom } from "effect/reactivity"
 import { Check, ExternalLink, Plus, Trash2, X } from "lucide-react"
-import { useMemo, useRef } from "react"
+import { memo, useCallback, useDeferredValue, useMemo, useRef } from "react"
 import { AdminLessonsCatalogView } from "./domains/admin/AdminLessonsCatalogView"
-import { ConceptPackJsonPreview } from "./domains/admin/ConceptPackJsonPreview"
+import {
+	ConceptPackJsonPreview,
+	type JsonPreviewResolution,
+	resolveConceptPackJsonPreview
+} from "./domains/admin/ConceptPackJsonPreview"
 import { useI18n } from "./i18n"
 import { LazyJsonCodeEditor } from "./shared/LazyJsonCodeEditor"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
@@ -49,7 +53,6 @@ const STATUS_BADGE_VARIANTS: Readonly<
 	archived: "subtle"
 }
 
-const decodeConceptPackJson = Schema.decodeUnknownOption(Schema.fromJsonString(ConceptPack))
 const encodeConceptPackJson = (pack: ConceptPack): string => JSON.stringify(pack, null, 2)
 
 function makeDefaultBackwardTree() {
@@ -556,19 +559,37 @@ function AdminLessonLoadingSkeleton({ label }: { readonly label: string }) {
 	)
 }
 
-function AdminLessonBasicFields({
-	draftPack,
+type DraftUpdater = (updater: ConceptPack | ((prev: ConceptPack) => ConceptPack)) => void
+
+const AdminLessonBasicFields = memo(function AdminLessonBasicFields({
+	title,
+	conceptId,
+	subject,
+	track,
+	gradeOrTrack,
+	topicSlug,
+	chapterSlug,
+	status,
+	curriculumStream,
 	locale,
 	t,
 	onUpdateDraft
 }: {
-	readonly draftPack: ConceptPack
+	readonly title: string
+	readonly conceptId: ConceptId
+	readonly subject: Subject
+	readonly track: InformaticsTrack | undefined
+	readonly gradeOrTrack: string
+	readonly topicSlug: string
+	readonly chapterSlug: string | undefined
+	readonly status: ConceptPublicationStatus | undefined
+	readonly curriculumStream: CurriculumStream | undefined
 	readonly locale: LessonBuilderLocale
 	readonly t: LessonBuilderMessages
-	readonly onUpdateDraft: (next: ConceptPack) => void
+	readonly onUpdateDraft: DraftUpdater
 }) {
-	const currentStatus = draftPack.status ?? "published"
-	const isInformatics = draftPack.subject === "informatics"
+	const currentStatus = status ?? "published"
+	const isInformatics = subject === "informatics"
 
 	return (
 		<div className="max-w-4xl space-y-4">
@@ -581,13 +602,14 @@ function AdminLessonBasicFields({
 					variant="outline"
 					data-slot="admin-lesson-title-input"
 					className="h-9"
-					value={draftPack.title}
-					onChange={(e) =>
-						onUpdateDraft({
-							...draftPack,
-							title: e.currentTarget.value
-						})
-					}
+					value={title}
+					onChange={(e) => {
+						const nextTitle = e.currentTarget.value
+						onUpdateDraft((prev) => ({
+							...prev,
+							title: nextTitle
+						}))
+					}}
 				/>
 			</div>
 
@@ -595,7 +617,7 @@ function AdminLessonBasicFields({
 				className={
 					isInformatics
 						? "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-						: "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+						: "grid gap-4 sm:grid-cols-3"
 				}
 			>
 				<div className="space-y-1.5">
@@ -610,13 +632,14 @@ function AdminLessonBasicFields({
 						variant="outline"
 						data-slot="admin-lesson-id-input"
 						className="h-9 font-mono text-xs"
-						value={draftPack.conceptId}
-						onChange={(e) =>
-							onUpdateDraft({
-								...draftPack,
-								conceptId: sanitizeConceptSlugId(e.currentTarget.value)
-							})
-						}
+						value={conceptId}
+						onChange={(e) => {
+							const nextConceptId = sanitizeConceptSlugId(e.currentTarget.value)
+							onUpdateDraft((prev) => ({
+								...prev,
+								conceptId: nextConceptId
+							}))
+						}}
 					/>
 				</div>
 
@@ -628,13 +651,13 @@ function AdminLessonBasicFields({
 						{t.admin.examsColSubject}
 					</label>
 					<Select.Root
-						value={draftPack.subject}
+						value={subject}
 						onValueChange={(nextSubject) => {
 							if (nextSubject !== null) {
-								onUpdateDraft({
-									...draftPack,
+								onUpdateDraft((prev) => ({
+									...prev,
 									subject: nextSubject
-								})
+								}))
 							}
 						}}
 					>
@@ -646,7 +669,7 @@ function AdminLessonBasicFields({
 							className="h-9 w-full font-normal"
 						>
 							<Select.Value>
-								{formatSubjectLabel(draftPack.subject, locale)} ({draftPack.subject})
+								{formatSubjectLabel(subject, locale)} ({subject})
 							</Select.Value>
 							<Select.Icon className="size-3.5" />
 						</Select.Trigger>
@@ -680,13 +703,13 @@ function AdminLessonBasicFields({
 							Định hướng Tin học
 						</label>
 						<Select.Root
-							value={draftPack.track ?? "common"}
+							value={track ?? "common"}
 							onValueChange={(nextTrack) => {
 								if (nextTrack !== null) {
-									onUpdateDraft({
-										...draftPack,
+									onUpdateDraft((prev) => ({
+										...prev,
 										track: nextTrack as InformaticsTrack
-									})
+									}))
 								}
 							}}
 						>
@@ -696,7 +719,7 @@ function AdminLessonBasicFields({
 								aria-label="Định hướng Tin học"
 								className="h-9 w-full font-normal"
 							>
-								<Select.Value>{draftPack.track ?? "common"}</Select.Value>
+								<Select.Value>{track ?? "common"}</Select.Value>
 								<Select.Icon className="size-3.5" />
 							</Select.Trigger>
 							<Select.Portal>
@@ -727,13 +750,14 @@ function AdminLessonBasicFields({
 						id="admin-lesson-grade"
 						variant="outline"
 						className="h-9"
-						value={draftPack.gradeOrTrack}
-						onChange={(e) =>
-							onUpdateDraft({
-								...draftPack,
-								gradeOrTrack: e.currentTarget.value
-							})
-						}
+						value={gradeOrTrack}
+						onChange={(e) => {
+							const nextGrade = e.currentTarget.value
+							onUpdateDraft((prev) => ({
+								...prev,
+								gradeOrTrack: nextGrade
+							}))
+						}}
 					/>
 				</div>
 			</div>
@@ -747,20 +771,21 @@ function AdminLessonBasicFields({
 						id="admin-lesson-slug"
 						variant="outline"
 						className="h-9 font-mono text-xs"
-						value={draftPack.topicSlug}
-						onChange={(e) =>
-							onUpdateDraft({
-								...draftPack,
-								topicSlug: e.currentTarget.value
-							})
-						}
+						value={topicSlug}
+						onChange={(e) => {
+							const nextSlug = e.currentTarget.value
+							onUpdateDraft((prev) => ({
+								...prev,
+								topicSlug: nextSlug
+							}))
+						}}
 						onBlur={(e) => {
 							const cleanedSlug = sanitizeTopicSlug(e.currentTarget.value)
-							if (cleanedSlug !== draftPack.topicSlug) {
-								onUpdateDraft({
-									...draftPack,
+							if (cleanedSlug !== topicSlug) {
+								onUpdateDraft((prev) => ({
+									...prev,
 									topicSlug: cleanedSlug
-								})
+								}))
 							}
 						}}
 					/>
@@ -778,13 +803,14 @@ function AdminLessonBasicFields({
 						variant="outline"
 						className="h-9 font-mono text-xs"
 						placeholder="chuong-1-ham-so"
-						value={draftPack.chapterSlug ?? ""}
-						onChange={(e) =>
-							onUpdateDraft({
-								...draftPack,
-								chapterSlug: e.currentTarget.value
-							})
-						}
+						value={chapterSlug ?? ""}
+						onChange={(e) => {
+							const nextChapter = e.currentTarget.value
+							onUpdateDraft((prev) => ({
+								...prev,
+								chapterSlug: nextChapter
+							}))
+						}}
 					/>
 				</div>
 
@@ -799,10 +825,10 @@ function AdminLessonBasicFields({
 						value={currentStatus}
 						onValueChange={(nextStatus) => {
 							if (nextStatus !== null) {
-								onUpdateDraft({
-									...draftPack,
+								onUpdateDraft((prev) => ({
+									...prev,
 									status: nextStatus as ConceptPublicationStatus
-								})
+								}))
 							}
 						}}
 					>
@@ -843,13 +869,13 @@ function AdminLessonBasicFields({
 						Luồng chương trình
 					</label>
 					<Select.Root
-						value={draftPack.curriculumStream ?? "core"}
+						value={curriculumStream ?? "core"}
 						onValueChange={(nextStream) => {
 							if (nextStream !== null) {
-								onUpdateDraft({
-									...draftPack,
+								onUpdateDraft((prev) => ({
+									...prev,
 									curriculumStream: nextStream as CurriculumStream
-								})
+								}))
 							}
 						}}
 					>
@@ -859,7 +885,7 @@ function AdminLessonBasicFields({
 							aria-label="Luồng chương trình"
 							className="h-9 w-full font-normal"
 						>
-							<Select.Value>{draftPack.curriculumStream ?? "core"}</Select.Value>
+							<Select.Value>{curriculumStream ?? "core"}</Select.Value>
 							<Select.Icon className="size-3.5" />
 						</Select.Trigger>
 						<Select.Portal>
@@ -885,211 +911,284 @@ function AdminLessonBasicFields({
 			</div>
 		</div>
 	)
-}
+})
 
-function AdminLessonIntuitionEditors({
-	draftPack,
+const Eli5EditorSection = memo(function Eli5EditorSection({
+	conceptId,
+	summaryQuestion,
+	bodyMarkdown,
 	locale,
-	t,
 	onUpdateDraft
 }: {
-	readonly draftPack: ConceptPack
+	readonly conceptId: ConceptId
+	readonly summaryQuestion: string
+	readonly bodyMarkdown: string
 	readonly locale: LessonBuilderLocale
-	readonly t: LessonBuilderMessages
-	readonly onUpdateDraft: (next: ConceptPack) => void
+	readonly onUpdateDraft: DraftUpdater
 }) {
-	return (
-		<div className="space-y-7">
-			<section
-				aria-labelledby="admin-lesson-eli5-heading"
-				className="max-w-4xl space-y-3 border-t border-border/75 pt-6"
-			>
-				<h3
-					id="admin-lesson-eli5-heading"
-					className="text-sm font-semibold tracking-tight text-foreground"
-				>
-					Giải thích trực giác (ELI5)
-				</h3>
-				<div className="space-y-1.5">
-					<label
-						htmlFor="admin-lesson-eli5-q"
-						className="block text-xs font-medium text-foreground"
-					>
-						Câu hỏi dẫn nhập
-					</label>
-					<Input
-						id="admin-lesson-eli5-q"
-						variant="outline"
-						className="h-9"
-						value={draftPack.eli5Block?.summaryQuestion ?? ""}
-						onChange={(e) =>
-							onUpdateDraft({
-								...draftPack,
-								eli5Block: {
-									summaryQuestion: e.currentTarget.value,
-									bodyMarkdown: draftPack.eli5Block?.bodyMarkdown ?? ""
-								}
-							})
-						}
-					/>
-				</div>
-				<LazyStemMarkdownEditor
-					docId={`admin-eli5-${draftPack.conceptId}`}
-					variant="composer"
-					locale={locale}
-					ariaLabel="Nội dung giải thích ELI5"
-					value={draftPack.eli5Block?.bodyMarkdown ?? ""}
-					onChange={(nextEli5) =>
-						onUpdateDraft({
-							...draftPack,
-							eli5Block: {
-								summaryQuestion: draftPack.eli5Block?.summaryQuestion ?? "Giải thích ELI5",
-								bodyMarkdown: nextEli5
-							}
-						})
-					}
-				/>
-			</section>
-
-			<section
-				aria-labelledby="admin-lesson-analogy-heading"
-				className="max-w-4xl space-y-3 border-t border-border/75 pt-6"
-			>
-				<h3
-					id="admin-lesson-analogy-heading"
-					className="text-sm font-semibold tracking-tight text-foreground"
-				>
-					{t.community.everydayAnalogyLabel}
-				</h3>
-				<div className="space-y-1.5">
-					<label
-						htmlFor="admin-lesson-analogy-title"
-						className="block text-xs font-medium text-foreground"
-					>
-						Tiêu đề ẩn dụ
-					</label>
-					<Input
-						id="admin-lesson-analogy-title"
-						variant="outline"
-						className="h-9"
-						value={draftPack.analogyBlock.title}
-						onChange={(e) =>
-							onUpdateDraft({
-								...draftPack,
-								analogyBlock: {
-									...draftPack.analogyBlock,
-									title: e.currentTarget.value
-								}
-							})
-						}
-					/>
-				</div>
-				<LazyStemMarkdownEditor
-					docId={`admin-analogy-${draftPack.conceptId}`}
-					variant="composer"
-					locale={locale}
-					ariaLabel="Nội dung ẩn dụ đời thường"
-					value={draftPack.analogyBlock.bodyMarkdown}
-					onChange={(nextBody) =>
-						onUpdateDraft({
-							...draftPack,
-							analogyBlock: {
-								...draftPack.analogyBlock,
-								bodyMarkdown: nextBody
-							}
-						})
-					}
-				/>
-			</section>
-
-			<section
-				aria-labelledby="admin-lesson-realworld-heading"
-				className="max-w-4xl space-y-3 border-t border-border/75 pt-6"
-			>
-				<h3
-					id="admin-lesson-realworld-heading"
-					className="text-sm font-semibold tracking-tight text-foreground"
-				>
-					{t.conceptReader.realWorldAria}
-				</h3>
-				<div className="space-y-1.5">
-					<label
-						htmlFor="admin-lesson-realworld-question"
-						className="block text-xs font-medium text-foreground"
-					>
-						Câu hỏi hiện tượng
-					</label>
-					<Input
-						id="admin-lesson-realworld-question"
-						variant="outline"
-						data-slot="admin-lesson-realworld-question-input"
-						className="h-9"
-						value={draftPack.realWorldHook.phenomenonQuestion}
-						onChange={(e) =>
-							onUpdateDraft({
-								...draftPack,
-								realWorldHook: {
-									...draftPack.realWorldHook,
-									phenomenonQuestion: e.currentTarget.value
-								}
-							})
-						}
-					/>
-				</div>
-				<LazyStemMarkdownEditor
-					docId={`admin-realworld-body-${draftPack.conceptId}`}
-					dataSlot="admin-lesson-realworld-body-input"
-					variant="composer"
-					locale={locale}
-					ariaLabel="Giải thích ứng dụng thực tế"
-					value={draftPack.realWorldHook.explanationMarkdown}
-					onChange={(nextExplanation) =>
-						onUpdateDraft({
-							...draftPack,
-							realWorldHook: {
-								...draftPack.realWorldHook,
-								explanationMarkdown: nextExplanation
-							}
-						})
-					}
-				/>
-			</section>
-
-			<section
-				aria-labelledby="admin-lesson-article-heading"
-				className="space-y-3 border-t border-border/75 pt-6"
-			>
-				<h3
-					id="admin-lesson-article-heading"
-					className="text-sm font-semibold tracking-tight text-foreground"
-				>
-					Bài viết Phân tích Chuyên sâu (Markdown • Comark • STEM Blocks)
-				</h3>
-				<LazyStemMarkdownEditor
-					docId={`admin-article-${draftPack.conceptId}`}
-					variant="document"
-					enableSplitPreview
-					previewMode="comark"
-					ariaLabel="Bài viết phân tích chuyên sâu Markdown"
-					locale={locale}
-					placeholder="### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật&#10;- Quy luật cốt lõi: $F = m \cdot a$"
-					value={draftPack.realWorldHook.articleMarkdown ?? ""}
-					onChange={(nextArticle) => {
-						onUpdateDraft({
-							...draftPack,
-							realWorldHook: {
-								phenomenonQuestion: draftPack.realWorldHook.phenomenonQuestion,
-								explanationMarkdown: draftPack.realWorldHook.explanationMarkdown,
-								...(nextArticle.trim().length > 0 ? { articleMarkdown: nextArticle } : {})
-							}
-						})
-					}}
-					className="min-h-[18rem]"
-				/>
-			</section>
-		</div>
+	const handleBodyChange = useCallback(
+		(nextEli5: string) => {
+			onUpdateDraft((prev) => ({
+				...prev,
+				eli5Block: {
+					summaryQuestion: prev.eli5Block?.summaryQuestion ?? "Giải thích ELI5",
+					bodyMarkdown: nextEli5
+				}
+			}))
+		},
+		[onUpdateDraft]
 	)
-}
+
+	return (
+		<section
+			aria-labelledby="admin-lesson-eli5-heading"
+			className="max-w-4xl space-y-3 border-t border-border/75 pt-6"
+		>
+			<h3
+				id="admin-lesson-eli5-heading"
+				className="text-sm font-semibold tracking-tight text-foreground"
+			>
+				Giải thích trực giác (ELI5)
+			</h3>
+			<div className="space-y-1.5">
+				<label htmlFor="admin-lesson-eli5-q" className="block text-xs font-medium text-foreground">
+					Câu hỏi dẫn nhập
+				</label>
+				<Input
+					id="admin-lesson-eli5-q"
+					variant="outline"
+					className="h-9"
+					value={summaryQuestion}
+					onChange={(e) => {
+						const nextQuestion = e.currentTarget.value
+						onUpdateDraft((prev) => ({
+							...prev,
+							eli5Block: {
+								summaryQuestion: nextQuestion,
+								bodyMarkdown: prev.eli5Block?.bodyMarkdown ?? ""
+							}
+						}))
+					}}
+				/>
+			</div>
+			<LazyStemMarkdownEditor
+				docId={`admin-eli5-${conceptId}`}
+				variant="composer"
+				locale={locale}
+				ariaLabel="Nội dung giải thích ELI5"
+				value={bodyMarkdown}
+				onChange={handleBodyChange}
+			/>
+		</section>
+	)
+})
+
+const AnalogyEditorSection = memo(function AnalogyEditorSection({
+	conceptId,
+	heading,
+	title,
+	bodyMarkdown,
+	locale,
+	onUpdateDraft
+}: {
+	readonly conceptId: ConceptId
+	readonly heading: string
+	readonly title: string
+	readonly bodyMarkdown: string
+	readonly locale: LessonBuilderLocale
+	readonly onUpdateDraft: DraftUpdater
+}) {
+	const handleBodyChange = useCallback(
+		(nextBody: string) => {
+			onUpdateDraft((prev) => ({
+				...prev,
+				analogyBlock: {
+					...prev.analogyBlock,
+					bodyMarkdown: nextBody
+				}
+			}))
+		},
+		[onUpdateDraft]
+	)
+
+	return (
+		<section
+			aria-labelledby="admin-lesson-analogy-heading"
+			className="max-w-4xl space-y-3 border-t border-border/75 pt-6"
+		>
+			<h3
+				id="admin-lesson-analogy-heading"
+				className="text-sm font-semibold tracking-tight text-foreground"
+			>
+				{heading}
+			</h3>
+			<div className="space-y-1.5">
+				<label
+					htmlFor="admin-lesson-analogy-title"
+					className="block text-xs font-medium text-foreground"
+				>
+					Tiêu đề ẩn dụ
+				</label>
+				<Input
+					id="admin-lesson-analogy-title"
+					variant="outline"
+					className="h-9"
+					value={title}
+					onChange={(e) => {
+						const nextTitle = e.currentTarget.value
+						onUpdateDraft((prev) => ({
+							...prev,
+							analogyBlock: {
+								...prev.analogyBlock,
+								title: nextTitle
+							}
+						}))
+					}}
+				/>
+			</div>
+			<LazyStemMarkdownEditor
+				docId={`admin-analogy-${conceptId}`}
+				variant="composer"
+				deferUntilVisible
+				locale={locale}
+				ariaLabel="Nội dung ẩn dụ đời thường"
+				value={bodyMarkdown}
+				onChange={handleBodyChange}
+			/>
+		</section>
+	)
+})
+
+const RealWorldEditorSection = memo(function RealWorldEditorSection({
+	conceptId,
+	heading,
+	phenomenonQuestion,
+	explanationMarkdown,
+	locale,
+	onUpdateDraft
+}: {
+	readonly conceptId: ConceptId
+	readonly heading: string
+	readonly phenomenonQuestion: string
+	readonly explanationMarkdown: string
+	readonly locale: LessonBuilderLocale
+	readonly onUpdateDraft: DraftUpdater
+}) {
+	const handleExplanationChange = useCallback(
+		(nextExplanation: string) => {
+			onUpdateDraft((prev) => ({
+				...prev,
+				realWorldHook: {
+					...prev.realWorldHook,
+					explanationMarkdown: nextExplanation
+				}
+			}))
+		},
+		[onUpdateDraft]
+	)
+
+	return (
+		<section
+			aria-labelledby="admin-lesson-realworld-heading"
+			className="max-w-4xl space-y-3 border-t border-border/75 pt-6"
+		>
+			<h3
+				id="admin-lesson-realworld-heading"
+				className="text-sm font-semibold tracking-tight text-foreground"
+			>
+				{heading}
+			</h3>
+			<div className="space-y-1.5">
+				<label
+					htmlFor="admin-lesson-realworld-question"
+					className="block text-xs font-medium text-foreground"
+				>
+					Câu hỏi hiện tượng
+				</label>
+				<Input
+					id="admin-lesson-realworld-question"
+					variant="outline"
+					data-slot="admin-lesson-realworld-question-input"
+					className="h-9"
+					value={phenomenonQuestion}
+					onChange={(e) => {
+						const nextQuestion = e.currentTarget.value
+						onUpdateDraft((prev) => ({
+							...prev,
+							realWorldHook: {
+								...prev.realWorldHook,
+								phenomenonQuestion: nextQuestion
+							}
+						}))
+					}}
+				/>
+			</div>
+			<LazyStemMarkdownEditor
+				docId={`admin-realworld-body-${conceptId}`}
+				dataSlot="admin-lesson-realworld-body-input"
+				variant="composer"
+				deferUntilVisible
+				locale={locale}
+				ariaLabel="Giải thích ứng dụng thực tế"
+				value={explanationMarkdown}
+				onChange={handleExplanationChange}
+			/>
+		</section>
+	)
+})
+
+const ArticleEditorSection = memo(function ArticleEditorSection({
+	conceptId,
+	articleMarkdown,
+	locale,
+	onUpdateDraft
+}: {
+	readonly conceptId: ConceptId
+	readonly articleMarkdown: string
+	readonly locale: LessonBuilderLocale
+	readonly onUpdateDraft: DraftUpdater
+}) {
+	const handleArticleChange = useCallback(
+		(nextArticle: string) => {
+			onUpdateDraft((prev) => ({
+				...prev,
+				realWorldHook: {
+					phenomenonQuestion: prev.realWorldHook.phenomenonQuestion,
+					explanationMarkdown: prev.realWorldHook.explanationMarkdown,
+					...(nextArticle.trim().length > 0 ? { articleMarkdown: nextArticle } : {})
+				}
+			}))
+		},
+		[onUpdateDraft]
+	)
+
+	return (
+		<section
+			aria-labelledby="admin-lesson-article-heading"
+			className="space-y-3 border-t border-border/75 pt-6"
+		>
+			<h3
+				id="admin-lesson-article-heading"
+				className="text-sm font-semibold tracking-tight text-foreground"
+			>
+				Bài viết Phân tích Chuyên sâu (Markdown • Comark • STEM Blocks)
+			</h3>
+			<LazyStemMarkdownEditor
+				docId={`admin-article-${conceptId}`}
+				variant="document"
+				deferUntilVisible
+				enableSplitPreview
+				previewMode="comark"
+				ariaLabel="Bài viết phân tích chuyên sâu Markdown"
+				locale={locale}
+				placeholder="### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật&#10;- Quy luật cốt lõi: $F = m \cdot a$"
+				value={articleMarkdown}
+				onChange={handleArticleChange}
+				className="min-h-[18rem]"
+			/>
+		</section>
+	)
+})
 
 function AdminExerciseMcqOptionsEditor({
 	conceptId,
@@ -1683,7 +1782,7 @@ function AdminLessonProblemTypesPanel({
 							<h3 className="text-sm font-semibold text-foreground">
 								Các hướng tiếp cận ({activeProblemType.methods.length} cách)
 							</h3>
-							<div className="flex flex-wrap items-center gap-2">
+							<div className="flex shrink-0 flex-wrap items-center gap-2">
 								{problemTypes.length > 1 ? (
 									<Button
 										type="button"
@@ -1753,17 +1852,22 @@ function AdminLessonProblemTypesPanel({
 	)
 }
 
-function AdminLessonJsonPreviewPanel({
+const AdminLessonJsonPreviewPanel = memo(function AdminLessonJsonPreviewPanel({
 	draftPack,
 	jsonInputText,
+	previewResolution,
 	onChangeJsonText,
 	onImportJson
 }: {
 	readonly draftPack: ConceptPack
 	readonly jsonInputText: string
+	readonly previewResolution: JsonPreviewResolution
 	readonly onChangeJsonText: (nextText: string) => void
 	readonly onImportJson: () => void
 }) {
+	const deferredJsonText = useDeferredValue(jsonInputText)
+	const deferredPreviewResolution = useDeferredValue(previewResolution)
+
 	return (
 		<div className="space-y-5">
 			<div className="flex flex-wrap items-center justify-between gap-3">
@@ -1793,15 +1897,22 @@ function AdminLessonJsonPreviewPanel({
 					value={jsonInputText}
 					onChange={onChangeJsonText}
 				/>
-				<ConceptPackJsonPreview jsonInputText={jsonInputText} fallbackPack={draftPack} />
+				<ConceptPackJsonPreview
+					jsonInputText={deferredJsonText}
+					fallbackPack={draftPack}
+					precomputedResolution={deferredPreviewResolution}
+				/>
 			</div>
 		</div>
 	)
-}
+})
+
+type LessonEditorTab = "overview" | "practice" | "json"
 
 interface LessonEditorDraftState {
 	readonly draftPack: ConceptPack
-	readonly jsonInputText: string
+	readonly jsonInputText: string | null
+	readonly jsonPreviewResolution: JsonPreviewResolution | null
 }
 
 export function AdminLessonEditorSurface({
@@ -1819,10 +1930,12 @@ export function AdminLessonEditorSurface({
 		() =>
 			Atom.make<LessonEditorDraftState>({
 				draftPack: initialPack,
-				jsonInputText: encodeConceptPackJson(initialPack)
+				jsonInputText: null,
+				jsonPreviewResolution: null
 			}),
 		[]
 	)
+	const activeTabAtom = useMemo(() => Atom.make<LessonEditorTab>("overview"), [])
 	const selectedTypeIdxAtom = useMemo(() => Atom.make(0), [])
 	const statusBannerAtom = useMemo(() => Atom.make<LessonStatusBanner | null>(null), [])
 	const draftExerciseAtom = useMemo(
@@ -1831,38 +1944,89 @@ export function AdminLessonEditorSurface({
 	)
 
 	const [editorState, setEditorState] = useAtom(editorStateAtom)
+	const [activeTab, setActiveTab] = useAtom(activeTabAtom)
 	const [selectedTypeIdx, setSelectedTypeIdx] = useAtom(selectedTypeIdxAtom)
 	const [statusBanner, setStatusBanner] = useAtom(statusBannerAtom)
 	const [draftExercise, setDraftExercise] = useAtom(draftExerciseAtom)
 
-	const { draftPack, jsonInputText } = editorState
+	const onDraftDirtyRef = useRef(onDraftDirty)
+	onDraftDirtyRef.current = onDraftDirty
+	const activeTabRef = useRef<LessonEditorTab>(activeTab)
+	activeTabRef.current = activeTab
+
+	const { draftPack } = editorState
 	const activeBanner = statusBanner ?? externalStatusBanner
 	const currentStatus = draftPack.status ?? "published"
 
-	const markDirty = () => {
-		onDraftDirty?.()
-	}
+	const markDirty = useCallback(() => {
+		onDraftDirtyRef.current?.()
+	}, [])
 
-	const setJsonInputText = (nextText: string) => {
-		markDirty()
-		const decoded = decodeConceptPackJson(nextText)
-		if (decoded._tag === "Some") {
-			setEditorState({
-				draftPack: decoded.value,
-				jsonInputText: nextText
+	const setJsonInputText = useCallback(
+		(nextText: string) => {
+			markDirty()
+			setEditorState((prev) => {
+				const resolution = resolveConceptPackJsonPreview(nextText, prev.draftPack)
+				return {
+					draftPack: resolution._tag === "Live" ? resolution.pack : prev.draftPack,
+					jsonInputText: nextText,
+					jsonPreviewResolution: resolution
+				}
 			})
-			return
-		}
-		setEditorState((prev) => ({ ...prev, jsonInputText: nextText }))
-	}
+		},
+		[markDirty, setEditorState]
+	)
 
-	const updateDraft = (next: ConceptPack) => {
-		markDirty()
-		setEditorState({
-			draftPack: next,
-			jsonInputText: encodeConceptPackJson(next)
-		})
-	}
+	const updateDraft = useCallback(
+		(updater: ConceptPack | ((prev: ConceptPack) => ConceptPack)) => {
+			markDirty()
+			setEditorState((prev) => {
+				const nextPack = typeof updater === "function" ? updater(prev.draftPack) : updater
+				if (nextPack === prev.draftPack) {
+					return prev
+				}
+				return {
+					draftPack: nextPack,
+					jsonInputText: activeTabRef.current === "json" ? encodeConceptPackJson(nextPack) : null,
+					jsonPreviewResolution:
+						activeTabRef.current === "json" ? { _tag: "Live", pack: nextPack } : null
+				}
+			})
+		},
+		[markDirty, setEditorState]
+	)
+
+	const handleTabChange = useCallback(
+		(nextValue: string) => {
+			if (nextValue !== "overview" && nextValue !== "practice" && nextValue !== "json") {
+				return
+			}
+			activeTabRef.current = nextValue
+			if (nextValue === "json") {
+				setEditorState((prev) =>
+					prev.jsonInputText !== null && prev.jsonPreviewResolution !== null
+						? prev
+						: {
+								draftPack: prev.draftPack,
+								jsonInputText: prev.jsonInputText ?? encodeConceptPackJson(prev.draftPack),
+								jsonPreviewResolution: prev.jsonPreviewResolution ?? {
+									_tag: "Live",
+									pack: prev.draftPack
+								}
+							}
+				)
+			}
+			setActiveTab(nextValue)
+		},
+		[setActiveTab, setEditorState]
+	)
+
+	const resolvedJsonText =
+		activeTab === "json" ? (editorState.jsonInputText ?? encodeConceptPackJson(draftPack)) : ""
+	const resolvedJsonPreview: JsonPreviewResolution =
+		activeTab === "json"
+			? (editorState.jsonPreviewResolution ?? { _tag: "Live", pack: draftPack })
+			: { _tag: "Live", pack: draftPack }
 
 	const problemTypes: ReadonlyArray<ProblemType> = draftPack.problemTypes ?? []
 	const safeSelectedTypeIdx =
@@ -1916,16 +2080,17 @@ export function AdminLessonEditorSurface({
 		dispatchSaveResult(candidatePack, buildSavedStatusMessage(candidatePack, nextStatus, t))
 	}
 
-	const handleImportJson = () => {
-		const decoded = decodeConceptPackJson(jsonInputText)
-		if (decoded._tag === "None") {
+	const handleImportJson = useCallback(() => {
+		const currentText = editorState.jsonInputText ?? encodeConceptPackJson(draftPack)
+		const resolution = resolveConceptPackJsonPreview(currentText, draftPack)
+		if (resolution._tag !== "Live") {
 			setStatusBanner({
 				kind: "error",
 				message: "JSON không đúng cấu trúc ConceptPack. Hãy kiểm tra lại các trường bắt buộc."
 			})
 			return
 		}
-		const deepCheck = Effect.runSyncExit(validateConceptPackDeep(decoded.value))
+		const deepCheck = Effect.runSyncExit(validateConceptPackDeep(resolution.pack))
 		if (Exit.isFailure(deepCheck)) {
 			setStatusBanner({
 				kind: "error",
@@ -1934,21 +2099,30 @@ export function AdminLessonEditorSurface({
 			return
 		}
 		const candidatePack = buildCandidateConceptPack(
-			decoded.value,
+			resolution.pack,
 			existingPacks,
-			decoded.value.status ?? "published"
+			resolution.pack.status ?? "published"
 		)
 		markDirty()
 		setEditorState({
 			draftPack: candidatePack,
-			jsonInputText: encodeConceptPackJson(candidatePack)
+			jsonInputText: encodeConceptPackJson(candidatePack),
+			jsonPreviewResolution: { _tag: "Live", pack: candidatePack }
 		})
 		setSelectedTypeIdx(0)
 		dispatchSaveResult(
 			candidatePack,
 			`Đã nhập JSON và xuất bản chuyên đề "${candidatePack.title}" thành công.`
 		)
-	}
+	}, [
+		draftPack,
+		editorState.jsonInputText,
+		existingPacks,
+		markDirty,
+		setEditorState,
+		setSelectedTypeIdx,
+		setStatusBanner
+	])
 
 	const handleAddProblemType = () => {
 		const newPt = buildNextProblemType(draftPack, problemTypes, activeProblemType)
@@ -2063,7 +2237,7 @@ export function AdminLessonEditorSurface({
 					</div>
 				</div>
 
-				<div className="flex flex-wrap items-center gap-2">
+				<div className="flex shrink-0 flex-wrap items-center gap-2">
 					{onOpenStudentLesson !== undefined && mode !== "create" ? (
 						<Button
 							type="button"
@@ -2123,7 +2297,7 @@ export function AdminLessonEditorSurface({
 			) : null}
 
 			<div className="overflow-hidden rounded border border-border/80 bg-card">
-				<Tabs defaultValue="overview" className="w-full">
+				<Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
 					<TabsList className="flex flex-wrap items-stretch gap-1 border-b border-border/80 bg-muted/20 px-4">
 						<TabsTrigger
 							value="overview"
@@ -2148,22 +2322,55 @@ export function AdminLessonEditorSurface({
 						</TabsTrigger>
 					</TabsList>
 
-					<TabsContent value="overview" keepMounted className="space-y-7 p-6">
+					<TabsContent value="overview" className="space-y-7 p-6">
 						<AdminLessonBasicFields
-							draftPack={draftPack}
+							title={draftPack.title}
+							conceptId={draftPack.conceptId}
+							subject={draftPack.subject}
+							track={draftPack.track}
+							gradeOrTrack={draftPack.gradeOrTrack}
+							topicSlug={draftPack.topicSlug}
+							chapterSlug={draftPack.chapterSlug}
+							status={draftPack.status}
+							curriculumStream={draftPack.curriculumStream}
 							locale={locale}
 							t={t}
 							onUpdateDraft={updateDraft}
 						/>
-						<AdminLessonIntuitionEditors
-							draftPack={draftPack}
-							locale={locale}
-							t={t}
-							onUpdateDraft={updateDraft}
-						/>
+						<div className="space-y-7">
+							<Eli5EditorSection
+								conceptId={draftPack.conceptId}
+								summaryQuestion={draftPack.eli5Block?.summaryQuestion ?? ""}
+								bodyMarkdown={draftPack.eli5Block?.bodyMarkdown ?? ""}
+								locale={locale}
+								onUpdateDraft={updateDraft}
+							/>
+							<AnalogyEditorSection
+								conceptId={draftPack.conceptId}
+								heading={t.community.everydayAnalogyLabel}
+								title={draftPack.analogyBlock.title}
+								bodyMarkdown={draftPack.analogyBlock.bodyMarkdown}
+								locale={locale}
+								onUpdateDraft={updateDraft}
+							/>
+							<RealWorldEditorSection
+								conceptId={draftPack.conceptId}
+								heading={t.conceptReader.realWorldAria}
+								phenomenonQuestion={draftPack.realWorldHook.phenomenonQuestion}
+								explanationMarkdown={draftPack.realWorldHook.explanationMarkdown}
+								locale={locale}
+								onUpdateDraft={updateDraft}
+							/>
+							<ArticleEditorSection
+								conceptId={draftPack.conceptId}
+								articleMarkdown={draftPack.realWorldHook.articleMarkdown ?? ""}
+								locale={locale}
+								onUpdateDraft={updateDraft}
+							/>
+						</div>
 					</TabsContent>
 
-					<TabsContent value="practice" keepMounted className="p-6">
+					<TabsContent value="practice" className="p-6">
 						<AdminLessonProblemTypesPanel
 							draftPack={draftPack}
 							problemTypes={problemTypes}
@@ -2184,10 +2391,11 @@ export function AdminLessonEditorSurface({
 						/>
 					</TabsContent>
 
-					<TabsContent value="json" keepMounted data-slot="admin-lesson-json-panel" className="p-6">
+					<TabsContent value="json" data-slot="admin-lesson-json-panel" className="p-6">
 						<AdminLessonJsonPreviewPanel
 							draftPack={draftPack}
-							jsonInputText={jsonInputText}
+							jsonInputText={resolvedJsonText}
+							previewResolution={resolvedJsonPreview}
 							onChangeJsonText={setJsonInputText}
 							onImportJson={handleImportJson}
 						/>

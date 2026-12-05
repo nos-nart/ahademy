@@ -4,7 +4,7 @@ import type { StemMarkdownEditorProps } from "@ahademy/ui/editor"
 import { useAtom } from "@effect/atom-react"
 import { Option, Schema } from "effect"
 import { Atom } from "effect/reactivity"
-import { lazy, Suspense, useMemo } from "react"
+import { lazy, memo, Suspense, useCallback, useMemo, useRef } from "react"
 import { useI18n } from "../i18n"
 import { generateGeometryFromPrompt } from "./geometry-ai"
 import { callAhademyRpc } from "./rpc-client"
@@ -31,6 +31,7 @@ export interface LazyStemMarkdownEditorProps extends StemMarkdownEditorProps {
 	readonly dataSlot?: string | undefined
 	readonly fallbackRows?: number | undefined
 	readonly deferUntilFocus?: boolean | undefined
+	readonly deferUntilVisible?: boolean | undefined
 }
 
 function EditorFallbackInput({
@@ -44,7 +45,7 @@ function EditorFallbackInput({
 	fallbackRows = 3,
 	className,
 	onActivate
-}: Omit<LazyStemMarkdownEditorProps, "dataSlot" | "deferUntilFocus"> & {
+}: Omit<LazyStemMarkdownEditorProps, "dataSlot" | "deferUntilFocus" | "deferUntilVisible"> & {
 	readonly onActivate?: (() => void) | undefined
 }) {
 	if (variant === "inline") {
@@ -95,19 +96,62 @@ function EditorFallbackInput({
 	)
 }
 
-export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
-	const { dataSlot, fallbackRows, deferUntilFocus, ...editorProps } = props
+export const LazyStemMarkdownEditor = memo(function LazyStemMarkdownEditor(
+	props: LazyStemMarkdownEditorProps
+) {
+	const { dataSlot, fallbackRows, deferUntilFocus, deferUntilVisible, ...editorProps } = props
 	const { t } = useI18n()
-	const shouldDefer = deferUntilFocus ?? props.variant === "inline"
+	const shouldDeferFocus = deferUntilFocus ?? props.variant === "inline"
+	const shouldDeferVisibility =
+		deferUntilVisible === true && typeof IntersectionObserver !== "undefined"
+	const shouldDefer = shouldDeferFocus || shouldDeferVisibility
 	const activatedAtom = useMemo(() => Atom.make(false), [])
+	const observerRef = useRef<IntersectionObserver | null>(null)
 	const isHydratedClient = useIsHydratedClient()
 	const [activated, setActivated] = useAtom(activatedAtom)
 
-	const activate = shouldDefer ? () => setActivated(true) : undefined
+	const activate = useCallback(() => {
+		observerRef.current?.disconnect()
+		observerRef.current = null
+		setActivated(true)
+	}, [setActivated])
+
+	const wrapperRef = useCallback(
+		(node: HTMLDivElement | null) => {
+			observerRef.current?.disconnect()
+			observerRef.current = null
+			if (
+				node === null ||
+				activated ||
+				deferUntilVisible !== true ||
+				deferUntilFocus === true ||
+				typeof IntersectionObserver === "undefined"
+			) {
+				return
+			}
+			const observer = new IntersectionObserver(
+				(entries) => {
+					for (const entry of entries) {
+						if (entry.isIntersecting) {
+							observer.disconnect()
+							observerRef.current = null
+							setActivated(true)
+							return
+						}
+					}
+				},
+				{ rootMargin: "320px 0px" }
+			)
+			observer.observe(node)
+			observerRef.current = observer
+		},
+		[activated, deferUntilFocus, deferUntilVisible, setActivated]
+	)
+
 	const showLiveEditor = isHydratedClient && (!shouldDefer || activated)
 
 	return (
-		<div data-slot={dataSlot} className="min-w-0">
+		<div ref={wrapperRef} data-slot={dataSlot} className="min-w-0">
 			{showLiveEditor ? (
 				<Suspense fallback={<EditorFallbackInput {...editorProps} fallbackRows={fallbackRows} />}>
 					<AsyncStemMarkdownEditor
@@ -121,12 +165,16 @@ export function LazyStemMarkdownEditor(props: LazyStemMarkdownEditorProps) {
 						paletteClearSearchAriaLabel={
 							editorProps.paletteClearSearchAriaLabel ?? t.learnHero.searchClear
 						}
-						autoFocus={editorProps.autoFocus ?? (shouldDefer && activated)}
+						autoFocus={editorProps.autoFocus ?? (shouldDeferFocus && activated)}
 					/>
 				</Suspense>
 			) : (
-				<EditorFallbackInput {...editorProps} fallbackRows={fallbackRows} onActivate={activate} />
+				<EditorFallbackInput
+					{...editorProps}
+					fallbackRows={fallbackRows}
+					onActivate={shouldDefer ? activate : undefined}
+				/>
 			)}
 		</div>
 	)
-}
+})

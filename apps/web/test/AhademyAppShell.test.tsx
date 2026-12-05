@@ -620,10 +620,10 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(adminLessonEditHtml).toContain(
 			'data-slot="admin-lesson-realworld-question-input"'
 		)
-		expect(adminLessonEditHtml).toContain(
-			'data-slot="admin-exercise-question-type-select"'
-		)
-		expect(adminLessonEditHtml).toContain('data-slot="admin-lesson-json-panel"')
+		expect(adminLessonEditHtml).toContain('data-slot="admin-lesson-tab-practice"')
+		expect(adminLessonEditHtml).toContain('data-slot="admin-lesson-tab-json"')
+		expect(adminLessonEditHtml).not.toContain('data-slot="admin-lesson-json-panel"')
+		expect(adminLessonEditHtml).not.toContain('data-slot="concept-pack-json-preview"')
 
 		// Simulate Admin publishing a new topic via upsertConceptPackInAtoms
 		const basePack = HIGH_SCHOOL_SEED_PACKS[0]!

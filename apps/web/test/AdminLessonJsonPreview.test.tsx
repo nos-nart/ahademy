@@ -365,12 +365,22 @@ describe("ConceptPackJsonPreview", () => {
 			</AhademyI18nProvider>
 		)
 
+		const practiceTab = container.querySelector<HTMLButtonElement>(
+			'[data-slot="admin-lesson-tab-practice"]'
+		)
+		expect(practiceTab).not.toBeNull()
+		fireEvent.click(practiceTab!)
+
 		const deleteExerciseBtn = container.querySelector<HTMLButtonElement>(
 			'[data-slot="admin-delete-exercise-btn"]'
 		)
 		expect(deleteExerciseBtn?.getAttribute("aria-label")).toBe(
 			`${MESSAGES.vi.admin.examsActionDelete}: Bài MCQ: Khối lượng mol sắt(III) oxit`
 		)
+
+		const jsonTab = container.querySelector<HTMLButtonElement>('[data-slot="admin-lesson-tab-json"]')
+		expect(jsonTab).not.toBeNull()
+		fireEvent.click(jsonTab!)
 
 		let jsonEditorView: CodeMirrorEditorViewHandle | null = null
 		await waitFor(() => {
@@ -415,5 +425,46 @@ describe("ConceptPackJsonPreview", () => {
 			const banner = container.querySelector('[data-slot="admin-lesson-status-banner"]')
 			expect(banner?.textContent).toContain(MESSAGES.vi.admin.moderationStatusFailed)
 		})
+	})
+
+	it("unmounts inactive practice/json tabs, skips JSON.stringify on overview edits, and lazily syncs JSON tab on entry", () => {
+		const initialPack = buildFullRichConceptPack()
+		const stringifySpy = vi.spyOn(JSON, "stringify")
+		const countPackSerializations = (): number =>
+			stringifySpy.mock.calls.filter(
+				([value]) => typeof value === "object" && value !== null && "conceptId" in value
+			).length
+
+		const { container } = render(
+			<AhademyI18nProvider initialLocale="vi">
+				<AdminLessonEditorSurface
+					initialPack={initialPack}
+					existingPacks={[initialPack]}
+					onSaveConceptPack={() => {}}
+				/>
+			</AhademyI18nProvider>
+		)
+
+		expect(container.querySelector('[data-slot="admin-lesson-json-panel"]')).toBeNull()
+		expect(container.querySelector('[data-slot="concept-pack-json-preview"]')).toBeNull()
+		expect(container.querySelector('[data-slot="admin-delete-exercise-btn"]')).toBeNull()
+		expect(countPackSerializations()).toBe(0)
+
+		const titleInput = container.querySelector<HTMLInputElement>("#admin-lesson-title")
+		expect(titleInput).not.toBeNull()
+		fireEvent.change(titleInput!, {
+			target: { value: "Tiêu đề sửa nhanh không serialize JSON" }
+		})
+		expect(countPackSerializations()).toBe(0)
+
+		const jsonTab = container.querySelector<HTMLButtonElement>('[data-slot="admin-lesson-tab-json"]')!
+		fireEvent.click(jsonTab)
+
+		expect(countPackSerializations()).toBe(1)
+		const previewRoot = container.querySelector('[data-slot="concept-pack-json-preview"]')
+		expect(previewRoot).not.toBeNull()
+		expect(previewRoot?.getAttribute("data-preview-state")).toBe("live")
+		expect(previewRoot?.textContent).toContain("Tiêu đề sửa nhanh không serialize JSON")
+		stringifySpy.mockRestore()
 	})
 })

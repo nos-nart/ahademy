@@ -241,6 +241,11 @@ describe("Unified STEM editor rollout across admin & student surfaces", () => {
 		fireEvent.blur(slugInput)
 		expect(slugInput.value).toBe("can-bang-hoa-hoc-11")
 
+		const practiceTab = container.querySelector<HTMLButtonElement>(
+			'[data-slot="admin-lesson-tab-practice"]'
+		)!
+		fireEvent.click(practiceTab)
+
 		const addExerciseBtn = container.querySelector<HTMLButtonElement>(
 			'[data-slot="admin-add-exercise-btn"]'
 		)

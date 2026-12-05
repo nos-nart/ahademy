@@ -164,6 +164,12 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 			})
 
 			// Import JSON for an existing conceptId: must bump version and keep CodeMirror JSON synced
+			const jsonTab = container.querySelector<HTMLButtonElement>(
+				'[data-slot="admin-lesson-tab-json"]'
+			)
+			expect(jsonTab).not.toBeNull()
+			fireEvent.click(jsonTab!)
+
 			let jsonEditorView: CodeMirrorEditorViewHandle | null = null
 			await waitFor(() => {
 				const cmContent = container.querySelector<CodeMirrorDomElement>(
