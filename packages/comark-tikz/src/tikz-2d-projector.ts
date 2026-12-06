@@ -1,10 +1,10 @@
-import {
-	type MathGeometryBlockSpec,
-	type MathGeometryCircle,
-	type MathGeometryLabelPos,
-	type MathGeometryPoint,
+import type {
+	MathGeometryBlockSpec,
+	MathGeometryCircle,
+	MathGeometryLabelPos,
+	MathGeometryPoint,
 	MathGeometryPointConstraint
-} from "./stem-blocks"
+} from "./types"
 
 export interface ProjectedGeometry2DPolygon {
 	readonly id: string
@@ -399,88 +399,91 @@ export function solveMathGeometry2DPoints(
 				continue
 			}
 			const fallback = resolved.get(pt.id) ?? { x: pt.x, y: pt.y }
-			const next = MathGeometryPointConstraint.match(pt.constraint, {
-				midpoint: ({ aId, bId }) => {
-					const a = resolved.get(aId)
-					const b = resolved.get(bId)
-					if (a === undefined || b === undefined) return fallback
-					return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-				},
-				ratio: ({ aId, bId, t }) => {
-					const a = resolved.get(aId)
-					const b = resolved.get(bId)
-					if (a === undefined || b === undefined) return fallback
-					return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
-				},
-				perpendicular_foot: ({ pointId, lineAId, lineBId }) => {
-					const p = resolved.get(pointId)
-					const a = resolved.get(lineAId)
-					const b = resolved.get(lineBId)
-					if (p === undefined || a === undefined || b === undefined) return fallback
-					const dx = b.x - a.x
-					const dy = b.y - a.y
-					const lenSq = dx * dx + dy * dy
-					if (lenSq < 1e-6) return fallback
-					const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq
-					return { x: a.x + t * dx, y: a.y + t * dy }
-				},
-				on_circle: ({ circleId, angleDeg }) => {
-					const circle = circleMap.get(circleId)
-					if (circle === undefined) return fallback
-					const center = resolved.get(circle.centerId)
-					const r = resolveCircleRadius(circle, resolved, pt.id)
-					if (center === undefined || r === undefined || !Number.isFinite(r) || r < 1e-3) {
-						return fallback
+			const c = pt.constraint
+			const next = ((): { readonly x: number; readonly y: number } => {
+				switch (c._tag) {
+					case "midpoint": {
+						const a = resolved.get(c.aId)
+						const b = resolved.get(c.bId)
+						if (a === undefined || b === undefined) return fallback
+						return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
 					}
-					const rad = (angleDeg * Math.PI) / 180
-					return {
-						x: center.x + r * Math.cos(rad),
-						y: center.y + r * Math.sin(rad)
+					case "ratio": {
+						const a = resolved.get(c.aId)
+						const b = resolved.get(c.bId)
+						if (a === undefined || b === undefined) return fallback
+						return { x: a.x + (b.x - a.x) * c.t, y: a.y + (b.y - a.y) * c.t }
 					}
-				},
-				intersection_ll: ({ a1Id, a2Id, b1Id, b2Id }) => {
-					const a1 = resolved.get(a1Id)
-					const a2 = resolved.get(a2Id)
-					const b1 = resolved.get(b1Id)
-					const b2 = resolved.get(b2Id)
-					if (a1 === undefined || a2 === undefined || b1 === undefined || b2 === undefined) {
-						return fallback
+					case "perpendicular_foot": {
+						const p = resolved.get(c.pointId)
+						const a = resolved.get(c.lineAId)
+						const b = resolved.get(c.lineBId)
+						if (p === undefined || a === undefined || b === undefined) return fallback
+						const dx = b.x - a.x
+						const dy = b.y - a.y
+						const lenSq = dx * dx + dy * dy
+						if (lenSq < 1e-6) return fallback
+						const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq
+						return { x: a.x + t * dx, y: a.y + t * dy }
 					}
-					const denom = (a1.x - a2.x) * (b1.y - b2.y) - (a1.y - a2.y) * (b1.x - b2.x)
-					if (Math.abs(denom) < 1e-6) return fallback
-					const detA = a1.x * a2.y - a1.y * a2.x
-					const detB = b1.x * b2.y - b1.y * b2.x
-					const px = (detA * (b1.x - b2.x) - (a1.x - a2.x) * detB) / denom
-					const py = (detA * (b1.y - b2.y) - (a1.y - a2.y) * detB) / denom
-					if (!Number.isFinite(px) || !Number.isFinite(py)) return fallback
-					return { x: px, y: py }
-				},
-				parallel_offset: ({ baseId, vecFromId, vecToId }) => {
-					const base = resolved.get(baseId)
-					const vf = resolved.get(vecFromId)
-					const vt = resolved.get(vecToId)
-					if (base === undefined || vf === undefined || vt === undefined) return fallback
-					return {
-						x: base.x + (vt.x - vf.x),
-						y: base.y + (vt.y - vf.y)
+					case "on_circle": {
+						const circle = circleMap.get(c.circleId)
+						if (circle === undefined) return fallback
+						const center = resolved.get(circle.centerId)
+						const r = resolveCircleRadius(circle, resolved, pt.id)
+						if (center === undefined || r === undefined || !Number.isFinite(r) || r < 1e-3) {
+							return fallback
+						}
+						const rad = (c.angleDeg * Math.PI) / 180
+						return {
+							x: center.x + r * Math.cos(rad),
+							y: center.y + r * Math.sin(rad)
+						}
 					}
-				},
-				circumcenter: ({ aId, bId, cId }) => {
-					const a = resolved.get(aId)
-					const b = resolved.get(bId)
-					const c = resolved.get(cId)
-					if (a === undefined || b === undefined || c === undefined) return fallback
-					const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y))
-					if (Math.abs(d) < 1e-6) return fallback
-					const aSq = a.x * a.x + a.y * a.y
-					const bSq = b.x * b.x + b.y * b.y
-					const cSq = c.x * c.x + c.y * c.y
-					const ux = (aSq * (b.y - c.y) + bSq * (c.y - a.y) + cSq * (a.y - b.y)) / d
-					const uy = (aSq * (c.x - b.x) + bSq * (a.x - c.x) + cSq * (b.x - a.x)) / d
-					if (!Number.isFinite(ux) || !Number.isFinite(uy)) return fallback
-					return { x: ux, y: uy }
+					case "intersection_ll": {
+						const a1 = resolved.get(c.a1Id)
+						const a2 = resolved.get(c.a2Id)
+						const b1 = resolved.get(c.b1Id)
+						const b2 = resolved.get(c.b2Id)
+						if (a1 === undefined || a2 === undefined || b1 === undefined || b2 === undefined) {
+							return fallback
+						}
+						const denom = (a1.x - a2.x) * (b1.y - b2.y) - (a1.y - a2.y) * (b1.x - b2.x)
+						if (Math.abs(denom) < 1e-6) return fallback
+						const detA = a1.x * a2.y - a1.y * a2.x
+						const detB = b1.x * b2.y - b1.y * b2.x
+						const px = (detA * (b1.x - b2.x) - (a1.x - a2.x) * detB) / denom
+						const py = (detA * (b1.y - b2.y) - (a1.y - a2.y) * detB) / denom
+						if (!Number.isFinite(px) || !Number.isFinite(py)) return fallback
+						return { x: px, y: py }
+					}
+					case "parallel_offset": {
+						const base = resolved.get(c.baseId)
+						const vf = resolved.get(c.vecFromId)
+						const vt = resolved.get(c.vecToId)
+						if (base === undefined || vf === undefined || vt === undefined) return fallback
+						return {
+							x: base.x + (vt.x - vf.x),
+							y: base.y + (vt.y - vf.y)
+						}
+					}
+					case "circumcenter": {
+						const a = resolved.get(c.aId)
+						const b = resolved.get(c.bId)
+						const cPt = resolved.get(c.cId)
+						if (a === undefined || b === undefined || cPt === undefined) return fallback
+						const d = 2 * (a.x * (b.y - cPt.y) + b.x * (cPt.y - a.y) + cPt.x * (a.y - b.y))
+						if (Math.abs(d) < 1e-6) return fallback
+						const aSq = a.x * a.x + a.y * a.y
+						const bSq = b.x * b.x + b.y * b.y
+						const cSq = cPt.x * cPt.x + cPt.y * cPt.y
+						const ux = (aSq * (b.y - cPt.y) + bSq * (cPt.y - a.y) + cSq * (a.y - b.y)) / d
+						const uy = (aSq * (cPt.x - b.x) + bSq * (a.x - cPt.x) + cSq * (b.x - a.x)) / d
+						if (!Number.isFinite(ux) || !Number.isFinite(uy)) return fallback
+						return { x: ux, y: uy }
+					}
 				}
-			})
+			})()
 
 			if (
 				Number.isFinite(next.x) &&
@@ -527,8 +530,9 @@ export function resolveGeometry2DPointDrag(
 				y: clamp(snappedY, -300, VIEWPORT_HEIGHT + 300)
 			}
 		}
-		return MathGeometryPointConstraint.match(pt.constraint, {
-			on_circle: (c): MathGeometryPoint => {
+		const c = pt.constraint
+		switch (c._tag) {
+			case "on_circle": {
 				const circle = circleMap.get(c.circleId)
 				const center = circle !== undefined ? solvedBefore.get(circle.centerId) : undefined
 				if (center === undefined) {
@@ -545,8 +549,8 @@ export function resolveGeometry2DPointDrag(
 					...pt,
 					constraint: nextConstraint
 				}
-			},
-			ratio: (c): MathGeometryPoint => {
+			}
+			case "ratio": {
 				const a = solvedBefore.get(c.aId)
 				const b = solvedBefore.get(c.bId)
 				if (a === undefined || b === undefined) {
@@ -570,13 +574,14 @@ export function resolveGeometry2DPointDrag(
 					...pt,
 					constraint: nextConstraint
 				}
-			},
-			midpoint: () => pt,
-			perpendicular_foot: () => pt,
-			intersection_ll: () => pt,
-			parallel_offset: () => pt,
-			circumcenter: () => pt
-		})
+			}
+			case "midpoint":
+			case "perpendicular_foot":
+			case "intersection_ll":
+			case "parallel_offset":
+			case "circumcenter":
+				return pt
+		}
 	})
 
 	const draftSpec: MathGeometryBlockSpec = {

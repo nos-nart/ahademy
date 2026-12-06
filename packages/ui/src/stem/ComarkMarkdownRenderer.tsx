@@ -1,3 +1,5 @@
+import { comarkTikz } from "@ahademy/comark-tikz/plugin"
+import { TikzDiagram } from "@ahademy/comark-tikz/react"
 import {
 	buildFallbackLinkPreviewMetadata,
 	type LinkPreviewMetadata,
@@ -290,7 +292,8 @@ const ALLOWED_COMARK_TAGS: ReadonlySet<string> = new Set([
 	"casio-steps",
 	"prerequisite-chip",
 	"exam-question-ref",
-	"link-preview"
+	"link-preview",
+	"tikz-diagram"
 ])
 
 const ALLOWED_COMARK_GLOBAL_PROPS: ReadonlySet<string> = new Set([
@@ -326,6 +329,7 @@ const ALLOWED_COMARK_PROPS_BY_TAG: Readonly<Record<string, ReadonlySet<string>>>
 	"casio-steps": new Set(["model", "title", "label"]),
 	"prerequisite-chip": new Set(["title", "label", "grade", "conceptid"]),
 	"exam-question-ref": new Set(["source", "label", "year", "question"]),
+	"tikz-diagram": new Set(["kind", "content", "caption"]),
 	"link-preview": new Set([
 		"url",
 		"title",
@@ -575,6 +579,7 @@ const componentsPluginInstance = components()
 const attributesPluginInstance = attributes()
 const stemDigitMathPluginInstance = stemDigitMathPlugin()
 const mathPluginInstance = math({ brackets: true })
+const comarkTikzPluginInstance = comarkTikz({ promoteStandalone: false })
 
 export function parseComarkMarkdownSync(
 	markdown: string,
@@ -641,6 +646,7 @@ export function parseComarkMarkdownSync(
 			attributesPluginInstance,
 			stemDigitMathPluginInstance,
 			mathPluginInstance,
+			comarkTikzPluginInstance,
 			syncCapturePlugin()
 		]
 	})
@@ -937,6 +943,7 @@ const COMARK_ALERT_COMPONENTS_BY_LOCALE = {
 
 const SHARED_COMARK_BASE_COMPONENTS = {
 	math: ComarkMathComponent,
+	"tikz-diagram": TikzDiagram,
 	h1: (props: ComponentPropsWithoutRef<"h1">) => (
 		<h2
 			className="mt-11 mb-3.5 scroll-mt-24 border-t border-border/55 pt-6 font-serif text-[1.4rem] font-bold leading-[1.3] tracking-[-0.012em] text-foreground first:mt-0 first:border-t-0 first:pt-0 sm:text-[1.55rem]"

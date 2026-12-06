@@ -1,12 +1,12 @@
-import { solveMathGeometry2DPoints } from "./geometry-2d-projector"
-import { projectMath3DToSvg } from "./geometry-3d-projector"
 import {
 	LABEL_POS_TO_TIKZ_POS,
 	POLYGON_FILL_TO_TIKZ_FILL,
 	round1,
 	round2,
+	solveMathGeometry2DPoints,
 	stripOuterMathDelimiters
-} from "./geometry-tikz-lexer"
+} from "@ahademy/comark-tikz/core"
+import { projectMath3DToSvg } from "./geometry-3d-projector"
 import {
 	GeometryBlockSpec,
 	type MathGeometryAngle,

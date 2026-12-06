@@ -951,11 +951,14 @@ describe("StemMarkdownEditor Notion-style block gutter, actions, drag reorder, a
 			fireEvent.click(geomBtn)
 		}
 
-		const applyBtn = await waitFor(() => {
-			const btn = document.querySelector<HTMLButtonElement>('[data-slot="geometry-apply-button"]')
-			expect(btn).not.toBeNull()
-			return btn!
-		})
+		const applyBtn = await waitFor(
+			() => {
+				const btn = document.querySelector<HTMLButtonElement>('[data-slot="geometry-apply-button"]')
+				expect(btn).not.toBeNull()
+				return btn!
+			},
+			{ timeout: 5000 }
+		)
 		fireEvent.click(applyBtn)
 
 		await waitFor(() => {

@@ -1,5 +1,6 @@
-import type { MathGeometry2DProjectionResult, MathGeometryBlockSpec } from "@ahademy/domain"
-import { toSvgSafeId } from "../lib/utils"
+import type { MathGeometry2DProjectionResult } from "../tikz-2d-projector"
+import { toSvgSafeId } from "../svg-utils"
+import type { MathGeometryBlockSpec } from "../types"
 
 type CoordinateGridSpec = NonNullable<MathGeometryBlockSpec["coordinateGrid"]>
 

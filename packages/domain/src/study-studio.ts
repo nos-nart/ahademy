@@ -11,7 +11,7 @@ import {
 	permuteFourOptions
 } from "./domains/curriculum/active-intuition"
 import { ConceptId, QuestionId, UserId } from "./ids"
-import { computeSvgBoundsBoxTransform, projectMathGeometry2DToSvg } from "./geometry-2d-projector"
+import { computeSvgBoundsBoxTransform, projectMathGeometry2DToSvg } from "@ahademy/comark-tikz/core"
 import { projectMath3DToSvg } from "./geometry-3d-projector"
 import { GeometryBlockSpec } from "./stem-blocks"
 import {

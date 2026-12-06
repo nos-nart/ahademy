@@ -1081,4 +1081,48 @@ describe("GeometryBuilderDialog", () => {
 		expect(onApplyRawFence).toHaveBeenCalledWith("physics-diagram", circuitSnippet)
 		expect(onApply).not.toHaveBeenCalled()
 	})
+
+	it("previews pasted tikz-3dplot snippets live inside GeometryBuilderDialog and inserts a tikz-3dplot fence", () => {
+		const onApplyRawFence = vi.fn()
+		const onApply = vi.fn()
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+				onApplyRawFence={onApplyRawFence}
+			/>
+		)
+
+		fireEvent.click(screen.getByRole("tab", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tabDsl }))
+		const dslTextarea = document.querySelector<HTMLTextAreaElement>(
+			'[data-slot="geometry-dsl-textarea"]'
+		)!
+
+		const tikz3dSnippet = [
+			"\\tdplotsetmaincoords{70}{110}",
+			"\\begin{tikzpicture}[scale=3,tdplot_main_coords]",
+			"  \\draw[thick,->] (0,0,0) -- (1,0,0) node[anchor=north east]{$x$};",
+			"  \\draw[thick,->] (0,0,0) -- (0,1,0) node[anchor=north west]{$y$};",
+			"  \\draw[thick,->] (0,0,0) -- (0,0,1) node[anchor=south]{$z$};",
+			"  \\tdplotsetcoord{P}{0.8}{55}{60}",
+			"  \\draw[dashed, color=red] (P) -- (Pxy);",
+			"  \\tdplotdrawarc{(0,0,0)}{0.2}{0}{60}{anchor=north}{$\\phi$}",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		fireEvent.change(dslTextarea, { target: { value: tikz3dSnippet } })
+		expect(document.querySelector('[data-slot="geometry-dsl-error"]')).toBeNull()
+
+		const svg3d = document.querySelector('[data-slot="tikz-3dplot-svg"]')
+		expect(svg3d).not.toBeNull()
+		expect(svg3d?.querySelector('[data-tikz3d-arc="true"]')).not.toBeNull()
+		expect(svg3d?.textContent).toContain("φ")
+
+		fireEvent.click(screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel }))
+		expect(onApplyRawFence).toHaveBeenCalledTimes(1)
+		expect(onApplyRawFence).toHaveBeenCalledWith("tikz-3dplot", tikz3dSnippet)
+		expect(onApply).not.toHaveBeenCalled()
+	})
 })

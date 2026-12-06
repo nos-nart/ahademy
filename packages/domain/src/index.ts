@@ -6,11 +6,36 @@ export * from "./errors"
 export * from "./interactive-lab"
 export * from "./curriculum"
 export * from "./stem-blocks"
-export * from "./circuitikz-parser"
-export * from "./geometry-2d-projector"
+export {
+	computeSvgBoundsBoxTransform,
+	expandCircleOrArcBounds,
+	extractBalancedBlock,
+	formatSvgLatexLabel,
+	type Geometry2DSnapCandidate,
+	isCircuitikzCode,
+	isTikz3DPlotCode,
+	type MathGeometry2DProjectionResult,
+	type ProjectedGeometry2DAngle,
+	type ProjectedGeometry2DCircle,
+	type ProjectedGeometry2DPoint,
+	type ProjectedGeometry2DPolygon,
+	type ProjectedGeometry2DSegment,
+	type ProjectedGeometry2DSegmentLine,
+	type ProjectedTikz3DPlot,
+	type SvgBoundsBoxTransform,
+	parseCircuitikzToPhysicsDiagram,
+	parseTikz2D,
+	parseTikz3DPlot,
+	projectMathGeometry2DToSvg,
+	resolveGeometry2DPointDrag,
+	skipWhitespace,
+	snapGeometry2DCandidate,
+	solveMathGeometry2DPoints,
+	splitTopLevelByChar,
+	splitTopLevelCsv
+} from "@ahademy/comark-tikz/core"
 export * from "./geometry-3d-projector"
 export * from "./geometry-dsl"
-export { extractBalancedBlock, skipWhitespace, splitTopLevelByChar, splitTopLevelCsv } from "./geometry-tikz-lexer"
 export * from "./machines/backward-stepper"
 export * from "./machines/interactive-lab"
 export * from "./machines/exam-simulator"

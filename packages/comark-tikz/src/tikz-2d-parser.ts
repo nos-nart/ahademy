@@ -1,4 +1,8 @@
-import { formatSvgLatexLabel, solveMathGeometry2DPoints } from "./geometry-2d-projector"
+import {
+	expandCircleOrArcBounds,
+	formatSvgLatexLabel,
+	solveMathGeometry2DPoints
+} from "./tikz-2d-projector"
 import {
 	consumeBracketOptions,
 	evaluateTikzScalarExpr,
@@ -10,22 +14,25 @@ import {
 	parseTikzPicLabel,
 	parseTikzPosFromOptions,
 	type PolygonFillKind,
+	round1,
 	skipWhitespace,
 	splitGeometryInputStatements,
 	splitTopLevelByChar,
 	splitTopLevelCsv,
 	stripOuterMathDelimiters,
 	type TikzParserError
-} from "./geometry-tikz-lexer"
+} from "./tikz-lexer"
 import type {
 	MathGeometryAngle,
+	MathGeometryBlockSpec,
 	MathGeometryCircle,
+	MathGeometryCoordinateGrid,
 	MathGeometryLabelPos,
 	MathGeometryPoint,
 	MathGeometryPointConstraint,
 	MathGeometryPolygon,
 	MathGeometrySegment
-} from "./stem-blocks"
+} from "./types"
 
 export interface Tikz2DGridBounds {
 	readonly minX: number
@@ -1482,4 +1489,213 @@ export function parseTikzStatement(
 	if (parseTkzStatement(cleaned, lineNum, ctx)) return
 
 	ctx.errors.push({ line: lineNum, message: `Unsupported TikZ/tkz command: ${cleaned}` })
+}
+
+export function finalizeParsedGeometry2DSpec(input: {
+	readonly baseSpec: MathGeometryBlockSpec
+	readonly sawTikzCoords: boolean
+	readonly showGrid?: boolean | undefined
+	readonly gridBounds?: Tikz2DGridBounds | undefined
+}): MathGeometryBlockSpec {
+	const initialSolved = solveMathGeometry2DPoints(input.baseSpec)
+	let spec2D: MathGeometryBlockSpec = {
+		...input.baseSpec,
+		points: input.baseSpec.points.map((pt) => {
+			const pos = initialSolved.get(pt.id)
+			return pos !== undefined ? { ...pt, x: pos.x, y: pos.y } : pt
+		}),
+		...(input.showGrid === true ? { showGrid: true } : {})
+	}
+
+	let coordinateGrid2D: MathGeometryCoordinateGrid | undefined = input.baseSpec.coordinateGrid
+
+	if (input.sawTikzCoords && spec2D.points.length > 0) {
+		let minX = Number.POSITIVE_INFINITY
+		let maxX = Number.NEGATIVE_INFINITY
+		let minY = Number.POSITIVE_INFINITY
+		let maxY = Number.NEGATIVE_INFINITY
+
+		for (const pt of spec2D.points) {
+			if (pt.x < minX) minX = pt.x
+			if (pt.x > maxX) maxX = pt.x
+			if (pt.y < minY) minY = pt.y
+			if (pt.y > maxY) maxY = pt.y
+		}
+		if (input.gridBounds !== undefined) {
+			minX = Math.min(minX, input.gridBounds.minX)
+			maxX = Math.max(maxX, input.gridBounds.maxX)
+			minY = Math.min(minY, input.gridBounds.minY)
+			maxY = Math.max(maxY, input.gridBounds.maxY)
+		}
+		const ptById = new Map(spec2D.points.map((p) => [p.id, p]))
+		for (const c of spec2D.circles ?? []) {
+			const center = ptById.get(c.centerId)
+			if (center !== undefined && c.radius !== undefined) {
+				const cBounds = expandCircleOrArcBounds(
+					center.x,
+					center.y,
+					c.radius,
+					c.startAngleDeg,
+					c.endAngleDeg,
+					false
+				)
+				minX = Math.min(minX, cBounds.minX)
+				maxX = Math.max(maxX, cBounds.maxX)
+				minY = Math.min(minY, cBounds.minY)
+				maxY = Math.max(maxY, cBounds.maxY)
+			}
+		}
+
+		const spanX = maxX - minX
+		const spanY = maxY - minY
+		const targetW = 320
+		const targetH = 210
+		const scale =
+			spanX > 1e-6 && spanY > 1e-6
+				? Math.min(targetW / spanX, targetH / spanY)
+				: spanX > 1e-6
+					? targetW / spanX
+					: spanY > 1e-6
+						? targetH / spanY
+						: 1
+		const rawCx = (minX + maxX) / 2
+		const rawCy = (minY + maxY) / 2
+		const canvasCx = 200
+		const canvasCy = 140
+
+		spec2D = {
+			...spec2D,
+			points: spec2D.points.map((pt) => ({
+				...pt,
+				x: round1(canvasCx + (pt.x - rawCx) * scale),
+				y: round1(canvasCy - (pt.y - rawCy) * scale)
+			})),
+			...(spec2D.circles !== undefined
+				? {
+						circles: spec2D.circles.map((c) =>
+							c.radius !== undefined ? { ...c, radius: round1(c.radius * scale) } : c
+						)
+					}
+				: {})
+		}
+
+		if (input.gridBounds !== undefined) {
+			const gb = input.gridBounds
+			coordinateGrid2D = {
+				minX: round1(canvasCx + (gb.minX - rawCx) * scale),
+				maxX: round1(canvasCx + (gb.maxX - rawCx) * scale),
+				minY: round1(canvasCy - (gb.maxY - rawCy) * scale),
+				maxY: round1(canvasCy - (gb.minY - rawCy) * scale),
+				stepX: Math.max(4, round1(gb.step * scale)),
+				stepY: Math.max(4, round1(gb.step * scale)),
+				originX: round1(canvasCx + (0 - rawCx) * scale),
+				originY: round1(canvasCy - (0 - rawCy) * scale)
+			}
+		}
+	}
+
+	const finalSolved = solveMathGeometry2DPoints(spec2D)
+	return {
+		...spec2D,
+		points: spec2D.points.map((pt) => {
+			const pos = finalSolved.get(pt.id)
+			return pos !== undefined ? { ...pt, x: round1(pos.x), y: round1(pos.y) } : pt
+		}),
+		...(coordinateGrid2D !== undefined ? { coordinateGrid: coordinateGrid2D } : {})
+	}
+}
+
+export function parseTikz2D(raw: string):
+	| { readonly ok: true; readonly spec: MathGeometryBlockSpec }
+	| {
+			readonly ok: false
+			readonly error: string
+			readonly errors: ReadonlyArray<TikzParserError>
+	  } {
+	const points2D: Array<MathGeometryPoint> = []
+	const segments2D: Array<MathGeometrySegment> = []
+	const polygons2D: Array<MathGeometryPolygon> = []
+	const circles2D: Array<MathGeometryCircle> = []
+	const angles2D: Array<MathGeometryAngle> = []
+	const errors: Array<TikzParserError> = []
+	const seenSegIds = new Set<string>()
+
+	const ctx: Tikz2DParseContext = {
+		points2D,
+		segments2D,
+		polygons2D,
+		circles2D,
+		angles2D,
+		errors,
+		macros: new Map(),
+		pendingTkzConstraint: null,
+		sawTikzCoords: false,
+		anonCounter: 0,
+		upsertPoint2D: (pt) => {
+			const existingIdx = points2D.findIndex((p) => p.id === pt.id)
+			if (existingIdx >= 0) points2D[existingIdx] = pt
+			else points2D.push(pt)
+		},
+		nextSegId: (from, to) => {
+			const base = `s_${from}_${to}`
+			if (!seenSegIds.has(base)) {
+				seenSegIds.add(base)
+				return base
+			}
+			let idx = 2
+			while (seenSegIds.has(`${base}_${idx}`)) idx += 1
+			const id = `${base}_${idx}`
+			seenSegIds.add(id)
+			return id
+		},
+		addSegment2DIfNew: (seg) => {
+			seenSegIds.add(seg.id)
+			const idx = segments2D.findIndex((s) => s.id === seg.id)
+			if (idx >= 0) segments2D[idx] = seg
+			else segments2D.push(seg)
+		}
+	}
+
+	const statements = splitGeometryInputStatements(raw.split(/\r?\n/))
+	for (const { lineNum, cleaned } of statements) {
+		parseTikzStatement(cleaned, lineNum, ctx)
+	}
+
+	if (errors.length > 0) {
+		return {
+			ok: false,
+			errors,
+			error: errors.map((e) => `Line ${e.line}: ${e.message}`).join("; ")
+		}
+	}
+	if (points2D.length === 0 && circles2D.length === 0) {
+		const fallbackErr: ReadonlyArray<TikzParserError> = [
+			{ line: 1, message: "No 2D points or circles defined" }
+		]
+		return {
+			ok: false,
+			errors: fallbackErr,
+			error: "Line 1: No 2D points or circles defined"
+		}
+	}
+
+	const baseSpec: MathGeometryBlockSpec = {
+		_tag: "math-geometry",
+		preset: "custom",
+		points: points2D,
+		segments: segments2D,
+		...(polygons2D.length > 0 ? { polygons: polygons2D } : {}),
+		...(circles2D.length > 0 ? { circles: circles2D } : {}),
+		...(angles2D.length > 0 ? { angles: angles2D } : {})
+	}
+
+	return {
+		ok: true,
+		spec: finalizeParsedGeometry2DSpec({
+			baseSpec,
+			sawTikzCoords: ctx.sawTikzCoords,
+			showGrid: ctx.showGrid,
+			gridBounds: ctx.gridBounds
+		})
+	}
 }

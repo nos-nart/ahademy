@@ -24,6 +24,7 @@ import { Badge } from "../components/badge"
 import { Button } from "../components/button"
 import { UiToolbar } from "../components/ui-toolbar"
 import { toSvgSafeId } from "../lib/utils"
+import { ChemfigSvgCanvas } from "@ahademy/comark-tikz/react"
 import { layoutChem2D } from "./chem-2d-layout"
 import { ComarkMarkdownRenderer } from "./ComarkMarkdownRenderer"
 import { LinkPreviewCard } from "./LinkPreviewCard"
@@ -2181,22 +2182,6 @@ const sampleMath2DCurvePolylines = (input: {
 	return polylines
 }
 
-function getChemElementColorVar(symbol: string): string {
-	if (symbol === "O") {
-		return "var(--color-destructive)"
-	}
-	if (symbol === "N") {
-		return "var(--color-math-command)"
-	}
-	if (symbol === "S" || symbol === "P") {
-		return "var(--color-math-num)"
-	}
-	if (symbol === "F" || symbol === "Cl" || symbol === "Br" || symbol === "I") {
-		return "var(--color-math-fn)"
-	}
-	return "var(--color-foreground)"
-}
-
 const MATH2D_PAD = {
 	left: 36,
 	right: 344,
@@ -3272,7 +3257,6 @@ function Math3DBlockCard({
 type Chem2DSpec = Extract<StemBlockSpec, { readonly _tag: "chem-2d" }>
 type BioDiagramSpec = Extract<StemBlockSpec, { readonly _tag: "bio-diagram" }>
 type CsGraphSpec = Extract<StemBlockSpec, { readonly _tag: "cs-graph" }>
-type ChemLayoutResult = ReturnType<typeof layoutChem2D>
 
 const DNA_COMPLEMENT_MAP: Readonly<Record<string, string>> = {
 	A: "T",
@@ -3280,204 +3264,6 @@ const DNA_COMPLEMENT_MAP: Readonly<Record<string, string>> = {
 	U: "A",
 	C: "G",
 	G: "C"
-}
-
-function Chem2DBondElement({ bond }: { readonly bond: ChemLayoutResult["bonds"][number] }) {
-	const bondKind = bond.bondKind ?? (bond.order === 2 ? "double" : bond.order === 3 ? "triple" : "single")
-
-	if (bondKind === "wedge_out" || bondKind === "wedge_in") {
-		const wideW = 4.2
-		const tipW = 0.7
-		const startW = bondKind === "wedge_out" ? tipW : wideW
-		const endW = bondKind === "wedge_out" ? wideW : tipW
-		const points = [
-			`${bond.x1 + bond.nx * startW},${bond.y1 + bond.ny * startW}`,
-			`${bond.x2 + bond.nx * endW},${bond.y2 + bond.ny * endW}`,
-			`${bond.x2 - bond.nx * endW},${bond.y2 - bond.ny * endW}`,
-			`${bond.x1 - bond.nx * startW},${bond.y1 - bond.ny * startW}`
-		].join(" ")
-		return (
-			<g data-chem-bond={bondKind}>
-				<polygon points={points} fill="currentColor" />
-			</g>
-		)
-	}
-
-	if (bondKind === "dash_out" || bondKind === "dash_in") {
-		const steps = [0.2, 0.36, 0.52, 0.68, 0.84] as const
-		return (
-			<g data-chem-bond={bondKind}>
-				{steps.map((t, idx) => {
-					const cx = bond.x1 + (bond.x2 - bond.x1) * t
-					const cy = bond.y1 + (bond.y2 - bond.y1) * t
-					const hw = (bondKind === "dash_out" ? 0.9 + t * 3.1 : 4.0 - t * 3.1)
-					return (
-						<line
-							key={`dash-${idx}`}
-							x1={cx + bond.nx * hw}
-							y1={cy + bond.ny * hw}
-							x2={cx - bond.nx * hw}
-							y2={cy - bond.ny * hw}
-							stroke="currentColor"
-							strokeWidth={1.55}
-							strokeLinecap="round"
-						/>
-					)
-				})}
-			</g>
-		)
-	}
-
-	if (bond.order === 2) {
-		if (bond.doubleSide === "left" || bond.doubleSide === "right") {
-			const sign = bond.doubleSide === "left" ? 1 : -1
-			const insetOffset = 4.4 * sign
-			const trim = 0.12
-			const ix1 = bond.x1 + (bond.x2 - bond.x1) * trim + bond.nx * insetOffset
-			const iy1 = bond.y1 + (bond.y2 - bond.y1) * trim + bond.ny * insetOffset
-			const ix2 = bond.x2 - (bond.x2 - bond.x1) * trim + bond.nx * insetOffset
-			const iy2 = bond.y2 - (bond.y2 - bond.y1) * trim + bond.ny * insetOffset
-			return (
-				<g data-chem-bond="2">
-					<line
-						x1={bond.x1}
-						y1={bond.y1}
-						x2={bond.x2}
-						y2={bond.y2}
-						stroke="currentColor"
-						strokeWidth={1.8}
-						strokeLinecap="round"
-					/>
-					<line
-						x1={ix1}
-						y1={iy1}
-						x2={ix2}
-						y2={iy2}
-						stroke="currentColor"
-						strokeWidth={1.55}
-						strokeLinecap="round"
-					/>
-				</g>
-			)
-		}
-		const offset = 2.4
-		return (
-			<g data-chem-bond="2">
-				<line
-					x1={bond.x1 + bond.nx * offset}
-					y1={bond.y1 + bond.ny * offset}
-					x2={bond.x2 + bond.nx * offset}
-					y2={bond.y2 + bond.ny * offset}
-					stroke="currentColor"
-					strokeWidth={1.75}
-					strokeLinecap="round"
-				/>
-				<line
-					x1={bond.x1 - bond.nx * offset}
-					y1={bond.y1 - bond.ny * offset}
-					x2={bond.x2 - bond.nx * offset}
-					y2={bond.y2 - bond.ny * offset}
-					stroke="currentColor"
-					strokeWidth={1.75}
-					strokeLinecap="round"
-				/>
-			</g>
-		)
-	}
-	if (bond.order === 3) {
-		const offset = 3.2
-		return (
-			<g data-chem-bond="3">
-				<line
-					x1={bond.x1}
-					y1={bond.y1}
-					x2={bond.x2}
-					y2={bond.y2}
-					stroke="currentColor"
-					strokeWidth={1.6}
-					strokeLinecap="round"
-				/>
-				<line
-					x1={bond.x1 + bond.nx * offset}
-					y1={bond.y1 + bond.ny * offset}
-					x2={bond.x2 + bond.nx * offset}
-					y2={bond.y2 + bond.ny * offset}
-					stroke="currentColor"
-					strokeWidth={1.5}
-					strokeLinecap="round"
-				/>
-				<line
-					x1={bond.x1 - bond.nx * offset}
-					y1={bond.y1 - bond.ny * offset}
-					x2={bond.x2 - bond.nx * offset}
-					y2={bond.y2 - bond.ny * offset}
-					stroke="currentColor"
-					strokeWidth={1.5}
-					strokeLinecap="round"
-				/>
-			</g>
-		)
-	}
-	return (
-		<g data-chem-bond="1">
-			<line
-				x1={bond.x1}
-				y1={bond.y1}
-				x2={bond.x2}
-				y2={bond.y2}
-				stroke="currentColor"
-				strokeWidth={1.85}
-				strokeLinecap="round"
-			/>
-		</g>
-	)
-}
-
-function Chem2DAtomElement({
-	atom,
-	isSkeletal = false
-}: {
-	readonly atom: ChemLayoutResult["atoms"][number]
-	readonly isSkeletal?: boolean | undefined
-}) {
-	if (!atom.showLabel) {
-		if (isSkeletal) {
-			return null
-		}
-		return (
-			<g data-chem-atom={atom.symbol}>
-				<circle cx={atom.x} cy={atom.y} r={2} fill="currentColor" fillOpacity={0.75} />
-			</g>
-		)
-	}
-	const boxWidth = Math.max(18, atom.displayLabel.length * 7.8 + 8)
-	const boxHeight = 18
-	return (
-		<g data-chem-atom={atom.symbol} data-chem-label={atom.displayLabel}>
-			<rect
-				x={atom.x - boxWidth / 2}
-				y={atom.y - boxHeight / 2}
-				width={boxWidth}
-				height={boxHeight}
-				rx={4}
-				fill="var(--color-card)"
-			/>
-			<text
-				x={atom.x}
-				y={atom.y}
-				fill={getChemElementColorVar(atom.symbol)}
-				style={{
-					textAnchor: "middle",
-					dominantBaseline: "central",
-					fontSize: "12.5px",
-					fontWeight: 700,
-					fontFamily: "ui-sans-serif, system-ui, sans-serif"
-				}}
-			>
-				{atom.displayLabel}
-			</text>
-		</g>
-	)
 }
 
 function Chem2DBlockCard({
@@ -3490,14 +3276,10 @@ function Chem2DBlockCard({
 	readonly locale?: "vi" | "en" | undefined
 }) {
 	const copy = STEM_RENDERER_COPY[locale]
-	const rawSvgId = useId()
-	const arrowMarkerId = toSvgSafeId("chem-scheme-arrow", rawSvgId)
 	const chemLayout = cache.getOrCompute(`chem-layout:${spec.smiles}`, () =>
 		layoutChem2D(spec.smiles)
 	)
 	const captionText = spec.caption ?? chemLayout.resolved.inferredName
-	const nextBondKey = makeKeyTracker()
-	const nextAtomKey = makeKeyTracker()
 	const hasSchemeOrGraphics =
 		chemLayout.atoms.length > 0 ||
 		(chemLayout.schemeArrows?.length ?? 0) > 0 ||
@@ -3521,129 +3303,10 @@ function Chem2DBlockCard({
 				) : null}
 			</div>
 			{hasSchemeOrGraphics && (
-				<svg
-					data-slot="chem-2d-svg"
-					viewBox={chemLayout.viewBox}
-					role="img"
-					aria-label={`${copy.chem2dSvgAriaPrefix} ${captionText ?? chemLayout.resolved.displayFormula}`}
-					className="mt-2.5 h-auto max-h-56 w-full select-none text-foreground"
-				>
-					<defs>
-						<marker
-							id={arrowMarkerId}
-							markerWidth="7"
-							markerHeight="7"
-							refX="6"
-							refY="3.5"
-							orient="auto-start-reverse"
-						>
-							<path d="M0,0 L7,3.5 L0,7 Z" fill="currentColor" />
-						</marker>
-					</defs>
-					{chemLayout.ringCircles?.map((rc, idx) => (
-						<circle
-							key={`ring-circle-${idx}`}
-							data-chem-ring-circle="true"
-							cx={rc.cx}
-							cy={rc.cy}
-							r={rc.r}
-							fill="none"
-							stroke="currentColor"
-							strokeWidth={1.55}
-						/>
-					))}
-					{chemLayout.bonds.map((bond) => (
-						<Chem2DBondElement
-							key={nextBondKey(`bond-${bond.order}-${bond.x1}-${bond.y1}-${bond.x2}-${bond.y2}`)}
-							bond={bond}
-						/>
-					))}
-					{chemLayout.atoms.map((atom) => (
-						<Chem2DAtomElement
-							key={nextAtomKey(`atom-${atom.symbol}-${atom.x}-${atom.y}`)}
-							atom={atom}
-							isSkeletal={chemLayout.isSkeletal}
-						/>
-					))}
-					{chemLayout.schemePlusSigns?.map((plus, idx) => (
-						<text
-							key={`plus-${idx}`}
-							x={plus.x}
-							y={plus.y}
-							textAnchor="middle"
-							dominantBaseline="central"
-							fontSize={16}
-							fontWeight={600}
-							fill="currentColor"
-						>
-							+
-						</text>
-					))}
-					{chemLayout.schemeArrows?.map((arr, idx) => {
-						const mx = (arr.x1 + arr.x2) / 2
-						return (
-							<g key={`scheme-arrow-${idx}`} data-chem-scheme-arrow={arr.kind}>
-								{arr.kind === "equilibrium" ? (
-									<>
-										<line
-											x1={arr.x1}
-											y1={arr.y - 2.5}
-											x2={arr.x2}
-											y2={arr.y - 2.5}
-											stroke="currentColor"
-											strokeWidth={1.5}
-											markerEnd={`url(#${arrowMarkerId})`}
-										/>
-										<line
-											x1={arr.x2}
-											y1={arr.y + 2.5}
-											x2={arr.x1}
-											y2={arr.y + 2.5}
-											stroke="currentColor"
-											strokeWidth={1.5}
-											markerEnd={`url(#${arrowMarkerId})`}
-										/>
-									</>
-								) : (
-									<line
-										x1={arr.kind === "backward" ? arr.x2 : arr.x1}
-										y1={arr.y}
-										x2={arr.kind === "backward" ? arr.x1 : arr.x2}
-										y2={arr.y}
-										stroke="currentColor"
-										strokeWidth={1.7}
-										markerEnd={`url(#${arrowMarkerId})`}
-										markerStart={arr.kind === "double" ? `url(#${arrowMarkerId})` : undefined}
-									/>
-								)}
-								{arr.above !== undefined ? (
-									<text x={mx} y={arr.y - 9} textAnchor="middle" fontSize={10.5} fontWeight={600} fill="currentColor">
-										{arr.above}
-									</text>
-								) : null}
-								{arr.below !== undefined ? (
-									<text x={mx} y={arr.y + 15} textAnchor="middle" fontSize={10.5} fontWeight={500} fill="var(--color-muted-foreground)">
-										{arr.below}
-									</text>
-								) : null}
-							</g>
-						)
-					})}
-					{chemLayout.annotations?.map((ann, idx) => (
-						<text
-							key={`ann-${idx}`}
-							x={ann.x}
-							y={ann.y}
-							textAnchor="middle"
-							dominantBaseline="central"
-							fontSize={10.5}
-							fontWeight={600}
-							fill="var(--color-muted-foreground)"
-						>
-							{ann.text}
-						</text>
-					))}
-				</svg>
+				<ChemfigSvgCanvas
+					layout={chemLayout}
+					ariaLabel={`${copy.chem2dSvgAriaPrefix} ${captionText ?? chemLayout.resolved.displayFormula}`}
+				/>
 			)}
 			{captionText !== undefined && captionText.length > 0 ? (
 				<figcaption

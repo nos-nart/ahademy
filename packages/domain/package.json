@@ -102,6 +102,7 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
+		"@ahademy/comark-tikz": "workspace:*",
 		"@tanstack/ai": "catalog:",
 		"@tanstack/ai-effect": "catalog:",
 		"@typeonce/effect-machine": "catalog:",

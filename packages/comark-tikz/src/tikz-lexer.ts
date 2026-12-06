@@ -1,4 +1,4 @@
-import type { MathGeometryLabelPos } from "./stem-blocks"
+import type { MathGeometryLabelPos } from "./types"
 
 export interface TikzStatement {
 	readonly lineNum: number
@@ -86,11 +86,12 @@ const TIKZ_LINE_ONLY_PREFIXES = [
 	"\\colorlet",
 	"\\definecolor",
 	"\\ctikzset",
+	"\\tdplot",
 	"\\tkz"
 ] as const
 
 const TIKZ_CODE_HEAD_PATTERN =
-	/^\\(?:begin\{tikzpicture\}|documentclass|usetikzlibrary|tikzset|tikzstyle|pgfmathsetmacro|foreach|coordinate|draw|filldraw|fill|path|pic|node|tkz)/
+	/^\\(?:begin\{tikzpicture\}|documentclass|usetikzlibrary|tikzset|tikzstyle|pgfmathsetmacro|tdplotsetmaincoords|tdplotsetcoord|tdplotdrawarc|foreach|coordinate|draw|filldraw|fill|path|pic|node|tkz)/
 
 const NON_FILL_COLOR_TOKENS = new Set([
 	"draw",

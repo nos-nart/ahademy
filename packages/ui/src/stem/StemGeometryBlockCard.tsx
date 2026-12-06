@@ -1,13 +1,13 @@
-import { projectMathGeometry2DToSvg, type StemBlockSpec } from "@ahademy/domain"
-import { useId } from "react"
-import { Badge } from "../components/badge"
-import { toSvgSafeId } from "../lib/utils"
 import {
 	collectGeometryArrowColors,
 	GeometryArrowMarkerDefs,
 	GeometryCoordinateGridLines,
 	resolveGeometryMarkerProps
-} from "./geometry-2d-svg-shared"
+} from "@ahademy/comark-tikz/react"
+import { projectMathGeometry2DToSvg, type StemBlockSpec } from "@ahademy/domain"
+import { useId } from "react"
+import { Badge } from "../components/badge"
+import { toSvgSafeId } from "../lib/utils"
 
 const POLYGON_FILL_STYLES: Readonly<
 	Record<

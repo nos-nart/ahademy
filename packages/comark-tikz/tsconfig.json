@@ -1,0 +1,7 @@
+{
+	"extends": "@ahademy/config/tsconfig.react.json",
+	"compilerOptions": {
+		"rootDir": "."
+	},
+	"include": ["src/**/*", "test/**/*", "vitest.config.ts"]
+}

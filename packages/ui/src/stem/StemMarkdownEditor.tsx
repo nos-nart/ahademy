@@ -2877,7 +2877,7 @@ export function StemMarkdownEditor({
 	}
 
 	const handleApplyRawStemFence = (
-		fenceLanguage: "physics-diagram" | "chem-2d",
+		fenceLanguage: "physics-diagram" | "chem-2d" | "tikz-3dplot",
 		rawCode: string
 	) => {
 		dispatchFenceInsertOrReplace(`\`\`\`${fenceLanguage}\n${rawCode}\n\`\`\``)

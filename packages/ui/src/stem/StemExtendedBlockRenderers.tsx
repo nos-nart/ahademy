@@ -8,7 +8,7 @@ import type {
 import { type ReactNode, useId } from "react"
 import { Badge } from "../components/badge"
 import { toSvgSafeId } from "../lib/utils"
-import { CircuitSvgCanvas } from "./circuit-svg-renderer"
+import { CircuitSvgCanvas } from "@ahademy/comark-tikz/react"
 
 export type LatexInlineRenderer = (
 	formula: string,

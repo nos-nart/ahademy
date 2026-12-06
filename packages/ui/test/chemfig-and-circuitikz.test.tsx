@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import { isChemfigCode } from "@ahademy/comark-tikz/core"
 import { render } from "@testing-library/react"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	ComarkMarkdownRenderer,
 	layoutChem2D,
 	StemMarkdownRenderer
 } from "../src/index"
-import { isChemfigCode } from "../src/stem/chemfig-parser"
 import { promoteStandaloneTexStemBlocks } from "../src/stem/stem-math-tokens"
 
 describe("chemfig and circuitikz rendering", () => {
@@ -213,5 +214,39 @@ describe("chemfig and circuitikz rendering", () => {
 		expect(subTexts).toContain("1")
 		expect(subTexts).toContain("2")
 		expect(stdSvg.textContent).toContain("GND")
+	})
+
+	it("renders tikz and tikz-3dplot fences directly through ComarkMarkdownRenderer via @ahademy/comark-tikz", () => {
+		const md = [
+			"```tikz",
+			"\\begin{tikzpicture}",
+			"  \\coordinate[label=below left:$A$] (A) at (0,0);",
+			"  \\coordinate[label=below right:$B$] (B) at (3,0);",
+			"  \\coordinate[label=above:$C$] (C) at (1.5,2.2);",
+			"  \\draw (A) -- (B) -- (C) -- cycle;",
+			"\\end{tikzpicture}",
+			"```",
+			"",
+			"```tikz-3dplot",
+			"\\tdplotsetmaincoords{70}{110}",
+			"\\begin{tikzpicture}[tdplot_main_coords]",
+			"  \\draw[->] (0,0,0) -- (1,0,0) node[anchor=north east]{$x$};",
+			"  \\draw[->] (0,0,0) -- (0,1,0) node[anchor=north west]{$y$};",
+			"  \\draw[->] (0,0,0) -- (0,0,1) node[anchor=south]{$z$};",
+			"  \\tdplotsetcoord{P}{0.8}{55}{60}",
+			"  \\draw[dashed] (0,0,0) -- (Pxy);",
+			"  \\tdplotdrawarc{(0,0,0)}{0.25}{0}{60}{anchor=north}{$\\phi$}",
+			"\\end{tikzpicture}",
+			"```"
+		].join("\n")
+
+		const view = render(<ComarkMarkdownRenderer markdown={md} locale="en" />)
+		expect(
+			view.container.querySelector('[data-comark-tikz="tikz"] [data-slot="tikz-2d-svg"]')
+		).toBeTruthy()
+		expect(
+			view.container.querySelector('[data-comark-tikz="tikz-3dplot"] [data-slot="tikz-3dplot-svg"]')
+		).toBeTruthy()
+		expect(view.container.textContent).toContain("φ")
 	})
 })

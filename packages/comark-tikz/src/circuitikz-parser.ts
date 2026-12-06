@@ -1,4 +1,4 @@
-import { formatSvgLatexLabel } from "./geometry-2d-projector"
+import { formatSvgLatexLabel } from "./tikz-2d-projector"
 import {
 	consumeBracketOptions,
 	evaluateTikzScalarExpr,
@@ -12,9 +12,9 @@ import {
 	splitTopLevelCsv,
 	stripLineComment,
 	stripOuterMathDelimiters
-} from "./geometry-tikz-lexer"
-import { expandForeachStatements } from "./geometry-tikz-parser"
-import type { PhysicsDiagramBlockSpec } from "./stem-blocks"
+} from "./tikz-lexer"
+import { expandForeachStatements } from "./tikz-2d-parser"
+import type { PhysicsDiagramBlockSpec } from "./types"
 
 type CircuitDipoleKind = NonNullable<
 	PhysicsDiagramBlockSpec["circuitDipoles"]

@@ -1,6 +1,6 @@
-import type { PhysicsDiagramBlockSpec } from "@ahademy/domain"
 import { useId } from "react"
-import { toSvgSafeId } from "../lib/utils"
+import { toSvgSafeId } from "../svg-utils"
+import type { PhysicsDiagramBlockSpec } from "../types"
 
 type CircuitDipole = NonNullable<PhysicsDiagramBlockSpec["circuitDipoles"]>[number]
 type CircuitNode = NonNullable<PhysicsDiagramBlockSpec["circuitNodes"]>[number]

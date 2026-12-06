@@ -1,9 +1,14 @@
+import {
+	finalizeParsedGeometry2DSpec,
+	isTikzGeometryCode,
+	parseTikzStatement,
+	solveMathGeometry2DPoints,
+	splitGeometryInputStatements,
+	type Tikz2DParseContext
+} from "@ahademy/comark-tikz/core"
 import { Effect, Schema } from "effect"
-import { expandCircleOrArcBounds, solveMathGeometry2DPoints } from "./geometry-2d-projector"
 import { solveMath3DVertices } from "./geometry-3d-projector"
 import { formatGeometrySpecToTikz } from "./geometry-tikz-exporter"
-import { isTikzGeometryCode, splitGeometryInputStatements } from "./geometry-tikz-lexer"
-import { parseTikzStatement, type Tikz2DParseContext } from "./geometry-tikz-parser"
 import {
 	GeometryBlockSpec,
 	type Math3DBlockSpec,
@@ -1099,7 +1104,7 @@ export function parseGeometryDsl(
 		}
 	}
 
-	let spec2D: MathGeometryBlockSpec = {
+	const spec2D: MathGeometryBlockSpec = {
 		_tag: "math-geometry",
 		preset: preset2D,
 		points: points2D,
@@ -1110,116 +1115,14 @@ export function parseGeometryDsl(
 		...(showGrid2D !== undefined ? { showGrid: showGrid2D } : {})
 	}
 
-	// Solve initial constraints in raw coordinate space
-	const initialSolved = solveMathGeometry2DPoints(spec2D)
-	spec2D = {
-		...spec2D,
-		points: spec2D.points.map((pt) => {
-			const pos = initialSolved.get(pt.id)
-			return pos !== undefined ? { ...pt, x: pos.x, y: pos.y } : pt
-		}),
-		...(tikzCtx.showGrid === true ? { showGrid: true } : {})
-	}
-
-	let coordinateGrid2D: MathGeometryBlockSpec["coordinateGrid"]
-
-	// Auto-fit TikZ / tkz-euclide coordinates into 400x280 canvas with Y-up -> Y-down flip
-	if (tikzCtx.sawTikzCoords && spec2D.points.length > 0) {
-		let minX = Number.POSITIVE_INFINITY
-		let maxX = Number.NEGATIVE_INFINITY
-		let minY = Number.POSITIVE_INFINITY
-		let maxY = Number.NEGATIVE_INFINITY
-
-		for (const pt of spec2D.points) {
-			if (pt.x < minX) minX = pt.x
-			if (pt.x > maxX) maxX = pt.x
-			if (pt.y < minY) minY = pt.y
-			if (pt.y > maxY) maxY = pt.y
-		}
-		if (tikzCtx.gridBounds !== undefined) {
-			minX = Math.min(minX, tikzCtx.gridBounds.minX)
-			maxX = Math.max(maxX, tikzCtx.gridBounds.maxX)
-			minY = Math.min(minY, tikzCtx.gridBounds.minY)
-			maxY = Math.max(maxY, tikzCtx.gridBounds.maxY)
-		}
-		const ptById = new Map(spec2D.points.map((p) => [p.id, p]))
-		for (const c of spec2D.circles ?? []) {
-			const center = ptById.get(c.centerId)
-			if (center !== undefined && c.radius !== undefined) {
-				const cBounds = expandCircleOrArcBounds(
-					center.x,
-					center.y,
-					c.radius,
-					c.startAngleDeg,
-					c.endAngleDeg,
-					false
-				)
-				minX = Math.min(minX, cBounds.minX)
-				maxX = Math.max(maxX, cBounds.maxX)
-				minY = Math.min(minY, cBounds.minY)
-				maxY = Math.max(maxY, cBounds.maxY)
-			}
-		}
-
-		const spanX = maxX - minX
-		const spanY = maxY - minY
-		const targetW = 320
-		const targetH = 210
-		const scale =
-			spanX > 1e-6 && spanY > 1e-6
-				? Math.min(targetW / spanX, targetH / spanY)
-				: spanX > 1e-6
-					? targetW / spanX
-					: spanY > 1e-6
-						? targetH / spanY
-						: 1
-		const rawCx = (minX + maxX) / 2
-		const rawCy = (minY + maxY) / 2
-		const canvasCx = 200
-		const canvasCy = 140
-
-		spec2D = {
-			...spec2D,
-			points: spec2D.points.map((pt) => ({
-				...pt,
-				x: round1(canvasCx + (pt.x - rawCx) * scale),
-				y: round1(canvasCy - (pt.y - rawCy) * scale)
-			})),
-			...(spec2D.circles !== undefined
-				? {
-						circles: spec2D.circles.map((c) =>
-							c.radius !== undefined ? { ...c, radius: round1(c.radius * scale) } : c
-						)
-					}
-				: {})
-		}
-
-		if (tikzCtx.gridBounds !== undefined) {
-			const gb = tikzCtx.gridBounds
-			coordinateGrid2D = {
-				minX: round1(canvasCx + (gb.minX - rawCx) * scale),
-				maxX: round1(canvasCx + (gb.maxX - rawCx) * scale),
-				minY: round1(canvasCy - (gb.maxY - rawCy) * scale),
-				maxY: round1(canvasCy - (gb.minY - rawCy) * scale),
-				stepX: Math.max(4, round1(gb.step * scale)),
-				stepY: Math.max(4, round1(gb.step * scale)),
-				originX: round1(canvasCx + (0 - rawCx) * scale),
-				originY: round1(canvasCy - (0 - rawCy) * scale)
-			}
-		}
-	}
-
-	const finalSolved = solveMathGeometry2DPoints(spec2D)
 	return {
 		ok: true,
-		spec: {
-			...spec2D,
-			points: spec2D.points.map((pt) => {
-				const pos = finalSolved.get(pt.id)
-				return pos !== undefined ? { ...pt, x: round1(pos.x), y: round1(pos.y) } : pt
-			}),
-			...(coordinateGrid2D !== undefined ? { coordinateGrid: coordinateGrid2D } : {})
-		}
+		spec: finalizeParsedGeometry2DSpec({
+			baseSpec: spec2D,
+			sawTikzCoords: tikzCtx.sawTikzCoords,
+			showGrid: tikzCtx.showGrid,
+			gridBounds: tikzCtx.gridBounds
+		})
 	}
 }
 

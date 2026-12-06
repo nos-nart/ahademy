@@ -1,5 +1,5 @@
-import { extractBalancedBlock, skipWhitespace, splitTopLevelByChar } from "@ahademy/domain"
-import type { Chem2DAtomPoint, Chem2DBondSegment, Chem2DLayout } from "./chem-2d-layout"
+import { extractBalancedBlock, skipWhitespace, splitTopLevelByChar } from "./tikz-lexer"
+import type { Chem2DAtomPoint, Chem2DBondSegment, Chem2DLayout } from "./types"
 
 type ChemBondKind = NonNullable<Chem2DBondSegment["bondKind"]>
 type SchemeArrowKind = NonNullable<Chem2DLayout["schemeArrows"]>[number]["kind"]

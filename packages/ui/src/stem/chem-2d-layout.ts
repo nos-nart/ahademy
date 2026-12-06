@@ -1,68 +1,13 @@
-import { isChemfigCode, layoutChemfig } from "./chemfig-parser"
+import {
+	type Chem2DAtomPoint,
+	type Chem2DBondSegment,
+	type Chem2DLayout,
+	isChemfigCode,
+	layoutChemfig,
+	type ResolvedChemStructure
+} from "@ahademy/comark-tikz/core"
 
-export interface ResolvedChemStructure {
-	readonly inputRaw: string
-	readonly resolvedSmiles: string
-	readonly displayFormula: string
-	readonly inputKind: "smiles" | "formula" | "chemfig"
-	readonly inferredName?: string | undefined
-}
-
-export interface Chem2DAtomPoint {
-	readonly symbol: string
-	readonly displayLabel: string
-	readonly showLabel: boolean
-	readonly implicitH: number
-	readonly charge: number
-	readonly x: number
-	readonly y: number
-}
-
-export interface Chem2DBondSegment {
-	readonly x1: number
-	readonly y1: number
-	readonly x2: number
-	readonly y2: number
-	readonly nx: number
-	readonly ny: number
-	readonly order: 1 | 2 | 3
-	readonly inRing: boolean
-	readonly bondKind?:
-		| "single"
-		| "double"
-		| "triple"
-		| "wedge_in"
-		| "wedge_out"
-		| "dash_in"
-		| "dash_out"
-		| undefined
-	readonly doubleSide?: "center" | "left" | "right" | undefined
-}
-
-export interface Chem2DLayout {
-	readonly resolved: ResolvedChemStructure
-	readonly atoms: ReadonlyArray<Chem2DAtomPoint>
-	readonly bonds: ReadonlyArray<Chem2DBondSegment>
-	readonly viewBox: string
-	readonly ringCircles?:
-		| ReadonlyArray<{ readonly cx: number; readonly cy: number; readonly r: number }>
-		| undefined
-	readonly annotations?:
-		| ReadonlyArray<{ readonly x: number; readonly y: number; readonly text: string }>
-		| undefined
-	readonly schemeArrows?:
-		| ReadonlyArray<{
-				readonly x1: number
-				readonly x2: number
-				readonly y: number
-				readonly kind: "forward" | "backward" | "equilibrium" | "double"
-				readonly above?: string | undefined
-				readonly below?: string | undefined
-		  }>
-		| undefined
-	readonly schemePlusSigns?: ReadonlyArray<{ readonly x: number; readonly y: number }> | undefined
-	readonly isSkeletal?: boolean | undefined
-}
+export type { Chem2DAtomPoint, Chem2DBondSegment, Chem2DLayout, ResolvedChemStructure }
 
 interface KnownChemEntry {
 	readonly smiles: string

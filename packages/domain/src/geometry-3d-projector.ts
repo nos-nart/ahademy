@@ -1,4 +1,4 @@
-import { formatSvgLatexLabel } from "./geometry-2d-projector"
+import { formatSvgLatexLabel } from "@ahademy/comark-tikz/core"
 import {
 	Math3DCurvedSolid,
 	type Math3DBlockSpec,

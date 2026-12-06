@@ -67,12 +67,18 @@ import { type PortalContainer } from "../lib/portal-provider"
 import { cn, toSvgSafeId } from "../lib/utils"
 import { clientToSvgPoint, getSvgMeetScale } from "../lib/svg-coords"
 import {
+	isTikz3DPlotCode,
+	parseTikz3DPlot,
+	type ProjectedTikz3DPlot
+} from "@ahademy/comark-tikz/core"
+import {
+	CircuitSvgCanvas,
 	collectGeometryArrowColors,
 	GeometryArrowMarkerDefs,
 	GeometryCoordinateGridLines,
-	resolveGeometryMarkerProps
-} from "../stem/geometry-2d-svg-shared"
-import { CircuitSvgCanvas } from "../stem/circuit-svg-renderer"
+	resolveGeometryMarkerProps,
+	Tikz3DPlotSvg
+} from "@ahademy/comark-tikz/react"
 import { Badge } from "./badge"
 import { Button } from "./button"
 import { ButtonGroup } from "./button-group"
@@ -104,7 +110,7 @@ export interface GeometryBuilderDialogProps {
 		| undefined
 	readonly onApply: (spec: GeometryBlockSpec) => void
 	readonly onApplyRawFence?:
-		| ((fenceLanguage: "physics-diagram" | "chem-2d", rawCode: string) => void)
+		| ((fenceLanguage: "physics-diagram" | "chem-2d" | "tikz-3dplot", rawCode: string) => void)
 		| undefined
 }
 
@@ -811,6 +817,8 @@ function GeometryBuilderDialogContent({
 	const [copiedTikz, setCopiedTikz] = React.useState<boolean>(false)
 	const [copiedCode, setCopiedCode] = React.useState<boolean>(false)
 	const [circuitPreviewSpec, setCircuitPreviewSpec] = React.useState<PhysicsDiagramBlockSpec | null>(null)
+	const [tikz3DPlotPreviewSpec, setTikz3DPlotPreviewSpec] =
+		React.useState<ProjectedTikz3DPlot | null>(null)
 	const [snapPreview2D, setSnapPreview2D] = React.useState<Geometry2DSnapCandidate | null>(null)
 	const [hoverCoord2D, setHoverCoord2D] = React.useState<{
 		readonly x: number
@@ -932,6 +940,7 @@ function GeometryBuilderDialogContent({
 		setDslText("")
 		setDslErrors([])
 		setCircuitPreviewSpec(null)
+		setTikz3DPlotPreviewSpec(null)
 		setAiPrompt("")
 		setIsAiGenerating(false)
 		setAiError(null)
@@ -1075,6 +1084,7 @@ function GeometryBuilderDialogContent({
 		if (nextValue === "math-geometry" || nextValue === "math-3d") {
 			setActiveMode(nextValue)
 			setCircuitPreviewSpec(null)
+			setTikz3DPlotPreviewSpec(null)
 			setSelectedItem(null)
 			setPendingVertexIds([])
 			setSnapPreview2D(null)
@@ -1086,6 +1096,7 @@ function GeometryBuilderDialogContent({
 	const handleSelectPreset2D = (nextKey: Preset2DKey) => {
 		setPreset2DKey(nextKey)
 		setCircuitPreviewSpec(null)
+		setTikz3DPlotPreviewSpec(null)
 		viewport2DRef.current = DEFAULT_VIEWPORT_2D
 		setViewport2D(DEFAULT_VIEWPORT_2D)
 		commit2D(() => makeMathGeometryPreset(nextKey))
@@ -1096,6 +1107,7 @@ function GeometryBuilderDialogContent({
 	const handleSelectPreset3D = (nextKey: Preset3DKey) => {
 		setPreset3DKey(nextKey)
 		setCircuitPreviewSpec(null)
+		setTikz3DPlotPreviewSpec(null)
 		commit3D(() => makeMath3DPreset(nextKey))
 		setSelectedItem(null)
 		setPendingVertexIds([])
@@ -1133,6 +1145,7 @@ function GeometryBuilderDialogContent({
 
 	const handleResetPreset = () => {
 		setCircuitPreviewSpec(null)
+		setTikz3DPlotPreviewSpec(null)
 		if (activeMode === "math-geometry") {
 			viewport2DRef.current = DEFAULT_VIEWPORT_2D
 			setViewport2D(DEFAULT_VIEWPORT_2D)
@@ -1242,6 +1255,7 @@ function GeometryBuilderDialogContent({
 		codeFormatRef.current = nextFormat
 		setCodeFormat(nextFormat)
 		setCircuitPreviewSpec(null)
+		setTikz3DPlotPreviewSpec(null)
 		setDslErrors([])
 		syncDslFromSpec(activeMode === "math-geometry" ? draft2DRef.current : draft3DRef.current)
 	}
@@ -1260,11 +1274,29 @@ function GeometryBuilderDialogContent({
 				return
 			}
 			setCircuitPreviewSpec(parsedCircuit.spec)
+			setTikz3DPlotPreviewSpec(null)
 			setDslErrors([])
 			return
 		}
 		if (circuitPreviewSpec !== null) {
 			setCircuitPreviewSpec(null)
+		}
+		if (isTikz3DPlotCode(nextText)) {
+			if (codeFormatRef.current !== "tikz") {
+				codeFormatRef.current = "tikz"
+				setCodeFormat("tikz")
+			}
+			const parsed3D = parseTikz3DPlot(nextText)
+			if (!parsed3D.ok) {
+				setDslErrors([{ line: 1, message: parsed3D.error }])
+				return
+			}
+			setTikz3DPlotPreviewSpec(parsed3D.spec)
+			setDslErrors([])
+			return
+		}
+		if (tikz3DPlotPreviewSpec !== null) {
+			setTikz3DPlotPreviewSpec(null)
 		}
 		if (activeMode === "math-3d" && codeFormatRef.current === "tikz") {
 			return
@@ -2170,6 +2202,11 @@ function GeometryBuilderDialogContent({
 	const handleApply = () => {
 		if (circuitPreviewSpec !== null && onApplyRawFence !== undefined) {
 			onApplyRawFence("physics-diagram", dslText.trim())
+			onOpenChange(false)
+			return
+		}
+		if (tikz3DPlotPreviewSpec !== null && onApplyRawFence !== undefined) {
+			onApplyRawFence("tikz-3dplot", dslText.trim())
 			onOpenChange(false)
 			return
 		}
@@ -3311,6 +3348,10 @@ function GeometryBuilderDialogContent({
 								<div className="flex h-[19.5rem] w-full items-center justify-center bg-card/40 p-4">
 									<CircuitSvgCanvas spec={circuitPreviewSpec} ariaLabel={copy.canvasAria2d} />
 								</div>
+							) : tikz3DPlotPreviewSpec !== null ? (
+								<div className="flex h-[19.5rem] w-full items-center justify-center bg-card/40 p-4">
+									<Tikz3DPlotSvg spec={tikz3DPlotPreviewSpec} ariaLabel={copy.canvasAria3d} />
+								</div>
 							) : activeMode === "math-geometry" && projection2D !== null && solved2DMap !== null ? (
 								<svg
 									ref={handleSvg2DRef}
@@ -3927,7 +3968,10 @@ function GeometryBuilderDialogContent({
 									})}
 								</svg>
 							) : null}
-							{circuitPreviewSpec === null && activeMode === "math-geometry" && projection2D !== null && (
+							{circuitPreviewSpec === null &&
+								tikz3DPlotPreviewSpec === null &&
+								activeMode === "math-geometry" &&
+								projection2D !== null && (
 								<div
 									data-slot="geometry-2d-viewport-controls"
 									className="absolute right-2 bottom-2 z-10"

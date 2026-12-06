@@ -35,6 +35,7 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
+		"@ahademy/comark-tikz": "workspace:*",
 		"@ahademy/domain": "workspace:*",
 		"@base-ui/react": "catalog:",
 		"@codemirror/commands": "catalog:",

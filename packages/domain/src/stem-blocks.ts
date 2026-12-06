@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect"
-import { isCircuitikzCode, parseCircuitikzToPhysicsDiagram } from "./circuitikz-parser"
+import { isCircuitikzCode, parseCircuitikzToPhysicsDiagram } from "@ahademy/comark-tikz/core"
 import { InvalidStemBlockError } from "./errors"
 import { parseGeometryDsl } from "./geometry-dsl"
 

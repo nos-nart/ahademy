@@ -480,7 +480,13 @@ export const AHADEMY_OXLINT_RULES = {
 		"error",
 		{
 			contractRootMarker: "/packages/domain/src/",
-			allowedImports: ["effect", "@typeonce/effect-machine", "@tanstack/ai", "@tanstack/ai-effect"]
+			allowedImports: [
+				"effect",
+				"@typeonce/effect-machine",
+				"@tanstack/ai",
+				"@tanstack/ai-effect",
+				"@ahademy/comark-tikz/core"
+			]
 		}
 	],
 	"automation/no-inline-locale-ternary": [
