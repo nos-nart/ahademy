@@ -1157,4 +1157,44 @@ describe("GeometryBuilderDialog", () => {
 		expect(onApplyRawFence).toHaveBeenCalledWith("chem-2d", caffeineSnippet)
 		expect(onApply).not.toHaveBeenCalled()
 	})
+
+	it("previews pasted tabular multi-row \\chemfig reaction scheme inside GeometryBuilderDialog and inserts a chem-2d fence", () => {
+		const onApplyRawFence = vi.fn()
+		const onApply = vi.fn()
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+				onApplyRawFence={onApplyRawFence}
+			/>
+		)
+
+		fireEvent.click(screen.getByRole("tab", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tabDsl }))
+		const dslTextarea = document.querySelector<HTMLTextAreaElement>(
+			'[data-slot="geometry-dsl-textarea"]'
+		)!
+
+		const tabularScheme = [
+			"\\begin{tabular}{c}",
+			"  \\chemfig{H_2N-CH_2-C(=[1]O)-[7]OH} \\quad $+$ \\quad \\chemfig{H_2N-CH_2-C(=[1]O)-[7]OH} \\\\[2pt]",
+			"  \\tikz\\draw[->, thick] (0,0) -- (0,-0.8); \\\\[2pt]",
+			"  \\chemfig{H_2N-CH_2-C(=[1]O)-[7,,,,draw=orange!85!black, line width=1.4pt]N(-[6]H)-CH_2-C(=[1]O)-[7]OH} \\quad $+$ \\quad \\chemfig{H_2O}",
+			"\\end{tabular}"
+		].join("\n")
+
+		fireEvent.change(dslTextarea, { target: { value: tabularScheme } })
+		expect(document.querySelector('[data-slot="geometry-dsl-error"]')).toBeNull()
+
+		const chemSvg = document.querySelector('[data-slot="chem-2d-svg"]')
+		expect(chemSvg).not.toBeNull()
+		expect(chemSvg?.querySelector('[data-chem-scheme-arrow="forward"] line')).not.toBeNull()
+		expect(chemSvg?.textContent).toContain("H₂O")
+
+		fireEvent.click(screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel }))
+		expect(onApplyRawFence).toHaveBeenCalledTimes(1)
+		expect(onApplyRawFence).toHaveBeenCalledWith("chem-2d", tabularScheme)
+		expect(onApply).not.toHaveBeenCalled()
+	})
 })

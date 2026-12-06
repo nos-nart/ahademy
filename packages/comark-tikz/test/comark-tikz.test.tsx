@@ -451,4 +451,43 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(svg?.textContent).toContain("N")
 		expect(svg?.textContent).toContain("CH₃")
 	})
+
+	it("lays out and renders tabular multi-row ChemFig reaction scheme with vertical arrow, inline plus, and highlighted bond", async () => {
+		const tabularScheme = [
+			"\\begin{tabular}{c}",
+			"  \\chemfig{H_2N-CH_2-C(=[1]O)-[7]OH} \\quad $+$ \\quad \\chemfig{H_2N-CH_2-C(=[1]O)-[7]OH} \\\\[2pt]",
+			"  \\tikz\\draw[->, thick] (0,0) -- (0,-0.8); \\\\[2pt]",
+			"  \\chemfig{H_2N-CH_2-C(=[1]O)-[7,,,,draw=orange!85!black, line width=1.4pt]N(-[6]H)-CH_2-C(=[1]O)-[7]OH} \\quad $+$ \\quad \\chemfig{H_2O}",
+			"\\end{tabular}"
+		].join("\n")
+
+		expect(isChemfigCode(tabularScheme)).toBe(true)
+		const layout = layoutChemfig(tabularScheme)
+		expect(layout.schemePlusSigns).toHaveLength(2)
+		expect(layout.schemeArrows).toHaveLength(1)
+		const arrow = layout.schemeArrows![0]!
+		expect(arrow.x1).toBe(arrow.x2)
+		expect(arrow.y2).toBeGreaterThan(arrow.y)
+		const peptideBond = layout.bonds.find((b) => b.strokeColor !== undefined)
+		expect(peptideBond).toBeDefined()
+		expect(peptideBond?.strokeWidth).toBeGreaterThan(1.8)
+		const atomLabels = layout.atoms.filter((a) => a.showLabel).map((a) => a.displayLabel)
+		expect(atomLabels).toEqual(expect.arrayContaining(["H₂N", "OH", "H₂O", "N"]))
+
+		const view = render(<ChemfigSvgCanvas layout={layout} ariaLabel="Gly-Gly peptide condensation" />)
+		const svg = view.container.querySelector('[data-slot="chem-2d-svg"]')
+		expect(svg?.querySelector(`[stroke="${peptideBond!.strokeColor}"]`)).toBeTruthy()
+		const arrowLine = svg?.querySelector('[data-chem-scheme-arrow="forward"] line')
+		expect(arrowLine?.getAttribute("x1")).toBe(arrowLine?.getAttribute("x2"))
+		expect(Number(arrowLine?.getAttribute("y2"))).toBeGreaterThan(
+			Number(arrowLine?.getAttribute("y1"))
+		)
+
+		const doc = await parseMarkdown(tabularScheme, { plugins: [comarkTikz()] })
+		const tikzNodes = doc.nodes.filter(
+			(node): node is ElementNode => Array.isArray(node) && node[0] === "tikz-diagram"
+		)
+		expect(tikzNodes).toHaveLength(1)
+		expect(tikzNodes[0]?.[1].kind).toBe("chemfig")
+	})
 })

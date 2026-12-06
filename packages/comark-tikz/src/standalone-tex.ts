@@ -304,6 +304,13 @@ export function promoteStandaloneTexBlocks(
 				i = collected.nextIdx
 				continue
 			}
+		} else if (/^\\begin\{tabular\}/.test(trimmed) && fences.chemfig !== undefined) {
+			const collected = collectTexEnvironmentBlock(lines, i, "\\end{tabular}")
+			if (collected !== null && isChemfigCode(collected.buf.join("\n"))) {
+				pushPromotedOrRaw(fences.chemfig, collected.buf, out)
+				i = collected.nextIdx
+				continue
+			}
 		}
 
 		out.push(line)

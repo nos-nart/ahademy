@@ -1,4 +1,9 @@
-import { extractBalancedBlock, skipWhitespace, splitTopLevelByChar } from "./tikz-lexer"
+import {
+	extractBalancedBlock,
+	resolveTikzColorSpec,
+	skipWhitespace,
+	splitTopLevelByChar
+} from "./tikz-lexer"
 import type { Chem2DAtomPoint, Chem2DBondSegment, Chem2DLayout } from "./types"
 
 type ChemBondKind = NonNullable<Chem2DBondSegment["bondKind"]>
@@ -20,6 +25,8 @@ interface ParsedChemBond {
 	readonly inRing: boolean
 	readonly bondKind: ChemBondKind
 	readonly doubleSide?: "center" | "left" | "right" | undefined
+	readonly strokeColor?: string | undefined
+	readonly strokeWidth?: number | undefined
 }
 
 interface ParsedAnnotation {
@@ -248,7 +255,12 @@ const matchBondToken = (
 const parseBondBracketSpec = (
 	rawOpts: string,
 	defaultAngleDeg: number
-): { readonly angleDeg: number; readonly lenPx: number } => {
+): {
+	readonly angleDeg: number
+	readonly lenPx: number
+	readonly strokeColor?: string | undefined
+	readonly strokeWidth?: number | undefined
+} => {
 	const parts = splitTopLevelByChar(rawOpts, ",")
 	const angleSlot = (parts[0] ?? "").trim()
 	const lenSlot = (parts[1] ?? "").trim()
@@ -270,7 +282,48 @@ const parseBondBracketSpec = (
 		const mult = Number(lenSlot)
 		if (Number.isFinite(mult) && mult > 0) lenPx = BASE_BOND_LEN * mult
 	}
-	return { angleDeg, lenPx }
+
+	let strokeColor: string | undefined
+	let strokeWidth: number | undefined
+	if (parts.length > 4) {
+		for (const optTok of parts.slice(4)) {
+			const trimmed = optTok.trim()
+			if (trimmed.length === 0) continue
+			const eqIdx = trimmed.indexOf("=")
+			if (eqIdx > 0) {
+				const k = trimmed.slice(0, eqIdx).trim().toLowerCase().replace(/\s+/g, " ")
+				const v = trimmed.slice(eqIdx + 1).trim()
+				if (k === "draw" || k === "color") {
+					const resolved = resolveTikzColorSpec(v, "stroke")
+					if (resolved.color !== undefined) strokeColor = resolved.color
+				} else if (k === "line width") {
+					const ptMatch = /^([0-9]+(?:\.[0-9]+)?)\s*(pt|px|mm)?$/i.exec(v)
+					if (ptMatch !== null) {
+						const rawVal = Number(ptMatch[1]!)
+						const unit = (ptMatch[2] ?? "pt").toLowerCase()
+						const px = unit === "px" ? rawVal : unit === "mm" ? rawVal * 2.83 : rawVal * 1.45
+						strokeWidth = Math.round(Math.max(1.2, Math.min(4.5, px)) * 100) / 100
+					}
+				}
+				continue
+			}
+			const lower = trimmed.toLowerCase().replace(/\s+/g, " ")
+			if (lower === "ultra thick") strokeWidth = 3
+			else if (lower === "very thick") strokeWidth = 2.6
+			else if (lower === "thick") strokeWidth = 2.2
+			else {
+				const resolved = resolveTikzColorSpec(trimmed, "stroke")
+				if (resolved.color !== undefined) strokeColor = resolved.color
+			}
+		}
+	}
+
+	return {
+		angleDeg,
+		lenPx,
+		...(strokeColor !== undefined ? { strokeColor } : {}),
+		...(strokeWidth !== undefined ? { strokeWidth } : {})
+	}
 }
 
 const isAtomDelimiter = (ch: string): boolean =>
@@ -678,9 +731,16 @@ const parseRingBlock = (
 		if (bond !== null && edgeIdx < n) {
 			rPos += bond.length
 			while (rPos < ringSrc.length && /\s/.test(ringSrc[rPos]!)) rPos += 1
+			let ringBondStrokeColor: string | undefined
+			let ringBondStrokeWidth: number | undefined
 			if (ringSrc[rPos] === "[") {
 				const bOpt = extractBalancedBlock(ringSrc, rPos, "[", "]")
-				if (bOpt !== null) rPos = bOpt.endIdx
+				if (bOpt !== null) {
+					const parsedRingBond = parseBondBracketSpec(bOpt.content, 0)
+					ringBondStrokeColor = parsedRingBond.strokeColor
+					ringBondStrokeWidth = parsedRingBond.strokeWidth
+					rPos = bOpt.endIdx
+				}
 			}
 			const curAngle = edgeAngleDeg + edgeIdx * stepSign * extStepDeg
 			const curPt = state.atoms[prevAtomIdx]!
@@ -712,7 +772,9 @@ const parseRingBlock = (
 				order: bond.order,
 				inRing: true,
 				bondKind: bond.kind,
-				...(bond.order === 2 ? { doubleSide: doubleInsetSide } : {})
+				...(bond.order === 2 ? { doubleSide: doubleInsetSide } : {}),
+				...(ringBondStrokeColor !== undefined ? { strokeColor: ringBondStrokeColor } : {}),
+				...(ringBondStrokeWidth !== undefined ? { strokeWidth: ringBondStrokeWidth } : {})
 			})
 			prevAtomIdx = nextAtomIdx
 			edgeIdx += 1
@@ -793,12 +855,16 @@ function parseChemfigSequence(
 			const bareBondDefault = isFirstBondInSequence && preferInitialAngleForFirstBond ? initialAngleDeg : 0
 			let bondAngleDeg = bareBondDefault
 			let bondLenPx = BASE_BOND_LEN
+			let bondStrokeColor: string | undefined
+			let bondStrokeWidth: number | undefined
 			if (src[pos] === "[") {
 				const optBlk = extractBalancedBlock(src, pos, "[", "]")
 				if (optBlk !== null) {
 					const parsed = parseBondBracketSpec(optBlk.content, bareBondDefault === 0 ? cursor.angleDeg : bareBondDefault)
 					bondAngleDeg = parsed.angleDeg
 					bondLenPx = parsed.lenPx
+					bondStrokeColor = parsed.strokeColor
+					bondStrokeWidth = parsed.strokeWidth
 					pos = optBlk.endIdx
 				}
 			}
@@ -821,7 +887,9 @@ function parseChemfigSequence(
 				to: nextIdx,
 				order: bond.order,
 				inRing: false,
-				bondKind: bond.kind
+				bondKind: bond.kind,
+				...(bondStrokeColor !== undefined ? { strokeColor: bondStrokeColor } : {}),
+				...(bondStrokeWidth !== undefined ? { strokeWidth: bondStrokeWidth } : {})
 			})
 			cursor.atomIdx = nextIdx
 			cursor.angleDeg = bondAngleDeg
@@ -1028,15 +1096,39 @@ const projectChemBonds = (
 			order: b.order,
 			inRing: b.inRing,
 			bondKind: b.bondKind,
-			...(b.doubleSide !== undefined ? { doubleSide: b.doubleSide } : {})
+			...(b.doubleSide !== undefined ? { doubleSide: b.doubleSide } : {}),
+			...(b.strokeColor !== undefined ? { strokeColor: b.strokeColor } : {}),
+			...(b.strokeWidth !== undefined ? { strokeWidth: b.strokeWidth } : {})
 		}
 	})
 
-const layoutSchemeSequence = (
+const TIKZ_ARROW_ROW_REGEX =
+	/\\tikz(?:\[[^\]]*\])?\s*\\draw\s*(?:\[([^\]]*)\])?[^;]*\(\s*([^)]+)\s*\)\s*--\s*\(\s*([^)]+)\s*\)\s*;?/
+
+const parseCoordPair = (raw: string): { readonly x: number; readonly y: number } | null => {
+	const parts = raw.split(",")
+	if (parts.length < 2) return null
+	const x = Number(parts[0]!.trim())
+	const y = Number(parts[1]!.trim())
+	return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null
+}
+
+interface LaidOutSchemeRow {
+	readonly atoms: Array<Chem2DAtomPoint>
+	readonly bonds: Array<Chem2DBondSegment>
+	readonly ringCircles: Array<ParsedRingCircle>
+	readonly annotations: Array<ParsedAnnotation>
+	readonly schemeArrows: Array<NonNullable<Chem2DLayout["schemeArrows"]>[number]>
+	readonly schemePlusSigns: Array<NonNullable<Chem2DLayout["schemePlusSigns"]>[number]>
+	readonly width: number
+	readonly minY: number
+	readonly maxY: number
+}
+
+const layoutSchemeRow = (
 	schemeBody: string,
-	rawInput: string,
 	submols: ReadonlyMap<string, string>
-): Chem2DLayout => {
+): LaidOutSchemeRow => {
 	type SchemeToken =
 		| { readonly kind: "mol"; readonly expr: string; readonly name?: string | undefined }
 		| { readonly kind: "plus" }
@@ -1056,6 +1148,91 @@ const layoutSchemeSequence = (
 		if (schemeBody.startsWith("\\+", pos)) {
 			tokens.push({ kind: "plus" })
 			pos += 2
+			continue
+		}
+		if (schemeBody[pos] === "+") {
+			tokens.push({ kind: "plus" })
+			pos += 1
+			continue
+		}
+		if (schemeBody[pos] === "&") {
+			pos += 1
+			continue
+		}
+		if (schemeBody[pos] === "$") {
+			const endDollar = schemeBody.indexOf("$", pos + 1)
+			if (endDollar > pos) {
+				const mathInner = schemeBody.slice(pos + 1, endDollar).trim()
+				if (mathInner === "+") {
+					tokens.push({ kind: "plus" })
+					pos = endDollar + 1
+					continue
+				}
+				if (/^\\(?:rightarrow|longrightarrow|to)$/.test(mathInner)) {
+					tokens.push({ kind: "arrow", arrowKind: "forward" })
+					pos = endDollar + 1
+					continue
+				}
+				if (/^\\(?:leftarrow|longleftarrow)$/.test(mathInner)) {
+					tokens.push({ kind: "arrow", arrowKind: "backward" })
+					pos = endDollar + 1
+					continue
+				}
+				if (/^\\rightleftharpoons$/.test(mathInner)) {
+					tokens.push({ kind: "arrow", arrowKind: "equilibrium" })
+					pos = endDollar + 1
+					continue
+				}
+				if (/^\\(?:leftrightarrow|longleftrightarrow)$/.test(mathInner)) {
+					tokens.push({ kind: "arrow", arrowKind: "double" })
+					pos = endDollar + 1
+					continue
+				}
+			}
+		}
+		if (/^\\(?:rightarrow|longrightarrow)(?![A-Za-z])/.test(schemeBody.slice(pos))) {
+			const m = /^\\(?:rightarrow|longrightarrow)/.exec(schemeBody.slice(pos))!
+			tokens.push({ kind: "arrow", arrowKind: "forward" })
+			pos += m[0].length
+			continue
+		}
+		if (/^\\(?:leftarrow|longleftarrow)(?![A-Za-z])/.test(schemeBody.slice(pos))) {
+			const m = /^\\(?:leftarrow|longleftarrow)/.exec(schemeBody.slice(pos))!
+			tokens.push({ kind: "arrow", arrowKind: "backward" })
+			pos += m[0].length
+			continue
+		}
+		if (schemeBody.startsWith("\\rightleftharpoons", pos)) {
+			tokens.push({ kind: "arrow", arrowKind: "equilibrium" })
+			pos += "\\rightleftharpoons".length
+			continue
+		}
+		if (schemeBody.startsWith("\\tikz", pos) && !/[A-Za-z]/.test(schemeBody[pos + 5] ?? "")) {
+			const semiIdx = schemeBody.indexOf(";", pos)
+			const sliceEnd = semiIdx >= 0 ? semiIdx + 1 : schemeBody.length
+			const tikzChunk = schemeBody.slice(pos, sliceEnd)
+			const tikzMatch = TIKZ_ARROW_ROW_REGEX.exec(tikzChunk)
+			if (tikzMatch !== null) {
+				const from = parseCoordPair(tikzMatch[2]!)
+				const to = parseCoordPair(tikzMatch[3]!)
+				const opts = tikzMatch[1] ?? ""
+				if (from !== null && to !== null && Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)) {
+					const arrowKind: SchemeArrowKind = opts.includes("<->")
+						? "double"
+						: opts.includes("<-") && !opts.includes("->")
+							? "backward"
+							: "forward"
+					tokens.push({ kind: "arrow", arrowKind })
+				}
+				pos = sliceEnd
+				continue
+			}
+		}
+		if (/^\\(?:quad|qquad|hspace\*?(?:\s*\{[^}]*\})?|[,;:! ])(?![A-Za-z])/.test(schemeBody.slice(pos))) {
+			const spMatch = /^\\(?:quad|qquad|hspace\*?(?:\s*\{[^}]*\})?|[,;:! ])/.exec(
+				schemeBody.slice(pos)
+			)!
+			pos += spMatch[0].length
 			continue
 		}
 		if (schemeBody.startsWith("\\arrow", pos)) {
@@ -1124,7 +1301,8 @@ const layoutSchemeSequence = (
 			}
 		}
 		if (schemeBody.startsWith("\\\\", pos)) {
-			pos += 2
+			const brOpt = /^\\\\(?:\s*\[[^\]]*\])?/.exec(schemeBody.slice(pos))!
+			pos += brOpt[0].length
 			continue
 		}
 		if (
@@ -1139,9 +1317,17 @@ const layoutSchemeSequence = (
 			continue
 		}
 
-		// Bare chunk until next TeX command (ignoring punctuation-only scheme separators)
+		// Bare chunk until next TeX command or math/tabular delimiter
 		let nextPos = pos + 1
-		while (nextPos < schemeBody.length && schemeBody[nextPos] !== "\\") nextPos += 1
+		while (
+			nextPos < schemeBody.length &&
+			schemeBody[nextPos] !== "\\" &&
+			schemeBody[nextPos] !== "$" &&
+			schemeBody[nextPos] !== "+" &&
+			schemeBody[nextPos] !== "&"
+		) {
+			nextPos += 1
+		}
 		const bare = schemeBody.slice(pos, nextPos).trim()
 		if (bare.length > 0 && !/^[()[\]{},.;]+$/.test(bare)) {
 			tokens.push({ kind: "mol", expr: bare })
@@ -1156,9 +1342,9 @@ const layoutSchemeSequence = (
 	const schemeArrows: Array<NonNullable<Chem2DLayout["schemeArrows"]>[number]> = []
 	const schemePlusSigns: Array<NonNullable<Chem2DLayout["schemePlusSigns"]>[number]> = []
 
-	let cursorX = 24
-	let globalMinY = -36
-	let globalMaxY = 36
+	let cursorX = 0
+	let globalMinY = tokens.length > 0 ? -24 : 0
+	let globalMaxY = tokens.length > 0 ? 24 : 0
 
 	for (const tok of tokens) {
 		if (tok.kind === "plus") {
@@ -1215,20 +1401,33 @@ const layoutSchemeSequence = (
 		cursorX += mol.maxX - mol.minX + 18
 	}
 
-	const totalW = Math.max(240, round2(cursorX + 14))
-	const shiftY = round2(-globalMinY)
-	const totalH = Math.max(110, round2(globalMaxY - globalMinY))
+	const width = Math.max(0, round2(tokens.length > 0 ? cursorX - 18 : 0))
+	return {
+		atoms: allAtoms,
+		bonds: allBonds,
+		ringCircles: allRingCircles,
+		annotations: allAnnotations,
+		schemeArrows,
+		schemePlusSigns,
+		width,
+		minY: globalMinY,
+		maxY: globalMaxY
+	}
+}
 
-	const shiftedAtoms = allAtoms.map((a) => ({ ...a, y: round2(a.y + shiftY) }))
-	const shiftedBonds = allBonds.map((b) => ({
-		...b,
-		y1: round2(b.y1 + shiftY),
-		y2: round2(b.y2 + shiftY)
-	}))
-	const shiftedCircles = allRingCircles.map((c) => ({ ...c, cy: round2(c.cy + shiftY) }))
-	const shiftedAnn = allAnnotations.map((a) => ({ ...a, y: round2(a.y + shiftY) }))
-	const shiftedArrows = schemeArrows.map((a) => ({ ...a, y: round2(a.y + shiftY) }))
-	const shiftedPlus = schemePlusSigns.map((p) => ({ ...p, y: round2(p.y + shiftY) }))
+const layoutSchemeSequence = (
+	schemeBody: string,
+	rawInput: string,
+	submols: ReadonlyMap<string, string>
+): Chem2DLayout => {
+	const row = layoutSchemeRow(schemeBody, submols)
+	const padX = 24
+	const totalW = Math.max(240, round2(row.width + padX * 2))
+	const shiftX = round2((totalW - row.width) / 2)
+	const minY = Math.min(-36, row.minY)
+	const maxY = Math.max(36, row.maxY)
+	const shiftY = round2(-minY)
+	const totalH = Math.max(110, round2(maxY - minY))
 
 	return {
 		resolved: {
@@ -1237,13 +1436,190 @@ const layoutSchemeSequence = (
 			displayFormula: "",
 			inputKind: "chemfig"
 		},
-		atoms: shiftedAtoms,
-		bonds: shiftedBonds,
+		atoms: row.atoms.map((a) => ({ ...a, x: round2(a.x + shiftX), y: round2(a.y + shiftY) })),
+		bonds: row.bonds.map((b) => ({
+			...b,
+			x1: round2(b.x1 + shiftX),
+			y1: round2(b.y1 + shiftY),
+			x2: round2(b.x2 + shiftX),
+			y2: round2(b.y2 + shiftY)
+		})),
 		viewBox: `0 0 ${totalW} ${totalH}`,
-		...(shiftedCircles.length > 0 ? { ringCircles: shiftedCircles } : {}),
-		...(shiftedAnn.length > 0 ? { annotations: shiftedAnn } : {}),
-		...(shiftedArrows.length > 0 ? { schemeArrows: shiftedArrows } : {}),
-		...(shiftedPlus.length > 0 ? { schemePlusSigns: shiftedPlus } : {}),
+		...(row.ringCircles.length > 0
+			? {
+					ringCircles: row.ringCircles.map((c) => ({
+						cx: round2(c.cx + shiftX),
+						cy: round2(c.cy + shiftY),
+						r: c.r
+					}))
+				}
+			: {}),
+		...(row.annotations.length > 0
+			? {
+					annotations: row.annotations.map((a) => ({
+						x: round2(a.x + shiftX),
+						y: round2(a.y + shiftY),
+						text: a.text
+					}))
+				}
+			: {}),
+		...(row.schemeArrows.length > 0
+			? {
+					schemeArrows: row.schemeArrows.map((a) => ({
+						...a,
+						x1: round2(a.x1 + shiftX),
+						x2: round2(a.x2 + shiftX),
+						y: round2(a.y + shiftY),
+						...(a.y2 !== undefined ? { y2: round2(a.y2 + shiftY) } : {})
+					}))
+				}
+			: {}),
+		...(row.schemePlusSigns.length > 0
+			? {
+					schemePlusSigns: row.schemePlusSigns.map((p) => ({
+						x: round2(p.x + shiftX),
+						y: round2(p.y + shiftY)
+					}))
+				}
+			: {}),
+		isSkeletal: true
+	}
+}
+
+const layoutTabularChemScheme = (
+	tabularBody: string,
+	rawInput: string,
+	submols: ReadonlyMap<string, string>
+): Chem2DLayout => {
+	type VerticalArrowRow = { readonly kind: "vertical_arrow"; readonly arrowKind: "forward" | "backward" }
+	type ParsedTabularEntry =
+		| VerticalArrowRow
+		| { readonly kind: "row"; readonly row: LaidOutSchemeRow }
+
+	const rawRows = tabularBody.split(/\\\\(?:\s*\[[^\]]*\])?/)
+	const entries: Array<ParsedTabularEntry> = []
+
+	for (const rawRow of rawRows) {
+		const trimmed = rawRow.trim()
+		if (trimmed.length === 0) continue
+
+		const tikzMatch = TIKZ_ARROW_ROW_REGEX.exec(trimmed)
+		if (tikzMatch !== null) {
+			const from = parseCoordPair(tikzMatch[2]!)
+			const to = parseCoordPair(tikzMatch[3]!)
+			const opts = tikzMatch[1] ?? ""
+			if (from !== null && to !== null && Math.abs(to.y - from.y) > Math.abs(to.x - from.x)) {
+				const pointsUp = to.y > from.y
+				const isBackward = (opts.includes("<-") && !opts.includes("->")) !== pointsUp
+				entries.push({ kind: "vertical_arrow", arrowKind: isBackward ? "backward" : "forward" })
+				continue
+			}
+		}
+		if (/^\$?\\downarrow\$?$/.test(trimmed)) {
+			entries.push({ kind: "vertical_arrow", arrowKind: "forward" })
+			continue
+		}
+		if (/^\$?\\uparrow\$?$/.test(trimmed)) {
+			entries.push({ kind: "vertical_arrow", arrowKind: "backward" })
+			continue
+		}
+
+		const row = layoutSchemeRow(trimmed, submols)
+		if (row.atoms.length > 0 || row.schemeArrows.length > 0 || row.schemePlusSigns.length > 0) {
+			entries.push({ kind: "row", row })
+		}
+	}
+
+	if (entries.length === 0) {
+		return layoutSchemeSequence(tabularBody, rawInput, submols)
+	}
+
+	const maxRowW = entries.reduce(
+		(acc, entry) => (entry.kind === "row" ? Math.max(acc, entry.row.width) : acc),
+		0
+	)
+	const padX = 28
+	const padY = 20
+	const rowGap = 12
+	const totalW = Math.max(240, round2(maxRowW + padX * 2))
+
+	const allAtoms: Array<Chem2DAtomPoint> = []
+	const allBonds: Array<Chem2DBondSegment> = []
+	const allRingCircles: Array<ParsedRingCircle> = []
+	const allAnnotations: Array<ParsedAnnotation> = []
+	const schemeArrows: Array<NonNullable<Chem2DLayout["schemeArrows"]>[number]> = []
+	const schemePlusSigns: Array<NonNullable<Chem2DLayout["schemePlusSigns"]>[number]> = []
+
+	let cursorY = padY
+	for (let i = 0; i < entries.length; i += 1) {
+		const entry = entries[i]!
+		if (entry.kind === "vertical_arrow") {
+			const cx = round2(totalW / 2)
+			schemeArrows.push({
+				x1: cx,
+				x2: cx,
+				y: round2(cursorY + 2),
+				y2: round2(cursorY + 34),
+				kind: entry.arrowKind
+			})
+			cursorY += 36 + (i + 1 < entries.length ? rowGap : 0)
+			continue
+		}
+
+		const { row } = entry
+		const offsetX = round2((totalW - row.width) / 2)
+		const offsetY = round2(cursorY - row.minY)
+		const rowH = Math.max(36, round2(row.maxY - row.minY))
+
+		for (const a of row.atoms) {
+			allAtoms.push({ ...a, x: round2(a.x + offsetX), y: round2(a.y + offsetY) })
+		}
+		for (const b of row.bonds) {
+			allBonds.push({
+				...b,
+				x1: round2(b.x1 + offsetX),
+				y1: round2(b.y1 + offsetY),
+				x2: round2(b.x2 + offsetX),
+				y2: round2(b.y2 + offsetY)
+			})
+		}
+		for (const rc of row.ringCircles) {
+			allRingCircles.push({ cx: round2(rc.cx + offsetX), cy: round2(rc.cy + offsetY), r: rc.r })
+		}
+		for (const ann of row.annotations) {
+			allAnnotations.push({ x: round2(ann.x + offsetX), y: round2(ann.y + offsetY), text: ann.text })
+		}
+		for (const arr of row.schemeArrows) {
+			schemeArrows.push({
+				...arr,
+				x1: round2(arr.x1 + offsetX),
+				x2: round2(arr.x2 + offsetX),
+				y: round2(arr.y + offsetY),
+				...(arr.y2 !== undefined ? { y2: round2(arr.y2 + offsetY) } : {})
+			})
+		}
+		for (const plus of row.schemePlusSigns) {
+			schemePlusSigns.push({ x: round2(plus.x + offsetX), y: round2(plus.y + offsetY) })
+		}
+
+		cursorY += rowH + (i + 1 < entries.length ? rowGap : 0)
+	}
+
+	const totalH = Math.max(110, round2(cursorY + padY))
+	return {
+		resolved: {
+			inputRaw: rawInput,
+			resolvedSmiles: rawInput.trim(),
+			displayFormula: "",
+			inputKind: "chemfig"
+		},
+		atoms: allAtoms,
+		bonds: allBonds,
+		viewBox: `0 0 ${totalW} ${totalH}`,
+		...(allRingCircles.length > 0 ? { ringCircles: allRingCircles } : {}),
+		...(allAnnotations.length > 0 ? { annotations: allAnnotations } : {}),
+		...(schemeArrows.length > 0 ? { schemeArrows } : {}),
+		...(schemePlusSigns.length > 0 ? { schemePlusSigns } : {}),
 		isSkeletal: true
 	}
 }
@@ -1254,6 +1630,17 @@ export function layoutChemfig(rawInput: string): Chem2DLayout {
 	const schemeMatch = /\\schemestart\b([\s\S]*?)\\schemestop\b/.exec(cleaned)
 	if (schemeMatch !== null) {
 		return layoutSchemeSequence(schemeMatch[1] ?? "", rawInput, submols)
+	}
+
+	const tabularMatch =
+		/\\begin\{tabular\}\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}([\s\S]*?)\\end\{tabular\}/.exec(cleaned)
+	if (tabularMatch !== null) {
+		return layoutTabularChemScheme(tabularMatch[1] ?? "", rawInput, submols)
+	}
+
+	const chemfigMatches = cleaned.match(/\\chemfig\b/g)
+	if ((chemfigMatches?.length ?? 0) > 1 || /\\\+|\\rightarrow|\\rightleftharpoons|\$\+\$/.test(cleaned)) {
+		return layoutSchemeSequence(cleaned, rawInput, submols)
 	}
 
 	const { expr, name } = extractSingleChemfigInput(cleaned)

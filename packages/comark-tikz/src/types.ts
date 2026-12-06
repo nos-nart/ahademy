@@ -308,6 +308,8 @@ export interface Chem2DBondSegment {
 		| "dash_out"
 		| undefined
 	readonly doubleSide?: "center" | "left" | "right" | undefined
+	readonly strokeColor?: string | undefined
+	readonly strokeWidth?: number | undefined
 }
 
 export interface Chem2DLayout {
@@ -326,6 +328,7 @@ export interface Chem2DLayout {
 				readonly x1: number
 				readonly x2: number
 				readonly y: number
+				readonly y2?: number | undefined
 				readonly kind: "forward" | "backward" | "equilibrium" | "double"
 				readonly above?: string | undefined
 				readonly below?: string | undefined

@@ -21,6 +21,8 @@ function getChemElementColorVar(symbol: string): string {
 function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 	const bondKind =
 		bond.bondKind ?? (bond.order === 2 ? "double" : bond.order === 3 ? "triple" : "single")
+	const stroke = bond.strokeColor ?? "currentColor"
+	const singleW = bond.strokeWidth ?? 1.85
 
 	if (bondKind === "wedge_out" || bondKind === "wedge_in") {
 		const wideW = 4.2
@@ -35,7 +37,7 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 		].join(" ")
 		return (
 			<g data-chem-bond={bondKind}>
-				<polygon points={points} fill="currentColor" />
+				<polygon points={points} fill={stroke} />
 			</g>
 		)
 	}
@@ -55,8 +57,8 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 							y1={cy + bond.ny * hw}
 							x2={cx - bond.nx * hw}
 							y2={cy - bond.ny * hw}
-							stroke="currentColor"
-							strokeWidth={1.55}
+							stroke={stroke}
+							strokeWidth={bond.strokeWidth ?? 1.55}
 							strokeLinecap="round"
 						/>
 					)
@@ -81,8 +83,8 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 						y1={bond.y1}
 						x2={bond.x2}
 						y2={bond.y2}
-						stroke="currentColor"
-						strokeWidth={1.8}
+						stroke={stroke}
+						strokeWidth={bond.strokeWidth ?? 1.8}
 						strokeLinecap="round"
 					/>
 					<line
@@ -90,8 +92,8 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 						y1={iy1}
 						x2={ix2}
 						y2={iy2}
-						stroke="currentColor"
-						strokeWidth={1.55}
+						stroke={stroke}
+						strokeWidth={bond.strokeWidth ?? 1.55}
 						strokeLinecap="round"
 					/>
 				</g>
@@ -105,8 +107,8 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 					y1={bond.y1 + bond.ny * offset}
 					x2={bond.x2 + bond.nx * offset}
 					y2={bond.y2 + bond.ny * offset}
-					stroke="currentColor"
-					strokeWidth={1.75}
+					stroke={stroke}
+					strokeWidth={bond.strokeWidth ?? 1.75}
 					strokeLinecap="round"
 				/>
 				<line
@@ -114,8 +116,8 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 					y1={bond.y1 - bond.ny * offset}
 					x2={bond.x2 - bond.nx * offset}
 					y2={bond.y2 - bond.ny * offset}
-					stroke="currentColor"
-					strokeWidth={1.75}
+					stroke={stroke}
+					strokeWidth={bond.strokeWidth ?? 1.75}
 					strokeLinecap="round"
 				/>
 			</g>
@@ -131,8 +133,8 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 					y1={bond.y1}
 					x2={bond.x2}
 					y2={bond.y2}
-					stroke="currentColor"
-					strokeWidth={1.6}
+					stroke={stroke}
+					strokeWidth={bond.strokeWidth ?? 1.6}
 					strokeLinecap="round"
 				/>
 				<line
@@ -140,8 +142,8 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 					y1={bond.y1 + bond.ny * offset}
 					x2={bond.x2 + bond.nx * offset}
 					y2={bond.y2 + bond.ny * offset}
-					stroke="currentColor"
-					strokeWidth={1.5}
+					stroke={stroke}
+					strokeWidth={bond.strokeWidth ?? 1.5}
 					strokeLinecap="round"
 				/>
 				<line
@@ -149,8 +151,8 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 					y1={bond.y1 - bond.ny * offset}
 					x2={bond.x2 - bond.nx * offset}
 					y2={bond.y2 - bond.ny * offset}
-					stroke="currentColor"
-					strokeWidth={1.5}
+					stroke={stroke}
+					strokeWidth={bond.strokeWidth ?? 1.5}
 					strokeLinecap="round"
 				/>
 			</g>
@@ -164,8 +166,8 @@ function Chem2DBondElement({ bond }: { readonly bond: Chem2DBondSegment }) {
 				y1={bond.y1}
 				x2={bond.x2}
 				y2={bond.y2}
-				stroke="currentColor"
-				strokeWidth={1.85}
+				stroke={stroke}
+				strokeWidth={singleW}
 				strokeLinecap="round"
 			/>
 		</g>
@@ -294,25 +296,28 @@ export function ChemfigSvgCanvas({
 				</text>
 			))}
 			{layout.schemeArrows?.map((arr, idx) => {
+				const y2 = arr.y2 ?? arr.y
+				const isVertical = Math.abs(y2 - arr.y) > Math.abs(arr.x2 - arr.x1)
 				const mx = (arr.x1 + arr.x2) / 2
+				const my = (arr.y + y2) / 2
 				return (
 					<g key={`scheme-arrow-${idx}`} data-chem-scheme-arrow={arr.kind}>
 						{arr.kind === "equilibrium" ? (
 							<>
 								<line
-									x1={arr.x1}
-									y1={arr.y - 2.5}
-									x2={arr.x2}
-									y2={arr.y - 2.5}
+									x1={isVertical ? arr.x1 - 2.5 : arr.x1}
+									y1={isVertical ? arr.y : arr.y - 2.5}
+									x2={isVertical ? arr.x2 - 2.5 : arr.x2}
+									y2={isVertical ? y2 : y2 - 2.5}
 									stroke="currentColor"
 									strokeWidth={1.5}
 									markerEnd={`url(#${arrowMarkerId})`}
 								/>
 								<line
-									x1={arr.x2}
-									y1={arr.y + 2.5}
-									x2={arr.x1}
-									y2={arr.y + 2.5}
+									x1={isVertical ? arr.x2 + 2.5 : arr.x2}
+									y1={isVertical ? y2 : arr.y + 2.5}
+									x2={isVertical ? arr.x1 + 2.5 : arr.x1}
+									y2={isVertical ? arr.y : y2 + 2.5}
 									stroke="currentColor"
 									strokeWidth={1.5}
 									markerEnd={`url(#${arrowMarkerId})`}
@@ -321,9 +326,9 @@ export function ChemfigSvgCanvas({
 						) : (
 							<line
 								x1={arr.kind === "backward" ? arr.x2 : arr.x1}
-								y1={arr.y}
+								y1={arr.kind === "backward" ? y2 : arr.y}
 								x2={arr.kind === "backward" ? arr.x1 : arr.x2}
-								y2={arr.y}
+								y2={arr.kind === "backward" ? arr.y : y2}
 								stroke="currentColor"
 								strokeWidth={1.7}
 								markerEnd={`url(#${arrowMarkerId})`}
@@ -332,9 +337,10 @@ export function ChemfigSvgCanvas({
 						)}
 						{arr.above !== undefined ? (
 							<text
-								x={mx}
-								y={arr.y - 9}
-								textAnchor="middle"
+								x={isVertical ? mx + 10 : mx}
+								y={isVertical ? my : arr.y - 9}
+								textAnchor={isVertical ? "start" : "middle"}
+								dominantBaseline={isVertical ? "central" : undefined}
 								fontSize={10.5}
 								fontWeight={600}
 								fill="currentColor"
@@ -344,9 +350,10 @@ export function ChemfigSvgCanvas({
 						) : null}
 						{arr.below !== undefined ? (
 							<text
-								x={mx}
-								y={arr.y + 15}
-								textAnchor="middle"
+								x={isVertical ? mx - 10 : mx}
+								y={isVertical ? my : arr.y + 15}
+								textAnchor={isVertical ? "end" : "middle"}
+								dominantBaseline={isVertical ? "central" : undefined}
 								fontSize={10.5}
 								fontWeight={500}
 								fill="var(--color-muted-foreground, #64748b)"
