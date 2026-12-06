@@ -43,6 +43,8 @@ interface RawDipole {
 	readonly invert?: boolean | undefined
 	readonly filled?: boolean | undefined
 	readonly strokeWidth?: number | undefined
+	readonly meterText?: string | undefined
+	readonly meterArrow?: boolean | undefined
 	readonly style?: "european" | "american" | undefined
 	readonly startPole?: "solid" | "open" | undefined
 	readonly endPole?: "solid" | "open" | undefined
@@ -71,13 +73,15 @@ interface ParsedToSpec {
 	readonly voltageSide?: "above" | "below" | undefined
 	readonly invert?: boolean | undefined
 	readonly filled?: boolean | undefined
+	readonly meterText?: string | undefined
+	readonly meterArrow?: boolean | undefined
 	readonly style?: "european" | "american" | undefined
 	readonly startPole?: "solid" | "open" | undefined
 	readonly endPole?: "solid" | "open" | undefined
 }
 
 const CIRCUIT_TO_COMPONENT_PATTERN =
-	/\\draw\b[^;]*\bto\s*\[\s*(?:american\s+|european\s+)?(?:R|vR|pR|C|eC|vC|L|V|sV|I|D|Do|D\*|leD|led|nos|cspst|short|ammeter|voltmeter|rmeter|battery1?|battery2|lamp|bulb|fuse|resistor|capacitor|inductor|voltage\s+source|sinusoidal\s+voltage\s+source|opening\s+switch|closing\s+switch|closed\s+switch|variable\s+resistor)/i
+	/\\draw\b[^;]*\bto\s*\[\s*(?:american\s+|european\s+)?(?:R|vR|pR|C|eC|vC|L|V|sV|I|D|Do|D\*|leD|led|nos|cspst|short|ammeter|voltmeter|rmeterwa|rmeter|galvanometer|battery1?|battery2|lamp|bulb|fuse|resistor|capacitor|inductor|voltage\s+source|sinusoidal\s+voltage\s+source|opening\s+switch|closing\s+switch|closed\s+switch|variable\s+resistor)/i
 
 /** Detects whether raw text is a CircuiTikZ / electrical circuit diagram snippet. */
 export function isCircuitikzCode(raw: string): boolean {
@@ -116,6 +120,8 @@ const mapComponentTokenToKind = (
 	readonly kind: CircuitDipoleKind
 	readonly style?: "european" | "american" | undefined
 	readonly filled?: boolean | undefined
+	readonly meterArrow?: boolean | undefined
+	readonly defaultMeterText?: string | undefined
 } | null => {
 	const cleaned = rawToken.trim()
 	const lower = cleaned.toLowerCase().replace(/\s+/g, " ")
@@ -126,10 +132,17 @@ const mapComponentTokenToKind = (
 			: undefined
 	const baseLower = lower.replace(/^(?:(?:american|european|cute|empty|full|straight)\s+)+/, "")
 
-	const withStyle = (kind: CircuitDipoleKind, filled = false) => ({
+	const withStyle = (
+		kind: CircuitDipoleKind,
+		filled = false,
+		meterArrow = false,
+		defaultMeterText?: string
+	) => ({
 		kind,
 		...(style !== undefined ? { style } : {}),
-		...(filled ? { filled: true } : {})
+		...(filled ? { filled: true } : {}),
+		...(meterArrow ? { meterArrow: true } : {}),
+		...(defaultMeterText !== undefined ? { defaultMeterText } : {})
 	})
 
 	if (cleaned === "R" || baseLower === "resistor") {
@@ -170,9 +183,16 @@ const mapComponentTokenToKind = (
 	}
 	if (baseLower === "ammeter") return withStyle("ammeter")
 	if (baseLower === "voltmeter") return withStyle("voltmeter")
-	if (baseLower === "rmeter" || baseLower === "rmeterwa") {
+	if (baseLower === "rmeter") {
 		const letter = (rmeterText ?? "A").trim().toUpperCase()
 		return withStyle(letter.startsWith("V") ? "voltmeter" : "ammeter")
+	}
+	if (baseLower === "rmeterwa") {
+		const letter = (rmeterText ?? "A").trim().toUpperCase()
+		return withStyle(letter.startsWith("V") ? "voltmeter" : "ammeter", false, true)
+	}
+	if (baseLower === "galvanometer") {
+		return withStyle("ammeter", false, true, "G")
 	}
 	if (
 		baseLower === "nos" ||
@@ -240,6 +260,8 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 	let voltageLabel: string | undefined
 	let voltageSide: "above" | "below" | undefined
 	let rmeterText: string | undefined
+	let defaultMeterText: string | undefined
+	let meterArrow = false
 	let invert = false
 	let filled = false
 	let startPole: "solid" | "open" | undefined
@@ -273,6 +295,8 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 					kind = mapped.kind
 					style = mapped.style ?? style
 					filled = filled || Boolean(mapped.filled)
+					meterArrow = meterArrow || Boolean(mapped.meterArrow)
+					defaultMeterText = mapped.defaultMeterText ?? defaultMeterText
 					kindExplicit = true
 					label = cleanCircuitLabelText(val) ?? label
 				}
@@ -298,10 +322,14 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 			kind = mapped.kind
 			style = mapped.style ?? style
 			filled = filled || Boolean(mapped.filled)
+			meterArrow = meterArrow || Boolean(mapped.meterArrow)
+			defaultMeterText = mapped.defaultMeterText ?? defaultMeterText
 			kindExplicit = true
 		}
 	}
 
+	const meterText =
+		kind === "ammeter" || kind === "voltmeter" ? rmeterText ?? defaultMeterText : undefined
 	if (rmeterText !== undefined && (kind === "ammeter" || kind === "voltmeter")) {
 		kind = rmeterText.trim().toUpperCase().startsWith("V") ? "voltmeter" : "ammeter"
 	}
@@ -317,6 +345,8 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 		...(voltageSide !== undefined ? { voltageSide } : {}),
 		...(invert ? { invert } : {}),
 		...(filled ? { filled } : {}),
+		...(meterText !== undefined ? { meterText } : {}),
+		...(meterArrow ? { meterArrow } : {}),
 		...(style !== undefined ? { style } : {}),
 		...(startPole !== undefined ? { startPole } : {}),
 		...(endPole !== undefined ? { endPole } : {})
@@ -958,6 +988,8 @@ const parseCircuitDrawPath = (
 			...(spec?.invert ? { invert: true } : {}),
 			...(spec?.filled ? { filled: true } : {}),
 			...(defaultStrokeWidth !== undefined ? { strokeWidth: defaultStrokeWidth } : {}),
+			...(spec?.meterText !== undefined ? { meterText: spec.meterText } : {}),
+			...(spec?.meterArrow ? { meterArrow: true } : {}),
 			...(spec?.style !== undefined ? { style: spec.style } : {}),
 			...(spec?.startPole !== undefined ? { startPole: spec.startPole } : {}),
 			...(spec?.endPole !== undefined ? { endPole: spec.endPole } : {})
@@ -1339,8 +1371,8 @@ export function parseCircuitikzToPhysicsDiagram(
 		if (n.label === undefined) continue
 		const lines = n.label.split("\n")
 		const maxLineChars = lines.reduce((acc, line) => Math.max(acc, line.length), 0)
-		const estWidth = maxLineChars * 6.8 + 16
-		const estHeight = lines.length * 16 + 12
+		const estWidth = maxLineChars * 8.2 + 20
+		const estHeight = lines.length * 19 + 14
 		const pos = n.labelPos ?? (n.kind === "label" ? "center" : "top")
 		if (pos === "right" || pos === "top-right" || pos === "bottom-right") {
 			vbMaxX = Math.max(vbMaxX, n.x + 10 + estWidth)

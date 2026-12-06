@@ -330,4 +330,33 @@ describe("@ahademy/comark-tikz standalone package", () => {
 			expect(view.container.textContent).toContain("∫")
 		}
 	})
+
+	it("renders Wheatstone bridge with rmeterwa G galvanometer arrow, larger labels, and italic single-letter V", () => {
+		const wheatstone = [
+			"\\begin{circuitikz}",
+			"  \\draw (0,0) to[R, l=$R_1$, *-*] (2,2) to[R, l=$R_2$, -*] (4,0);",
+			"  \\draw (0,0) to[R, l_=$R_3$, -*] (2,-2) to[R, l_=$R_x$] (4,0);",
+			"  \\draw (2,2) to[rmeterwa, t=G] (2,-2);",
+			"  \\draw (0,0) -- (-1,0) -- (-1,-3.5) to[battery1, l_=$V$] (5,-3.5) -- (5,0) -- (4,0);",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		const parsed = parseCircuitikzToPhysicsDiagram(wheatstone)
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok) {
+			const meter = parsed.spec.circuitDipoles?.find((d) => d.kind === "ammeter")
+			expect(meter?.meterText).toBe("G")
+			expect(meter?.meterArrow).toBe(true)
+
+			const view = render(<CircuitSvgCanvas spec={parsed.spec} ariaLabel="Wheatstone bridge" />)
+			expect(view.container.querySelector('[data-circuit-meter-arrow="true"]')).toBeTruthy()
+			expect(view.container.textContent).toContain("G")
+			expect(view.container.textContent).not.toContain("A")
+			const vTspan = [...view.container.querySelectorAll("text tspan")].find(
+				(el) => el.textContent === "V"
+			)
+			expect(vTspan?.getAttribute("font-style")).toBe("italic")
+			expect(vTspan?.closest("text")?.getAttribute("font-size")).toBe("15.5")
+		}
+	})
 })

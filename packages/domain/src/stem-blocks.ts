@@ -600,6 +600,8 @@ export const PhysicsDiagramBlockSpec = Schema.Struct({
 				invert: Schema.optional(Schema.Boolean),
 				filled: Schema.optional(Schema.Boolean),
 				strokeWidth: Schema.optional(Schema.Finite),
+				meterText: Schema.optional(Schema.String),
+				meterArrow: Schema.optional(Schema.Boolean),
 				style: Schema.optional(Schema.Literals(["european", "american"])),
 				startPole: Schema.optional(Schema.Literals(["solid", "open"])),
 				endPole: Schema.optional(Schema.Literals(["solid", "open"]))

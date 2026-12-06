@@ -174,6 +174,8 @@ export interface CircuitDipoleSpec {
 	readonly invert?: boolean | undefined
 	readonly filled?: boolean | undefined
 	readonly strokeWidth?: number | undefined
+	readonly meterText?: string | undefined
+	readonly meterArrow?: boolean | undefined
 	readonly style?: "european" | "american" | undefined
 	readonly startPole?: "solid" | "open" | undefined
 	readonly endPole?: "solid" | "open" | undefined
