@@ -470,6 +470,9 @@ export const AHADEMY_OXLINT_RULES = {
 				"packages/ui/src/components/pagination.tsx": 3,
 				"packages/ui/src/components/sidebar.tsx": 1
 			},
+			legacyMaxGroupedRawButtonViolations: {
+				"apps/web/src/AdminExamBuilder.tsx": 3
+			},
 			linkModule: "@tanstack/react-router"
 		}
 	],

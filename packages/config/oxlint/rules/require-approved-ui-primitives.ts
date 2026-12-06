@@ -10,6 +10,7 @@ interface Options {
   readonly svgIconPathMarkers?: ReadonlyArray<string>;
   readonly excludedSvgIconFiles?: ReadonlyArray<string>;
   readonly legacyMaxSvgIconViolations?: Readonly<Record<string, number>>;
+  readonly legacyMaxGroupedRawButtonViolations?: Readonly<Record<string, number>>;
   readonly linkModule?: string;
 }
 
@@ -155,6 +156,10 @@ const rule: Rule = {
             type: "object",
             additionalProperties: { type: "number" },
           },
+          legacyMaxGroupedRawButtonViolations: {
+            type: "object",
+            additionalProperties: { type: "number" },
+          },
           linkModule: { type: "string" },
         },
         additionalProperties: false,
@@ -192,6 +197,14 @@ const rule: Rule = {
     );
     const maxSvgIconViolations = matchedSvgIconEntry?.[1] ?? 0;
     let svgIconViolationCount = 0;
+    const matchedGroupedRawButtonEntry = Object.entries(
+      options.legacyMaxGroupedRawButtonViolations ?? {},
+    ).find(([suffix]) => filename.endsWith(suffix));
+    const maxGroupedRawButtonViolations = matchedGroupedRawButtonEntry?.[1] ?? 0;
+    let groupedRawButtonViolationCount = 0;
+    const checksGroupedRawButtons = !filename.includes("/packages/ui/src/components/");
+    let roleGroupDepth = 0;
+    const roleGroupStack: Array<boolean> = [];
     const checksSvgIcons =
       svgIconPathMarkers.some((marker) => filename.includes(marker)) &&
       !excludedSvgIconFiles.some((suffix) => filename.endsWith(suffix));
@@ -228,6 +241,42 @@ const rule: Rule = {
           node,
           message: `Import Link from ${linkModule}.`,
         });
+      },
+      JSXElement(node: unknown) {
+        if (!checksGroupedRawButtons || !isNode(node)) {
+          roleGroupStack.push(false);
+          return;
+        }
+        const opening = node["openingElement"];
+        const attrs = isNode(opening) ? opening["attributes"] : undefined;
+        let opensRoleGroup = false;
+        if (Array.isArray(attrs)) {
+          for (const attr of attrs) {
+            if (
+              isNode(attr) &&
+              attr.type === "JSXAttribute" &&
+              isNode(attr["name"]) &&
+              attr["name"].type === "JSXIdentifier" &&
+              attr["name"]["name"] === "role" &&
+              isNode(attr["value"]) &&
+              attr["value"].type === "Literal" &&
+              attr["value"]["value"] === "group"
+            ) {
+              opensRoleGroup = true;
+              break;
+            }
+          }
+        }
+        roleGroupStack.push(opensRoleGroup);
+        if (opensRoleGroup) {
+          roleGroupDepth += 1;
+        }
+      },
+      "JSXElement:exit"() {
+        const closedGroup = roleGroupStack.pop();
+        if (closedGroup) {
+          roleGroupDepth -= 1;
+        }
       },
       JSXOpeningElement(node) {
         if (bannedClassTokens.size > 0 && Array.isArray(node.attributes)) {
@@ -385,6 +434,17 @@ const rule: Rule = {
           return;
         }
 
+        if (node.name.name === "button" && checksGroupedRawButtons && roleGroupDepth > 0) {
+          groupedRawButtonViolationCount += 1;
+          if (groupedRawButtonViolationCount > maxGroupedRawButtonViolations) {
+            context.report({
+              node: node.name,
+              message:
+                'Use Button / ButtonGroup / ToggleButton from @ahademy/ui instead of raw <button> inside role="group".',
+            });
+          }
+        }
+
         if (!bannedIntrinsicElements.has(node.name.name)) {
           return;
         }
@@ -414,6 +474,15 @@ const rule: Rule = {
           context.report({
             node,
             message: `${matchedSvgIconEntry[0]} has ${svgIconViolationCount} raw 24x24 currentColor <svg> violations, below legacy ceiling ${matchedSvgIconEntry[1]}; tighten legacyMaxSvgIconViolations.`,
+          });
+        }
+        if (
+          matchedGroupedRawButtonEntry !== undefined &&
+          groupedRawButtonViolationCount < matchedGroupedRawButtonEntry[1]
+        ) {
+          context.report({
+            node,
+            message: `${matchedGroupedRawButtonEntry[0]} has ${groupedRawButtonViolationCount} grouped raw <button> violations, below legacy ceiling ${matchedGroupedRawButtonEntry[1]}; tighten legacyMaxGroupedRawButtonViolations.`,
           });
         }
       },
