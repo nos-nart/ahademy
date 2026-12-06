@@ -3,12 +3,14 @@ import {
 	consumeBracketOptions,
 	evaluateTikzScalarExpr,
 	extractBalancedBlock,
+	parseTikzLabelOption,
 	parseTikzPosFromOptions,
 	round1,
 	skipWhitespace,
 	splitGeometryInputStatements,
 	splitTopLevelByChar,
 	splitTopLevelCsv,
+	stripLineComment,
 	stripOuterMathDelimiters
 } from "./geometry-tikz-lexer"
 import { expandForeachStatements } from "./geometry-tikz-parser"
@@ -27,7 +29,9 @@ interface RawDipole {
 	readonly toX: number
 	readonly toY: number
 	readonly label?: string | undefined
+	readonly labelSide?: "above" | "below" | undefined
 	readonly currentLabel?: string | undefined
+	readonly currentDir?: "forward" | "backward" | undefined
 	readonly voltageLabel?: string | undefined
 	readonly invert?: boolean | undefined
 	readonly style?: "european" | "american" | undefined
@@ -47,7 +51,9 @@ interface RawNode {
 interface ParsedToSpec {
 	readonly kind: CircuitDipoleKind
 	readonly label?: string | undefined
+	readonly labelSide?: "above" | "below" | undefined
 	readonly currentLabel?: string | undefined
+	readonly currentDir?: "forward" | "backward" | undefined
 	readonly voltageLabel?: string | undefined
 	readonly invert?: boolean | undefined
 	readonly style?: "european" | "american" | undefined
@@ -71,9 +77,13 @@ export function isCircuitikzCode(raw: string): boolean {
 }
 
 const resolveCircuitStyle = (raw: string): "european" | "american" => {
+	const cleanedRaw = raw
+		.split(/\r?\n/)
+		.map((line) => stripLineComment(line, true))
+		.join("\n")
 	const americanMatch =
 		/\\(?:usepackage|begin\{circuitikz\}|ctikzset)\s*(?:\[[^\]]*\bamerican\b[^\]]*\]|\{[^}]*\bamerican\b[^}]*\})/i.test(
-			raw
+			cleanedRaw
 		)
 	if (americanMatch) return "american"
 	return "european"
@@ -85,67 +95,89 @@ const mapComponentTokenToKind = (
 ): { readonly kind: CircuitDipoleKind; readonly style?: "european" | "american" | undefined } | null => {
 	const cleaned = rawToken.trim()
 	const lower = cleaned.toLowerCase().replace(/\s+/g, " ")
-	const style = lower.includes("american")
+	const style = /\bamerican\b/.test(lower)
 		? ("american" as const)
-		: lower.includes("european")
+		: /\beuropean\b/.test(lower)
 			? ("european" as const)
 			: undefined
+	const baseLower = lower.replace(/^(?:(?:american|european|cute|empty|full|straight)\s+)+/, "")
 
-	if (cleaned === "R" || lower === "resistor" || lower === "european resistor" || lower === "american resistor") {
-		return { kind: "resistor", ...(style !== undefined ? { style } : {}) }
+	const withStyle = (kind: CircuitDipoleKind) => ({
+		kind,
+		...(style !== undefined ? { style } : {})
+	})
+
+	if (cleaned === "R" || baseLower === "resistor") {
+		return withStyle("resistor")
 	}
-	if (cleaned === "vR" || cleaned === "pR" || lower === "variable resistor" || lower === "potentiometer") {
-		return { kind: "variable_resistor", ...(style !== undefined ? { style } : {}) }
+	if (cleaned === "vR" || cleaned === "pR" || baseLower === "variable resistor" || baseLower === "potentiometer") {
+		return withStyle("variable_resistor")
 	}
-	if (cleaned === "C" || cleaned === "eC" || cleaned === "vC" || lower === "capacitor") {
-		return { kind: "capacitor" }
+	if (
+		cleaned === "C" ||
+		cleaned === "eC" ||
+		cleaned === "vC" ||
+		baseLower === "capacitor" ||
+		baseLower === "polar capacitor" ||
+		baseLower === "electrolytic capacitor"
+	) {
+		return withStyle("capacitor")
 	}
-	if (cleaned === "L" || lower === "inductor" || lower === "american inductor" || lower === "european inductor") {
-		return { kind: "inductor", ...(style !== undefined ? { style } : {}) }
+	if (cleaned === "L" || baseLower === "inductor") {
+		return withStyle("inductor")
 	}
-	if (lower === "battery" || lower === "battery1" || lower === "battery2") {
-		return { kind: "battery" }
+	if (baseLower === "battery" || baseLower === "battery1" || baseLower === "battery2") {
+		return withStyle("battery")
 	}
-	if (cleaned === "V" || lower === "vsource" || lower === "voltage source") {
-		return { kind: "voltage_source" }
+	if (cleaned === "V" || baseLower === "vsource" || baseLower === "voltage source") {
+		return withStyle("voltage_source")
 	}
 	if (
 		cleaned === "sV" ||
-		lower === "vsourcesin" ||
-		lower === "sinusoidal voltage source" ||
-		lower === "ac source"
+		baseLower === "vsourcesin" ||
+		baseLower === "sinusoidal voltage source" ||
+		baseLower === "ac source"
 	) {
-		return { kind: "ac_source" }
+		return withStyle("ac_source")
 	}
-	if (cleaned === "I" || lower === "isource" || lower === "current source") {
-		return { kind: "current_source" }
+	if (cleaned === "I" || baseLower === "isource" || baseLower === "current source") {
+		return withStyle("current_source")
 	}
-	if (lower === "ammeter") return { kind: "ammeter" }
-	if (lower === "voltmeter") return { kind: "voltmeter" }
-	if (lower === "rmeter") {
+	if (baseLower === "ammeter") return withStyle("ammeter")
+	if (baseLower === "voltmeter") return withStyle("voltmeter")
+	if (baseLower === "rmeter" || baseLower === "rmeterwa") {
 		const letter = (rmeterText ?? "A").trim().toUpperCase()
-		return { kind: letter.startsWith("V") ? "voltmeter" : "ammeter" }
+		return withStyle(letter.startsWith("V") ? "voltmeter" : "ammeter")
 	}
-	if (lower === "nos" || lower === "cspst" || lower === "opening switch" || lower === "switch") {
-		return { kind: "switch_open" }
+	if (
+		baseLower === "nos" ||
+		baseLower === "cspst" ||
+		baseLower === "opening switch" ||
+		baseLower === "open switch" ||
+		baseLower === "switch"
+	) {
+		return withStyle("switch_open")
 	}
-	if (lower === "closing switch" || lower === "closed switch") {
-		return { kind: "switch_closed" }
+	if (baseLower === "closing switch" || baseLower === "closed switch") {
+		return withStyle("switch_closed")
 	}
-	if (lower === "lamp" || lower === "bulb") {
-		return { kind: "lamp" }
+	if (baseLower === "lamp" || baseLower === "bulb") {
+		return withStyle("lamp")
 	}
-	if (cleaned === "D" || lower === "diode" || cleaned === "Do" || cleaned === "D*") {
-		return { kind: "diode" }
+	if (cleaned === "D" || baseLower === "diode" || cleaned === "Do" || cleaned === "D*") {
+		return withStyle("diode")
 	}
-	if (lower === "led") {
-		return { kind: "led" }
+	if (baseLower === "led") {
+		return withStyle("led")
 	}
-	if (lower === "fuse") {
-		return { kind: "fuse" }
+	if (baseLower === "fuse") {
+		return withStyle("fuse")
 	}
-	if (lower === "short" || lower === "open") {
-		return { kind: "wire" }
+	if (baseLower === "open") {
+		return withStyle("open")
+	}
+	if (baseLower === "short") {
+		return withStyle("wire")
 	}
 	return null
 }
@@ -166,7 +198,9 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 	let kindExplicit = false
 	let style: "european" | "american" | undefined
 	let label: string | undefined
+	let labelSide: "above" | "below" | undefined
 	let currentLabel: string | undefined
+	let currentDir: "forward" | "backward" | undefined
 	let voltageLabel: string | undefined
 	let rmeterText: string | undefined
 	let invert = false
@@ -179,28 +213,24 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 		if (eqIdx > 0) {
 			const rawKey = trimmed.slice(0, eqIdx).trim()
 			const val = trimmed.slice(eqIdx + 1).trim()
-			if (/^l[_^2]?$|^a$/i.test(rawKey)) {
+			if (/^l(?:[_^2]|2[_^])?$|^a[_^]?$/i.test(rawKey)) {
 				label = cleanCircuitLabelText(val) ?? label
+				if (rawKey.includes("_")) labelSide = "below"
+				else if (rawKey.includes("^")) labelSide = "above"
 			} else if (/^i[<>_^]*$|^f[<>_^]*$/i.test(rawKey)) {
 				currentLabel = cleanCircuitLabelText(val) ?? currentLabel
-			} else if (/^v[_^]?$/i.test(rawKey)) {
+				currentDir = rawKey.includes("<") ? "backward" : "forward"
+			} else if (/^v[<>_^]*$/i.test(rawKey)) {
 				voltageLabel = cleanCircuitLabelText(val) ?? voltageLabel
 			} else if (rawKey.toLowerCase() === "t") {
 				rmeterText = cleanCircuitLabelText(val) ?? rmeterText
-			} else if (
-				!kindExplicit &&
-				(rawKey.toLowerCase() === "short" ||
-					rawKey === "R" ||
-					rawKey === "C" ||
-					rawKey === "L" ||
-					rawKey === "V" ||
-					rawKey === "I")
-			) {
+			} else if (!kindExplicit) {
 				const mapped = mapComponentTokenToKind(rawKey, rmeterText)
 				if (mapped !== null) {
 					kind = mapped.kind
 					style = mapped.style ?? style
 					kindExplicit = true
+					label = cleanCircuitLabelText(val) ?? label
 				}
 			}
 			continue
@@ -234,7 +264,9 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 	return {
 		kind,
 		...(label !== undefined ? { label } : {}),
+		...(labelSide !== undefined ? { labelSide } : {}),
 		...(currentLabel !== undefined ? { currentLabel } : {}),
+		...(currentDir !== undefined ? { currentDir } : {}),
 		...(voltageLabel !== undefined ? { voltageLabel } : {}),
 		...(invert ? { invert } : {}),
 		...(style !== undefined ? { style } : {}),
@@ -251,6 +283,38 @@ interface CircuitParseContext {
 	readonly errors: Array<string>
 }
 
+const splitTopLevelTwoChar = (input: string, op: "|-" | "-|"): [string, string] | null => {
+	let parenDepth = 0
+	let bracketDepth = 0
+	let braceDepth = 0
+	let inQuote = false
+	for (let i = 0; i < input.length - 1; i += 1) {
+		const ch = input[i]!
+		const prev = i > 0 ? input[i - 1]! : ""
+		if (ch === '"' && prev !== "\\") {
+			inQuote = !inQuote
+			continue
+		}
+		if (inQuote) continue
+		if (ch === "(") parenDepth += 1
+		else if (ch === ")" && parenDepth > 0) parenDepth -= 1
+		else if (ch === "[") bracketDepth += 1
+		else if (ch === "]" && bracketDepth > 0) bracketDepth -= 1
+		else if (ch === "{") braceDepth += 1
+		else if (ch === "}" && braceDepth > 0) braceDepth -= 1
+		else if (
+			parenDepth === 0 &&
+			bracketDepth === 0 &&
+			braceDepth === 0 &&
+			ch === op[0] &&
+			input[i + 1] === op[1]
+		) {
+			return [input.slice(0, i).trim(), input.slice(i + 2).trim()]
+		}
+	}
+	return null
+}
+
 const resolveCircuitCoord = (
 	rawInner: string,
 	isRelative: boolean,
@@ -259,6 +323,21 @@ const resolveCircuitCoord = (
 ): { readonly x: number; readonly y: number } | null => {
 	const trimmed = rawInner.trim()
 	if (trimmed.length === 0) return null
+
+	const hvSplit = splitTopLevelTwoChar(trimmed, "-|")
+	if (hvSplit !== null && !isRelative) {
+		const left = resolveCircuitCoord(hvSplit[0], false, lastPos, ctx)
+		const right = resolveCircuitCoord(hvSplit[1], false, lastPos, ctx)
+		if (left !== null && right !== null) return { x: right.x, y: left.y }
+		return null
+	}
+	const vhSplit = splitTopLevelTwoChar(trimmed, "|-")
+	if (vhSplit !== null && !isRelative) {
+		const left = resolveCircuitCoord(vhSplit[0], false, lastPos, ctx)
+		const right = resolveCircuitCoord(vhSplit[1], false, lastPos, ctx)
+		if (left !== null && right !== null) return { x: left.x, y: right.y }
+		return null
+	}
 
 	const colonParts = splitTopLevelByChar(trimmed, ":")
 	if (colonParts.length === 2) {
@@ -294,8 +373,11 @@ const pushNodeFromOpts = (
 	ctx: CircuitParseContext
 ): void => {
 	const lower = opts.toLowerCase()
-	const label = cleanCircuitLabelText(labelRaw)
-	const posDir = parseTikzPosFromOptions(opts)
+	const optLabel = parseTikzLabelOption(opts)
+	const explicitLabel = cleanCircuitLabelText(labelRaw)
+	const label =
+		explicitLabel ?? (optLabel.label !== undefined ? cleanCircuitLabelText(optLabel.label) : undefined)
+	const posDir = optLabel.labelPos ?? parseTikzPosFromOptions(opts)
 
 	if (/\bground\b|\btlground\b|\brground\b/.test(lower)) {
 		ctx.nodes.push({
@@ -303,7 +385,8 @@ const pushNodeFromOpts = (
 			kind: "ground",
 			x: atPos.x,
 			y: atPos.y,
-			...(label !== undefined ? { label } : {})
+			...(label !== undefined ? { label } : {}),
+			...(posDir !== undefined ? { labelPos: posDir } : {})
 		})
 		return
 	}
@@ -313,7 +396,8 @@ const pushNodeFromOpts = (
 			kind: "vcc",
 			x: atPos.x,
 			y: atPos.y,
-			...(label !== undefined ? { label } : {})
+			...(label !== undefined ? { label } : {}),
+			...(posDir !== undefined ? { labelPos: posDir } : {})
 		})
 		return
 	}
@@ -351,11 +435,39 @@ const pushNodeFromOpts = (
 	}
 }
 
+const hasWordBoundaryBefore = (src: string, idx: number): boolean =>
+	idx === 0 || !/[A-Za-z0-9_\\]/.test(src[idx - 1]!)
+
 const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 	let pos = 0
 	let lastPos: { readonly x: number; readonly y: number } | null = null
 	let subpathStartPos: { readonly x: number; readonly y: number } | null = null
 	let connector: { readonly mode: "line" | "hv" | "vh" | "to"; readonly toSpec?: ParsedToSpec } | null = null
+
+	const emitCornerWire = (
+		from: { readonly x: number; readonly y: number },
+		corner: { readonly x: number; readonly y: number },
+		to: { readonly x: number; readonly y: number }
+	): void => {
+		ctx.dipoles.push(
+			{
+				id: `d_${ctx.dipoles.length + 1}`,
+				kind: "wire",
+				fromX: from.x,
+				fromY: from.y,
+				toX: corner.x,
+				toY: corner.y
+			},
+			{
+				id: `d_${ctx.dipoles.length + 2}`,
+				kind: "wire",
+				fromX: corner.x,
+				fromY: corner.y,
+				toX: to.x,
+				toY: to.y
+			}
+		)
+	}
 
 	const emitConnection = (
 		from: { readonly x: number; readonly y: number },
@@ -363,43 +475,11 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 		activeConn: NonNullable<typeof connector>
 	): void => {
 		if (activeConn.mode === "hv") {
-			const corner = { x: to.x, y: from.y }
-			ctx.dipoles.push({
-				id: `d_${ctx.dipoles.length + 1}`,
-				kind: "wire",
-				fromX: from.x,
-				fromY: from.y,
-				toX: corner.x,
-				toY: corner.y
-			})
-			ctx.dipoles.push({
-				id: `d_${ctx.dipoles.length + 1}`,
-				kind: "wire",
-				fromX: corner.x,
-				fromY: corner.y,
-				toX: to.x,
-				toY: to.y
-			})
+			emitCornerWire(from, { x: to.x, y: from.y }, to)
 			return
 		}
 		if (activeConn.mode === "vh") {
-			const corner = { x: from.x, y: to.y }
-			ctx.dipoles.push({
-				id: `d_${ctx.dipoles.length + 1}`,
-				kind: "wire",
-				fromX: from.x,
-				fromY: from.y,
-				toX: corner.x,
-				toY: corner.y
-			})
-			ctx.dipoles.push({
-				id: `d_${ctx.dipoles.length + 1}`,
-				kind: "wire",
-				fromX: corner.x,
-				fromY: corner.y,
-				toX: to.x,
-				toY: to.y
-			})
+			emitCornerWire(from, { x: from.x, y: to.y }, to)
 			return
 		}
 		const spec = activeConn.toSpec
@@ -411,7 +491,9 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 			toX: to.x,
 			toY: to.y,
 			...(spec?.label !== undefined ? { label: spec.label } : {}),
+			...(spec?.labelSide !== undefined ? { labelSide: spec.labelSide } : {}),
 			...(spec?.currentLabel !== undefined ? { currentLabel: spec.currentLabel } : {}),
+			...(spec?.currentDir !== undefined ? { currentDir: spec.currentDir } : {}),
 			...(spec?.voltageLabel !== undefined ? { voltageLabel: spec.voltageLabel } : {}),
 			...(spec?.invert ? { invert: true } : {}),
 			...(spec?.style !== undefined ? { style: spec.style } : {}),
@@ -423,6 +505,14 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 	while (pos < body.length) {
 		pos = skipWhitespace(body, pos)
 		if (pos >= body.length || body[pos] === ";") break
+
+		if (body[pos] === "[") {
+			const optBlk = extractBalancedBlock(body, pos, "[", "]")
+			if (optBlk !== null) {
+				pos = optBlk.endIdx
+				continue
+			}
+		}
 
 		if (body.startsWith("--", pos)) {
 			connector = { mode: "line" }
@@ -439,13 +529,21 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 			pos += 2
 			continue
 		}
-		if (body.startsWith("to", pos) && !/[A-Za-z0-9_]/.test(body[pos + 2] ?? "")) {
+		if (
+			body.startsWith("to", pos) &&
+			hasWordBoundaryBefore(body, pos) &&
+			!/[A-Za-z0-9_]/.test(body[pos + 2] ?? "")
+		) {
 			const optRes = consumeBracketOptions(body, pos + 2)
 			connector = { mode: "to", toSpec: parseCircuitToOptions(optRes.opts) }
 			pos = optRes.nextPos
 			continue
 		}
-		if (body.startsWith("cycle", pos) && !/[A-Za-z0-9_]/.test(body[pos + 5] ?? "")) {
+		if (
+			body.startsWith("cycle", pos) &&
+			hasWordBoundaryBefore(body, pos) &&
+			!/[A-Za-z0-9_]/.test(body[pos + 5] ?? "")
+		) {
 			if (lastPos !== null && subpathStartPos !== null) {
 				emitConnection(lastPos, subpathStartPos, connector ?? { mode: "line" })
 			}
@@ -454,26 +552,47 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 			pos += 5
 			continue
 		}
-		if (body.startsWith("node", pos) && !/[A-Za-z0-9_]/.test(body[pos + 4] ?? "")) {
-			const optRes = consumeBracketOptions(body, pos + 4)
-			pos = optRes.nextPos
-			if (body[pos] === "(") {
-				const nameBlk = extractBalancedBlock(body, pos, "(", ")")
-				if (nameBlk !== null) {
-					pos = skipWhitespace(body, nameBlk.endIdx)
-				}
-			}
+		if (
+			body.startsWith("node", pos) &&
+			hasWordBoundaryBefore(body, pos) &&
+			!/[A-Za-z0-9_]/.test(body[pos + 4] ?? "")
+		) {
+			pos = skipWhitespace(body, pos + 4)
+			let nodeOpts = ""
+			let nodeName: string | undefined
 			let nodePosTarget = lastPos
-			if (body.startsWith("at", pos) && !/[A-Za-z0-9_]/.test(body[pos + 2] ?? "")) {
-				pos = skipWhitespace(body, pos + 2)
-				if (body[pos] === "(") {
-					const atBlk = extractBalancedBlock(body, pos, "(", ")")
-					if (atBlk !== null) {
-						nodePosTarget = resolveCircuitCoord(atBlk.content, false, lastPos, ctx) ?? nodePosTarget
-						pos = skipWhitespace(body, atBlk.endIdx)
+			for (let pass = 0; pass < 3; pass += 1) {
+				pos = skipWhitespace(body, pos)
+				if (body[pos] === "[") {
+					const optBlk = extractBalancedBlock(body, pos, "[", "]")
+					if (optBlk !== null) {
+						nodeOpts = nodeOpts.length > 0 ? `${nodeOpts}, ${optBlk.content}` : optBlk.content
+						pos = optBlk.endIdx
+						continue
 					}
 				}
+				if (body[pos] === "(") {
+					const nameBlk = extractBalancedBlock(body, pos, "(", ")")
+					if (nameBlk !== null) {
+						nodeName = nameBlk.content.trim()
+						pos = nameBlk.endIdx
+						continue
+					}
+				}
+				if (body.startsWith("at", pos) && !/[A-Za-z0-9_]/.test(body[pos + 2] ?? "")) {
+					pos = skipWhitespace(body, pos + 2)
+					if (body[pos] === "(") {
+						const atBlk = extractBalancedBlock(body, pos, "(", ")")
+						if (atBlk !== null) {
+							nodePosTarget = resolveCircuitCoord(atBlk.content, false, lastPos, ctx) ?? nodePosTarget
+							pos = atBlk.endIdx
+							continue
+						}
+					}
+				}
+				break
 			}
+			pos = skipWhitespace(body, pos)
 			let labelRaw = ""
 			if (body[pos] === "{") {
 				const lblBlk = extractBalancedBlock(body, pos, "{", "}")
@@ -483,11 +602,18 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 				}
 			}
 			if (nodePosTarget !== null) {
-				pushNodeFromOpts(optRes.opts, labelRaw, nodePosTarget, ctx)
+				if (nodeName !== undefined && nodeName.length > 0) {
+					ctx.coords.set(nodeName, nodePosTarget)
+				}
+				pushNodeFromOpts(nodeOpts, labelRaw, nodePosTarget, ctx)
 			}
 			continue
 		}
-		if (body.startsWith("coordinate", pos) && !/[A-Za-z0-9_]/.test(body[pos + 10] ?? "")) {
+		if (
+			body.startsWith("coordinate", pos) &&
+			hasWordBoundaryBefore(body, pos) &&
+			!/[A-Za-z0-9_]/.test(body[pos + 10] ?? "")
+		) {
 			const optRes = consumeBracketOptions(body, pos + 10)
 			pos = optRes.nextPos
 			if (body[pos] === "(") {
@@ -524,7 +650,7 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 			}
 			if (connector !== null && lastPos !== null) {
 				emitConnection(lastPos, resolved, connector)
-			} else if (subpathStartPos === null) {
+			} else {
 				subpathStartPos = resolved
 			}
 			if (!isRelSingle) {
@@ -595,31 +721,48 @@ const parseCircuitStatement = (
 	}
 
 	if (/^\\node(?:\s|\[|\(|\{)/.test(cleaned)) {
-		const optRes = consumeBracketOptions(cleaned, "\\node".length)
-		let pos = optRes.nextPos
+		let pos = "\\node".length
+		let nodeOpts = ""
 		let nodeName: string | undefined
-		if (cleaned[pos] === "(") {
-			const nameBlk = extractBalancedBlock(cleaned, pos, "(", ")")
-			if (nameBlk !== null) {
-				nodeName = nameBlk.content.trim()
-				pos = skipWhitespace(cleaned, nameBlk.endIdx)
-			}
-		}
-		if (cleaned.startsWith("at", pos)) {
-			pos = skipWhitespace(cleaned, pos + 2)
-			const atBlk = cleaned[pos] === "(" ? extractBalancedBlock(cleaned, pos, "(", ")") : null
-			if (atBlk !== null) {
-				const coord = resolveCircuitCoord(atBlk.content, false, null, ctx)
-				if (coord !== null) {
-					if (nodeName !== undefined && nodeName.length > 0) {
-						ctx.coords.set(nodeName, coord)
-					}
-					pos = skipWhitespace(cleaned, atBlk.endIdx)
-					const lblBlk = cleaned[pos] === "{" ? extractBalancedBlock(cleaned, pos, "{", "}") : null
-					pushNodeFromOpts(optRes.opts, lblBlk?.content ?? "", coord, ctx)
-					return
+		let coord: { readonly x: number; readonly y: number } | null = null
+		for (let pass = 0; pass < 3; pass += 1) {
+			pos = skipWhitespace(cleaned, pos)
+			if (cleaned[pos] === "[") {
+				const optBlk = extractBalancedBlock(cleaned, pos, "[", "]")
+				if (optBlk !== null) {
+					nodeOpts = nodeOpts.length > 0 ? `${nodeOpts}, ${optBlk.content}` : optBlk.content
+					pos = optBlk.endIdx
+					continue
 				}
 			}
+			if (cleaned[pos] === "(") {
+				const nameBlk = extractBalancedBlock(cleaned, pos, "(", ")")
+				if (nameBlk !== null) {
+					nodeName = nameBlk.content.trim()
+					pos = nameBlk.endIdx
+					continue
+				}
+			}
+			if (cleaned.startsWith("at", pos) && !/[A-Za-z0-9_]/.test(cleaned[pos + 2] ?? "")) {
+				pos = skipWhitespace(cleaned, pos + 2)
+				if (cleaned[pos] === "(") {
+					const atBlk = extractBalancedBlock(cleaned, pos, "(", ")")
+					if (atBlk !== null) {
+						coord = resolveCircuitCoord(atBlk.content, false, null, ctx)
+						pos = atBlk.endIdx
+						continue
+					}
+				}
+			}
+			break
+		}
+		pos = skipWhitespace(cleaned, pos)
+		if (coord !== null) {
+			if (nodeName !== undefined && nodeName.length > 0) {
+				ctx.coords.set(nodeName, coord)
+			}
+			const lblBlk = cleaned[pos] === "{" ? extractBalancedBlock(cleaned, pos, "{", "}") : null
+			pushNodeFromOpts(nodeOpts, lblBlk?.content ?? "", coord, ctx)
 		}
 		return
 	}
@@ -659,20 +802,22 @@ export function parseCircuitikzToPhysicsDiagram(
 		return { ok: false, error: "No circuit elements found in circuitikz block" }
 	}
 
-	const allX: Array<number> = []
-	const allY: Array<number> = []
+	let minRawX = Number.POSITIVE_INFINITY
+	let maxRawX = Number.NEGATIVE_INFINITY
+	let minRawY = Number.POSITIVE_INFINITY
+	let maxRawY = Number.NEGATIVE_INFINITY
 	for (const d of ctx.dipoles) {
-		allX.push(d.fromX, d.toX)
-		allY.push(d.fromY, d.toY)
+		minRawX = Math.min(minRawX, d.fromX, d.toX)
+		maxRawX = Math.max(maxRawX, d.fromX, d.toX)
+		minRawY = Math.min(minRawY, d.fromY, d.toY)
+		maxRawY = Math.max(maxRawY, d.fromY, d.toY)
 	}
 	for (const n of ctx.nodes) {
-		allX.push(n.x)
-		allY.push(n.y)
+		minRawX = Math.min(minRawX, n.x)
+		maxRawX = Math.max(maxRawX, n.x)
+		minRawY = Math.min(minRawY, n.y)
+		maxRawY = Math.max(maxRawY, n.y)
 	}
-	const minRawX = Math.min(...allX)
-	const maxRawX = Math.max(...allX)
-	const minRawY = Math.min(...allY)
-	const maxRawY = Math.max(...allY)
 
 	const spanX = Math.max(1, maxRawX - minRawX)
 	const spanY = Math.max(1, maxRawY - minRawY)

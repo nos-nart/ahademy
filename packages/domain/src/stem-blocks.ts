@@ -548,6 +548,7 @@ export const PhysicsDiagramBlockSpec = Schema.Struct({
 				id: Schema.NonEmptyString,
 				kind: Schema.Literals([
 					"wire",
+					"open",
 					"resistor",
 					"variable_resistor",
 					"capacitor",
@@ -570,7 +571,9 @@ export const PhysicsDiagramBlockSpec = Schema.Struct({
 				toX: Schema.Finite,
 				toY: Schema.Finite,
 				label: Schema.optional(Schema.String),
+				labelSide: Schema.optional(Schema.Literals(["above", "below"])),
 				currentLabel: Schema.optional(Schema.String),
+				currentDir: Schema.optional(Schema.Literals(["forward", "backward"])),
 				voltageLabel: Schema.optional(Schema.String),
 				invert: Schema.optional(Schema.Boolean),
 				style: Schema.optional(Schema.Literals(["european", "american"])),
@@ -1855,11 +1858,30 @@ export const decodeStemBlockFence = (
 					reason: parsed.error
 				})
 			}
-			return parsed.spec
+			return yield* Schema.decodeUnknownEffect(StemBlockSpec)(parsed.spec).pipe(
+				Effect.mapError(
+					(error) =>
+						new InvalidStemBlockError({
+							language,
+							reason: `Invalid ${language} circuit block, ${String(error)}`
+						})
+				)
+			)
 		}
 
 		if (language === "chem-2d" && !trimmed.startsWith("{") && CHEMFIG_TEX_BLOCK_REGEX.test(trimmed)) {
-			return { _tag: "chem-2d", smiles: trimmed }
+			return yield* Schema.decodeUnknownEffect(StemBlockSpec)({
+				_tag: "chem-2d",
+				smiles: trimmed
+			}).pipe(
+				Effect.mapError(
+					(error) =>
+						new InvalidStemBlockError({
+							language,
+							reason: `Invalid ${language} TeX block, ${String(error)}`
+						})
+				)
+			)
 		}
 
 		const rawParsed = yield* Schema.decodeUnknownEffect(UnknownJsonFromString)(trimmed).pipe(

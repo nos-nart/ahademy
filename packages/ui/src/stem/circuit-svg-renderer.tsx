@@ -34,6 +34,8 @@ function DipoleSymbolGlyph({
 		switch (dipole.kind) {
 			case "wire":
 				return { gapHalf: 0, glyph: null }
+			case "open":
+				return { gapHalf: halfSpan, glyph: null }
 			case "resistor":
 				if (style === "american") {
 					const pts = [
@@ -127,26 +129,18 @@ function DipoleSymbolGlyph({
 				}
 			case "battery":
 				return {
-					gapHalf: 6,
+					gapHalf: 4,
 					glyph: (
 						<g transform={dirSign < 0 ? "scale(-1, 1)" : undefined}>
-							<line x1={-6} y1={-6} x2={-6} y2={6} {...strokeProps} strokeWidth={2.3} />
-							<line x1={0} y1={-11.5} x2={0} y2={11.5} {...strokeProps} />
-							<line x1={6} y1={-6} x2={6} y2={6} {...strokeProps} strokeWidth={2.3} />
+							<line x1={-4} y1={-6} x2={-4} y2={6} {...strokeProps} strokeWidth={2.4} />
+							<line x1={4} y1={-11.5} x2={4} y2={11.5} {...strokeProps} strokeWidth={1.6} />
 						</g>
 					)
 				}
 			case "voltage_source":
 				return {
 					gapHalf: 13,
-					glyph: (
-						<g>
-							<circle cx={0} cy={0} r={13} fill="var(--color-card)" {...strokeProps} />
-							<line x1={dirSign * 4.5 - 2.5} y1={0} x2={dirSign * 4.5 + 2.5} y2={0} {...strokeProps} strokeWidth={1.5} />
-							<line x1={dirSign * 4.5} y1={-2.5} x2={dirSign * 4.5} y2={2.5} {...strokeProps} strokeWidth={1.5} />
-							<line x1={-dirSign * 5} y1={-2.5} x2={-dirSign * 5} y2={2.5} {...strokeProps} strokeWidth={1.5} />
-						</g>
-					)
+					glyph: <circle cx={0} cy={0} r={13} fill="var(--color-card)" {...strokeProps} />
 				}
 			case "ac_source":
 				return {
@@ -270,9 +264,17 @@ function DipoleSymbolGlyph({
 			)}
 			{dipole.currentLabel !== undefined && halfSpan > 16 ? (
 				<line
-					x1={-Math.min(halfSpan - 4, gapHalf + 18)}
+					x1={
+						dipole.currentDir === "backward"
+							? -Math.min(halfSpan - 10, gapHalf + 7)
+							: -Math.min(halfSpan - 4, gapHalf + 18)
+					}
 					y1={0}
-					x2={-Math.min(halfSpan - 10, gapHalf + 7)}
+					x2={
+						dipole.currentDir === "backward"
+							? -Math.min(halfSpan - 4, gapHalf + 18)
+							: -Math.min(halfSpan - 10, gapHalf + 7)
+					}
 					y2={0}
 					stroke="var(--color-math-command)"
 					strokeWidth={1.6}
@@ -304,6 +306,53 @@ function PoleDot({
 	)
 }
 
+const resolveNodeLabelOffset = (
+	labelPos: string | undefined,
+	defaultPos = "top"
+): { readonly dx: number; readonly dy: number; readonly anchor: "start" | "middle" | "end" } => {
+	switch (labelPos ?? defaultPos) {
+		case "bottom":
+			return { dx: 0, dy: 14, anchor: "middle" }
+		case "left":
+			return { dx: -8, dy: 4, anchor: "end" }
+		case "right":
+			return { dx: 8, dy: 4, anchor: "start" }
+		case "top-left":
+			return { dx: -7, dy: -7, anchor: "end" }
+		case "top-right":
+			return { dx: 7, dy: -7, anchor: "start" }
+		case "bottom-left":
+			return { dx: -7, dy: 13, anchor: "end" }
+		case "bottom-right":
+			return { dx: 7, dy: 13, anchor: "start" }
+		default:
+			return { dx: 0, dy: -8, anchor: "middle" }
+	}
+}
+
+function CircuitNodeLabel({
+	node,
+	defaultPos
+}: {
+	readonly node: CircuitNode
+	readonly defaultPos?: string | undefined
+}) {
+	if (node.label === undefined) return null
+	const offset = resolveNodeLabelOffset(node.labelPos, defaultPos)
+	return (
+		<text
+			x={node.x + offset.dx}
+			y={node.y + offset.dy}
+			textAnchor={offset.anchor}
+			fontSize={11}
+			fontWeight={600}
+			fill="currentColor"
+		>
+			{node.label}
+		</text>
+	)
+}
+
 function CircuitNodeGlyph({
 	node,
 	arrowMarkerId
@@ -313,30 +362,44 @@ function CircuitNodeGlyph({
 }) {
 	if (node.kind === "ground") {
 		return (
-			<g transform={`translate(${node.x}, ${node.y})`}>
-				<line x1={0} y1={0} x2={0} y2={8} stroke="currentColor" strokeWidth={1.7} />
-				<line x1={-10} y1={8} x2={10} y2={8} stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
-				<line x1={-6.5} y1={12.5} x2={6.5} y2={12.5} stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" />
-				<line x1={-3} y1={17} x2={3} y2={17} stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
+			<g>
+				<g transform={`translate(${node.x}, ${node.y})`}>
+					<line x1={0} y1={0} x2={0} y2={8} stroke="currentColor" strokeWidth={1.7} />
+					<line x1={-10} y1={8} x2={10} y2={8} stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+					<line x1={-6.5} y1={12.5} x2={6.5} y2={12.5} stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" />
+					<line x1={-3} y1={17} x2={3} y2={17} stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
+				</g>
+				{node.label !== undefined ? (
+					<text
+						x={node.x + (node.labelPos === "left" ? -12 : node.labelPos === "right" ? 12 : 0)}
+						y={node.y + (node.labelPos === "top" ? -8 : node.labelPos === "left" || node.labelPos === "right" ? 11 : 29)}
+						textAnchor={node.labelPos === "left" ? "end" : node.labelPos === "right" ? "start" : "middle"}
+						fontSize={11}
+						fontWeight={600}
+						fill="currentColor"
+					>
+						{node.label}
+					</text>
+				) : null}
 			</g>
 		)
 	}
 	if (node.kind === "vcc") {
 		return (
-			<g transform={`translate(${node.x}, ${node.y})`}>
+			<g>
 				<line
-					x1={0}
-					y1={0}
-					x2={0}
-					y2={-14}
+					x1={node.x}
+					y1={node.y}
+					x2={node.x}
+					y2={node.y - 14}
 					stroke="currentColor"
 					strokeWidth={1.7}
 					markerEnd={`url(#${arrowMarkerId})`}
 				/>
 				{node.label !== undefined ? (
 					<text
-						x={0}
-						y={-18}
+						x={node.x}
+						y={node.y - 18}
 						textAnchor="middle"
 						fontSize={11}
 						fontWeight={600}
@@ -349,53 +412,23 @@ function CircuitNodeGlyph({
 		)
 	}
 	if (node.kind === "junction") {
-		return <PoleDot cx={node.x} cy={node.y} kind="solid" />
+		return (
+			<g>
+				<PoleDot cx={node.x} cy={node.y} kind="solid" />
+				<CircuitNodeLabel node={node} defaultPos="top" />
+			</g>
+		)
 	}
 	if (node.kind === "open_terminal") {
 		return (
 			<g>
 				<PoleDot cx={node.x} cy={node.y} kind="open" />
-				{node.label !== undefined ? (
-					<text
-						x={node.x}
-						y={node.y - 9}
-						textAnchor="middle"
-						fontSize={11}
-						fontWeight={600}
-						fill="currentColor"
-					>
-						{node.label}
-					</text>
-				) : null}
+				<CircuitNodeLabel node={node} defaultPos="top" />
 			</g>
 		)
 	}
 
-	const posOffset = (() => {
-		switch (node.labelPos) {
-			case "bottom":
-				return { dx: 0, dy: 14, anchor: "middle" as const }
-			case "left":
-				return { dx: -8, dy: 4, anchor: "end" as const }
-			case "right":
-				return { dx: 8, dy: 4, anchor: "start" as const }
-			default:
-				return { dx: 0, dy: -8, anchor: "middle" as const }
-		}
-	})()
-
-	return node.label !== undefined ? (
-		<text
-			x={node.x + posOffset.dx}
-			y={node.y + posOffset.dy}
-			textAnchor={posOffset.anchor}
-			fontSize={11}
-			fontWeight={600}
-			fill="currentColor"
-		>
-			{node.label}
-		</text>
-	) : null
+	return <CircuitNodeLabel node={node} defaultPos="top" />
 }
 
 /** Renders a structured `PhysicsDiagramBlockSpec` circuit diagram into semantic SVG symbols. */
@@ -442,11 +475,29 @@ export function CircuitSvgCanvas({
 				const mx = round1((dipole.fromX + dipole.toX) / 2)
 				const my = round1((dipole.fromY + dipole.toY) / 2)
 				const angleDeg = round1((Math.atan2(dy, dx) * 180) / Math.PI)
+				const ux = dx / len
+				const uy = dy / len
 				const nx = -dy / len
 				const ny = dx / len
 				const isVertical = Math.abs(dy) > Math.abs(dx)
-				const normalSign = ny <= 0.1 ? 1 : -1
+				const normalSign =
+					dipole.labelSide === "above"
+						? ny <= 0
+							? 1
+							: -1
+						: dipole.labelSide === "below"
+							? ny >= 0
+								? 1
+								: -1
+							: ny <= 0.1
+								? 1
+								: -1
 				const labelOffset = isVertical ? 20 : 21
+				const vSign = dipole.invert ? -1 : 1
+				const plusX = round1(mx + ux * vSign * 5.2)
+				const plusY = round1(my + uy * vSign * 5.2)
+				const minusX = round1(mx - ux * vSign * 5.2)
+				const minusY = round1(my - uy * vSign * 5.2)
 
 				return (
 					<g
@@ -462,6 +513,13 @@ export function CircuitSvgCanvas({
 								arrowMarkerId={arrowMarkerId}
 							/>
 						</g>
+						{dipole.kind === "voltage_source" ? (
+							<g data-circuit-polarity="true">
+								<line x1={plusX - 2.4} y1={plusY} x2={plusX + 2.4} y2={plusY} stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
+								<line x1={plusX} y1={plusY - 2.4} x2={plusX} y2={plusY + 2.4} stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
+								<line x1={minusX - 2.4} y1={minusY} x2={minusX + 2.4} y2={minusY} stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
+							</g>
+						) : null}
 						{(dipole.kind === "ammeter" || dipole.kind === "voltmeter") && (
 							<text
 								x={mx}

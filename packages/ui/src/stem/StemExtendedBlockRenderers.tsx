@@ -670,7 +670,8 @@ export function PhysicsDiagramCard({
 					</span>
 				)}
 			</div>
-			{spec.circuitDipoles !== undefined && spec.circuitDipoles.length > 0 ? (
+			{(spec.circuitDipoles !== undefined && spec.circuitDipoles.length > 0) ||
+			(spec.circuitNodes !== undefined && spec.circuitNodes.length > 0) ? (
 				<CircuitSvgCanvas
 					spec={spec}
 					ariaLabel={spec.title ?? copy.physicsAriaFallback}
