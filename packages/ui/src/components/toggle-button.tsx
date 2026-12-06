@@ -25,7 +25,7 @@ export const toggleButtonVariants = tv({
 				"hover:not-disabled:bg-accent hover:not-disabled:text-accent-foreground hover:not-disabled:border-primary-border hover:not-disabled:elevate-primary",
 				"focus:not-hover:not-disabled:bg-accent focus:not-hover:not-disabled:text-accent-foreground",
 				"data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:border-primary-border data-pressed:elevate-primary",
-				"data-[pressed]:hover:not-disabled:bg-primary-hover data-[pressed]:hover:not-disabled:text-primary-foreground data-[pressed]:hover:not-disabled:border-primary-border data-[pressed]:hover:not-disabled:elevate-primary",
+				"data-[pressed]:hover:not-disabled:bg-primary data-[pressed]:hover:not-disabled:text-primary-foreground data-[pressed]:hover:not-disabled:border-primary-border data-[pressed]:hover:not-disabled:elevate-primary data-[pressed]:hover:not-disabled:gradient-hover-primary",
 			],
 			outline: [
 				"bg-background text-foreground",
@@ -33,7 +33,7 @@ export const toggleButtonVariants = tv({
 				"hover:not-disabled:bg-accent hover:not-disabled:text-accent-foreground",
 				"focus:not-hover:not-disabled:bg-accent focus:not-hover:not-disabled:text-accent-foreground",
 				"data-pressed:bg-primary data-pressed:text-primary-foreground",
-				"data-[pressed]:hover:not-disabled:bg-primary-hover data-[pressed]:hover:not-disabled:text-primary-foreground",
+				"data-[pressed]:hover:not-disabled:bg-primary data-[pressed]:hover:not-disabled:text-primary-foreground data-[pressed]:hover:not-disabled:gradient-hover-primary",
 			],
 		},
 		size: {

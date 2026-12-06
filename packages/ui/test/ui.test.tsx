@@ -154,6 +154,7 @@ import {
 	type SubjectIconKind,
 	Text,
 	Textarea,
+	toggleButtonVariants,
 	Tree,
 	UiAlertDialog,
 	VirtualizedSchoolCombobox
@@ -263,7 +264,30 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(html).toContain("elevate elevate-muted")
 		expect(html).toContain('data-slot="badge"')
 		expect(html).toContain('data-slot="button"')
+		expect(html).toContain("bg-primary text-primary-foreground")
+		expect(html).toContain("border-primary-border")
 		expect(html).toContain("elevate elevate-primary")
+		expect(html).toContain("hover:not-disabled:gradient-hover-primary")
+		expect(html).toContain("focus:not-hover:not-disabled:gradient-hover-primary")
+
+		const destructiveButtonHtml = renderToStaticMarkup(
+			<Button variant="destructive" size="sm">
+				Xoa
+			</Button>
+		)
+		expect(destructiveButtonHtml).toContain(
+			"bg-destructive-surface text-destructive-surface-foreground"
+		)
+		expect(destructiveButtonHtml).toContain("border-destructive-border")
+		expect(destructiveButtonHtml).toContain("elevate elevate-destructive")
+		expect(destructiveButtonHtml).toContain("hover:not-disabled:gradient-hover-destructive")
+		expect(destructiveButtonHtml).toContain(
+			"focus:not-hover:not-disabled:gradient-hover-destructive"
+		)
+
+		const defaultToggleClasses = toggleButtonVariants({ variant: "default" })
+		expect(defaultToggleClasses).not.toContain(" hover:not-disabled:gradient-hover-primary")
+		expect(defaultToggleClasses).toContain("data-[pressed]:hover:not-disabled:gradient-hover-primary")
 		expect(html).toContain('data-slot="button-group"')
 		expect(html).toContain("[&amp;&gt;button]:rounded-none")
 		expect(html).toContain("[&amp;&gt;button:first-child]:rounded-l")

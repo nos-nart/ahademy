@@ -20,8 +20,8 @@ export const buttonVariants = tv({
 		variant: {
 			default: [
 				"bg-primary text-primary-foreground",
-				"hover:not-disabled:bg-primary-hover",
-				"focus:not-hover:not-disabled:bg-primary-hover",
+				"hover:not-disabled:gradient-hover-primary",
+				"focus:not-hover:not-disabled:gradient-hover-primary",
 				"elevate elevate-primary",
 				"border-primary-border",
 			],
@@ -33,9 +33,9 @@ export const buttonVariants = tv({
 				"border-border",
 			],
 			destructive: [
-				"bg-destructive text-destructive-foreground",
-				"hover:not-disabled:bg-destructive-hover",
-				"focus:not-hover:not-disabled:bg-destructive-hover",
+				"bg-destructive-surface text-destructive-surface-foreground",
+				"hover:not-disabled:gradient-hover-destructive",
+				"focus:not-hover:not-disabled:gradient-hover-destructive",
 				"elevate elevate-destructive",
 				"border-destructive-border",
 			],

@@ -35,7 +35,7 @@ const TAILWIND_BUILTIN_PALETTE_PREFIXES = new Set([
 	"current"
 ])
 
-const oklchToRelativeLuminance = (value: string): number => {
+const oklchToLinearRgb = (value: string): readonly [number, number, number] => {
 	const match = value.match(/oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)/)
 	if (!match) {
 		throw new Error(`Invalid oklch token: ${value}`)
@@ -52,19 +52,51 @@ const oklchToRelativeLuminance = (value: string): number => {
 	const mCube = mPrime * mPrime * mPrime
 	const sCube = sPrime * sPrime * sPrime
 	const clamp01 = (channel: number): number => Math.min(1, Math.max(0, channel))
-	const r = clamp01(4.0767416621 * lCube - 3.3077115913 * mCube + 0.2309699292 * sCube)
-	const g = clamp01(-1.2684380046 * lCube + 2.6097574011 * mCube - 0.3413193965 * sCube)
-	const bl = clamp01(-0.0041960863 * lCube - 0.7034186147 * mCube + 1.707614701 * sCube)
-	return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+	return [
+		clamp01(4.0767416621 * lCube - 3.3077115913 * mCube + 0.2309699292 * sCube),
+		clamp01(-1.2684380046 * lCube + 2.6097574011 * mCube - 0.3413193965 * sCube),
+		clamp01(-0.0041960863 * lCube - 0.7034186147 * mCube + 1.707614701 * sCube)
+	] as const
 }
 
-const wcagContrastRatio = (first: string, second: string): number => {
-	const l1 = oklchToRelativeLuminance(first)
-	const l2 = oklchToRelativeLuminance(second)
+const linearToSrgbChannel = (channel: number): number =>
+	channel <= 0.0031308
+		? 12.92 * channel
+		: 1.055 * channel ** (1 / 2.4) - 0.055
+
+const srgbToLinearChannel = (channel: number): number =>
+	channel <= 0.04045
+		? channel / 12.92
+		: ((channel + 0.055) / 1.055) ** 2.4
+
+const blendLinearRgbWithWhite50 = (
+	rgb: readonly [number, number, number]
+): readonly [number, number, number] => [
+	srgbToLinearChannel(0.5 + 0.5 * linearToSrgbChannel(rgb[0])),
+	srgbToLinearChannel(0.5 + 0.5 * linearToSrgbChannel(rgb[1])),
+	srgbToLinearChannel(0.5 + 0.5 * linearToSrgbChannel(rgb[2]))
+]
+
+const relativeLuminanceFromLinearRgb = (
+	rgb: readonly [number, number, number]
+): number => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+const oklchToRelativeLuminance = (value: string): number =>
+	relativeLuminanceFromLinearRgb(oklchToLinearRgb(value))
+
+const wcagContrastRatioLinear = (
+	first: readonly [number, number, number],
+	second: readonly [number, number, number]
+): number => {
+	const l1 = relativeLuminanceFromLinearRgb(first)
+	const l2 = relativeLuminanceFromLinearRgb(second)
 	const lighter = Math.max(l1, l2)
 	const darker = Math.min(l1, l2)
 	return (lighter + 0.05) / (darker + 0.05)
 }
+
+const wcagContrastRatio = (first: string, second: string): number =>
+	wcagContrastRatioLinear(oklchToLinearRgb(first), oklchToLinearRgb(second))
 
 const readThemeTokenPair = (css: string, token: string): readonly [string, string] => {
 	const values = [
@@ -100,6 +132,8 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		expect(css).toContain("--color-paper-warm:")
 		expect(css.match(/--color-elevate:/g)).toHaveLength(2)
 		expect(css.match(/--color-primary-elevate:/g)).toHaveLength(2)
+		expect(css.match(/--color-destructive-surface:/g)).toHaveLength(2)
+		expect(css.match(/--color-destructive-surface-foreground:/g)).toHaveLength(2)
 		expect(css.match(/--color-accent-ink:/g)).toHaveLength(2)
 		expect(css.match(/--color-paper-warm:/g)).toHaveLength(2)
 		expect(css.match(/--color-math-command:/g)).toHaveLength(2)
@@ -158,6 +192,17 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 			)
 			expect(blockMatch?.[1]).toContain(
 				"box-shadow: 2px 2px 0 0 var(--elevate-color);"
+			)
+		}
+		for (const utilityName of [
+			"gradient-hover-primary",
+			"gradient-hover-destructive"
+		] as const) {
+			const gradientBlockMatch = css.match(
+				new RegExp(`@utility ${utilityName}\\s*\\{([^}]*)\\}`)
+			)
+			expect(gradientBlockMatch?.[1]).toContain(
+				"background-image: linear-gradient(to right, rgb(255 255 255 / 0.5), transparent);"
 			)
 		}
 		expect(css).toContain("@custom-variant not-disabled")
@@ -225,7 +270,7 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		}
 	})
 
-	it("maintains WCAG AA contrast with light foreground text on primary fills and readable accent ink in light and dark modes", () => {
+	it("maintains WCAG AA contrast with dark ink on airy button fills and distinct border/elevate tokens in light and dark modes", () => {
 		const themePath = resolve(
 			import.meta.dirname,
 			"../../tailwind/src/theme.css"
@@ -241,19 +286,84 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 			css,
 			"--color-primary-hover"
 		)
+		const [lightPrimaryBorder, darkPrimaryBorder] = readThemeTokenPair(
+			css,
+			"--color-primary-border"
+		)
+		const [lightPrimaryElevate, darkPrimaryElevate] = readThemeTokenPair(
+			css,
+			"--color-primary-elevate"
+		)
+		const [lightDestructive, darkDestructive] = readThemeTokenPair(
+			css,
+			"--color-destructive"
+		)
+		const [lightDestructiveSurface, darkDestructiveSurface] = readThemeTokenPair(
+			css,
+			"--color-destructive-surface"
+		)
+		const [lightDestructiveSurfaceFg, darkDestructiveSurfaceFg] =
+			readThemeTokenPair(css, "--color-destructive-surface-foreground")
 		const [lightAccentInk, darkAccentInk] = readThemeTokenPair(
 			css,
 			"--color-accent-ink"
 		)
+		const [_lightAccentFg, darkAccentFg] = readThemeTokenPair(
+			css,
+			"--color-accent-foreground"
+		)
 		const [lightCard, darkCard] = readThemeTokenPair(css, "--color-card")
 
-		expect(oklchToRelativeLuminance(lightPrimaryFg)).toBeGreaterThan(0.9)
-		expect(oklchToRelativeLuminance(darkPrimaryFg)).toBeGreaterThan(0.9)
+		expect(Number(lightPrimaryFg.match(/oklch\(\s*([\d.]+)/)?.[1])).toBeLessThan(0.25)
+		expect(Number(darkPrimaryFg.match(/oklch\(\s*([\d.]+)/)?.[1])).toBeLessThan(0.25)
+		expect(Number(lightDestructiveSurfaceFg.match(/oklch\(\s*([\d.]+)/)?.[1])).toBeLessThan(0.25)
+		expect(Number(darkDestructiveSurfaceFg.match(/oklch\(\s*([\d.]+)/)?.[1])).toBeLessThan(0.25)
+		expect(Number(darkAccentFg.match(/oklch\(\s*([\d.]+)/)?.[1])).toBeGreaterThan(0.85)
+		expect(oklchToRelativeLuminance(lightPrimaryFg)).toBeLessThan(0.05)
+		expect(oklchToRelativeLuminance(darkPrimaryFg)).toBeLessThan(0.05)
+		expect(oklchToRelativeLuminance(lightPrimary)).toBeGreaterThan(0.4)
+		expect(oklchToRelativeLuminance(darkPrimary)).toBeGreaterThan(0.4)
+		expect(lightPrimaryBorder).not.toBe(lightPrimaryElevate)
+		expect(darkPrimaryBorder).not.toBe(darkPrimaryElevate)
 
 		expect(wcagContrastRatio(lightPrimaryFg, lightPrimary)).toBeGreaterThanOrEqual(4.5)
 		expect(wcagContrastRatio(lightPrimaryFg, lightPrimaryHover)).toBeGreaterThanOrEqual(4.5)
+		expect(
+			wcagContrastRatioLinear(
+				oklchToLinearRgb(lightPrimaryFg),
+				blendLinearRgbWithWhite50(oklchToLinearRgb(lightPrimary))
+			)
+		).toBeGreaterThanOrEqual(4.5)
 		expect(wcagContrastRatio(darkPrimaryFg, darkPrimary)).toBeGreaterThanOrEqual(4.5)
 		expect(wcagContrastRatio(darkPrimaryFg, darkPrimaryHover)).toBeGreaterThanOrEqual(4.5)
+		expect(
+			wcagContrastRatioLinear(
+				oklchToLinearRgb(darkPrimaryFg),
+				blendLinearRgbWithWhite50(oklchToLinearRgb(darkPrimary))
+			)
+		).toBeGreaterThanOrEqual(4.5)
+
+		expect(
+			wcagContrastRatio(lightDestructiveSurfaceFg, lightDestructiveSurface)
+		).toBeGreaterThanOrEqual(4.5)
+		expect(
+			wcagContrastRatioLinear(
+				oklchToLinearRgb(lightDestructiveSurfaceFg),
+				blendLinearRgbWithWhite50(oklchToLinearRgb(lightDestructiveSurface))
+			)
+		).toBeGreaterThanOrEqual(4.5)
+		expect(
+			wcagContrastRatio(darkDestructiveSurfaceFg, darkDestructiveSurface)
+		).toBeGreaterThanOrEqual(4.5)
+		expect(
+			wcagContrastRatioLinear(
+				oklchToLinearRgb(darkDestructiveSurfaceFg),
+				blendLinearRgbWithWhite50(oklchToLinearRgb(darkDestructiveSurface))
+			)
+		).toBeGreaterThanOrEqual(4.5)
+
+		expect(wcagContrastRatio(lightDestructive, lightCard)).toBeGreaterThanOrEqual(4.5)
+		expect(wcagContrastRatio(darkDestructive, darkCard)).toBeGreaterThanOrEqual(4.5)
 
 		expect(wcagContrastRatio(lightAccentInk, lightCard)).toBeGreaterThanOrEqual(4.5)
 		expect(wcagContrastRatio(darkAccentInk, darkCard)).toBeGreaterThanOrEqual(4.5)

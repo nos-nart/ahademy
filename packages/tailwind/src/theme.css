@@ -36,7 +36,7 @@
 	}
 
 	::selection {
-		background-color: color-mix(in oklch, var(--color-primary) 20%, transparent);
+		background-color: color-mix(in oklch, var(--color-primary) 28%, transparent);
 		color: var(--color-foreground);
 	}
 
@@ -151,7 +151,7 @@
 	--color-foreground: oklch(0.205 0.015 255);
 	--color-border: oklch(0.84 0.008 248);
 	--color-elevate: oklch(0.205 0.015 255 / 0.16);
-	--color-ring: oklch(0.535 0.14 248);
+	--color-ring: oklch(0.50 0.145 246);
 	--color-accent-ink: oklch(0.455 0.12 248);
 	--color-grid-line: oklch(0.915 0.005 247.839);
 
@@ -161,11 +161,11 @@
 	--color-popover: oklch(1 0 0);
 	--color-popover-foreground: oklch(0.205 0 0);
 
-	--color-primary: oklch(0.53 0.138 248);
-	--color-primary-foreground: oklch(0.99 0.002 248);
-	--color-primary-hover: oklch(0.47 0.12 248);
-	--color-primary-border: oklch(0.41 0.105 248);
-	--color-primary-elevate: oklch(0.41 0.105 248);
+	--color-primary: oklch(0.782 0.124 240);
+	--color-primary-foreground: oklch(0.16 0.02 255);
+	--color-primary-hover: oklch(0.835 0.095 239);
+	--color-primary-border: oklch(0.465 0.122 247);
+	--color-primary-elevate: oklch(0.56 0.158 250);
 
 	--color-secondary: oklch(0.97 0 0);
 	--color-secondary-foreground: oklch(0.205 0 0);
@@ -173,8 +173,10 @@
 	--color-destructive: oklch(0.51 0.2 19);
 	--color-destructive-foreground: oklch(0.99 0 0);
 	--color-destructive-hover: oklch(0.45 0.2 19);
-	--color-destructive-border: oklch(0.43 0.2 19);
-	--color-destructive-elevate: oklch(0.68 0.15 16);
+	--color-destructive-surface: oklch(0.81 0.115 16);
+	--color-destructive-surface-foreground: oklch(0.24 0.10 18);
+	--color-destructive-border: oklch(0.47 0.19 19);
+	--color-destructive-elevate: oklch(0.59 0.20 18);
 
 	--color-success: oklch(0.5 0.15 149);
 	--color-success-foreground: oklch(0.99 0 0);
@@ -206,7 +208,7 @@
 	--color-foreground: oklch(0.985 0 0);
 	--color-border: oklch(0.38 0.01 248);
 	--color-elevate: oklch(0.76 0.015 248 / 0.22);
-	--color-ring: oklch(0.74 0.125 244);
+	--color-ring: oklch(0.76 0.135 238);
 	--color-accent-ink: oklch(0.79 0.11 244);
 	--color-grid-line: oklch(0.23 0.005 247.839);
 
@@ -216,11 +218,11 @@
 	--color-popover: oklch(0.22 0.006 250);
 	--color-popover-foreground: oklch(0.985 0 0);
 
-	--color-primary: oklch(0.525 0.138 248);
-	--color-primary-foreground: oklch(0.99 0.002 248);
-	--color-primary-hover: oklch(0.555 0.138 248);
-	--color-primary-border: oklch(0.62 0.125 248);
-	--color-primary-elevate: oklch(0.62 0.125 248);
+	--color-primary: oklch(0.76 0.135 238);
+	--color-primary-foreground: oklch(0.145 0.015 255);
+	--color-primary-hover: oklch(0.82 0.105 237);
+	--color-primary-border: oklch(0.58 0.14 244);
+	--color-primary-elevate: oklch(0.45 0.13 246);
 
 	--color-secondary: oklch(0.25 0.005 250);
 	--color-secondary-foreground: oklch(0.985 0 0);
@@ -228,8 +230,10 @@
 	--color-destructive: oklch(0.68 0.18 19);
 	--color-destructive-foreground: oklch(0.14 0.01 250);
 	--color-destructive-hover: oklch(0.75 0.14 16);
-	--color-destructive-border: oklch(0.72 0.18 19);
-	--color-destructive-elevate: oklch(0.45 0.14 18);
+	--color-destructive-surface: oklch(0.75 0.135 16);
+	--color-destructive-surface-foreground: oklch(0.16 0.04 18);
+	--color-destructive-border: oklch(0.58 0.18 19);
+	--color-destructive-elevate: oklch(0.44 0.15 18);
 
 	--color-success: oklch(0.74 0.16 149);
 	--color-success-foreground: oklch(0.14 0.01 250);
@@ -276,11 +280,11 @@
 }
 
 @utility gradient-hover-primary {
-	background-image: linear-gradient(to right, rgb(255 255 255 / 0.12), transparent);
+	background-image: linear-gradient(to right, rgb(255 255 255 / 0.5), transparent);
 }
 
 @utility gradient-hover-destructive {
-	background-image: linear-gradient(to right, rgb(255 255 255 / 0.12), transparent);
+	background-image: linear-gradient(to right, rgb(255 255 255 / 0.5), transparent);
 }
 
 @utility bg-grid-pattern {
