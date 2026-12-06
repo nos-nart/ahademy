@@ -33,6 +33,8 @@ interface ParsedAnnotation {
 	readonly x: number
 	readonly y: number
 	readonly text: string
+	readonly fontSize?: number | undefined
+	readonly tone?: "default" | "muted" | undefined
 }
 
 interface ParsedRingCircle {
@@ -1027,13 +1029,16 @@ const extractSingleChemfigInput = (
 const parseArrowSpec = (
 	specRaw: string
 ): {
-	readonly kind: SchemeArrowKind
+	readonly kind: SchemeArrowKind | "invisible"
 	readonly above?: string | undefined
 	readonly below?: string | undefined
 } => {
 	let s = specRaw.trim()
-	let kind: SchemeArrowKind = "forward"
-	if (s.startsWith("<=>")) {
+	let kind: SchemeArrowKind | "invisible" = "forward"
+	if (s === "0" || /^0(?:\s*\[|\s*\{)/.test(s)) {
+		kind = "invisible"
+		s = s.slice(1)
+	} else if (s.startsWith("<=>")) {
 		kind = "equilibrium"
 		s = s.slice(3)
 	} else if (s.startsWith("<->")) {
@@ -1132,9 +1137,17 @@ const layoutSchemeRow = (
 	type SchemeToken =
 		| { readonly kind: "mol"; readonly expr: string; readonly name?: string | undefined }
 		| { readonly kind: "plus" }
+		| { readonly kind: "text"; readonly text: string }
+		| {
+				readonly kind: "spacer"
+				readonly widthPx: number
+				readonly above?: string | undefined
+				readonly below?: string | undefined
+		  }
 		| {
 				readonly kind: "arrow"
 				readonly arrowKind: SchemeArrowKind
+				readonly widthPx?: number | undefined
 				readonly above?: string | undefined
 				readonly below?: string | undefined
 		  }
@@ -1251,22 +1264,54 @@ const layoutSchemeRow = (
 					scan = skipWhitespace(schemeBody, blk.endIdx)
 				}
 			}
+			let lengthMult = 1
 			while (schemeBody[scan] === "[" || schemeBody[scan] === "(") {
 				const open = schemeBody[scan] as "[" | "("
 				const close = open === "[" ? "]" : ")"
 				const trailing = extractBalancedBlock(schemeBody, scan, open, close)
 				if (trailing === null) break
+				if (open === "[") {
+					const parts = splitTopLevelByChar(trailing.content, ",")
+					const lenVal = Number((parts[1] ?? "").trim())
+					if (Number.isFinite(lenVal) && lenVal > 0) {
+						lengthMult = Math.max(0.2, Math.min(2.5, lenVal))
+					}
+				}
 				scan = skipWhitespace(schemeBody, trailing.endIdx)
 			}
 			const parsedArrow = parseArrowSpec(arrowSpecStr)
-			tokens.push({
-				kind: "arrow",
-				arrowKind: parsedArrow.kind,
-				...(parsedArrow.above !== undefined ? { above: parsedArrow.above } : {}),
-				...(parsedArrow.below !== undefined ? { below: parsedArrow.below } : {})
-			})
+			const widthPx = round2(56 * lengthMult)
+			if (parsedArrow.kind === "invisible") {
+				tokens.push({
+					kind: "spacer",
+					widthPx,
+					...(parsedArrow.above !== undefined ? { above: parsedArrow.above } : {}),
+					...(parsedArrow.below !== undefined ? { below: parsedArrow.below } : {})
+				})
+			} else {
+				tokens.push({
+					kind: "arrow",
+					arrowKind: parsedArrow.kind,
+					widthPx,
+					...(parsedArrow.above !== undefined ? { above: parsedArrow.above } : {}),
+					...(parsedArrow.below !== undefined ? { below: parsedArrow.below } : {})
+				})
+			}
 			pos = scan
 			continue
+		}
+		if (/^\\(?:text|textrm|mathrm|textbf|textit)\b/.test(schemeBody.slice(pos))) {
+			const m = /^\\(?:text|textrm|mathrm|textbf|textit)\b/.exec(schemeBody.slice(pos))!
+			const scan = skipWhitespace(schemeBody, pos + m[0].length)
+			const txtBlk = schemeBody[scan] === "{" ? extractBalancedBlock(schemeBody, scan, "{", "}") : null
+			if (txtBlk !== null) {
+				const text = formatChemfigLabelText(txtBlk.content)
+				if (text.length > 0) {
+					tokens.push({ kind: "text", text })
+				}
+				pos = txtBlk.endIdx
+				continue
+			}
 		}
 		if (schemeBody.startsWith("\\chemname", pos)) {
 			let scan = skipWhitespace(schemeBody, pos + "\\chemname".length)
@@ -1352,16 +1397,40 @@ const layoutSchemeRow = (
 			cursorX += 26
 			continue
 		}
+		if (tok.kind === "text") {
+			const estW = Math.max(16, round2(tok.text.length * 8.2))
+			allAnnotations.push({
+				x: round2(cursorX + estW / 2 + 4),
+				y: 0,
+				text: tok.text,
+				fontSize: 14,
+				tone: "default"
+			})
+			cursorX += estW + 14
+			continue
+		}
+		if (tok.kind === "spacer") {
+			const cx = round2(cursorX + tok.widthPx / 2)
+			if (tok.above !== undefined) {
+				allAnnotations.push({ x: cx, y: -10, text: tok.above })
+			}
+			if (tok.below !== undefined) {
+				allAnnotations.push({ x: cx, y: 12, text: tok.below })
+			}
+			cursorX += tok.widthPx
+			continue
+		}
 		if (tok.kind === "arrow") {
+			const w = tok.widthPx ?? 56
 			schemeArrows.push({
 				x1: round2(cursorX + 8),
-				x2: round2(cursorX + 64),
+				x2: round2(cursorX + 8 + w),
 				y: 0,
 				kind: tok.arrowKind,
 				...(tok.above !== undefined ? { above: tok.above } : {}),
 				...(tok.below !== undefined ? { below: tok.below } : {})
 			})
-			cursorX += 72
+			cursorX += w + 16
 			continue
 		}
 		const mol = parseSingleChemfigMolecule(tok.expr, submols)
@@ -1457,9 +1526,9 @@ const layoutSchemeSequence = (
 		...(row.annotations.length > 0
 			? {
 					annotations: row.annotations.map((a) => ({
+						...a,
 						x: round2(a.x + shiftX),
-						y: round2(a.y + shiftY),
-						text: a.text
+						y: round2(a.y + shiftY)
 					}))
 				}
 			: {}),
@@ -1587,7 +1656,7 @@ const layoutTabularChemScheme = (
 			allRingCircles.push({ cx: round2(rc.cx + offsetX), cy: round2(rc.cy + offsetY), r: rc.r })
 		}
 		for (const ann of row.annotations) {
-			allAnnotations.push({ x: round2(ann.x + offsetX), y: round2(ann.y + offsetY), text: ann.text })
+			allAnnotations.push({ ...ann, x: round2(ann.x + offsetX), y: round2(ann.y + offsetY) })
 		}
 		for (const arr of row.schemeArrows) {
 			schemeArrows.push({

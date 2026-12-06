@@ -371,9 +371,14 @@ export function ChemfigSvgCanvas({
 					y={ann.y}
 					textAnchor="middle"
 					dominantBaseline="central"
-					fontSize={10.5}
-					fontWeight={600}
-					fill="var(--color-muted-foreground, #64748b)"
+					fontSize={ann.fontSize ?? 10.5}
+					fontWeight={ann.tone === "default" ? 500 : 600}
+					fontFamily={
+						ann.tone === "default" ? "KaTeX_Main, 'Times New Roman', Times, serif" : undefined
+					}
+					fill={
+						ann.tone === "default" ? "currentColor" : "var(--color-muted-foreground, #64748b)"
+					}
 				>
 					{ann.text}
 				</text>

@@ -490,4 +490,34 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(tikzNodes).toHaveLength(1)
 		expect(tikzNodes[0]?.[1].kind).toBe("chemfig")
 	})
+
+	it("lays out and renders benzene resonance scheme with invisible {0} spacer arrow and inline \\text{or}", () => {
+		const resonance = [
+			"\\schemestart",
+			"\\chemfig{*6(=-=-=-)}",
+			"\\arrow{<->}",
+			"\\chemfig{*6(-=-=-=)}",
+			"\\arrow(@c2--){0}[,0.4]\\quad\\text{or}\\quad",
+			"\\chemfig{**6(------)}",
+			"\\schemestop"
+		].join("\n")
+
+		const layout = layoutChemfig(resonance)
+		expect(layout.schemeArrows).toHaveLength(1)
+		expect(layout.schemeArrows?.[0]?.kind).toBe("double")
+		expect(layout.ringCircles).toHaveLength(1)
+		expect(layout.atoms).toHaveLength(18)
+		expect(layout.atoms.some((a) => a.symbol === "O")).toBe(false)
+		expect(layout.annotations).toEqual(
+			expect.arrayContaining([expect.objectContaining({ text: "or", tone: "default" })])
+		)
+
+		const view = render(<ChemfigSvgCanvas layout={layout} ariaLabel="Benzene resonance" />)
+		const svg = view.container.querySelector('[data-slot="chem-2d-svg"]')
+		expect(svg?.querySelectorAll('[data-chem-scheme-arrow]')).toHaveLength(1)
+		expect(svg?.querySelector('[data-chem-scheme-arrow="double"]')).toBeTruthy()
+		expect(svg?.querySelector('[data-chem-ring-circle="true"]')).toBeTruthy()
+		expect(svg?.querySelector('[data-chem-atom="O"]')).toBeNull()
+		expect(svg?.textContent).toContain("or")
+	})
 })

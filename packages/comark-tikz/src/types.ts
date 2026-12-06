@@ -321,7 +321,13 @@ export interface Chem2DLayout {
 		| ReadonlyArray<{ readonly cx: number; readonly cy: number; readonly r: number }>
 		| undefined
 	readonly annotations?:
-		| ReadonlyArray<{ readonly x: number; readonly y: number; readonly text: string }>
+		| ReadonlyArray<{
+				readonly x: number
+				readonly y: number
+				readonly text: string
+				readonly fontSize?: number | undefined
+				readonly tone?: "default" | "muted" | undefined
+		  }>
 		| undefined
 	readonly schemeArrows?:
 		| ReadonlyArray<{
