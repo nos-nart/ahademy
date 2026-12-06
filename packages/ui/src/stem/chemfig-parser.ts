@@ -1,4 +1,4 @@
-import { extractBalancedBlock, skipWhitespace, splitTopLevelCsv } from "@ahademy/domain"
+import { extractBalancedBlock, skipWhitespace, splitTopLevelByChar } from "@ahademy/domain"
 import type { Chem2DAtomPoint, Chem2DBondSegment, Chem2DLayout } from "./chem-2d-layout"
 
 type ChemBondKind = NonNullable<Chem2DBondSegment["bondKind"]>
@@ -80,13 +80,44 @@ const SUPERSCRIPT_CHAR_MAP: Readonly<Record<string, string>> = {
 }
 
 const BASE_BOND_LEN = 38
+const MAX_RING_SIDES = 24
+const MAX_PARSE_DEPTH = 24
+const MAX_CHEMFIG_ATOMS = 256
+const MAX_EXPANDED_CHEMFIG_LEN = 8192
 const round2 = (n: number): number => Math.round(n * 100) / 100
 const round3 = (n: number): number => Math.round(n * 1000) / 1000
 
 /** Detects whether raw chemistry text uses TeX `chemfig` / `\schemestart` syntax. */
 export function isChemfigCode(raw: string): boolean {
-	return /\\(?:chemfig|schemestart|chemname|setchemfig)\b/.test(raw)
+	return /\\(?:chemfig|schemestart|chemname|setchemfig|definesubmol)\b/.test(raw)
 }
+
+const stripCommandWithBracedArg = (src: string, cmdPattern: RegExp): string => {
+	let working = src
+	let safety = 0
+	while (safety < 32) {
+		safety += 1
+		const m = cmdPattern.exec(working)
+		if (m === null) break
+		let pos = skipWhitespace(working, m.index + m[0].length)
+		if (working[pos] === "[") {
+			const opt = extractBalancedBlock(working, pos, "[", "]")
+			if (opt !== null) pos = skipWhitespace(working, opt.endIdx)
+		}
+		if (working[pos] === "{") {
+			const blk = extractBalancedBlock(working, pos, "{", "}")
+			if (blk !== null) {
+				working = `${working.slice(0, m.index)} ${working.slice(blk.endIdx)}`
+				continue
+			}
+		}
+		break
+	}
+	return working
+}
+
+const SUBMOL_NAME_REGEX = /^[A-Za-z0-9_-]+$/
+const escapeRegexLiteral = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 const stripCommentsAndPreamble = (
 	raw: string
@@ -109,10 +140,11 @@ const stripCommentsAndPreamble = (
 	})
 
 	let body = lines.filter((l) => l.length > 0).join(" ")
-	body = body.replace(
-		/\\(?:documentclass(?:\[[^\]]*\])?\{[^}]*\}|usepackage(?:\[[^\]]*\])?\{[^}]*\}|setchemfig\{[^}]*\}|begin\{document\}|end\{document\})/g,
-		" "
+	body = stripCommandWithBracedArg(
+		body,
+		/\\(?:documentclass|usepackage|setchemfig|begin\{document\}|end\{document\})(?![A-Za-z])/
 	)
+	body = body.replace(/\\(?:begin|end)\{document\}/g, " ")
 
 	// Extract \definesubmol{name}{body} or \definesubmol\name{body}
 	let safety = 0
@@ -137,7 +169,9 @@ const stripCommentsAndPreamble = (
 		}
 		const valBlk = body[pos] === "{" ? extractBalancedBlock(body, pos, "{", "}") : null
 		if (valBlk === null) break
-		if (subName.length > 0) submols.set(subName, valBlk.content.trim())
+		if (SUBMOL_NAME_REGEX.test(subName)) {
+			submols.set(subName, valBlk.content.trim())
+		}
 		body = `${body.slice(0, m.index)} ${body.slice(valBlk.endIdx)}`
 	}
 
@@ -152,18 +186,36 @@ const mapSubOrSup = (text: string, map: Readonly<Record<string, string>>): strin
 	return out
 }
 
+const replaceCommonTexSymbols = (text: string): string =>
+	text
+		.replace(/\$/g, "")
+		.replace(/\\(?:mathrm|text|mathbf|mathit|chemrel)\s*\{([^{}]*)\}/g, "$1")
+		.replace(/\\circ\b/g, "°")
+		.replace(/\\Delta\b/g, "Δ")
+		.replace(/\\oplus\b/g, "⊕")
+		.replace(/\\ominus\b/g, "⊖")
+		.replace(/\\cdot\b/g, "·")
+		.replace(/\\times\b/g, "×")
+		.replace(/\\pm\b/g, "±")
+		.replace(/\\rightarrow\b|\\to\b/g, "→")
+		.replace(/\\rightleftharpoons\b/g, "⇌")
+		.replace(/_\{([^{}]+)\}/g, (_m, inner: string) => mapSubOrSup(inner, SUBSCRIPT_CHAR_MAP))
+		.replace(/_([A-Za-z0-9+-])/g, (_m, ch: string) => SUBSCRIPT_CHAR_MAP[ch] ?? ch)
+		.replace(/\^\{([^{}]+)\}/g, (_m, inner: string) => mapSubOrSup(inner, SUPERSCRIPT_CHAR_MAP))
+		.replace(/\^([A-Za-z0-9+-])/g, (_m, ch: string) => SUPERSCRIPT_CHAR_MAP[ch] ?? ch)
+		.replace(/\\/g, "")
+		.replace(/[{}|]/g, "")
+
 const formatChemfigAtomText = (raw: string): string => {
-	let s = raw.trim()
-	if (s.length === 0) return ""
-	s = s.replace(/\s+/g, "")
-	s = s.replace(/\\(?:mathrm|text|mathbf|chemrel|lewis(?:\[[^\]]*\])?)\s*\{([^{}]*)\}/g, "$1")
-	s = s.replace(/\\circ\b/g, "°")
-	s = s.replace(/_\{([^{}]+)\}/g, (_m, inner: string) => mapSubOrSup(inner, SUBSCRIPT_CHAR_MAP))
-	s = s.replace(/_([A-Za-z0-9+-])/g, (_m, ch: string) => SUBSCRIPT_CHAR_MAP[ch] ?? ch)
-	s = s.replace(/\^\{([^{}]+)\}/g, (_m, inner: string) => mapSubOrSup(inner, SUPERSCRIPT_CHAR_MAP))
-	s = s.replace(/\^([A-Za-z0-9+-])/g, (_m, ch: string) => SUPERSCRIPT_CHAR_MAP[ch] ?? ch)
-	s = s.replace(/\\/g, "").replace(/[{}|]/g, "")
-	return s.trim()
+	const trimmed = raw.trim()
+	if (trimmed.length === 0) return ""
+	return replaceCommonTexSymbols(trimmed.replace(/\s+/g, "")).trim()
+}
+
+const formatChemfigLabelText = (raw: string): string => {
+	const trimmed = raw.trim()
+	if (trimmed.length === 0) return ""
+	return replaceCommonTexSymbols(trimmed).replace(/\s+/g, " ").trim()
 }
 
 const detectAtomSymbolAndCharge = (displayLabel: string): { symbol: string; charge: number } => {
@@ -197,7 +249,7 @@ const parseBondBracketSpec = (
 	rawOpts: string,
 	defaultAngleDeg: number
 ): { readonly angleDeg: number; readonly lenPx: number } => {
-	const parts = splitTopLevelCsv(rawOpts)
+	const parts = splitTopLevelByChar(rawOpts, ",")
 	const angleSlot = (parts[0] ?? "").trim()
 	const lenSlot = (parts[1] ?? "").trim()
 
@@ -235,6 +287,15 @@ const isAtomDelimiter = (ch: string): boolean =>
 	ch === "?" ||
 	/\s/.test(ch)
 
+const formatChargeGlyphText = (raw: string): string =>
+	formatChemfigAtomText(
+		raw
+			.trim()
+			.replace(/\\:/g, "∶")
+			.replace(/\\\./g, "•")
+			.replace(/\\\|/g, "|")
+	)
+
 const readChemfigAtomGroup = (
 	src: string,
 	startPos: number,
@@ -255,29 +316,85 @@ const readChemfigAtomGroup = (
 		const ch = src[pos]!
 		if (isAtomDelimiter(ch)) break
 
-		if (src.startsWith("\\charge", pos)) {
-			let scan = pos + "\\charge".length
-			const optBlk = src[scan] === "{" ? extractBalancedBlock(src, scan, "{", "}") : null
-			if (optBlk !== null) {
-				scan = skipWhitespace(src, optBlk.endIdx)
-				const colonParts = optBlk.content.split(":")
-				const deg = Number(colonParts[0]?.replace(/[[\]]/g, "").trim() ?? "45")
-				const chargeText = formatChemfigAtomText(colonParts.slice(1).join(":"))
+		// TikZ node anchor @{name}
+		if (ch === "@" && src[pos + 1] === "{") {
+			const anchorBlk = extractBalancedBlock(src, pos + 1, "{", "}")
+			if (anchorBlk !== null) {
+				pos = anchorBlk.endIdx
+				continue
+			}
+		}
+
+		if (src.startsWith("\\charge", pos) && !/[A-Za-z]/.test(src[pos + 7] ?? "")) {
+			let scan = skipWhitespace(src, pos + 7)
+			while (src[scan] === "[") {
+				const opt = extractBalancedBlock(src, scan, "[", "]")
+				if (opt === null) break
+				scan = skipWhitespace(src, opt.endIdx)
+			}
+			const specBlk = src[scan] === "{" ? extractBalancedBlock(src, scan, "{", "}") : null
+			if (specBlk !== null) {
+				scan = skipWhitespace(src, specBlk.endIdx)
 				const baseBlk = src[scan] === "{" ? extractBalancedBlock(src, scan, "{", "}") : null
 				if (baseBlk !== null) {
-					const baseText = formatChemfigAtomText(baseBlk.content)
-					labelParts += baseText
-					if (chargeText.length > 0) {
-						const rad = ((Number.isFinite(deg) ? deg : 45) * Math.PI) / 180
-						state.annotations.push({
-							x: round2(anchorX + Math.cos(rad) * 14),
-							y: round2(anchorY - Math.sin(rad) * 14),
-							text: chargeText
-						})
+					labelParts += formatChemfigAtomText(baseBlk.content)
+					for (const entry of splitTopLevelByChar(specBlk.content, ",")) {
+						const trimmedEntry = entry.trim()
+						if (trimmedEntry.length === 0) continue
+						const eqIdx = trimmedEntry.indexOf("=")
+						const colonIdx = trimmedEntry.indexOf(":")
+						let head = ""
+						let rawChargeVal = ""
+						if (eqIdx >= 0) {
+							head = trimmedEntry.slice(0, eqIdx).trim()
+							rawChargeVal = trimmedEntry.slice(eqIdx + 1)
+						} else if (colonIdx >= 0) {
+							head = trimmedEntry.slice(0, colonIdx).trim()
+							rawChargeVal = trimmedEntry.slice(colonIdx + 1)
+						}
+						const degNum = Number((head.split(":")[0] ?? "").replace(/[^\d.+-]/g, ""))
+						const chargeText = formatChargeGlyphText(rawChargeVal)
+						if (chargeText.length > 0) {
+							const rad = ((Number.isFinite(degNum) ? degNum : 45) * Math.PI) / 180
+							state.annotations.push({
+								x: round2(anchorX + Math.cos(rad) * 14),
+								y: round2(anchorY - Math.sin(rad) * 14),
+								text: chargeText
+							})
+						}
 					}
 					pos = baseBlk.endIdx
 					continue
 				}
+			}
+		}
+
+		if (src.startsWith("\\lewis", pos) && !/[A-Za-z]/.test(src[pos + 6] ?? "")) {
+			let scan = skipWhitespace(src, pos + 6)
+			while (src[scan] === "[") {
+				const opt = extractBalancedBlock(src, scan, "[", "]")
+				if (opt === null) break
+				scan = skipWhitespace(src, opt.endIdx)
+			}
+			const lewisBlk = src[scan] === "{" ? extractBalancedBlock(src, scan, "{", "}") : null
+			if (lewisBlk !== null) {
+				const parts = splitTopLevelByChar(lewisBlk.content, ",")
+				const angleTokens = (parts[0] ?? "").split(":").map((t) => t.trim()).filter(Boolean)
+				const atomPart = parts.slice(1).join(",")
+				labelParts += formatChemfigAtomText(atomPart)
+				for (const tok of angleTokens) {
+					const step = Number(tok)
+					if (Number.isFinite(step)) {
+						const rad = (step * 45 * Math.PI) / 180
+						state.annotations.push({
+							x: round2(anchorX + Math.cos(rad) * 12),
+							y: round2(anchorY - Math.sin(rad) * 12),
+							text: "∶"
+						})
+					}
+				}
+				pos = lewisBlk.endIdx
+				continue
 			}
 		}
 
@@ -301,6 +418,24 @@ const readChemfigAtomGroup = (
 					pos = arg2.endIdx
 					continue
 				}
+			}
+		}
+
+		// Preserve unbraced negative/positive charge after ^ or _ (e.g., COO^-, SO_4^2-)
+		if ((ch === "^" || ch === "_") && pos + 1 < src.length) {
+			const nextCh = src[pos + 1]!
+			if (nextCh === "{" ) {
+				const blk = extractBalancedBlock(src, pos + 1, "{", "}")
+				if (blk !== null) {
+					labelParts += src.slice(pos, blk.endIdx)
+					pos = blk.endIdx
+					continue
+				}
+			}
+			if (nextCh === "-" || nextCh === "+") {
+				labelParts += ch + nextCh
+				pos += 2
+				continue
 			}
 		}
 
@@ -398,13 +533,47 @@ interface ChainCursor {
 	angleDeg: number
 }
 
+const parseAndRegisterHook = (
+	src: string,
+	startPos: number,
+	atomIdx: number,
+	state: MoleculeParseState
+): number => {
+	let pos = startPos + 1 // skip '?'
+	let hookName = "default"
+	let bondKind: ChemBondKind = "single"
+	let order: 1 | 2 | 3 = 1
+	if (src[pos] === "[") {
+		const hBlk = extractBalancedBlock(src, pos, "[", "]")
+		if (hBlk !== null) {
+			const hParts = splitTopLevelByChar(hBlk.content, ",")
+			const rawName = (hParts[0] ?? "").trim()
+			if (rawName.length > 0) hookName = rawName
+			const rawBond = (hParts[1] ?? "").trim()
+			if (rawBond.length > 0) {
+				const bMatch = matchBondToken(rawBond, 0)
+				if (bMatch !== null) {
+					bondKind = bMatch.kind
+					order = bMatch.order
+				}
+			}
+			pos = hBlk.endIdx
+		}
+	}
+	addHookReference(state, atomIdx, hookName, bondKind, order)
+	return pos
+}
+
 const parseRingBlock = (
 	src: string,
 	startPos: number,
 	anchorAtomIdx: number,
 	incomingAngleDeg: number,
 	isFirstTokenInMolecule: boolean,
-	state: MoleculeParseState
+	state: MoleculeParseState,
+	depth = 0,
+	forcedFirstEdgeDeg?: number,
+	stepSign: 1 | -1 = 1
 ): number => {
 	let pos = startPos + 1 // skip first *
 	const hasAromaticCircle = src[pos] === "*"
@@ -412,7 +581,8 @@ const parseRingBlock = (
 
 	const numMatch = /^(\d+)/.exec(src.slice(pos))
 	if (numMatch === null) return startPos + 1
-	const n = Math.max(3, Number(numMatch[1]!))
+	const rawN = Number(numMatch[1]!)
+	const n = Number.isFinite(rawN) ? Math.min(MAX_RING_SIDES, Math.max(3, Math.floor(rawN))) : 6
 	pos += numMatch[1]!.length
 
 	if (src[pos] === "[") {
@@ -422,11 +592,17 @@ const parseRingBlock = (
 	if (src[pos] !== "(") return pos
 	const bodyBlk = extractBalancedBlock(src, pos, "(", ")")
 	if (bodyBlk === null) return pos
+	if (depth >= MAX_PARSE_DEPTH || state.atoms.length >= MAX_CHEMFIG_ATOMS) {
+		return bodyBlk.endIdx
+	}
 
 	const extStepDeg = 360 / n
-	const edgeAngleDeg = isFirstTokenInMolecule
-		? -90 + 180 / n + (n % 2 === 0 ? 180 / n : 0)
-		: incomingAngleDeg - (90 - 180 / n)
+	const edgeAngleDeg =
+		forcedFirstEdgeDeg !== undefined
+			? forcedFirstEdgeDeg
+			: isFirstTokenInMolecule
+				? -90 + 180 / n + (n % 2 === 0 ? 180 / n : 0)
+				: incomingAngleDeg - stepSign * (90 - 180 / n)
 
 	// Precompute ideal centroid from regular polygon geometry for outward branch direction
 	let simX = state.atoms[anchorAtomIdx]!.x
@@ -434,7 +610,7 @@ const parseRingBlock = (
 	let sumX = simX
 	let sumY = simY
 	for (let k = 0; k < n - 1; k += 1) {
-		const rad = ((edgeAngleDeg + k * extStepDeg) * Math.PI) / 180
+		const rad = ((edgeAngleDeg + k * stepSign * extStepDeg) * Math.PI) / 180
 		simX += Math.cos(rad) * BASE_BOND_LEN
 		simY -= Math.sin(rad) * BASE_BOND_LEN
 		sumX += simX
@@ -452,12 +628,13 @@ const parseRingBlock = (
 		})
 	}
 
+	const doubleInsetSide: "left" | "right" = stepSign > 0 ? "right" : "left"
 	const ringSrc = bodyBlk.content
 	let rPos = 0
 	let prevAtomIdx = anchorAtomIdx
 	let edgeIdx = 0
 
-	while (rPos < ringSrc.length && edgeIdx <= n) {
+	while (rPos < ringSrc.length && edgeIdx <= n && state.atoms.length < MAX_CHEMFIG_ATOMS) {
 		while (rPos < ringSrc.length && /\s/.test(ringSrc[rPos]!)) rPos += 1
 		if (rPos >= ringSrc.length) break
 
@@ -466,23 +643,47 @@ const parseRingBlock = (
 			if (brBlk !== null) {
 				const vPt = state.atoms[prevAtomIdx]!
 				const outwardDeg = (Math.atan2(-(vPt.y - ringCy), vPt.x - ringCx) * 180) / Math.PI
-				parseChemfigSequence(brBlk.content, prevAtomIdx, outwardDeg, false, state)
+				parseChemfigSequence(brBlk.content, prevAtomIdx, outwardDeg, false, state, depth + 1, true)
 				rPos = brBlk.endIdx
 				continue
 			}
 		}
 
 		if (ringSrc[rPos] === "*") {
-			const prevPt = state.atoms[prevAtomIdx]!
-			const inwardOrSharedDeg = (Math.atan2(-(ringCy - prevPt.y), ringCx - prevPt.x) * 180) / Math.PI
-			rPos = parseRingBlock(ringSrc, rPos, prevAtomIdx, inwardOrSharedDeg, false, state)
+			const childSign: 1 | -1 = stepSign > 0 ? -1 : 1
+			let look = rPos + 1
+			if (ringSrc[look] === "*") look += 1
+			const childMatch = /^(\d+)/.exec(ringSrc.slice(look))
+			const rawChildN = childMatch ? Number(childMatch[1]!) : 6
+			const childN = Number.isFinite(rawChildN)
+				? Math.min(MAX_RING_SIDES, Math.max(3, Math.floor(rawChildN)))
+				: 6
+			const prevEdgeIdx = edgeIdx > 0 ? edgeIdx - 1 : n - 1
+			const lastParentEdgeDeg = edgeAngleDeg + prevEdgeIdx * stepSign * extStepDeg
+			const childEdge0Deg = lastParentEdgeDeg + childSign * (360 / childN)
+			rPos = parseRingBlock(
+				ringSrc,
+				rPos,
+				prevAtomIdx,
+				lastParentEdgeDeg,
+				false,
+				state,
+				depth + 1,
+				childEdge0Deg,
+				childSign
+			)
 			continue
 		}
 
 		const bond = matchBondToken(ringSrc, rPos)
 		if (bond !== null && edgeIdx < n) {
 			rPos += bond.length
-			const curAngle = edgeAngleDeg + edgeIdx * extStepDeg
+			while (rPos < ringSrc.length && /\s/.test(ringSrc[rPos]!)) rPos += 1
+			if (ringSrc[rPos] === "[") {
+				const bOpt = extractBalancedBlock(ringSrc, rPos, "[", "]")
+				if (bOpt !== null) rPos = bOpt.endIdx
+			}
+			const curAngle = edgeAngleDeg + edgeIdx * stepSign * extStepDeg
 			const curPt = state.atoms[prevAtomIdx]!
 			const rad = (curAngle * Math.PI) / 180
 			const nextX = curPt.x + Math.cos(rad) * BASE_BOND_LEN
@@ -512,7 +713,7 @@ const parseRingBlock = (
 				order: bond.order,
 				inRing: true,
 				bondKind: bond.kind,
-				...(bond.order === 2 ? { doubleSide: "left" as const } : {})
+				...(bond.order === 2 ? { doubleSide: doubleInsetSide } : {})
 			})
 			prevAtomIdx = nextAtomIdx
 			edgeIdx += 1
@@ -520,17 +721,7 @@ const parseRingBlock = (
 		}
 
 		if (ringSrc[rPos] === "?") {
-			rPos += 1
-			let hookName = "default"
-			if (ringSrc[rPos] === "[") {
-				const hBlk = extractBalancedBlock(ringSrc, rPos, "[", "]")
-				if (hBlk !== null) {
-					const hParts = splitTopLevelCsv(hBlk.content)
-					hookName = (hParts[0] ?? "default").trim() || "default"
-					rPos = hBlk.endIdx
-				}
-			}
-			addHookReference(state, prevAtomIdx, hookName, "single", 1)
+			rPos = parseAndRegisterHook(ringSrc, rPos, prevAtomIdx, state)
 			continue
 		}
 
@@ -562,52 +753,37 @@ function parseChemfigSequence(
 	startAtomIdx: number,
 	initialAngleDeg: number,
 	allowRootRingStart: boolean,
-	state: MoleculeParseState
+	state: MoleculeParseState,
+	depth = 0,
+	preferInitialAngleForFirstBond = false
 ): void {
+	if (depth >= MAX_PARSE_DEPTH || state.atoms.length >= MAX_CHEMFIG_ATOMS) return
 	const cursor: ChainCursor = { atomIdx: startAtomIdx, angleDeg: initialAngleDeg }
 	let pos = 0
 	let isVeryFirstToken = allowRootRingStart
+	let isFirstBondInSequence = true
 
-	while (pos < src.length) {
+	while (pos < src.length && state.atoms.length < MAX_CHEMFIG_ATOMS) {
 		while (pos < src.length && /\s/.test(src[pos]!)) pos += 1
 		if (pos >= src.length) break
 
 		if (src[pos] === "(") {
 			const brBlk = extractBalancedBlock(src, pos, "(", ")")
 			if (brBlk !== null) {
-				parseChemfigSequence(brBlk.content, cursor.atomIdx, cursor.angleDeg, false, state)
+				parseChemfigSequence(brBlk.content, cursor.atomIdx, cursor.angleDeg, false, state, depth + 1, false)
 				pos = brBlk.endIdx
 				continue
 			}
 		}
 
 		if (src[pos] === "*") {
-			pos = parseRingBlock(src, pos, cursor.atomIdx, cursor.angleDeg, isVeryFirstToken, state)
+			pos = parseRingBlock(src, pos, cursor.atomIdx, cursor.angleDeg, isVeryFirstToken, state, depth + 1)
 			isVeryFirstToken = false
 			continue
 		}
 
 		if (src[pos] === "?") {
-			pos += 1
-			let hookName = "default"
-			let bondKind: ChemBondKind = "single"
-			let order: 1 | 2 | 3 = 1
-			if (src[pos] === "[") {
-				const hBlk = extractBalancedBlock(src, pos, "[", "]")
-				if (hBlk !== null) {
-					const hParts = splitTopLevelCsv(hBlk.content)
-					if (hParts[0] && hParts[0].length > 0) hookName = hParts[0].trim()
-					if (hParts[1]) {
-						const bMatch = matchBondToken(hParts[1].trim(), 0)
-						if (bMatch !== null) {
-							bondKind = bMatch.kind
-							order = bMatch.order
-						}
-					}
-					pos = hBlk.endIdx
-				}
-			}
-			addHookReference(state, cursor.atomIdx, hookName, bondKind, order)
+			pos = parseAndRegisterHook(src, pos, cursor.atomIdx, state)
 			continue
 		}
 
@@ -615,12 +791,13 @@ function parseChemfigSequence(
 		if (bond !== null) {
 			pos += bond.length
 			while (pos < src.length && /\s/.test(src[pos]!)) pos += 1
-			let bondAngleDeg = cursor.angleDeg
+			const bareBondDefault = isFirstBondInSequence && preferInitialAngleForFirstBond ? initialAngleDeg : 0
+			let bondAngleDeg = bareBondDefault
 			let bondLenPx = BASE_BOND_LEN
 			if (src[pos] === "[") {
 				const optBlk = extractBalancedBlock(src, pos, "[", "]")
 				if (optBlk !== null) {
-					const parsed = parseBondBracketSpec(optBlk.content, cursor.angleDeg)
+					const parsed = parseBondBracketSpec(optBlk.content, bareBondDefault === 0 ? cursor.angleDeg : bareBondDefault)
 					bondAngleDeg = parsed.angleDeg
 					bondLenPx = parsed.lenPx
 					pos = optBlk.endIdx
@@ -649,6 +826,7 @@ function parseChemfigSequence(
 			})
 			cursor.atomIdx = nextIdx
 			cursor.angleDeg = bondAngleDeg
+			isFirstBondInSequence = false
 			isVeryFirstToken = false
 			continue
 		}
@@ -684,8 +862,19 @@ const parseSingleChemfigMolecule = (
 	readonly maxY: number
 } => {
 	let expanded = body
-	for (const [name, subBody] of submols.entries()) {
-		expanded = expanded.replace(new RegExp(`\\\\!?${name}(?![A-Za-z0-9])`, "g"), subBody)
+	for (let pass = 0; pass < 4 && expanded.length <= MAX_EXPANDED_CHEMFIG_LEN; pass += 1) {
+		let changed = false
+		for (const [name, subBody] of submols.entries()) {
+			const safe = escapeRegexLiteral(name)
+			const pattern = new RegExp(`(?:!\\{${safe}\\}|[!\\\\]${safe}(?![A-Za-z0-9_]))`, "g")
+			const next = expanded.replace(pattern, () => subBody)
+			if (next !== expanded) {
+				expanded = next
+				changed = true
+				if (expanded.length > MAX_EXPANDED_CHEMFIG_LEN) break
+			}
+		}
+		if (!changed) break
 	}
 
 	const state: MoleculeParseState = {
@@ -696,18 +885,31 @@ const parseSingleChemfigMolecule = (
 		hooks: new Map()
 	}
 
-	parseChemfigSequence(expanded, 0, 0, true, state)
+	parseChemfigSequence(expanded, 0, 0, true, state, 0, false)
 
-	// Drop unlabelled origin anchor only if no bonds exist and empty
 	let minX = Number.POSITIVE_INFINITY
 	let maxX = Number.NEGATIVE_INFINITY
 	let minY = Number.POSITIVE_INFINITY
 	let maxY = Number.NEGATIVE_INFINITY
 	for (const atom of state.atoms) {
-		minX = Math.min(minX, atom.x - (atom.showLabel ? 14 : 4))
-		maxX = Math.max(maxX, atom.x + (atom.showLabel ? 14 : 4))
+		const halfW = atom.showLabel ? Math.max(14, atom.displayLabel.length * 4.2 + 6) : 4
+		minX = Math.min(minX, atom.x - halfW)
+		maxX = Math.max(maxX, atom.x + halfW)
 		minY = Math.min(minY, atom.y - 12)
 		maxY = Math.max(maxY, atom.y + 12)
+	}
+	for (const ann of state.annotations) {
+		const halfW = Math.max(8, ann.text.length * 3.5 + 4)
+		minX = Math.min(minX, ann.x - halfW)
+		maxX = Math.max(maxX, ann.x + halfW)
+		minY = Math.min(minY, ann.y - 10)
+		maxY = Math.max(maxY, ann.y + 10)
+	}
+	for (const rc of state.ringCircles) {
+		minX = Math.min(minX, rc.cx - rc.r - 4)
+		maxX = Math.max(maxX, rc.cx + rc.r + 4)
+		minY = Math.min(minY, rc.cy - rc.r - 4)
+		maxY = Math.max(maxY, rc.cy + rc.r + 4)
 	}
 	if (!Number.isFinite(minX)) {
 		minX = -20
@@ -733,16 +935,21 @@ const extractSingleChemfigInput = (
 			const pos2 = skipWhitespace(working, innerBlk.endIdx)
 			const titleBlk = working[pos2] === "{" ? extractBalancedBlock(working, pos2, "{", "}") : null
 			if (titleBlk !== null) {
-				inferredName = formatChemfigAtomText(titleBlk.content)
+				inferredName = formatChemfigLabelText(titleBlk.content)
 			}
 			working = innerBlk.content.trim()
 		}
 	}
 
-	const figMatch = /\\chemfig(?:\s*\[[^\]]*\])?\s*/.exec(working)
+	const figMatch = /\\chemfig(?![A-Za-z])/.exec(working)
 	if (figMatch !== null) {
-		const blkPos = figMatch.index + figMatch[0].length
-		const blk = working[blkPos] === "{" ? extractBalancedBlock(working, blkPos, "{", "}") : null
+		let scan = skipWhitespace(working, figMatch.index + figMatch[0].length)
+		while (working[scan] === "[") {
+			const optBlk = extractBalancedBlock(working, scan, "[", "]")
+			if (optBlk === null) break
+			scan = skipWhitespace(working, optBlk.endIdx)
+		}
+		const blk = working[scan] === "{" ? extractBalancedBlock(working, scan, "{", "}") : null
 		if (blk !== null) {
 			return { expr: blk.content.trim(), ...(inferredName ? { name: inferredName } : {}) }
 		}
@@ -781,7 +988,7 @@ const parseArrowSpec = (
 			const close = open === "[" ? "]" : "}"
 			const blk = extractBalancedBlock(s, pos, open, close)
 			if (blk !== null) {
-				const formatted = formatChemfigAtomText(blk.content.replace(/^\*\{[^}]*\}/, ""))
+				const formatted = formatChemfigLabelText(blk.content.replace(/^\*\{[^}]*\}/, ""))
 				labels.push(formatted)
 				pos = blk.endIdx
 				continue
@@ -795,6 +1002,36 @@ const parseArrowSpec = (
 		...(labels[1] && labels[1].length > 0 ? { below: labels[1] } : {})
 	}
 }
+
+const projectChemBonds = (
+	atoms: ReadonlyArray<ParsedChemAtom>,
+	bonds: ReadonlyArray<ParsedChemBond>,
+	dx: number,
+	dy: number
+): Array<Chem2DBondSegment> =>
+	bonds.map((b) => {
+		const p1 = atoms[b.from]!
+		const p2 = atoms[b.to]!
+		const x1 = round2(p1.x + dx)
+		const y1 = round2(p1.y + dy)
+		const x2 = round2(p2.x + dx)
+		const y2 = round2(p2.y + dy)
+		const bdx = x2 - x1
+		const bdy = y2 - y1
+		const len = Math.max(1, Math.hypot(bdx, bdy))
+		return {
+			x1,
+			y1,
+			x2,
+			y2,
+			nx: round3(-bdy / len),
+			ny: round3(bdx / len),
+			order: b.order,
+			inRing: b.inRing,
+			bondKind: b.bondKind,
+			...(b.doubleSide !== undefined ? { doubleSide: b.doubleSide } : {})
+		}
+	})
 
 const layoutSchemeSequence = (
 	schemeBody: string,
@@ -835,8 +1072,15 @@ const layoutSchemeSequence = (
 				const blk = extractBalancedBlock(schemeBody, scan, open, close)
 				if (blk !== null) {
 					arrowSpecStr = blk.content
-					scan = blk.endIdx
+					scan = skipWhitespace(schemeBody, blk.endIdx)
 				}
+			}
+			while (schemeBody[scan] === "[" || schemeBody[scan] === "(") {
+				const open = schemeBody[scan] as "[" | "("
+				const close = open === "[" ? "]" : ")"
+				const trailing = extractBalancedBlock(schemeBody, scan, open, close)
+				if (trailing === null) break
+				scan = skipWhitespace(schemeBody, trailing.endIdx)
 			}
 			const parsedArrow = parseArrowSpec(arrowSpecStr)
 			tokens.push({
@@ -859,18 +1103,19 @@ const layoutSchemeSequence = (
 					tokens.push({
 						kind: "mol",
 						expr: inner.expr,
-						name: formatChemfigAtomText(arg2.content)
+						name: formatChemfigLabelText(arg2.content)
 					})
 					pos = arg2.endIdx
 					continue
 				}
 			}
 		}
-		if (schemeBody.startsWith("\\chemfig", pos)) {
+		if (schemeBody.startsWith("\\chemfig", pos) && !/[A-Za-z]/.test(schemeBody[pos + 8] ?? "")) {
 			let scan = skipWhitespace(schemeBody, pos + "\\chemfig".length)
-			if (schemeBody[scan] === "[") {
+			while (schemeBody[scan] === "[") {
 				const optBlk = extractBalancedBlock(schemeBody, scan, "[", "]")
-				if (optBlk !== null) scan = skipWhitespace(schemeBody, optBlk.endIdx)
+				if (optBlk === null) break
+				scan = skipWhitespace(schemeBody, optBlk.endIdx)
 			}
 			const figBlk = schemeBody[scan] === "{" ? extractBalancedBlock(schemeBody, scan, "{", "}") : null
 			if (figBlk !== null) {
@@ -879,12 +1124,27 @@ const layoutSchemeSequence = (
 				continue
 			}
 		}
+		if (schemeBody.startsWith("\\\\", pos)) {
+			pos += 2
+			continue
+		}
+		if (
+			schemeBody.startsWith("\\chemleft", pos) ||
+			schemeBody.startsWith("\\chemright", pos) ||
+			schemeBody.startsWith("\\subscheme", pos)
+		) {
+			const cmdEnd = pos + (schemeBody.startsWith("\\chemleft", pos) ? 9 : 10)
+			let scan = skipWhitespace(schemeBody, cmdEnd)
+			if (schemeBody[scan] !== undefined && /[()[\]|.]/.test(schemeBody[scan]!)) scan += 1
+			pos = scan
+			continue
+		}
 
-		// Bare chunk until next TeX command
+		// Bare chunk until next TeX command (ignoring punctuation-only scheme separators)
 		let nextPos = pos + 1
 		while (nextPos < schemeBody.length && schemeBody[nextPos] !== "\\") nextPos += 1
 		const bare = schemeBody.slice(pos, nextPos).trim()
-		if (bare.length > 0) {
+		if (bare.length > 0 && !/^[()[\]{},.;]+$/.test(bare)) {
 			tokens.push({ kind: "mol", expr: bare })
 		}
 		pos = nextPos
@@ -937,24 +1197,8 @@ const layoutSchemeSequence = (
 				y: round2(a.y + dy)
 			})
 		}
-		for (const b of mol.bonds) {
-			const p1 = mol.atoms[b.from]!
-			const p2 = mol.atoms[b.to]!
-			const bdx = p2.x - p1.x
-			const bdy = p2.y - p1.y
-			const len = Math.max(1, Math.hypot(bdx, bdy))
-			allBonds.push({
-				x1: round2(p1.x + dx),
-				y1: round2(p1.y + dy),
-				x2: round2(p2.x + dx),
-				y2: round2(p2.y + dy),
-				nx: round3(-bdy / len),
-				ny: round3(bdx / len),
-				order: b.order,
-				inRing: b.inRing,
-				bondKind: b.bondKind,
-				...(b.doubleSide !== undefined ? { doubleSide: b.doubleSide } : {})
-			})
+		for (const b of projectChemBonds(mol.atoms, mol.bonds, dx, dy)) {
+			allBonds.push(b)
 		}
 		for (const rc of mol.ringCircles) {
 			allRingCircles.push({ cx: round2(rc.cx + dx), cy: round2(rc.cy + dy), r: rc.r })
@@ -1032,25 +1276,7 @@ export function layoutChemfig(rawInput: string): Chem2DLayout {
 		y: round2(a.y + dy)
 	}))
 
-	const placedBonds: Array<Chem2DBondSegment> = mol.bonds.map((b) => {
-		const p1 = placedAtoms[b.from]!
-		const p2 = placedAtoms[b.to]!
-		const bdx = p2.x - p1.x
-		const bdy = p2.y - p1.y
-		const len = Math.max(1, Math.hypot(bdx, bdy))
-		return {
-			x1: p1.x,
-			y1: p1.y,
-			x2: p2.x,
-			y2: p2.y,
-			nx: round3(-bdy / len),
-			ny: round3(bdx / len),
-			order: b.order,
-			inRing: b.inRing,
-			bondKind: b.bondKind,
-			...(b.doubleSide !== undefined ? { doubleSide: b.doubleSide } : {})
-		}
-	})
+	const placedBonds: Array<Chem2DBondSegment> = projectChemBonds(mol.atoms, mol.bonds, dx, dy)
 
 	const formulaPreview = placedAtoms
 		.filter((a) => a.showLabel)

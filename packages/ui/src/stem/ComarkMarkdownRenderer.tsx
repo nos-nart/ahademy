@@ -576,11 +576,15 @@ const attributesPluginInstance = attributes()
 const stemDigitMathPluginInstance = stemDigitMathPlugin()
 const mathPluginInstance = math({ brackets: true })
 
-export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
-	const cached = comarkDocCache.get(markdown)
+export function parseComarkMarkdownSync(
+	markdown: string,
+	options?: { readonly skipTexPromotion?: boolean | undefined }
+): ComarkDocument {
+	const cacheKey = options?.skipTexPromotion ? `skip-tex:${markdown}` : markdown
+	const cached = comarkDocCache.get(cacheKey)
 	if (cached !== undefined) {
-		comarkDocCache.delete(markdown)
-		comarkDocCache.set(markdown, cached)
+		comarkDocCache.delete(cacheKey)
+		comarkDocCache.set(cacheKey, cached)
 		return cached
 	}
 
@@ -597,7 +601,9 @@ export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 		content = markdown
 		data = {}
 	}
-	content = promoteStandaloneTexStemBlocks(content)
+	if (options?.skipTexPromotion !== true) {
+		content = promoteStandaloneTexStemBlocks(content)
+	}
 	let captured: ComarkDocument = {
 		nodes: [],
 		frontmatter: data,
@@ -647,13 +653,16 @@ export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 				comarkDocCache.delete(oldestKey)
 			}
 		}
-		comarkDocCache.set(markdown, captured)
+		comarkDocCache.set(cacheKey, captured)
 	}
 	return captured
 }
 
-export function extractComarkArticleMeta(markdown: string): ComarkArticleMeta {
-	const doc = parseComarkMarkdownSync(markdown)
+export function extractComarkArticleMeta(
+	markdown: string,
+	options?: { readonly skipTexPromotion?: boolean | undefined }
+): ComarkArticleMeta {
+	const doc = parseComarkMarkdownSync(markdown, options)
 	const metaRecord = (doc.meta ?? {}) as Record<string, unknown>
 	const rawToc = metaRecord["toc"] as Toc | undefined
 	const rawReadingTime = metaRecord["readingTime"] as ComarkReadingTime | undefined
@@ -1500,7 +1509,8 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 	showReadingTime = false,
 	showToc = false,
 	locale = "vi",
-	variant = "article"
+	variant = "article",
+	skipTexPromotion = false
 }: {
 	readonly markdown: string
 	readonly cache?: StemRenderCache | undefined
@@ -1509,8 +1519,11 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 	readonly showToc?: boolean | undefined
 	readonly locale?: "vi" | "en" | undefined
 	readonly variant?: "article" | "compact" | undefined
+	readonly skipTexPromotion?: boolean | undefined
 }) {
-	const { doc, toc: tocData, readingTime } = extractComarkArticleMeta(markdown)
+	const { doc, toc: tocData, readingTime } = extractComarkArticleMeta(markdown, {
+		skipTexPromotion
+	})
 	const localeRef = useRef<"vi" | "en">(locale)
 	useLayoutEffect(() => {
 		localeRef.current = locale

@@ -16,6 +16,7 @@ import {
 	type PointerEvent as ReactPointerEvent,
 	type ReactNode,
 	useId,
+	useMemo,
 	useRef,
 	useState
 } from "react"
@@ -3534,7 +3535,7 @@ function Chem2DBlockCard({
 							markerHeight="7"
 							refX="6"
 							refY="3.5"
-							orient="auto"
+							orient="auto-start-reverse"
 						>
 							<path d="M0,0 L7,3.5 L0,7 Z" fill="currentColor" />
 						</marker>
@@ -4174,7 +4175,10 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 				pendingFenceLanguage: null,
 				pendingFenceRaw: null
 			}
-	const activeMarkdown = promoteStandaloneTexStemBlocks(streamingSplit.committedMarkdown)
+	const activeMarkdown = useMemo(
+		() => promoteStandaloneTexStemBlocks(streamingSplit.committedMarkdown),
+		[streamingSplit.committedMarkdown]
+	)
 
 	if (!isStreaming && BLOCK_MARKDOWN_SYNTAX_REGEX.test(activeMarkdown)) {
 		return (
@@ -4184,6 +4188,7 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 					cache={cache}
 					locale={locale}
 					variant="compact"
+					skipTexPromotion
 				/>
 			</div>
 		)

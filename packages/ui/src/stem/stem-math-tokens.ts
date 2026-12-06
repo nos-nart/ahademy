@@ -985,6 +985,97 @@ const isTexEnvStart = (trimmed: string): "circuitikz" | "schemestart" | "chemfig
 	return null
 }
 
+const stripUnescapedTexComment = (line: string): string => {
+	let escaped = false
+	for (let i = 0; i < line.length; i += 1) {
+		const ch = line[i]
+		if (ch === "\\" && !escaped) {
+			escaped = true
+			continue
+		}
+		if (ch === "%" && !escaped) {
+			return line.slice(0, i)
+		}
+		escaped = false
+	}
+	return line
+}
+
+const pushPromotedOrRaw = (
+	lang: "physics-diagram" | "chem-2d",
+	buf: ReadonlyArray<string>,
+	out: Array<string>
+): void => {
+	const hasFenceDelimiter = buf.some((line) => /^\s*(?:`{3,}|~{3,})/.test(line))
+	if (hasFenceDelimiter) {
+		out.push(...buf)
+		return
+	}
+	out.push(`\`\`\`${lang}`, ...buf, "```")
+}
+
+const collectTexEnvironmentBlock = (
+	lines: ReadonlyArray<string>,
+	startIdx: number,
+	endToken: string
+): { readonly buf: ReadonlyArray<string>; readonly nextIdx: number } | null => {
+	const buf: Array<string> = []
+	for (let j = startIdx; j < lines.length; j += 1) {
+		const line = lines[j]!
+		buf.push(line)
+		if (stripUnescapedTexComment(line).includes(endToken)) {
+			return { buf, nextIdx: j + 1 }
+		}
+	}
+	return null
+}
+
+const collectBalancedChemfigBlock = (
+	lines: ReadonlyArray<string>,
+	startIdx: number,
+	targetIdx: number
+): { readonly buf: ReadonlyArray<string>; readonly nextIdx: number } | null => {
+	const targetTrimmed = lines[targetIdx]!.trim()
+	const requiredGroups = /^\\chemname\b/.test(targetTrimmed) ? 2 : 1
+	const buf: Array<string> = lines.slice(startIdx, targetIdx)
+	let braceDepth = 0
+	let completedGroups = 0
+	const maxIdx = Math.min(lines.length, targetIdx + 24)
+
+	for (let j = targetIdx; j < maxIdx; j += 1) {
+		const rawLine = lines[j]!
+		buf.push(rawLine)
+		const scanLine = stripUnescapedTexComment(rawLine)
+		let escaped = false
+		for (let k = 0; k < scanLine.length; k += 1) {
+			const ch = scanLine[k]!
+			if (ch === "\\" && !escaped) {
+				escaped = true
+				continue
+			}
+			if (!escaped) {
+				if (ch === "{") {
+					braceDepth += 1
+				} else if (ch === "}" && braceDepth > 0) {
+					braceDepth -= 1
+					if (braceDepth === 0) {
+						completedGroups += 1
+						if (completedGroups >= requiredGroups) {
+							const trailing = scanLine.slice(k + 1).trim()
+							if (trailing.length > 0 && !/^[.;,]$/.test(trailing)) {
+								return null
+							}
+							return { buf, nextIdx: j + 1 }
+						}
+					}
+				}
+			}
+			escaped = false
+		}
+	}
+	return null
+}
+
 /**
  * Promotes standalone TeX `\begin{circuitikz}...\end{circuitikz}`, `\schemestart...\schemestop`,
  * and standalone `\chemfig{...}` / `\chemname{...}{...}` blocks outside code fences into
@@ -994,6 +1085,7 @@ export function promoteStandaloneTexStemBlocks(markdown: string): string {
 	if (
 		!markdown.includes("\\begin{circuitikz}") &&
 		!markdown.includes("\\chemfig") &&
+		!markdown.includes("\\chemname") &&
 		!markdown.includes("\\schemestart")
 	) {
 		return markdown
@@ -1001,27 +1093,33 @@ export function promoteStandaloneTexStemBlocks(markdown: string): string {
 
 	const lines = markdown.split(/\r?\n/)
 	const out: Array<string> = []
-	let activeFenceMarker: string | null = null
+	let activeFence: { readonly char: "`" | "~"; readonly len: number } | null = null
 	let i = 0
 
 	while (i < lines.length) {
 		const line = lines[i]!
 		const trimmed = line.trim()
 
-		const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed)
+		const fenceMatch = /^(`{3,}|~{3,})(.*)$/.exec(trimmed)
 		if (fenceMatch !== null) {
-			const marker = fenceMatch[1]![0]!
-			if (activeFenceMarker === null) {
-				activeFenceMarker = marker
-			} else if (activeFenceMarker === marker && /^[`~]+\s*$/.test(trimmed)) {
-				activeFenceMarker = null
+			const markerRun = fenceMatch[1]!
+			const char = markerRun[0] as "`" | "~"
+			const rest = (fenceMatch[2] ?? "").trim()
+			if (activeFence === null) {
+				activeFence = { char, len: markerRun.length }
+			} else if (
+				activeFence.char === char &&
+				markerRun.length >= activeFence.len &&
+				rest.length === 0
+			) {
+				activeFence = null
 			}
 			out.push(line)
 			i += 1
 			continue
 		}
 
-		if (activeFenceMarker !== null) {
+		if (activeFence !== null) {
 			out.push(line)
 			i += 1
 			continue
@@ -1030,83 +1128,88 @@ export function promoteStandaloneTexStemBlocks(markdown: string): string {
 		// Optional circuitikz preamble directly preceding \begin{circuitikz}
 		if (
 			(/^\\usepackage(?:\[[^\]]*\])?\{circuitikz\}/.test(trimmed) ||
-				/^\\ctikzset\b/.test(trimmed)) &&
+				/^\\(?:ctikzset|tikzset)\b/.test(trimmed)) &&
 			i + 1 < lines.length
 		) {
 			let look = i + 1
-			while (
-				look < lines.length &&
-				(lines[look]!.trim().length === 0 || /^\\ctikzset\b/.test(lines[look]!.trim()))
-			) {
-				look += 1
+			while (look < lines.length) {
+				const lookTrim = lines[look]!.trim()
+				if (
+					lookTrim.length === 0 ||
+					lookTrim.startsWith("%") ||
+					/^\\usepackage(?:\[[^\]]*\])?\{circuitikz\}/.test(lookTrim) ||
+					/^\\(?:ctikzset|tikzset)\b/.test(lookTrim)
+				) {
+					look += 1
+					continue
+				}
+				break
 			}
 			if (look < lines.length && /^\\begin\{circuitikz\}/.test(lines[look]!.trim())) {
-				const buf: Array<string> = []
-				let foundEnd = false
-				for (let j = i; j < lines.length; j += 1) {
-					buf.push(lines[j]!)
-					if (lines[j]!.includes("\\end{circuitikz}")) {
-						out.push("```physics-diagram", ...buf, "```")
-						i = j + 1
-						foundEnd = true
-						break
+				const collected = collectTexEnvironmentBlock(lines, i, "\\end{circuitikz}")
+				if (collected !== null) {
+					pushPromotedOrRaw("physics-diagram", collected.buf, out)
+					i = collected.nextIdx
+					continue
+				}
+			}
+		}
+
+		// Optional chemfig preamble (\definesubmol / \setchemfig) directly preceding \chemfig / \chemname / \schemestart
+		if (/^\\(?:definesubmol|setchemfig)\b/.test(trimmed) && i + 1 < lines.length) {
+			let look = i + 1
+			while (look < lines.length) {
+				const lookTrim = lines[look]!.trim()
+				if (
+					lookTrim.length === 0 ||
+					lookTrim.startsWith("%") ||
+					/^\\(?:definesubmol|setchemfig)\b/.test(lookTrim)
+				) {
+					look += 1
+					continue
+				}
+				break
+			}
+			if (look < lines.length) {
+				const nextKind = isTexEnvStart(lines[look]!.trim())
+				if (nextKind === "schemestart") {
+					const collected = collectTexEnvironmentBlock(lines, i, "\\schemestop")
+					if (collected !== null) {
+						pushPromotedOrRaw("chem-2d", collected.buf, out)
+						i = collected.nextIdx
+						continue
+					}
+				} else if (nextKind === "chemfig") {
+					const collected = collectBalancedChemfigBlock(lines, i, look)
+					if (collected !== null) {
+						pushPromotedOrRaw("chem-2d", collected.buf, out)
+						i = collected.nextIdx
+						continue
 					}
 				}
-				if (foundEnd) continue
 			}
 		}
 
 		const kind = isTexEnvStart(trimmed)
 		if (kind === "circuitikz") {
-			const buf: Array<string> = []
-			let foundEnd = false
-			for (let j = i; j < lines.length; j += 1) {
-				buf.push(lines[j]!)
-				if (lines[j]!.includes("\\end{circuitikz}")) {
-					out.push("```physics-diagram", ...buf, "```")
-					i = j + 1
-					foundEnd = true
-					break
-				}
+			const collected = collectTexEnvironmentBlock(lines, i, "\\end{circuitikz}")
+			if (collected !== null) {
+				pushPromotedOrRaw("physics-diagram", collected.buf, out)
+				i = collected.nextIdx
+				continue
 			}
-			if (foundEnd) continue
 		} else if (kind === "schemestart") {
-			const buf: Array<string> = []
-			let foundEnd = false
-			for (let j = i; j < lines.length; j += 1) {
-				buf.push(lines[j]!)
-				if (lines[j]!.includes("\\schemestop")) {
-					out.push("```chem-2d", ...buf, "```")
-					i = j + 1
-					foundEnd = true
-					break
-				}
+			const collected = collectTexEnvironmentBlock(lines, i, "\\schemestop")
+			if (collected !== null) {
+				pushPromotedOrRaw("chem-2d", collected.buf, out)
+				i = collected.nextIdx
+				continue
 			}
-			if (foundEnd) continue
 		} else if (kind === "chemfig") {
-			let braceDepth = 0
-			const buf: Array<string> = []
-			let closedIdx: number | null = null
-			let sawBrace = false
-			for (let j = i; j < Math.min(lines.length, i + 24); j += 1) {
-				const cur = lines[j]!
-				buf.push(cur)
-				for (const ch of cur) {
-					if (ch === "{") {
-						braceDepth += 1
-						sawBrace = true
-					} else if (ch === "}" && braceDepth > 0) {
-						braceDepth -= 1
-					}
-				}
-				if (sawBrace && braceDepth === 0) {
-					closedIdx = j
-					break
-				}
-			}
-			if (closedIdx !== null) {
-				out.push("```chem-2d", ...buf, "```")
-				i = closedIdx + 1
+			const collected = collectBalancedChemfigBlock(lines, i, i)
+			if (collected !== null) {
+				pushPromotedOrRaw("chem-2d", collected.buf, out)
+				i = collected.nextIdx
 				continue
 			}
 		}
