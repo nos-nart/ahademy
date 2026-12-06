@@ -977,3 +977,143 @@ export function hasRenderableMath(text: string): boolean {
 	}
 	return false
 }
+
+const isTexEnvStart = (trimmed: string): "circuitikz" | "schemestart" | "chemfig" | null => {
+	if (/^\\begin\{circuitikz\}/.test(trimmed)) return "circuitikz"
+	if (/^\\schemestart\b/.test(trimmed)) return "schemestart"
+	if (/^\\(?:chemname|chemfig)\b/.test(trimmed)) return "chemfig"
+	return null
+}
+
+/**
+ * Promotes standalone TeX `\begin{circuitikz}...\end{circuitikz}`, `\schemestart...\schemestop`,
+ * and standalone `\chemfig{...}` / `\chemname{...}{...}` blocks outside code fences into
+ * renderable `physics-diagram` / `chem-2d` fences.
+ */
+export function promoteStandaloneTexStemBlocks(markdown: string): string {
+	if (
+		!markdown.includes("\\begin{circuitikz}") &&
+		!markdown.includes("\\chemfig") &&
+		!markdown.includes("\\schemestart")
+	) {
+		return markdown
+	}
+
+	const lines = markdown.split(/\r?\n/)
+	const out: Array<string> = []
+	let activeFenceMarker: string | null = null
+	let i = 0
+
+	while (i < lines.length) {
+		const line = lines[i]!
+		const trimmed = line.trim()
+
+		const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed)
+		if (fenceMatch !== null) {
+			const marker = fenceMatch[1]![0]!
+			if (activeFenceMarker === null) {
+				activeFenceMarker = marker
+			} else if (activeFenceMarker === marker && /^[`~]+\s*$/.test(trimmed)) {
+				activeFenceMarker = null
+			}
+			out.push(line)
+			i += 1
+			continue
+		}
+
+		if (activeFenceMarker !== null) {
+			out.push(line)
+			i += 1
+			continue
+		}
+
+		// Optional circuitikz preamble directly preceding \begin{circuitikz}
+		if (
+			(/^\\usepackage(?:\[[^\]]*\])?\{circuitikz\}/.test(trimmed) ||
+				/^\\ctikzset\b/.test(trimmed)) &&
+			i + 1 < lines.length
+		) {
+			let look = i + 1
+			while (
+				look < lines.length &&
+				(lines[look]!.trim().length === 0 || /^\\ctikzset\b/.test(lines[look]!.trim()))
+			) {
+				look += 1
+			}
+			if (look < lines.length && /^\\begin\{circuitikz\}/.test(lines[look]!.trim())) {
+				const buf: Array<string> = []
+				let foundEnd = false
+				for (let j = i; j < lines.length; j += 1) {
+					buf.push(lines[j]!)
+					if (lines[j]!.includes("\\end{circuitikz}")) {
+						out.push("```physics-diagram", ...buf, "```")
+						i = j + 1
+						foundEnd = true
+						break
+					}
+				}
+				if (foundEnd) continue
+			}
+		}
+
+		const kind = isTexEnvStart(trimmed)
+		if (kind === "circuitikz") {
+			const buf: Array<string> = []
+			let foundEnd = false
+			for (let j = i; j < lines.length; j += 1) {
+				buf.push(lines[j]!)
+				if (lines[j]!.includes("\\end{circuitikz}")) {
+					out.push("```physics-diagram", ...buf, "```")
+					i = j + 1
+					foundEnd = true
+					break
+				}
+			}
+			if (foundEnd) continue
+		} else if (kind === "schemestart") {
+			const buf: Array<string> = []
+			let foundEnd = false
+			for (let j = i; j < lines.length; j += 1) {
+				buf.push(lines[j]!)
+				if (lines[j]!.includes("\\schemestop")) {
+					out.push("```chem-2d", ...buf, "```")
+					i = j + 1
+					foundEnd = true
+					break
+				}
+			}
+			if (foundEnd) continue
+		} else if (kind === "chemfig") {
+			let braceDepth = 0
+			const buf: Array<string> = []
+			let closedIdx: number | null = null
+			let sawBrace = false
+			for (let j = i; j < Math.min(lines.length, i + 24); j += 1) {
+				const cur = lines[j]!
+				buf.push(cur)
+				for (const ch of cur) {
+					if (ch === "{") {
+						braceDepth += 1
+						sawBrace = true
+					} else if (ch === "}" && braceDepth > 0) {
+						braceDepth -= 1
+					}
+				}
+				if (sawBrace && braceDepth === 0) {
+					closedIdx = j
+					break
+				}
+			}
+			if (closedIdx !== null) {
+				out.push("```chem-2d", ...buf, "```")
+				i = closedIdx + 1
+				continue
+			}
+		}
+
+		out.push(line)
+		i += 1
+	}
+
+	return out.join("\n")
+}

@@ -1,8 +1,10 @@
+import { isChemfigCode, layoutChemfig } from "./chemfig-parser"
+
 export interface ResolvedChemStructure {
 	readonly inputRaw: string
 	readonly resolvedSmiles: string
 	readonly displayFormula: string
-	readonly inputKind: "smiles" | "formula"
+	readonly inputKind: "smiles" | "formula" | "chemfig"
 	readonly inferredName?: string | undefined
 }
 
@@ -25,6 +27,16 @@ export interface Chem2DBondSegment {
 	readonly ny: number
 	readonly order: 1 | 2 | 3
 	readonly inRing: boolean
+	readonly bondKind?:
+		| "single"
+		| "double"
+		| "triple"
+		| "wedge_in"
+		| "wedge_out"
+		| "dash_in"
+		| "dash_out"
+		| undefined
+	readonly doubleSide?: "center" | "left" | "right" | undefined
 }
 
 export interface Chem2DLayout {
@@ -32,6 +44,24 @@ export interface Chem2DLayout {
 	readonly atoms: ReadonlyArray<Chem2DAtomPoint>
 	readonly bonds: ReadonlyArray<Chem2DBondSegment>
 	readonly viewBox: string
+	readonly ringCircles?:
+		| ReadonlyArray<{ readonly cx: number; readonly cy: number; readonly r: number }>
+		| undefined
+	readonly annotations?:
+		| ReadonlyArray<{ readonly x: number; readonly y: number; readonly text: string }>
+		| undefined
+	readonly schemeArrows?:
+		| ReadonlyArray<{
+				readonly x1: number
+				readonly x2: number
+				readonly y: number
+				readonly kind: "forward" | "backward" | "equilibrium" | "double"
+				readonly above?: string | undefined
+				readonly below?: string | undefined
+		  }>
+		| undefined
+	readonly schemePlusSigns?: ReadonlyArray<{ readonly x: number; readonly y: number }> | undefined
+	readonly isSkeletal?: boolean | undefined
 }
 
 interface KnownChemEntry {
@@ -1035,6 +1065,9 @@ function formatAtomGroupLabel(
 }
 
 export function layoutChem2D(rawInput: string): Chem2DLayout {
+	if (isChemfigCode(rawInput)) {
+		return layoutChemfig(rawInput)
+	}
 	const resolved = resolveChemInput(rawInput)
 	const graph = parseSmilesGraph(resolved.resolvedSmiles)
 	if (graph.atoms.length === 0) {

@@ -41,6 +41,7 @@ import {
 	sanitizeStemMarkdownUrl
 } from "./StemMarkdownRenderer"
 import { defaultStemRenderCache, type StemRenderCache } from "./stem-lru-cache"
+import { promoteStandaloneTexStemBlocks } from "./stem-math-tokens"
 
 export type { Toc as ComarkToc, TocLink as ComarkTocLink }
 
@@ -596,6 +597,7 @@ export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 		content = markdown
 		data = {}
 	}
+	content = promoteStandaloneTexStemBlocks(content)
 	let captured: ComarkDocument = {
 		nodes: [],
 		frontmatter: data,

@@ -47,6 +47,7 @@ import {
 	isEscapedAt,
 	normalizeStemLatexCommands,
 	parseMatrixEnvAt,
+	promoteStandaloneTexStemBlocks,
 	readBigOpLimits,
 	readBracedGroup,
 	readScriptOperand,
@@ -3281,7 +3282,83 @@ const DNA_COMPLEMENT_MAP: Readonly<Record<string, string>> = {
 }
 
 function Chem2DBondElement({ bond }: { readonly bond: ChemLayoutResult["bonds"][number] }) {
+	const bondKind = bond.bondKind ?? (bond.order === 2 ? "double" : bond.order === 3 ? "triple" : "single")
+
+	if (bondKind === "wedge_out" || bondKind === "wedge_in") {
+		const wideW = 4.2
+		const tipW = 0.7
+		const startW = bondKind === "wedge_out" ? tipW : wideW
+		const endW = bondKind === "wedge_out" ? wideW : tipW
+		const points = [
+			`${bond.x1 + bond.nx * startW},${bond.y1 + bond.ny * startW}`,
+			`${bond.x2 + bond.nx * endW},${bond.y2 + bond.ny * endW}`,
+			`${bond.x2 - bond.nx * endW},${bond.y2 - bond.ny * endW}`,
+			`${bond.x1 - bond.nx * startW},${bond.y1 - bond.ny * startW}`
+		].join(" ")
+		return (
+			<g data-chem-bond={bondKind}>
+				<polygon points={points} fill="currentColor" />
+			</g>
+		)
+	}
+
+	if (bondKind === "dash_out" || bondKind === "dash_in") {
+		const steps = [0.2, 0.36, 0.52, 0.68, 0.84] as const
+		return (
+			<g data-chem-bond={bondKind}>
+				{steps.map((t, idx) => {
+					const cx = bond.x1 + (bond.x2 - bond.x1) * t
+					const cy = bond.y1 + (bond.y2 - bond.y1) * t
+					const hw = (bondKind === "dash_out" ? 0.9 + t * 3.1 : 4.0 - t * 3.1)
+					return (
+						<line
+							key={`dash-${idx}`}
+							x1={cx + bond.nx * hw}
+							y1={cy + bond.ny * hw}
+							x2={cx - bond.nx * hw}
+							y2={cy - bond.ny * hw}
+							stroke="currentColor"
+							strokeWidth={1.55}
+							strokeLinecap="round"
+						/>
+					)
+				})}
+			</g>
+		)
+	}
+
 	if (bond.order === 2) {
+		if (bond.doubleSide === "left" || bond.doubleSide === "right") {
+			const sign = bond.doubleSide === "left" ? 1 : -1
+			const insetOffset = 4.4 * sign
+			const trim = 0.12
+			const ix1 = bond.x1 + (bond.x2 - bond.x1) * trim + bond.nx * insetOffset
+			const iy1 = bond.y1 + (bond.y2 - bond.y1) * trim + bond.ny * insetOffset
+			const ix2 = bond.x2 - (bond.x2 - bond.x1) * trim + bond.nx * insetOffset
+			const iy2 = bond.y2 - (bond.y2 - bond.y1) * trim + bond.ny * insetOffset
+			return (
+				<g data-chem-bond="2">
+					<line
+						x1={bond.x1}
+						y1={bond.y1}
+						x2={bond.x2}
+						y2={bond.y2}
+						stroke="currentColor"
+						strokeWidth={1.8}
+						strokeLinecap="round"
+					/>
+					<line
+						x1={ix1}
+						y1={iy1}
+						x2={ix2}
+						y2={iy2}
+						stroke="currentColor"
+						strokeWidth={1.55}
+						strokeLinecap="round"
+					/>
+				</g>
+			)
+		}
 		const offset = 2.4
 		return (
 			<g data-chem-bond="2">
@@ -3355,8 +3432,17 @@ function Chem2DBondElement({ bond }: { readonly bond: ChemLayoutResult["bonds"][
 	)
 }
 
-function Chem2DAtomElement({ atom }: { readonly atom: ChemLayoutResult["atoms"][number] }) {
+function Chem2DAtomElement({
+	atom,
+	isSkeletal = false
+}: {
+	readonly atom: ChemLayoutResult["atoms"][number]
+	readonly isSkeletal?: boolean | undefined
+}) {
 	if (!atom.showLabel) {
+		if (isSkeletal) {
+			return null
+		}
 		return (
 			<g data-chem-atom={atom.symbol}>
 				<circle cx={atom.x} cy={atom.y} r={2} fill="currentColor" fillOpacity={0.75} />
@@ -3403,12 +3489,18 @@ function Chem2DBlockCard({
 	readonly locale?: "vi" | "en" | undefined
 }) {
 	const copy = STEM_RENDERER_COPY[locale]
+	const rawSvgId = useId()
+	const arrowMarkerId = toSvgSafeId("chem-scheme-arrow", rawSvgId)
 	const chemLayout = cache.getOrCompute(`chem-layout:${spec.smiles}`, () =>
 		layoutChem2D(spec.smiles)
 	)
 	const captionText = spec.caption ?? chemLayout.resolved.inferredName
 	const nextBondKey = makeKeyTracker()
 	const nextAtomKey = makeKeyTracker()
+	const hasSchemeOrGraphics =
+		chemLayout.atoms.length > 0 ||
+		(chemLayout.schemeArrows?.length ?? 0) > 0 ||
+		(chemLayout.ringCircles?.length ?? 0) > 0
 
 	return (
 		<figure
@@ -3418,21 +3510,47 @@ function Chem2DBlockCard({
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<Badge variant="outline">{copy.chem2dBadge}</Badge>
-				<span
-					data-slot="chem-2d-formula"
-					className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 font-sans text-xs font-semibold text-foreground"
-				>
-					{chemLayout.resolved.displayFormula}
-				</span>
+				{chemLayout.resolved.displayFormula.length > 0 ? (
+					<span
+						data-slot="chem-2d-formula"
+						className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 font-sans text-xs font-semibold text-foreground"
+					>
+						{chemLayout.resolved.displayFormula}
+					</span>
+				) : null}
 			</div>
-			{chemLayout.atoms.length > 0 && (
+			{hasSchemeOrGraphics && (
 				<svg
 					data-slot="chem-2d-svg"
 					viewBox={chemLayout.viewBox}
 					role="img"
 					aria-label={`${copy.chem2dSvgAriaPrefix} ${captionText ?? chemLayout.resolved.displayFormula}`}
-					className="mt-2.5 h-36 w-full select-none"
+					className="mt-2.5 h-auto max-h-56 w-full select-none text-foreground"
 				>
+					<defs>
+						<marker
+							id={arrowMarkerId}
+							markerWidth="7"
+							markerHeight="7"
+							refX="6"
+							refY="3.5"
+							orient="auto"
+						>
+							<path d="M0,0 L7,3.5 L0,7 Z" fill="currentColor" />
+						</marker>
+					</defs>
+					{chemLayout.ringCircles?.map((rc, idx) => (
+						<circle
+							key={`ring-circle-${idx}`}
+							data-chem-ring-circle="true"
+							cx={rc.cx}
+							cy={rc.cy}
+							r={rc.r}
+							fill="none"
+							stroke="currentColor"
+							strokeWidth={1.55}
+						/>
+					))}
 					{chemLayout.bonds.map((bond) => (
 						<Chem2DBondElement
 							key={nextBondKey(`bond-${bond.order}-${bond.x1}-${bond.y1}-${bond.x2}-${bond.y2}`)}
@@ -3443,7 +3561,86 @@ function Chem2DBlockCard({
 						<Chem2DAtomElement
 							key={nextAtomKey(`atom-${atom.symbol}-${atom.x}-${atom.y}`)}
 							atom={atom}
+							isSkeletal={chemLayout.isSkeletal}
 						/>
+					))}
+					{chemLayout.schemePlusSigns?.map((plus, idx) => (
+						<text
+							key={`plus-${idx}`}
+							x={plus.x}
+							y={plus.y}
+							textAnchor="middle"
+							dominantBaseline="central"
+							fontSize={16}
+							fontWeight={600}
+							fill="currentColor"
+						>
+							+
+						</text>
+					))}
+					{chemLayout.schemeArrows?.map((arr, idx) => {
+						const mx = (arr.x1 + arr.x2) / 2
+						return (
+							<g key={`scheme-arrow-${idx}`} data-chem-scheme-arrow={arr.kind}>
+								{arr.kind === "equilibrium" ? (
+									<>
+										<line
+											x1={arr.x1}
+											y1={arr.y - 2.5}
+											x2={arr.x2}
+											y2={arr.y - 2.5}
+											stroke="currentColor"
+											strokeWidth={1.5}
+											markerEnd={`url(#${arrowMarkerId})`}
+										/>
+										<line
+											x1={arr.x2}
+											y1={arr.y + 2.5}
+											x2={arr.x1}
+											y2={arr.y + 2.5}
+											stroke="currentColor"
+											strokeWidth={1.5}
+											markerEnd={`url(#${arrowMarkerId})`}
+										/>
+									</>
+								) : (
+									<line
+										x1={arr.kind === "backward" ? arr.x2 : arr.x1}
+										y1={arr.y}
+										x2={arr.kind === "backward" ? arr.x1 : arr.x2}
+										y2={arr.y}
+										stroke="currentColor"
+										strokeWidth={1.7}
+										markerEnd={`url(#${arrowMarkerId})`}
+										markerStart={arr.kind === "double" ? `url(#${arrowMarkerId})` : undefined}
+									/>
+								)}
+								{arr.above !== undefined ? (
+									<text x={mx} y={arr.y - 9} textAnchor="middle" fontSize={10.5} fontWeight={600} fill="currentColor">
+										{arr.above}
+									</text>
+								) : null}
+								{arr.below !== undefined ? (
+									<text x={mx} y={arr.y + 15} textAnchor="middle" fontSize={10.5} fontWeight={500} fill="var(--color-muted-foreground)">
+										{arr.below}
+									</text>
+								) : null}
+							</g>
+						)
+					})}
+					{chemLayout.annotations?.map((ann, idx) => (
+						<text
+							key={`ann-${idx}`}
+							x={ann.x}
+							y={ann.y}
+							textAnchor="middle"
+							dominantBaseline="central"
+							fontSize={10.5}
+							fontWeight={600}
+							fill="var(--color-muted-foreground)"
+						>
+							{ann.text}
+						</text>
 					))}
 				</svg>
 			)}
@@ -3977,7 +4174,7 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 				pendingFenceLanguage: null,
 				pendingFenceRaw: null
 			}
-	const activeMarkdown = streamingSplit.committedMarkdown
+	const activeMarkdown = promoteStandaloneTexStemBlocks(streamingSplit.committedMarkdown)
 
 	if (!isStreaming && BLOCK_MARKDOWN_SYNTAX_REGEX.test(activeMarkdown)) {
 		return (
