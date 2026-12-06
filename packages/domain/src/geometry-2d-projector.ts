@@ -10,6 +10,8 @@ export interface ProjectedGeometry2DPolygon {
 	readonly id: string
 	readonly pointsStr: string
 	readonly fill: "none" | "primary" | "muted" | "accent" | "warning"
+	readonly fillColor?: string | undefined
+	readonly fillOpacity?: number | undefined
 }
 
 export interface ProjectedGeometry2DCircle {
@@ -22,6 +24,9 @@ export interface ProjectedGeometry2DCircle {
 	readonly labelX: number
 	readonly labelY: number
 	readonly label?: string | undefined
+	readonly arrow?: "none" | "end" | "start" | "both" | undefined
+	readonly strokeColor?: string | undefined
+	readonly strokeWidth?: number | undefined
 }
 
 export interface ProjectedGeometry2DSegmentLine {
@@ -43,6 +48,9 @@ export interface ProjectedGeometry2DSegment {
 	readonly labelX: number
 	readonly labelY: number
 	readonly label?: string | undefined
+	readonly arrow?: "none" | "end" | "start" | "both" | undefined
+	readonly strokeColor?: string | undefined
+	readonly strokeWidth?: number | undefined
 }
 
 export interface ProjectedGeometry2DAngle {
@@ -51,6 +59,7 @@ export interface ProjectedGeometry2DAngle {
 	readonly labelX: number
 	readonly labelY: number
 	readonly label?: string | undefined
+	readonly strokeColor?: string | undefined
 }
 
 export interface ProjectedGeometry2DPoint {
@@ -126,14 +135,65 @@ const clampIfAnchorInside = (
 const LABEL_POS_OFFSETS: Readonly<
 	Record<Exclude<MathGeometryLabelPos, "auto">, readonly [number, number]>
 > = {
-	top: [0, -14],
-	bottom: [0, 17],
-	left: [-15, 4],
-	right: [15, 4],
-	"top-left": [-12, -11],
-	"top-right": [12, -11],
-	"bottom-left": [-12, 15],
-	"bottom-right": [12, 15]
+	top: [0, -11],
+	bottom: [0, 15],
+	left: [-13, 4],
+	right: [13, 4],
+	"top-left": [-11, -9],
+	"top-right": [11, -9],
+	"bottom-left": [-11, 14],
+	"bottom-right": [11, 14]
+}
+
+const normalizeSweepDeltaDeg = (rawDeltaDeg: number): number => {
+	if (Math.abs(rawDeltaDeg) <= 360) return rawDeltaDeg
+	const mod = rawDeltaDeg % 360
+	return Math.abs(mod) < 1e-3 ? (rawDeltaDeg > 0 ? 359.5 : -359.5) : mod
+}
+
+export function expandCircleOrArcBounds(
+	cx: number,
+	cy: number,
+	r: number,
+	startAngleDeg: number | undefined,
+	endAngleDeg: number | undefined,
+	yDown: boolean
+): { readonly minX: number; readonly maxX: number; readonly minY: number; readonly maxY: number } {
+	if (
+		startAngleDeg === undefined ||
+		endAngleDeg === undefined ||
+		!Number.isFinite(startAngleDeg) ||
+		!Number.isFinite(endAngleDeg)
+	) {
+		return { minX: cx - r, maxX: cx + r, minY: cy - r, maxY: cy + r }
+	}
+	const deltaDeg = normalizeSweepDeltaDeg(endAngleDeg - startAngleDeg)
+	if (Math.abs(deltaDeg) >= 359.9) {
+		return { minX: cx - r, maxX: cx + r, minY: cy - r, maxY: cy + r }
+	}
+	const startMod = startAngleDeg % 360
+	const endMod = startMod + deltaDeg
+	const lo = Math.min(startMod, endMod)
+	const hi = Math.max(startMod, endMod)
+	const angles = [startMod, endMod]
+	for (let k = Math.ceil(lo / 90); k <= Math.floor(hi / 90); k += 1) {
+		angles.push(k * 90)
+	}
+	let minX = Number.POSITIVE_INFINITY
+	let maxX = Number.NEGATIVE_INFINITY
+	let minY = Number.POSITIVE_INFINITY
+	let maxY = Number.NEGATIVE_INFINITY
+	const ySign = yDown ? -1 : 1
+	for (const deg of angles) {
+		const rad = (deg * Math.PI) / 180
+		const px = cx + r * Math.cos(rad)
+		const py = cy + ySign * r * Math.sin(rad)
+		if (px < minX) minX = px
+		if (px > maxX) maxX = px
+		if (py < minY) minY = py
+		if (py > maxY) maxY = py
+	}
+	return { minX, maxX, minY, maxY }
 }
 
 const buildArcSvgPath = (
@@ -679,7 +739,9 @@ export function projectMathGeometry2DToSvg(
 		polygons.push({
 			id: poly.id,
 			pointsStr: pts.map((p) => `${round1(p.x)},${round1(p.y)}`).join(" "),
-			fill: poly.fill ?? "none"
+			fill: poly.fill ?? "none",
+			...(poly.fillColor !== undefined ? { fillColor: poly.fillColor } : {}),
+			...(poly.fillOpacity !== undefined ? { fillOpacity: poly.fillOpacity } : {})
 		})
 	}
 
@@ -701,29 +763,24 @@ export function projectMathGeometry2DToSvg(
 		}
 		const strokeDasharray = circle.style === "dashed" ? "5,5" : undefined
 		let arcPathD: string | undefined
+		let midDeg = -35
 		if (
 			circle.startAngleDeg !== undefined &&
 			circle.endAngleDeg !== undefined &&
 			Number.isFinite(circle.startAngleDeg) &&
 			Number.isFinite(circle.endAngleDeg)
 		) {
+			const deltaDeg = normalizeSweepDeltaDeg(circle.endAngleDeg - circle.startAngleDeg)
 			const startRad = (-circle.startAngleDeg * Math.PI) / 180
-			const endRad = (-circle.endAngleDeg * Math.PI) / 180
-			const twoPi = Math.PI * 2
-			let delta = (endRad - startRad) % twoPi
-			if (delta > 0) delta -= twoPi
-			if (delta <= -twoPi) delta += twoPi
-			if (Math.abs(delta) < twoPi - 1e-3) {
-				arcPathD = buildArcSvgPath(center.x, center.y, r, startRad, delta)
+			const deltaRad = (-deltaDeg * Math.PI) / 180
+			if (Math.abs(deltaDeg) > 1e-3 && Math.abs(deltaDeg) < 359.9) {
+				arcPathD = buildArcSvgPath(center.x, center.y, r, startRad, deltaRad)
+				midDeg = circle.startAngleDeg + deltaDeg / 2
 			}
 		}
-		const midDeg =
-			circle.startAngleDeg !== undefined && circle.endAngleDeg !== undefined
-				? (circle.startAngleDeg + circle.endAngleDeg) / 2
-				: -35
 		const midRad = (-midDeg * Math.PI) / 180
-		const rawLabelX = round1(center.x + (r + 12) * Math.cos(midRad))
-		const rawLabelY = round1(center.y + (r + 12) * Math.sin(midRad))
+		const rawLabelX = round1(center.x + (r + 14) * Math.cos(midRad))
+		const rawLabelY = round1(center.y + (r + 14) * Math.sin(midRad))
 		circles.push({
 			id: circle.id,
 			cx: round1(center.x),
@@ -733,7 +790,10 @@ export function projectMathGeometry2DToSvg(
 			arcPathD,
 			labelX: clampIfAnchorInside(rawLabelX, center.x, 14, VIEWPORT_WIDTH - 14, VIEWPORT_WIDTH),
 			labelY: clampIfAnchorInside(rawLabelY, center.y, 16, VIEWPORT_HEIGHT - 12, VIEWPORT_HEIGHT),
-			...(circle.label !== undefined ? { label: formatSvgLatexLabel(circle.label) } : {})
+			...(circle.label !== undefined ? { label: formatSvgLatexLabel(circle.label) } : {}),
+			...(circle.arrow !== undefined ? { arrow: circle.arrow } : {}),
+			...(circle.strokeColor !== undefined ? { strokeColor: circle.strokeColor } : {}),
+			...(circle.strokeWidth !== undefined ? { strokeWidth: circle.strokeWidth } : {})
 		})
 	}
 
@@ -818,7 +878,10 @@ export function projectMathGeometry2DToSvg(
 			parallelPaths,
 			labelX,
 			labelY,
-			...(seg.label !== undefined ? { label: formatSvgLatexLabel(seg.label) } : {})
+			...(seg.label !== undefined ? { label: formatSvgLatexLabel(seg.label) } : {}),
+			...(seg.arrow !== undefined ? { arrow: seg.arrow } : {}),
+			...(seg.strokeColor !== undefined ? { strokeColor: seg.strokeColor } : {}),
+			...(seg.strokeWidth !== undefined ? { strokeWidth: seg.strokeWidth } : {})
 		})
 	}
 
@@ -891,7 +954,8 @@ export function projectMathGeometry2DToSvg(
 				VIEWPORT_HEIGHT - 12,
 				VIEWPORT_HEIGHT
 			),
-			...(angle.label !== undefined ? { label: formatSvgLatexLabel(angle.label) } : {})
+			...(angle.label !== undefined ? { label: formatSvgLatexLabel(angle.label) } : {}),
+			...(angle.strokeColor !== undefined ? { strokeColor: angle.strokeColor } : {})
 		})
 	}
 
@@ -946,7 +1010,7 @@ export function projectMathGeometry2DToSvg(
 			id: pt.id,
 			x: round1(pt.x),
 			y: round1(pt.y),
-			label: formatSvgLatexLabel(pt.label ?? pt.id),
+			label: pt.label !== undefined ? formatSvgLatexLabel(pt.label) : pt.id,
 			labelX: clampIfAnchorInside(
 				round1(pt.x + offX),
 				pt.x,
@@ -971,22 +1035,44 @@ export function projectMathGeometry2DToSvg(
 	let maxX = VIEWPORT_WIDTH
 	let maxY = VIEWPORT_HEIGHT
 	for (const pt of points) {
-		minX = Math.min(minX, pt.x - 18, pt.labelX - 14)
-		minY = Math.min(minY, pt.y - 18, pt.labelY - 14)
-		maxX = Math.max(maxX, pt.x + 18, pt.labelX + 14)
-		maxY = Math.max(maxY, pt.y + 18, pt.labelY + 14)
+		if (!pt.showDot && pt.label.length === 0) continue
+		minX = Math.min(minX, pt.x - 18)
+		minY = Math.min(minY, pt.y - 18)
+		maxX = Math.max(maxX, pt.x + 18)
+		maxY = Math.max(maxY, pt.y + 18)
+		if (pt.label.length > 0) {
+			minX = Math.min(minX, pt.labelX - 14)
+			minY = Math.min(minY, pt.labelY - 14)
+			maxX = Math.max(maxX, pt.labelX + 14)
+			maxY = Math.max(maxY, pt.labelY + 14)
+		}
 	}
 	for (const c of circles) {
-		minX = Math.min(minX, c.cx - c.r - 12)
-		minY = Math.min(minY, c.cy - c.r - 12)
-		maxX = Math.max(maxX, c.cx + c.r + 12)
-		maxY = Math.max(maxY, c.cy + c.r + 12)
+		const orig = (spec.circles ?? []).find((sc) => sc.id === c.id)
+		const cBounds = expandCircleOrArcBounds(
+			c.cx,
+			c.cy,
+			c.r,
+			orig?.startAngleDeg,
+			orig?.endAngleDeg,
+			true
+		)
+		minX = Math.min(minX, cBounds.minX - 12)
+		minY = Math.min(minY, cBounds.minY - 12)
+		maxX = Math.max(maxX, cBounds.maxX + 12)
+		maxY = Math.max(maxY, cBounds.maxY + 12)
 		if (c.label !== undefined) {
 			minX = Math.min(minX, c.labelX - 14)
 			minY = Math.min(minY, c.labelY - 14)
 			maxX = Math.max(maxX, c.labelX + 14)
 			maxY = Math.max(maxY, c.labelY + 14)
 		}
+	}
+	if (spec.coordinateGrid !== undefined) {
+		minX = Math.min(minX, spec.coordinateGrid.minX - 16)
+		minY = Math.min(minY, spec.coordinateGrid.minY - 16)
+		maxX = Math.max(maxX, spec.coordinateGrid.maxX + 16)
+		maxY = Math.max(maxY, spec.coordinateGrid.maxY + 16)
 	}
 	for (const seg of segments) {
 		if (seg.label !== undefined) {

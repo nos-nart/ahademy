@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect"
-import { solveMathGeometry2DPoints } from "./geometry-2d-projector"
+import { expandCircleOrArcBounds, solveMathGeometry2DPoints } from "./geometry-2d-projector"
 import { solveMath3DVertices } from "./geometry-3d-projector"
 import { formatGeometrySpecToTikz } from "./geometry-tikz-exporter"
 import { isTikzGeometryCode, splitGeometryInputStatements } from "./geometry-tikz-lexer"
@@ -507,7 +507,10 @@ export function parseGeometryDsl(
 				style: seg.style,
 				...(seg.tickCount !== undefined ? { tickCount: seg.tickCount } : {}),
 				...(seg.parallelMarks !== undefined ? { parallelMarks: seg.parallelMarks } : {}),
-				...(seg.label !== undefined ? { label: seg.label } : {})
+				...(seg.label !== undefined ? { label: seg.label } : {}),
+				...(seg.arrow !== undefined ? { arrow: seg.arrow } : {}),
+				...(seg.strokeColor !== undefined ? { strokeColor: seg.strokeColor } : {}),
+				...(seg.strokeWidth !== undefined ? { strokeWidth: seg.strokeWidth } : {})
 			}
 		} else {
 			segments2D.push(seg)
@@ -1114,8 +1117,11 @@ export function parseGeometryDsl(
 		points: spec2D.points.map((pt) => {
 			const pos = initialSolved.get(pt.id)
 			return pos !== undefined ? { ...pt, x: pos.x, y: pos.y } : pt
-		})
+		}),
+		...(tikzCtx.showGrid === true ? { showGrid: true } : {})
 	}
+
+	let coordinateGrid2D: MathGeometryBlockSpec["coordinateGrid"]
 
 	// Auto-fit TikZ / tkz-euclide coordinates into 400x280 canvas with Y-up -> Y-down flip
 	if (tikzCtx.sawTikzCoords && spec2D.points.length > 0) {
@@ -1130,14 +1136,28 @@ export function parseGeometryDsl(
 			if (pt.y < minY) minY = pt.y
 			if (pt.y > maxY) maxY = pt.y
 		}
+		if (tikzCtx.gridBounds !== undefined) {
+			minX = Math.min(minX, tikzCtx.gridBounds.minX)
+			maxX = Math.max(maxX, tikzCtx.gridBounds.maxX)
+			minY = Math.min(minY, tikzCtx.gridBounds.minY)
+			maxY = Math.max(maxY, tikzCtx.gridBounds.maxY)
+		}
 		const ptById = new Map(spec2D.points.map((p) => [p.id, p]))
 		for (const c of spec2D.circles ?? []) {
 			const center = ptById.get(c.centerId)
 			if (center !== undefined && c.radius !== undefined) {
-				minX = Math.min(minX, center.x - c.radius)
-				maxX = Math.max(maxX, center.x + c.radius)
-				minY = Math.min(minY, center.y - c.radius)
-				maxY = Math.max(maxY, center.y + c.radius)
+				const cBounds = expandCircleOrArcBounds(
+					center.x,
+					center.y,
+					c.radius,
+					c.startAngleDeg,
+					c.endAngleDeg,
+					false
+				)
+				minX = Math.min(minX, cBounds.minX)
+				maxX = Math.max(maxX, cBounds.maxX)
+				minY = Math.min(minY, cBounds.minY)
+				maxY = Math.max(maxY, cBounds.maxY)
 			}
 		}
 
@@ -1173,6 +1193,20 @@ export function parseGeometryDsl(
 					}
 				: {})
 		}
+
+		if (tikzCtx.gridBounds !== undefined) {
+			const gb = tikzCtx.gridBounds
+			coordinateGrid2D = {
+				minX: round1(canvasCx + (gb.minX - rawCx) * scale),
+				maxX: round1(canvasCx + (gb.maxX - rawCx) * scale),
+				minY: round1(canvasCy - (gb.maxY - rawCy) * scale),
+				maxY: round1(canvasCy - (gb.minY - rawCy) * scale),
+				stepX: Math.max(4, round1(gb.step * scale)),
+				stepY: Math.max(4, round1(gb.step * scale)),
+				originX: round1(canvasCx + (0 - rawCx) * scale),
+				originY: round1(canvasCy - (0 - rawCy) * scale)
+			}
+		}
 	}
 
 	const finalSolved = solveMathGeometry2DPoints(spec2D)
@@ -1183,7 +1217,8 @@ export function parseGeometryDsl(
 			points: spec2D.points.map((pt) => {
 				const pos = finalSolved.get(pt.id)
 				return pos !== undefined ? { ...pt, x: round1(pos.x), y: round1(pos.y) } : pt
-			})
+			}),
+			...(coordinateGrid2D !== undefined ? { coordinateGrid: coordinateGrid2D } : {})
 		}
 	}
 }

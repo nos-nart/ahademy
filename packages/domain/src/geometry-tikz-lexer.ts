@@ -108,8 +108,96 @@ const NON_FILL_COLOR_TOKENS = new Set([
 	"very thick",
 	"ultra thick",
 	"smooth",
-	"rounded corners"
+	"rounded corners",
+	"help lines",
+	"bend left",
+	"bend right"
 ])
+
+const XCOLOR_BASE_RGB: Readonly<Record<string, readonly [number, number, number]>> = {
+	black: [15, 23, 42],
+	white: [255, 255, 255],
+	blue: [29, 78, 216],
+	orange: [234, 88, 12],
+	red: [220, 38, 38],
+	green: [21, 128, 61],
+	teal: [15, 118, 110],
+	cyan: [8, 145, 178],
+	sky: [2, 132, 199],
+	purple: [126, 34, 206],
+	violet: [109, 40, 217],
+	magenta: [190, 24, 93],
+	yellow: [202, 138, 4],
+	amber: [217, 119, 6],
+	gray: [100, 116, 139],
+	grey: [100, 116, 139],
+	darkgray: [71, 85, 105],
+	lightgray: [203, 213, 225],
+	brown: [146, 64, 14],
+	pink: [219, 39, 119],
+	olive: [77, 124, 15],
+	lime: [101, 163, 13]
+}
+
+const rgbToHex = (r: number, g: number, b: number): string => {
+	const toHex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0")
+	return `#${toHex(r)}${toHex(g)}${toHex(b)}`
+}
+
+export const resolveTikzColorSpec = (
+	raw: string,
+	mode: "stroke" | "fill"
+): { readonly color?: string | undefined; readonly opacity?: number | undefined } => {
+	const cleaned = raw.trim().toLowerCase()
+	if (cleaned.length === 0 || cleaned === "none") return {}
+	if (cleaned === "black" && mode === "stroke") return {}
+
+	const parts = cleaned.split("!").map((p) => p.trim()).filter(Boolean)
+	if (parts.length === 0) return {}
+
+	const rgbA = XCOLOR_BASE_RGB[parts[0]!]
+	if (rgbA === undefined) return {}
+
+	if (parts.length === 1) {
+		const hex = rgbToHex(rgbA[0], rgbA[1], rgbA[2])
+		return mode === "fill" ? { color: hex, opacity: 0.18 } : { color: hex }
+	}
+
+	const pct = Number(parts[1])
+	if (!Number.isFinite(pct)) {
+		return { color: rgbToHex(rgbA[0], rgbA[1], rgbA[2]) }
+	}
+	const wA = Math.max(0, Math.min(1, pct / 100))
+
+	if (parts.length >= 3) {
+		const rgbB = XCOLOR_BASE_RGB[parts[2]!]
+		if (rgbB !== undefined) {
+			return {
+				color: rgbToHex(
+					rgbA[0] * wA + rgbB[0] * (1 - wA),
+					rgbA[1] * wA + rgbB[1] * (1 - wA),
+					rgbA[2] * wA + rgbB[2] * (1 - wA)
+				)
+			}
+		}
+	}
+
+	if (mode === "fill") {
+		return {
+			color: rgbToHex(rgbA[0], rgbA[1], rgbA[2]),
+			opacity: Math.round(Math.max(0.08, Math.min(0.55, wA)) * 100) / 100
+		}
+	}
+
+	// Mix toward light slate (#cbd5e1) for 2-part stroke tint such as gray!60
+	return {
+		color: rgbToHex(
+			rgbA[0] * wA + 203 * (1 - wA),
+			rgbA[1] * wA + 213 * (1 - wA),
+			rgbA[2] * wA + 225 * (1 - wA)
+		)
+	}
+}
 
 export const round1 = (value: number): number => Math.round(value * 10) / 10
 export const round2 = (value: number): number => Math.round(value * 100) / 100
@@ -391,6 +479,53 @@ const resolveTikzPolygonFill = (colorRaw: string): PolygonFillKind | undefined =
 	return "primary"
 }
 
+const parseArrowTipSpec = (
+	token: string
+): "end" | "start" | "both" | undefined => {
+	const t = token.trim().toLowerCase()
+	if (t.length === 0 || t.startsWith(">=")) return undefined
+	if (
+		t === "<->" ||
+		t === "<|-|>" ||
+		t === "stealth-stealth" ||
+		t === "latex-latex" ||
+		t === "to-to"
+	) {
+		return "both"
+	}
+	if (
+		t === "->" ||
+		t === "->>" ||
+		t === "-stealth" ||
+		t === "-latex" ||
+		t === "-to" ||
+		t === "-|>"
+	) {
+		return "end"
+	}
+	if (
+		t === "<-" ||
+		t === "<<-" ||
+		t === "stealth-" ||
+		t === "latex-" ||
+		t === "to-" ||
+		t === "<|-"
+	) {
+		return "start"
+	}
+	return undefined
+}
+
+const LINE_WIDTH_KEYWORDS: Readonly<Record<string, number>> = {
+	"ultra thin": 0.7,
+	"very thin": 0.9,
+	thin: 1.1,
+	semithick: 1.45,
+	thick: 1.65,
+	"very thick": 2.0,
+	"ultra thick": 2.5
+}
+
 export const parseTikzDrawOptions = (
 	cmdKind: "draw" | "fill" | "filldraw" | "path",
 	optsRaw: string
@@ -398,31 +533,87 @@ export const parseTikzDrawOptions = (
 	readonly style: "solid" | "dashed"
 	readonly shouldStroke: boolean
 	readonly polygonFill: PolygonFillKind
+	readonly arrow: "none" | "end" | "start" | "both"
+	readonly strokeColor?: string | undefined
+	readonly strokeWidth?: number | undefined
+	readonly fillColor?: string | undefined
+	readonly fillOpacity?: number | undefined
 } => {
 	const style: "solid" | "dashed" = isDashedStyleOption(optsRaw) ? "dashed" : "solid"
 	let hasExplicitDraw = false
 	let explicitFill: PolygonFillKind | undefined
+	let arrow: "none" | "end" | "start" | "both" = "none"
+	let strokeColor: string | undefined
+	let strokeWidth: number | undefined
+	let fillColor: string | undefined
+	let fillOpacity: number | undefined
 
 	for (const tok of splitTopLevelCsv(optsRaw)) {
 		const lower = tok.trim().toLowerCase()
+		if (lower.length === 0) continue
+
+		const arrowSpec = parseArrowTipSpec(lower)
+		if (arrowSpec !== undefined) {
+			arrow = arrowSpec
+			continue
+		}
+
+		if (lower in LINE_WIDTH_KEYWORDS) {
+			strokeWidth = LINE_WIDTH_KEYWORDS[lower]
+			continue
+		}
+		if (lower === "help lines") {
+			strokeColor = "#cbd5e1"
+			strokeWidth = 0.75
+			continue
+		}
+
 		const eqIdx = lower.indexOf("=")
 		if (eqIdx > 0) {
 			const key = lower.slice(0, eqIdx).trim()
 			const val = lower.slice(eqIdx + 1).trim()
-			if (key === "draw" && val !== "none") {
-				hasExplicitDraw = true
+			if (key === "draw") {
+				if (val !== "none") {
+					hasExplicitDraw = true
+					const resolvedStroke = resolveTikzColorSpec(val, "stroke")
+					if (resolvedStroke.color !== undefined) {
+						strokeColor = resolvedStroke.color
+					}
+				}
 			} else if (key === "fill") {
 				explicitFill = val === "none" ? "none" : resolveTikzPolygonFill(val)
+				if (val !== "none") {
+					const resolvedFill = resolveTikzColorSpec(val, "fill")
+					if (resolvedFill.color !== undefined) fillColor = resolvedFill.color
+					if (resolvedFill.opacity !== undefined) fillOpacity = resolvedFill.opacity
+				}
+			} else if (key === "color") {
+				const resolvedStroke = resolveTikzColorSpec(val, "stroke")
+				if (resolvedStroke.color !== undefined) strokeColor = resolvedStroke.color
+			} else if (key === "line width") {
+				const ptNum = Number(val.replace(/pt$/i, "").trim())
+				if (Number.isFinite(ptNum) && ptNum > 0) {
+					strokeWidth = Math.round(Math.max(0.6, Math.min(4, ptNum * 1.15)) * 100) / 100
+				}
+			} else if (key === "fill opacity" || key === "opacity") {
+				const op = Number(val)
+				if (Number.isFinite(op) && op >= 0 && op <= 1) {
+					fillOpacity = op
+				}
 			}
 		} else if (lower === "draw") {
 			hasExplicitDraw = true
-		} else if (
-			(cmdKind === "fill" || cmdKind === "filldraw") &&
-			!NON_FILL_COLOR_TOKENS.has(lower) &&
-			!lower.includes(">") &&
-			!lower.includes("<")
-		) {
-			explicitFill = explicitFill ?? resolveTikzPolygonFill(lower)
+		} else if (!NON_FILL_COLOR_TOKENS.has(lower) && !lower.includes(">") && !lower.includes("<")) {
+			if (cmdKind === "fill" || cmdKind === "filldraw") {
+				explicitFill = explicitFill ?? resolveTikzPolygonFill(lower)
+				const resolvedFill = resolveTikzColorSpec(lower, "fill")
+				if (resolvedFill.color !== undefined) fillColor = fillColor ?? resolvedFill.color
+				if (resolvedFill.opacity !== undefined) fillOpacity = fillOpacity ?? resolvedFill.opacity
+			}
+			if (cmdKind === "draw" || cmdKind === "path") {
+				const resolvedStroke = resolveTikzColorSpec(lower, "stroke")
+				if (resolvedStroke.color !== undefined) strokeColor = strokeColor ?? resolvedStroke.color
+			}
 		}
 	}
 
@@ -437,7 +628,16 @@ export const parseTikzDrawOptions = (
 					? "muted"
 					: "none"
 
-	return { style, shouldStroke, polygonFill }
+	return {
+		style,
+		shouldStroke,
+		polygonFill,
+		arrow,
+		...(strokeColor !== undefined ? { strokeColor } : {}),
+		...(strokeWidth !== undefined ? { strokeWidth } : {}),
+		...(fillColor !== undefined ? { fillColor } : {}),
+		...(fillOpacity !== undefined ? { fillOpacity } : {})
+	}
 }
 
 const applyTikzFn = (fn: string, arg1: number, arg2: number | null): number | null => {

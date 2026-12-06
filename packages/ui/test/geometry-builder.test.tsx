@@ -14,10 +14,12 @@ import {
 	Math3DVertexConstraint,
 	MathGeometryPointConstraint,
 	makeMath3DPreset,
-	makeMathGeometryPreset
+	makeMathGeometryPreset,
+	parseGeometryDsl
 } from "@ahademy/domain"
 import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import { StemGeometryBlockCard } from "../src/stem/StemGeometryBlockCard"
 
 afterEach(() => {
 	cleanup()
@@ -991,5 +993,47 @@ describe("GeometryBuilderDialog", () => {
 		expect(
 			document.querySelector('[data-slot="geometry-code-gutter"] [data-error-line="true"]')?.textContent
 		).toBe("2")
+	})
+
+	it("renders TikZ coordinate grid, arrowheads, triangle fill/stroke colors, and arc labels without helper IDs", () => {
+		const rotationTikz = [
+			"\\begin{tikzpicture}[thick]",
+			"  \\draw[help lines] (-5,-1) grid (6,6);",
+			"  \\draw[->, >=Stealth] (-5,0) -- (6.5,0) node[right] {$x$};",
+			"  \\draw[->, >=Stealth] (0,-1) -- (0,6.5) node[above] {$y$};",
+			"  \\coordinate[label=below left:$O$] (O) at (0,0);",
+			"  \\coordinate[label=left:$A$] (A) at (1,1.5);",
+			"  \\coordinate[label=below right:$B$] (B) at (4,0.8);",
+			"  \\coordinate[label=above right:$C$] (C) at (4,2.5);",
+			"  \\coordinate[label=below:$A'$] (Ap) at (-1.5,1);",
+			"  \\coordinate[label=right:$B'$] (Bp) at (-0.8,4);",
+			"  \\coordinate[label=left:$C'$] (Cp) at (-2.5,4);",
+			"  \\fill[blue!15] (A) -- (B) -- (C) -- cycle;",
+			"  \\draw[thick, blue!70!black] (A) -- (B) -- (C) -- cycle;",
+			"  \\fill[orange!20] (Ap) -- (Bp) -- (Cp) -- cycle;",
+			"  \\draw[thick, orange!80!black] (Ap) -- (Bp) -- (Cp) -- cycle;",
+			"  \\draw[dashed, gray] (O) -- (C) (O) -- (Cp);",
+			"  \\pic[draw, angle radius=4mm] {right angle=C--O--Cp};",
+			"  \\draw[->, >=Stealth, gray!70!black] (4,2.5) arc (32:122:4.72) node[midway, above] {$90^\\circ$};",
+			"  \\fill (O) circle (1.8pt);",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		const parsed = parseGeometryDsl(rotationTikz, "math-geometry")
+		expect(parsed.ok).toBe(true)
+		if (!parsed.ok || parsed.spec._tag !== "math-geometry") return
+
+		const { container } = render(<StemGeometryBlockCard spec={parsed.spec} />)
+		const svg = container.querySelector("svg")
+		expect(svg).not.toBeNull()
+		expect(svg?.querySelector('[data-geom-coordinate-grid="true"]')).not.toBeNull()
+		expect(svg?.querySelector('marker[orient="auto-start-reverse"]')).not.toBeNull()
+		expect(svg?.querySelectorAll("[marker-end]").length).toBeGreaterThanOrEqual(3)
+		expect(svg?.querySelector('polygon[fill="#1d4ed8"]')).not.toBeNull()
+		expect(svg?.querySelector('polygon[fill="#ea580c"]')).not.toBeNull()
+		expect(svg?.querySelector('line[stroke="#193da4"]')).not.toBeNull()
+		expect(svg?.querySelector('line[stroke="#be4b12"]')).not.toBeNull()
+		expect(svg?.textContent).toContain("90°")
+		expect(svg?.textContent).not.toMatch(/\b(?:P1|P2|P3|P5|C7)\b/)
 	})
 })

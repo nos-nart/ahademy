@@ -10,6 +10,7 @@ import {
 	makeMath3DPreset,
 	makeMathGeometryPreset,
 	parseGeometryDsl,
+	projectMathGeometry2DToSvg,
 	STUDENT_TUTOR_BASE_SYSTEM_PROMPT
 } from "../src"
 
@@ -525,6 +526,61 @@ describe("geometry DSL, TikZ interop, and deterministic local generator", () => 
 			const ptP = variantsParsed.spec.points.find((p) => p.id === "P")
 			expect(ptP?.label).toBe("P")
 			expect(ptP?.labelPos).toBe("bottom")
+		}
+	})
+
+	it("parses coordinate grid, Stealth arrows, xcolor fills/strokes, curved arc labels, and keeps helper points invisible", () => {
+		const rotationTikz = [
+			"\\begin{tikzpicture}[thick]",
+			"  \\draw[help lines] (-5,-1) grid (6,6);",
+			"  \\draw[->, >=Stealth] (-5,0) -- (6.5,0) node[right] {$x$};",
+			"  \\draw[->, >=Stealth] (0,-1) -- (0,6.5) node[above] {$y$};",
+			"  \\coordinate[label=below left:$O$] (O) at (0,0);",
+			"  \\coordinate[label=left:$A$] (A) at (1,1.5);",
+			"  \\coordinate[label=below right:$B$] (B) at (4,0.8);",
+			"  \\coordinate[label=above right:$C$] (C) at (4,2.5);",
+			"  \\coordinate[label=below:$A'$] (Ap) at (-1.5,1);",
+			"  \\coordinate[label=right:$B'$] (Bp) at (-0.8,4);",
+			"  \\coordinate[label=left:$C'$] (Cp) at (-2.5,4);",
+			"  \\fill[blue!15] (A) -- (B) -- (C) -- cycle;",
+			"  \\draw[thick, blue!70!black] (A) -- (B) -- (C) -- cycle;",
+			"  \\fill[orange!20] (Ap) -- (Bp) -- (Cp) -- cycle;",
+			"  \\draw[thick, orange!80!black] (Ap) -- (Bp) -- (Cp) -- cycle;",
+			"  \\draw[dashed, gray] (O) -- (C) (O) -- (Cp);",
+			"  \\pic[draw, angle radius=4mm] {right angle=C--O--Cp};",
+			"  \\draw[->, >=Stealth, gray!70!black] (4,2.5) arc (32:122:4.72) node[midway, above] {$90^\\circ$};",
+			"  \\fill (O) circle (1.8pt);",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		const parsed = parseGeometryDsl(rotationTikz, "math-geometry")
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok && parsed.spec._tag === "math-geometry") {
+			// Zero phantom P# or C# labels
+			expect(parsed.spec.points.every((p) => !/^(?:P|C)\d+$/.test(p.label ?? ""))).toBe(true)
+			expect(parsed.spec.points.find((p) => p.id === "O")?.showDot).toBe(true)
+			expect(parsed.spec.points.find((p) => p.id === "A")?.showDot).toBe(false)
+			expect(parsed.spec.coordinateGrid).toBeDefined()
+
+			// Arrows & colors preserved on axes, triangles, dashed rays, and curved arc
+			const arrowSegs = parsed.spec.segments.filter((s) => s.arrow === "end")
+			expect(arrowSegs).toHaveLength(2)
+			expect(parsed.spec.polygons?.[0]?.fillColor).toBe("#1d4ed8")
+			expect(parsed.spec.polygons?.[1]?.fillColor).toBe("#ea580c")
+			const blueEdge = parsed.spec.segments.find((s) => s.from === "A" && s.to === "B")
+			expect(blueEdge?.strokeColor).toBe("#193da4")
+			const orangeEdge = parsed.spec.segments.find((s) => s.from === "Ap" && s.to === "Bp")
+			expect(orangeEdge?.strokeColor).toBe("#be4b12")
+			const arc = parsed.spec.circles?.[0]
+			expect(arc?.arrow).toBe("end")
+			expect(arc?.label).toBe("90^\\circ")
+			expect(arc?.startAngleDeg).toBe(32)
+			expect(arc?.endAngleDeg).toBe(122)
+
+			const projected = projectMathGeometry2DToSvg(parsed.spec)
+			expect(projected.points.every((p) => !/^(?:P|C)\d+$/.test(p.label))).toBe(true)
+			// Arc upper bounds stay well above the bottom axis
+			expect(projected.bounds.height).toBeLessThan(360)
 		}
 	})
 })

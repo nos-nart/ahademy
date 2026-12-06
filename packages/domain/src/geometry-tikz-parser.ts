@@ -27,6 +27,14 @@ import type {
 	MathGeometrySegment
 } from "./stem-blocks"
 
+export interface Tikz2DGridBounds {
+	readonly minX: number
+	readonly minY: number
+	readonly maxX: number
+	readonly maxY: number
+	readonly step: number
+}
+
 export interface Tikz2DParseContext {
 	readonly points2D: Array<MathGeometryPoint>
 	readonly segments2D: Array<MathGeometrySegment>
@@ -38,6 +46,8 @@ export interface Tikz2DParseContext {
 	pendingTkzConstraint: MathGeometryPointConstraint | null
 	sawTikzCoords: boolean
 	anonCounter: number
+	showGrid?: boolean | undefined
+	gridBounds?: Tikz2DGridBounds | undefined
 	readonly upsertPoint2D: (pt: MathGeometryPoint) => void
 	readonly nextSegId: (from: string, to: string) => string
 	readonly addSegment2DIfNew: (seg: MathGeometrySegment) => void
@@ -216,9 +226,9 @@ const materializeResolvedCoord = (
 			id,
 			x: resolved.x,
 			y: resolved.y,
-			...(extra?.label !== undefined ? { label: extra.label } : {}),
+			label: extra?.label ?? "",
 			...(extra?.labelPos !== undefined ? { labelPos: extra.labelPos } : {}),
-			showDot: extra?.showDot ?? preferredId !== undefined
+			showDot: extra?.showDot ?? false
 		})
 		return id
 	}
@@ -229,9 +239,9 @@ const materializeResolvedCoord = (
 			id,
 			x: 200,
 			y: 140,
-			label: extra?.label ?? id,
+			label: extra?.label ?? (preferredId ?? ""),
 			...(extra?.labelPos !== undefined ? { labelPos: extra.labelPos } : {}),
-			showDot: extra?.showDot ?? true,
+			showDot: extra?.showDot ?? false,
 			constraint: resolved.constraint
 		})
 		return id
@@ -244,9 +254,9 @@ const materializeResolvedCoord = (
 			id: preferredId,
 			x: sourceCoords.x,
 			y: sourceCoords.y,
-			label: extra?.label ?? preferredId,
+			label: extra?.label ?? "",
 			...(extra?.labelPos !== undefined ? { labelPos: extra.labelPos } : {}),
-			showDot: extra?.showDot ?? true,
+			showDot: extra?.showDot ?? false,
 			...(sourcePoint?.constraint !== undefined ? { constraint: sourcePoint.constraint } : {})
 		})
 		return preferredId
@@ -298,12 +308,18 @@ interface DrawPathState {
 	readonly style: "solid" | "dashed"
 	readonly shouldStroke: boolean
 	readonly polygonFill: PolygonFillKind
+	readonly arrow: "none" | "end" | "start" | "both"
+	readonly strokeColor?: string | undefined
+	readonly strokeWidth?: number | undefined
+	readonly fillColor?: string | undefined
+	readonly fillOpacity?: number | undefined
 	readonly lineNum: number
 	readonly ctx: Tikz2DParseContext
 	readonly currentSubpathIds: Array<string>
 	lastPointId: string | null
 	lastRawPos: { readonly x: number; readonly y: number } | null
 	lastSegmentEndpoints: { readonly from: string; readonly to: string } | null
+	lastCircleIdx: number | null
 	pendingSegmentLabel: string | undefined
 	pendingEdgeDashed: boolean
 	pendingConnector: boolean
@@ -323,7 +339,10 @@ const emitSegmentFromState = (
 		from,
 		to,
 		style: segStyle,
-		...(label !== undefined ? { label } : {})
+		...(label !== undefined ? { label } : {}),
+		...(state.arrow !== "none" ? { arrow: state.arrow } : {}),
+		...(state.strokeColor !== undefined ? { strokeColor: state.strokeColor } : {}),
+		...(state.strokeWidth !== undefined ? { strokeWidth: state.strokeWidth } : {})
 	})
 }
 
@@ -332,6 +351,9 @@ const isPointReferenced = (ctx: Tikz2DParseContext, pointId: string): boolean =>
 	ctx.polygons2D.some((p) => p.vertexIds.includes(pointId)) ||
 	ctx.circles2D.some((c) => c.centerId === pointId || c.throughPointId === pointId) ||
 	ctx.angles2D.some((a) => a.vertexId === pointId || a.fromId === pointId || a.toId === pointId)
+
+const hasCircleFillOption = (opts: string): boolean =>
+	/\bcircle\b/i.test(opts) && /\bfill\b/i.test(opts)
 
 const parseDrawNode = (body: string, startPos: number, state: DrawPathState): number => {
 	const optRes = consumeBracketOptions(body, startPos)
@@ -345,6 +367,7 @@ const parseDrawNode = (body: string, startPos: number, state: DrawPathState): nu
 		}
 	}
 	let explicitAtPointId: string | undefined
+	const showNodeDot = hasCircleFillOption(optRes.opts)
 	if (body.startsWith("at", pos) && !/[A-Za-z0-9_]/.test(body[pos + 2] ?? "")) {
 		pos = skipWhitespace(body, pos + 2)
 		if (body[pos] === "(") {
@@ -352,7 +375,9 @@ const parseDrawNode = (body: string, startPos: number, state: DrawPathState): nu
 			if (atBlock !== null) {
 				const resolved = resolveTikzCoordInner(atBlock.content, false, state.lastRawPos, state.ctx)
 				if (resolved !== null) {
-					explicitAtPointId = materializeResolvedCoord(resolved, state.ctx, nodeId, { showDot: true })
+					explicitAtPointId = materializeResolvedCoord(resolved, state.ctx, nodeId, {
+						showDot: showNodeDot
+					})
 				}
 				pos = skipWhitespace(body, atBlock.endIdx)
 			}
@@ -382,6 +407,11 @@ const parseDrawNode = (body: string, startPos: number, state: DrawPathState): nu
 		state.parsedAnyGeometry = true
 	} else if (state.pendingConnector) {
 		if (labelText.length > 0) state.pendingSegmentLabel = labelText
+	} else if (state.lastCircleIdx !== null && (optsIndicateSegment || optsHavePosition) && labelText.length > 0) {
+		const prevCircle = state.ctx.circles2D[state.lastCircleIdx]
+		if (prevCircle !== undefined) {
+			state.ctx.circles2D[state.lastCircleIdx] = { ...prevCircle, label: labelText }
+		}
 	} else if (state.lastSegmentEndpoints !== null && optsIndicateSegment && labelText.length > 0) {
 		const target = state.lastSegmentEndpoints
 		const seg = state.ctx.segments2D.find(
@@ -498,8 +528,11 @@ const parseDrawCircle = (
 			id: `c_${state.ctx.circles2D.length + 1}`,
 			centerId: state.lastPointId,
 			radius: rVal,
-			style: state.style
+			style: state.style,
+			...(state.strokeColor !== undefined ? { strokeColor: state.strokeColor } : {}),
+			...(state.strokeWidth !== undefined ? { strokeWidth: state.strokeWidth } : {})
 		})
+		state.lastCircleIdx = state.ctx.circles2D.length - 1
 	}
 	state.parsedAnyGeometry = true
 	return { nextPos: pos, ok: true }
@@ -570,26 +603,83 @@ const parseDrawArc = (
 		const reusableHiddenCenter = state.ctx.points2D.find(
 			(p) =>
 				p.showDot === false &&
+				(p.label === undefined || p.label === "") &&
 				Math.hypot(p.x - cx, p.y - cy) < 1e-4
 		)
 		const centerId = reusableHiddenCenter?.id ?? `C${state.ctx.anonCounter++}`
 		if (reusableHiddenCenter === undefined) {
-			state.ctx.upsertPoint2D({ id: centerId, x: cx, y: cy, showDot: false })
+			state.ctx.upsertPoint2D({ id: centerId, x: cx, y: cy, label: "", showDot: false })
 		}
 		state.ctx.circles2D.push({
 			id: `c_${state.ctx.circles2D.length + 1}`,
 			centerId,
 			radius: rVal,
 			style: state.style,
-			startAngleDeg: Math.min(startDeg, endDeg),
-			endAngleDeg: Math.max(startDeg, endDeg)
+			startAngleDeg: startDeg,
+			endAngleDeg: endDeg,
+			...(state.arrow !== "none" ? { arrow: state.arrow } : {}),
+			...(state.strokeColor !== undefined ? { strokeColor: state.strokeColor } : {}),
+			...(state.strokeWidth !== undefined ? { strokeWidth: state.strokeWidth } : {})
 		})
+		state.lastCircleIdx = state.ctx.circles2D.length - 1
+		state.lastSegmentEndpoints = null
 		state.lastRawPos = { x: cx + rVal * Math.cos(endRad), y: cy + rVal * Math.sin(endRad) }
 		state.parsedAnyGeometry = true
 		return { nextPos: pos, ok: true }
 	}
 	state.ctx.errors.push({ line: state.lineNum, message: "Invalid \\draw arc specification" })
 	return { nextPos: pos, ok: false }
+}
+
+const parseDrawGrid = (body: string, startPos: number, state: DrawPathState): number | null => {
+	let pos = skipWhitespace(body, startPos)
+	let step = 1
+	if (body[pos] === "[") {
+		const optBlk = extractBalancedBlock(body, pos, "[", "]")
+		if (optBlk !== null) {
+			pos = skipWhitespace(body, optBlk.endIdx)
+			for (const tok of splitTopLevelCsv(optBlk.content)) {
+				const eq = tok.indexOf("=")
+				if (eq > 0 && tok.slice(0, eq).trim().toLowerCase() === "step") {
+					const val = evaluateTikzScalarExpr(tok.slice(eq + 1), state.ctx.macros)
+					if (val !== null && val > 0) step = val
+				}
+			}
+		}
+	}
+	if (body[pos] !== "(" || state.lastRawPos === null) return null
+	const endBlk = extractBalancedBlock(body, pos, "(", ")")
+	if (endBlk === null) return null
+	const resolved2 = resolveTikzCoordInner(endBlk.content, false, state.lastRawPos, state.ctx)
+	const endPos =
+		resolved2?.kind === "xy"
+			? { x: resolved2.x, y: resolved2.y }
+			: resolved2?.kind === "point"
+				? findRawPointCoords(state.ctx, resolved2.id)
+				: null
+	if (endPos === null) return null
+
+	const minX = Math.min(state.lastRawPos.x, endPos.x)
+	const maxX = Math.max(state.lastRawPos.x, endPos.x)
+	const minY = Math.min(state.lastRawPos.y, endPos.y)
+	const maxY = Math.max(state.lastRawPos.y, endPos.y)
+	state.ctx.showGrid = true
+	state.ctx.gridBounds = { minX, minY, maxX, maxY, step }
+
+	if (
+		state.lastPointId !== null &&
+		/^P\d+$/.test(state.lastPointId) &&
+		state.currentSubpathIds.length === 1 &&
+		!isPointReferenced(state.ctx, state.lastPointId)
+	) {
+		const orphanIdx = state.ctx.points2D.findIndex((p) => p.id === state.lastPointId)
+		if (orphanIdx >= 0) state.ctx.points2D.splice(orphanIdx, 1)
+		state.currentSubpathIds.length = 0
+		state.lastPointId = null
+	}
+	state.lastRawPos = endPos
+	state.parsedAnyGeometry = true
+	return endBlk.endIdx
 }
 
 const parseDrawRectangle = (body: string, startPos: number, state: DrawPathState): number | null => {
@@ -610,8 +700,8 @@ const parseDrawRectangle = (body: string, startPos: number, state: DrawPathState
 	const p2Id = `P${state.ctx.anonCounter++}`
 	const p3Id = materializeResolvedCoord(resolved2, state.ctx, undefined, { showDot: false })
 	const p4Id = `P${state.ctx.anonCounter++}`
-	state.ctx.upsertPoint2D({ id: p2Id, x: p2Pos.x, y: state.lastRawPos.y, showDot: false })
-	state.ctx.upsertPoint2D({ id: p4Id, x: state.lastRawPos.x, y: p2Pos.y, showDot: false })
+	state.ctx.upsertPoint2D({ id: p2Id, x: p2Pos.x, y: state.lastRawPos.y, label: "", showDot: false })
+	state.ctx.upsertPoint2D({ id: p4Id, x: state.lastRawPos.x, y: p2Pos.y, label: "", showDot: false })
 	emitSegmentFromState(state, p1Id, p2Id, state.style)
 	emitSegmentFromState(state, p2Id, p3Id, state.style)
 	emitSegmentFromState(state, p3Id, p4Id, state.style)
@@ -619,7 +709,9 @@ const parseDrawRectangle = (body: string, startPos: number, state: DrawPathState
 	state.ctx.polygons2D.push({
 		id: `p_${state.ctx.polygons2D.length + 1}`,
 		vertexIds: [p1Id, p2Id, p3Id, p4Id],
-		fill: state.polygonFill
+		fill: state.polygonFill,
+		...(state.fillColor !== undefined ? { fillColor: state.fillColor } : {}),
+		...(state.fillOpacity !== undefined ? { fillOpacity: state.fillOpacity } : {})
 	})
 	state.lastPointId = p3Id
 	state.lastRawPos = p2Pos
@@ -634,19 +726,34 @@ const parseDrawPath = (
 	lineNum: number,
 	ctx: Tikz2DParseContext
 ): boolean => {
-	const { style, shouldStroke, polygonFill } = parseTikzDrawOptions(cmdKind, optsRaw)
+	const {
+		style,
+		shouldStroke,
+		polygonFill,
+		arrow,
+		strokeColor,
+		strokeWidth,
+		fillColor,
+		fillOpacity
+	} = parseTikzDrawOptions(cmdKind, optsRaw)
 	const state: DrawPathState = {
 		cmdKind,
 		optsRaw,
 		style,
 		shouldStroke,
 		polygonFill,
+		arrow,
+		...(strokeColor !== undefined ? { strokeColor } : {}),
+		...(strokeWidth !== undefined ? { strokeWidth } : {}),
+		...(fillColor !== undefined ? { fillColor } : {}),
+		...(fillOpacity !== undefined ? { fillOpacity } : {}),
 		lineNum,
 		ctx,
 		currentSubpathIds: [],
 		lastPointId: null,
 		lastRawPos: null,
 		lastSegmentEndpoints: null,
+		lastCircleIdx: null,
 		pendingSegmentLabel: undefined,
 		pendingEdgeDashed: false,
 		pendingConnector: false,
@@ -698,14 +805,32 @@ const parseDrawPath = (
 					state.pendingSegmentLabel
 				)
 				state.lastSegmentEndpoints = { from, to }
-				ctx.polygons2D.push({
-					id: `p_${ctx.polygons2D.length + 1}`,
-					vertexIds: [...state.currentSubpathIds],
-					fill: polygonFill
-				})
+				const vertexKey = [...state.currentSubpathIds].sort().join("|")
+				const existingPolyIdx = ctx.polygons2D.findIndex(
+					(p) => [...p.vertexIds].sort().join("|") === vertexKey
+				)
+				if (existingPolyIdx >= 0) {
+					if (polygonFill !== "none") {
+						ctx.polygons2D[existingPolyIdx] = {
+							...ctx.polygons2D[existingPolyIdx]!,
+							fill: polygonFill,
+							...(fillColor !== undefined ? { fillColor } : {}),
+							...(fillOpacity !== undefined ? { fillOpacity } : {})
+						}
+					}
+				} else {
+					ctx.polygons2D.push({
+						id: `p_${ctx.polygons2D.length + 1}`,
+						vertexIds: [...state.currentSubpathIds],
+						fill: polygonFill,
+						...(fillColor !== undefined ? { fillColor } : {}),
+						...(fillOpacity !== undefined ? { fillOpacity } : {})
+					})
+				}
 				state.parsedAnyGeometry = true
 			}
 			state.currentSubpathIds.length = 0
+			state.lastCircleIdx = null
 			state.pendingConnector = false
 			state.pendingSegmentLabel = undefined
 			state.pendingEdgeDashed = false
@@ -730,6 +855,13 @@ const parseDrawPath = (
 			if (!res.ok) return false
 			pos = res.nextPos
 			continue
+		}
+		if (tryConsumeKeyword("grid")) {
+			const nextPos = parseDrawGrid(body, pos, state)
+			if (nextPos !== null) {
+				pos = nextPos
+				continue
+			}
 		}
 		if (tryConsumeKeyword("rectangle")) {
 			const nextPos = parseDrawRectangle(body, pos, state)
@@ -769,11 +901,13 @@ const parseDrawPath = (
 					state.pendingSegmentLabel
 				)
 				state.lastSegmentEndpoints = { from: state.lastPointId, to: ptId }
+				state.lastCircleIdx = null
 				state.pendingSegmentLabel = undefined
 				state.pendingEdgeDashed = false
 			} else {
 				state.currentSubpathIds.length = 0
 				state.lastSegmentEndpoints = null
+				state.lastCircleIdx = null
 			}
 			state.currentSubpathIds.push(ptId)
 			state.lastPointId = ptId
@@ -1045,9 +1179,9 @@ const parseTopCoordinateStmt = (cleaned: string, lineNum: number, ctx: Tikz2DPar
 				}
 				const labelInfo = parseTikzLabelOption(optRes.opts)
 				materializeResolvedCoord(resolved, ctx, id, {
-					label: labelInfo.label ?? id,
+					label: labelInfo.label ?? "",
 					...(labelInfo.labelPos !== undefined ? { labelPos: labelInfo.labelPos } : {}),
-					showDot: true
+					showDot: false
 				})
 				return
 			}
@@ -1075,6 +1209,7 @@ const parseTopPicStmt = (cleaned: string, lineNum: number, ctx: Tikz2DParseConte
 				if (fromResolved !== null && vertexResolved !== null && toResolved !== null) {
 					ctx.sawTikzCoords = true
 					const label = parseTikzPicLabel(optRes.opts)
+					const { strokeColor } = parseTikzDrawOptions("path", optRes.opts)
 					const kind: MathGeometryAngle["kind"] =
 						rawKind === "right angle"
 							? "right"
@@ -1087,7 +1222,8 @@ const parseTopPicStmt = (cleaned: string, lineNum: number, ctx: Tikz2DParseConte
 						fromId: materializeResolvedCoord(fromResolved, ctx),
 						toId: materializeResolvedCoord(toResolved, ctx),
 						kind,
-						...(label !== undefined ? { label } : {})
+						...(label !== undefined ? { label } : {}),
+						...(strokeColor !== undefined ? { strokeColor } : {})
 					})
 					return
 				}
@@ -1122,19 +1258,21 @@ const parseTopNodeStmt = (cleaned: string, lineNum: number, ctx: Tikz2DParseCont
 			if (resolved !== null) {
 				ctx.sawTikzCoords = true
 				const cleanLabel = formatSvgLatexLabel(rawLabel)
+				const showNodeDot = hasCircleFillOption(optRes.opts)
 				const targetId =
 					resolved.kind === "point" ? resolved.id : nodeName ?? (cleanLabel || `N${ctx.anonCounter++}`)
 				const existing = ctx.points2D.find((p) => p.id === targetId)
 				if (resolved.kind === "point" && existing !== undefined) {
 					updatePointAnnotation(ctx, targetId, {
 						...(rawLabel.length > 0 ? { label: rawLabel } : {}),
-						...(labelPos !== undefined ? { labelPos } : {})
+						...(labelPos !== undefined ? { labelPos } : {}),
+						...(showNodeDot ? { showDot: true } : {})
 					})
 				} else {
 					materializeResolvedCoord(resolved, ctx, targetId, {
-						label: rawLabel.length > 0 ? rawLabel : targetId,
+						label: rawLabel.length > 0 ? rawLabel : "",
 						...(labelPos !== undefined ? { labelPos } : {}),
-						showDot: true
+						showDot: showNodeDot
 					})
 				}
 				return

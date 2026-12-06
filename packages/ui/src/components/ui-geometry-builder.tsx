@@ -63,6 +63,12 @@ import * as React from "react"
 import { type PortalContainer } from "../lib/portal-provider"
 import { cn, toSvgSafeId } from "../lib/utils"
 import { clientToSvgPoint, getSvgMeetScale } from "../lib/svg-coords"
+import {
+	collectGeometryArrowColors,
+	GeometryArrowMarkerDefs,
+	GeometryCoordinateGridLines,
+	resolveGeometryMarkerProps
+} from "../stem/geometry-2d-svg-shared"
 import { Badge } from "./badge"
 import { Button } from "./button"
 import { ButtonGroup } from "./button-group"
@@ -3295,22 +3301,34 @@ function GeometryBuilderDialogContent({
 									)}
 								>
 									<defs>
-										<pattern
-											id={gridPatternId}
-											width={GRID_PATTERN_STEP_PX}
-											height={GRID_PATTERN_STEP_PX}
-											patternUnits="userSpaceOnUse"
-										>
-											<path
-												d={`M ${GRID_PATTERN_STEP_PX} 0 L 0 0 0 ${GRID_PATTERN_STEP_PX}`}
-												fill="none"
-												stroke="currentColor"
-												strokeOpacity={0.1}
-												strokeWidth={0.8}
-											/>
-										</pattern>
+										{draft2D.showGrid === true && draft2D.coordinateGrid === undefined && (
+											<pattern
+												id={gridPatternId}
+												width={GRID_PATTERN_STEP_PX}
+												height={GRID_PATTERN_STEP_PX}
+												patternUnits="userSpaceOnUse"
+											>
+												<path
+													d={`M ${GRID_PATTERN_STEP_PX} 0 L 0 0 0 ${GRID_PATTERN_STEP_PX}`}
+													fill="none"
+													stroke="currentColor"
+													strokeOpacity={0.1}
+													strokeWidth={0.8}
+												/>
+											</pattern>
+										)}
+										{(() => {
+											const arrowColors = collectGeometryArrowColors(projection2D)
+											if (arrowColors.length === 0) return null
+											const withSelection = arrowColors.includes("var(--color-primary-border)")
+												? arrowColors
+												: [...arrowColors, "var(--color-primary-border)"]
+											return <GeometryArrowMarkerDefs prefix="geom-arrow" rawSvgId={uid} colors={withSelection} />
+										})()}
 									</defs>
-									{draft2D.showGrid === true && (
+									{draft2D.coordinateGrid !== undefined ? (
+										<GeometryCoordinateGridLines grid={draft2D.coordinateGrid} />
+									) : draft2D.showGrid === true ? (
 										<rect
 											x={vb2D.x - 600}
 											y={vb2D.y - 400}
@@ -3318,7 +3336,7 @@ function GeometryBuilderDialogContent({
 											height={vb2D.height + 800}
 											fill={`url(#${gridPatternId})`}
 										/>
-									)}
+									) : null}
 
 									{projection2D.polygons.map((poly) => {
 										const isSelected =
@@ -3327,8 +3345,14 @@ function GeometryBuilderDialogContent({
 											<polygon
 												key={poly.id}
 												points={poly.pointsStr}
-												fill={POLYGON_FILL_COLORS[poly.fill]}
-												fillOpacity={poly.fill === "none" ? 0 : 0.12}
+												fill={poly.fillColor ?? POLYGON_FILL_COLORS[poly.fill]}
+												fillOpacity={
+													poly.fillColor !== undefined
+														? (poly.fillOpacity ?? 0.16)
+														: poly.fill === "none"
+															? 0
+															: 0.12
+												}
 												stroke={isSelected ? "var(--color-primary-border)" : "none"}
 												strokeWidth={isSelected ? 1.5 : 0}
 												onPointerDown={() => {
@@ -3343,7 +3367,16 @@ function GeometryBuilderDialogContent({
 									{projection2D.circles.map((circle) => {
 										const isSelected =
 											selectedItem?.kind === "circle" && selectedItem.id === circle.id
-										const strokeColor = isSelected ? "var(--color-primary-border)" : "currentColor"
+										const strokeColor = isSelected
+											? "var(--color-primary-border)"
+											: (circle.strokeColor ?? "currentColor")
+										const strokeWidth = isSelected ? 2.4 : (circle.strokeWidth ?? 1.65)
+										const markerProps = resolveGeometryMarkerProps(
+											circle.arrow,
+											"geom-arrow",
+											uid,
+											isSelected ? "var(--color-primary-border)" : circle.strokeColor
+										)
 										return (
 											<g key={circle.id}>
 												{circle.arcPathD !== undefined ? (
@@ -3351,8 +3384,9 @@ function GeometryBuilderDialogContent({
 														d={circle.arcPathD}
 														fill="none"
 														stroke={strokeColor}
-														strokeWidth={isSelected ? 2.4 : 1.75}
+														strokeWidth={strokeWidth}
 														strokeDasharray={circle.strokeDasharray}
+														{...markerProps}
 													/>
 												) : (
 													<circle
@@ -3361,7 +3395,7 @@ function GeometryBuilderDialogContent({
 														r={circle.r}
 														fill="none"
 														stroke={strokeColor}
-														strokeWidth={isSelected ? 2.4 : 1.75}
+														strokeWidth={strokeWidth}
 														strokeDasharray={circle.strokeDasharray}
 													/>
 												)}
@@ -3388,7 +3422,7 @@ function GeometryBuilderDialogContent({
 														y={circle.labelY}
 														textAnchor="middle"
 														fontSize={11}
-														fill="currentColor"
+														fill={strokeColor}
 													>
 														{formatSvgLatexLabel(circle.label)}
 													</text>
@@ -3400,7 +3434,16 @@ function GeometryBuilderDialogContent({
 									{projection2D.segments.map((seg) => {
 										const isSelected =
 											selectedItem?.kind === "segment" && selectedItem.id === seg.id
-										const strokeColor = isSelected ? "var(--color-primary-border)" : "currentColor"
+										const strokeColor = isSelected
+											? "var(--color-primary-border)"
+											: (seg.strokeColor ?? "currentColor")
+										const strokeWidth = isSelected ? 2.5 : (seg.strokeWidth ?? 1.55)
+										const markerProps = resolveGeometryMarkerProps(
+											seg.arrow,
+											"geom-arrow",
+											uid,
+											isSelected ? "var(--color-primary-border)" : seg.strokeColor
+										)
 										return (
 											<g key={seg.id}>
 												<line
@@ -3409,9 +3452,10 @@ function GeometryBuilderDialogContent({
 													x2={seg.x2}
 													y2={seg.y2}
 													stroke={strokeColor}
-													strokeWidth={isSelected ? 2.5 : 1.75}
+													strokeWidth={strokeWidth}
 													strokeDasharray={seg.strokeDasharray}
 													strokeLinecap="round"
+													{...markerProps}
 												/>
 												<line
 													x1={seg.x1}
@@ -3459,7 +3503,7 @@ function GeometryBuilderDialogContent({
 														textAnchor="middle"
 														fontSize={11}
 														fontStyle="italic"
-														fill="currentColor"
+														fill={strokeColor}
 													>
 														{formatSvgLatexLabel(seg.label)}
 													</text>
@@ -3470,13 +3514,16 @@ function GeometryBuilderDialogContent({
 
 									{projection2D.angles.map((ang) => {
 										const isSelected = selectedItem?.kind === "angle" && selectedItem.id === ang.id
+										const strokeColor = isSelected
+											? "var(--color-primary-border)"
+											: (ang.strokeColor ?? "currentColor")
 										return (
 											<g key={ang.id}>
 												<path
 													d={ang.pathD}
 													fill="none"
-													stroke={isSelected ? "var(--color-primary-border)" : "currentColor"}
-													strokeWidth={isSelected ? 2.2 : 1.4}
+													stroke={strokeColor}
+													strokeWidth={isSelected ? 2.2 : 1.35}
 													strokeLinecap="round"
 													strokeLinejoin="round"
 												/>
@@ -3498,7 +3545,7 @@ function GeometryBuilderDialogContent({
 														y={ang.labelY}
 														textAnchor="middle"
 														fontSize={11}
-														fill="currentColor"
+														fill={strokeColor}
 													>
 														{formatSvgLatexLabel(ang.label)}
 													</text>
@@ -3526,7 +3573,7 @@ function GeometryBuilderDialogContent({
 													<circle
 														cx={pt.x}
 														cy={pt.y}
-														r={3.5}
+														r={2.8}
 														fill={
 															isSelected || isPending
 																? "var(--color-primary-border)"

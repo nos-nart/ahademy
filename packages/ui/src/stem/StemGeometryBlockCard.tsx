@@ -2,6 +2,12 @@ import { projectMathGeometry2DToSvg, type StemBlockSpec } from "@ahademy/domain"
 import { useId } from "react"
 import { Badge } from "../components/badge"
 import { toSvgSafeId } from "../lib/utils"
+import {
+	collectGeometryArrowColors,
+	GeometryArrowMarkerDefs,
+	GeometryCoordinateGridLines,
+	resolveGeometryMarkerProps
+} from "./geometry-2d-svg-shared"
 
 const POLYGON_FILL_STYLES: Readonly<
 	Record<
@@ -25,8 +31,10 @@ export function StemGeometryBlockCard({
 	readonly locale?: "vi" | "en" | undefined
 	readonly badgeLabel?: string | undefined
 }) {
-	const gridPatternId = toSvgSafeId("geom-grid", useId())
+	const rawSvgId = useId()
+	const gridPatternId = toSvgSafeId("geom-grid", rawSvgId)
 	const projection = projectMathGeometry2DToSvg(spec)
+	const arrowColors = collectGeometryArrowColors(projection)
 	const resolvedBadge = badgeLabel ?? "2D Geometry"
 
 	return (
@@ -47,9 +55,9 @@ export function StemGeometryBlockCard({
 				role="img"
 				aria-label={resolvedBadge}
 			>
-				{spec.showGrid === true && (
-					<>
-						<defs>
+				{(spec.showGrid === true && spec.coordinateGrid === undefined) || arrowColors.length > 0 ? (
+					<defs>
+						{spec.showGrid === true && spec.coordinateGrid === undefined && (
 							<pattern id={gridPatternId} width={20} height={20} patternUnits="userSpaceOnUse">
 								<path
 									d="M 20 0 L 0 0 0 20"
@@ -59,69 +67,84 @@ export function StemGeometryBlockCard({
 									strokeWidth={0.75}
 								/>
 							</pattern>
-						</defs>
-						<rect
-							x={projection.bounds.minX - 600}
-							y={projection.bounds.minY - 400}
-							width={projection.bounds.width + 1200}
-							height={projection.bounds.height + 800}
-							fill={`url(#${gridPatternId})`}
-						/>
-					</>
-				)}
+						)}
+						<GeometryArrowMarkerDefs prefix="geom-arrow" rawSvgId={rawSvgId} colors={arrowColors} />
+					</defs>
+				) : null}
+				{spec.coordinateGrid !== undefined ? (
+					<GeometryCoordinateGridLines grid={spec.coordinateGrid} />
+				) : spec.showGrid === true ? (
+					<rect
+						x={projection.bounds.minX - 600}
+						y={projection.bounds.minY - 400}
+						width={projection.bounds.width + 1200}
+						height={projection.bounds.height + 800}
+						fill={`url(#${gridPatternId})`}
+					/>
+				) : null}
 				{projection.polygons.map((poly) => {
 					const fillStyle = POLYGON_FILL_STYLES[poly.fill]
 					return (
 						<polygon
 							key={poly.id}
 							points={poly.pointsStr}
-							fill={fillStyle.fill}
-							fillOpacity={fillStyle.fillOpacity}
+							fill={poly.fillColor ?? fillStyle.fill}
+							fillOpacity={poly.fillColor !== undefined ? (poly.fillOpacity ?? 0.16) : fillStyle.fillOpacity}
 							stroke="none"
 						/>
 					)
 				})}
-				{projection.circles.map((circle) => (
-					<g key={circle.id}>
-						{circle.arcPathD !== undefined ? (
-							<path
-								d={circle.arcPathD}
-								fill="none"
-								stroke="currentColor"
-								strokeWidth={1.5}
-								strokeDasharray={circle.strokeDasharray}
-							/>
-						) : (
-							<circle
-								cx={circle.cx}
-								cy={circle.cy}
-								r={circle.r}
-								fill="none"
-								stroke="currentColor"
-								strokeWidth={1.5}
-								strokeDasharray={circle.strokeDasharray}
-							/>
-						)}
-						{circle.label !== undefined && (
-							<text
-								x={circle.labelX}
-								y={circle.labelY}
-								textAnchor="middle"
-								fontSize={11}
-								fontStyle="italic"
-								fill="currentColor"
-							>
-								{circle.label}
-							</text>
-						)}
-					</g>
-				))}
+				{projection.circles.map((circle) => {
+					const strokeColor = circle.strokeColor ?? "currentColor"
+					const markerProps = resolveGeometryMarkerProps(
+						circle.arrow,
+						"geom-arrow",
+						rawSvgId,
+						circle.strokeColor
+					)
+					return (
+						<g key={circle.id}>
+							{circle.arcPathD !== undefined ? (
+								<path
+									d={circle.arcPathD}
+									fill="none"
+									stroke={strokeColor}
+									strokeWidth={circle.strokeWidth ?? 1.5}
+									strokeDasharray={circle.strokeDasharray}
+									{...markerProps}
+								/>
+							) : (
+								<circle
+									cx={circle.cx}
+									cy={circle.cy}
+									r={circle.r}
+									fill="none"
+									stroke={strokeColor}
+									strokeWidth={circle.strokeWidth ?? 1.5}
+									strokeDasharray={circle.strokeDasharray}
+								/>
+							)}
+							{circle.label !== undefined && (
+								<text
+									x={circle.labelX}
+									y={circle.labelY}
+									textAnchor="middle"
+									fontSize={11}
+									fontStyle="italic"
+									fill={strokeColor}
+								>
+									{circle.label}
+								</text>
+							)}
+						</g>
+					)
+				})}
 				{projection.angles.map((angle) => (
 					<g key={angle.id}>
 						<path
 							d={angle.pathD}
 							fill="none"
-							stroke="var(--color-math-command)"
+							stroke={angle.strokeColor ?? "var(--color-math-command)"}
 							strokeWidth={1.35}
 						/>
 						{angle.label !== undefined && (
@@ -130,76 +153,89 @@ export function StemGeometryBlockCard({
 								y={angle.labelY}
 								textAnchor="middle"
 								fontSize={10.5}
-								fill="var(--color-math-command)"
+								fill={angle.strokeColor ?? "var(--color-math-command)"}
 							>
 								{angle.label}
 							</text>
 						)}
 					</g>
 				))}
-				{projection.segments.map((seg) => (
-					<g key={seg.id}>
-						<line
-							x1={seg.x1}
-							y1={seg.y1}
-							x2={seg.x2}
-							y2={seg.y2}
-							stroke="currentColor"
-							strokeWidth={1.75}
-							strokeLinecap="round"
-							strokeDasharray={seg.strokeDasharray}
-						/>
-						{seg.tickLines.map((tick, tIdx) => (
+				{projection.segments.map((seg) => {
+					const strokeColor = seg.strokeColor ?? "currentColor"
+					const strokeWidth = seg.strokeWidth ?? 1.55
+					const markerProps = resolveGeometryMarkerProps(
+						seg.arrow,
+						"geom-arrow",
+						rawSvgId,
+						seg.strokeColor
+					)
+					return (
+						<g key={seg.id}>
 							<line
-								key={`${seg.id}-tick-${tIdx}`}
-								x1={tick.x1}
-								y1={tick.y1}
-								x2={tick.x2}
-								y2={tick.y2}
-								stroke="currentColor"
-								strokeWidth={1.25}
+								x1={seg.x1}
+								y1={seg.y1}
+								x2={seg.x2}
+								y2={seg.y2}
+								stroke={strokeColor}
+								strokeWidth={strokeWidth}
 								strokeLinecap="round"
+								strokeDasharray={seg.strokeDasharray}
+								{...markerProps}
 							/>
-						))}
-						{seg.parallelPaths.map((pPath, pIdx) => (
-							<path
-								key={`${seg.id}-par-${pIdx}`}
-								d={pPath}
-								fill="none"
-								stroke="currentColor"
-								strokeWidth={1.25}
-								strokeLinecap="round"
-								strokeLinejoin="round"
-							/>
-						))}
-						{seg.label !== undefined && (
+							{seg.tickLines.map((tick, tIdx) => (
+								<line
+									key={`${seg.id}-tick-${tIdx}`}
+									x1={tick.x1}
+									y1={tick.y1}
+									x2={tick.x2}
+									y2={tick.y2}
+									stroke={strokeColor}
+									strokeWidth={1.25}
+									strokeLinecap="round"
+								/>
+							))}
+							{seg.parallelPaths.map((pPath, pIdx) => (
+								<path
+									key={`${seg.id}-par-${pIdx}`}
+									d={pPath}
+									fill="none"
+									stroke={strokeColor}
+									strokeWidth={1.25}
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							))}
+							{seg.label !== undefined && (
+								<text
+									x={seg.labelX}
+									y={seg.labelY}
+									textAnchor="middle"
+									fontSize={11}
+									fontStyle="italic"
+									fill={strokeColor}
+								>
+									{seg.label}
+								</text>
+							)}
+						</g>
+					)
+				})}
+				{projection.points.map((pt) => (
+					<g key={pt.id}>
+						{pt.showDot && <circle cx={pt.x} cy={pt.y} r={2.8} fill="currentColor" />}
+						{pt.label.length > 0 && (
 							<text
-								x={seg.labelX}
-								y={seg.labelY}
+								x={pt.labelX}
+								y={pt.labelY}
 								textAnchor="middle"
-								fontSize={11}
+								fontSize={12}
+								fontWeight={700}
 								fontStyle="italic"
 								fill="currentColor"
 							>
-								{seg.label}
+								{pt.label}
 							</text>
 						)}
-					</g>
-				))}
-				{projection.points.map((pt) => (
-					<g key={pt.id}>
-						{pt.showDot && <circle cx={pt.x} cy={pt.y} r={3.2} fill="var(--color-math-command)" />}
-						<text
-							x={pt.labelX}
-							y={pt.labelY}
-							textAnchor="middle"
-							fontSize={12}
-							fontWeight={700}
-							fontStyle="italic"
-							fill="currentColor"
-						>
-							{pt.label}
-						</text>
 					</g>
 				))}
 			</svg>

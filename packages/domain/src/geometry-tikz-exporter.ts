@@ -143,7 +143,12 @@ export function formatGeometrySpecToTikz(spec: GeometryBlockSpec): string {
 			}
 
 			for (const circle of geom.circles ?? []) {
-				const opt = circle.style === "dashed" ? "[dashed]" : ""
+				const opts: Array<string> = []
+				if (circle.style === "dashed") opts.push("dashed")
+				if (circle.arrow === "end") opts.push("->")
+				else if (circle.arrow === "start") opts.push("<-")
+				else if (circle.arrow === "both") opts.push("<->")
+				const opt = opts.length > 0 ? `[${opts.join(", ")}]` : ""
 				const centerPos = solved.get(circle.centerId)
 				let rPx = circle.radius ?? 45
 				if (circle.throughPointId !== undefined) {
@@ -161,8 +166,12 @@ export function formatGeometrySpecToTikz(spec: GeometryBlockSpec): string {
 					const startRad = (circle.startAngleDeg * Math.PI) / 180
 					const startX = round2((centerPos.x - minX) / scale + rCm * Math.cos(startRad))
 					const startY = round2((maxY - centerPos.y) / scale + rCm * Math.sin(startRad))
+					const arcLabelNode =
+						circle.label !== undefined && circle.label.length > 0
+							? ` node[midway, above] {${formatTikzMathLabel(circle.label)}}`
+							: ""
 					lines.push(
-						`  \\draw${opt} (${startX},${startY}) arc (${round1(circle.startAngleDeg)}:${round1(circle.endAngleDeg)}:${rCm});`
+						`  \\draw${opt} (${startX},${startY}) arc (${round1(circle.startAngleDeg)}:${round1(circle.endAngleDeg)}:${rCm})${arcLabelNode};`
 					)
 				} else {
 					lines.push(`  \\draw${opt} (${circle.centerId}) circle (${rCm});`)
@@ -170,13 +179,24 @@ export function formatGeometrySpecToTikz(spec: GeometryBlockSpec): string {
 			}
 
 			for (const seg of geom.segments) {
-				const opt = seg.style === "dashed" ? "[dashed]" : ""
+				const segOpts: Array<string> = []
+				if (seg.style === "dashed") segOpts.push("dashed")
+				if (seg.arrow === "end") segOpts.push("->")
+				else if (seg.arrow === "start") segOpts.push("<-")
+				else if (seg.arrow === "both") segOpts.push("<->")
+				const opt = segOpts.length > 0 ? `[${segOpts.join(", ")}]` : ""
 				if (seg.label !== undefined && seg.label.length > 0) {
 					lines.push(
 						`  \\draw${opt} (${seg.from}) -- node[midway, above] {${formatTikzMathLabel(seg.label)}} (${seg.to});`
 					)
 				} else {
 					lines.push(`  \\draw${opt} (${seg.from}) -- (${seg.to});`)
+				}
+			}
+
+			for (const pt of geom.points) {
+				if (pt.showDot === true && !/^P\d+$|^C\d+$/.test(pt.id)) {
+					lines.push(`  \\fill (${pt.id}) circle (1.8pt);`)
 				}
 			}
 

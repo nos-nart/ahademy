@@ -281,14 +281,19 @@ export const MathGeometrySegment = Schema.Struct({
 	style: Schema.Literals(["solid", "dashed"]),
 	tickCount: Schema.optional(Schema.Literals([0, 1, 2, 3])),
 	parallelMarks: Schema.optional(Schema.Literals([0, 1, 2])),
-	label: Schema.optional(Schema.String)
+	label: Schema.optional(Schema.String),
+	arrow: Schema.optional(Schema.Literals(["none", "end", "start", "both"])),
+	strokeColor: Schema.optional(Schema.String),
+	strokeWidth: Schema.optional(Schema.Finite)
 })
 export type MathGeometrySegment = typeof MathGeometrySegment.Type
 
 export const MathGeometryPolygon = Schema.Struct({
 	id: Schema.NonEmptyString,
 	vertexIds: Schema.Array(Schema.NonEmptyString),
-	fill: Schema.optional(Schema.Literals(["none", "primary", "muted", "accent", "warning"]))
+	fill: Schema.optional(Schema.Literals(["none", "primary", "muted", "accent", "warning"])),
+	fillColor: Schema.optional(Schema.String),
+	fillOpacity: Schema.optional(Schema.Finite)
 })
 export type MathGeometryPolygon = typeof MathGeometryPolygon.Type
 
@@ -300,7 +305,10 @@ export const MathGeometryCircle = Schema.Struct({
 	style: Schema.Literals(["solid", "dashed"]),
 	startAngleDeg: Schema.optional(Schema.Finite),
 	endAngleDeg: Schema.optional(Schema.Finite),
-	label: Schema.optional(Schema.String)
+	label: Schema.optional(Schema.String),
+	arrow: Schema.optional(Schema.Literals(["none", "end", "start", "both"])),
+	strokeColor: Schema.optional(Schema.String),
+	strokeWidth: Schema.optional(Schema.Finite)
 })
 export type MathGeometryCircle = typeof MathGeometryCircle.Type
 
@@ -310,7 +318,8 @@ export const MathGeometryAngle = Schema.Struct({
 	fromId: Schema.NonEmptyString,
 	toId: Schema.NonEmptyString,
 	kind: Schema.Literals(["arc", "double-arc", "right"]),
-	label: Schema.optional(Schema.String)
+	label: Schema.optional(Schema.String),
+	strokeColor: Schema.optional(Schema.String)
 })
 export type MathGeometryAngle = typeof MathGeometryAngle.Type
 
@@ -332,7 +341,19 @@ export const MathGeometryBlockSpec = Schema.Struct({
 	polygons: Schema.optional(Schema.Array(MathGeometryPolygon)),
 	circles: Schema.optional(Schema.Array(MathGeometryCircle)),
 	angles: Schema.optional(Schema.Array(MathGeometryAngle)),
-	showGrid: Schema.optional(Schema.Boolean)
+	showGrid: Schema.optional(Schema.Boolean),
+	coordinateGrid: Schema.optional(
+		Schema.Struct({
+			minX: Schema.Finite,
+			minY: Schema.Finite,
+			maxX: Schema.Finite,
+			maxY: Schema.Finite,
+			stepX: Schema.Finite,
+			stepY: Schema.Finite,
+			originX: Schema.Finite,
+			originY: Schema.Finite
+		})
+	)
 })
 export type MathGeometryBlockSpec = typeof MathGeometryBlockSpec.Type
 
