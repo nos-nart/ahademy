@@ -713,4 +713,59 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(svg?.querySelectorAll('tspan[font-weight="700"]').length).toBeGreaterThanOrEqual(4)
 		expect(svg?.querySelector('text[transform*="rotate("]')).toBeTruthy()
 	})
+
+	it("renders 3D parametric helix with 3D guide arcs, brace-less \\foreach pitch ticks, and stacked multiline \\dfrac label", () => {
+		const helix3d = [
+			"\\tdplotsetmaincoords{70}{110}",
+			"\\begin{tikzpicture}[tdplot_main_coords, scale=1.5, >={Stealth}, every node/.style={font=\\small}]",
+			"  \\draw[gray!50] (1,0,0) arc[start angle=0, end angle=360, radius=1];",
+			"  \\draw[gray!50] (0,0,2.4) ++(1,0,0) arc[start angle=0, end angle=360, radius=1];",
+			"  \\draw[->] (0,0,0) -- (0,0,3) node[anchor=south] {$z$};",
+			"  \\draw[very thick, blue!70!black, domain=0:1080, samples=240, smooth, variable=\\t] plot ({cos(\\t)}, {sin(\\t)}, {0.8*\\t/360});",
+			"  \\foreach \\z in {1, 1.8} \\draw[thin, orange!70!black] (0,1,\\z) -- (0,1.45,\\z);",
+			"  \\draw[<->, orange!85!black, thick] (0,1.35,1) -- node[right] {$h$} (0,1.35,1.8);",
+			"  \\node[anchor=west, align=left] at (0,2.1,1.4) {$x = \\cos t$\\\\$y = \\sin t$\\\\$z = \\dfrac{h t}{2\\pi}$};",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		expect(isTikz3DPlotCode(helix3d)).toBe(true)
+		const parsed = parseTikz3DPlot(helix3d)
+		expect(parsed.ok).toBe(true)
+		if (!parsed.ok) return
+
+		const { spec } = parsed
+		expect(spec.arcs).toHaveLength(3)
+		const helixArc = spec.arcs.find((a) => a.strokeWidth === 2)
+		expect(helixArc).toBeDefined()
+		expect(helixArc!.pathD.split(" L ")).toHaveLength(240)
+
+		const zAxis = spec.segments.find((s) => s.arrow === "end")
+		expect(zAxis).toBeDefined()
+		expect(helixArc!.drawOrder).toBeGreaterThan(zAxis!.drawOrder ?? -1)
+
+		// 1 z-axis + 2 orange pitch ticks from \foreach + 1 <-> pitch dimension = 4 segments
+		expect(spec.segments).toHaveLength(4)
+		const pitchDim = spec.segments.find((s) => s.arrow === "both")
+		expect(pitchDim).toBeDefined()
+
+		const hLbl = spec.labels.find((l) => l.text === "h")
+		expect(hLbl).toBeDefined()
+		expect(hLbl!.color).toBe(pitchDim!.strokeColor)
+
+		const eqLbl = spec.labels.find((l) => l.text.includes("\n"))
+		expect(eqLbl).toBeDefined()
+		expect(eqLbl!.text.split("\n")).toHaveLength(3)
+		const [vbX, , vbW] = spec.viewBox.split(" ").map(Number)
+		expect(vbX! + vbW!).toBeGreaterThan(eqLbl!.x + 40)
+
+		const view = render(<Tikz3DPlotSvg spec={spec} ariaLabel="3D Helix" />)
+		const svg = view.container.querySelector('[data-slot="tikz-3dplot-svg"]')
+		expect(svg?.querySelectorAll('[data-tikz3d-arc="true"]')).toHaveLength(3)
+		expect(svg?.querySelector('[data-tikz3d-fraction="true"]')).toBeTruthy()
+		expect(svg?.textContent).toContain("cos")
+		expect(svg?.textContent).toContain("sin")
+		expect(svg?.textContent).toContain("2π")
+		expect(svg?.textContent).toContain("h")
+		expect(svg?.textContent).toContain("z")
+	})
 })

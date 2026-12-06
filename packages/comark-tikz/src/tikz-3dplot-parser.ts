@@ -222,6 +222,115 @@ const resolveFontSizeFromOpts = (opts: string): number => {
 	return 12.5
 }
 
+const formatMultilineLabel3D = (raw: string): { readonly text: string; readonly rawText: string } => {
+	const rawLines = raw
+		.split(/\\\\(?:\s*\[[^\]]*\])?/)
+		.map((l) => l.trim())
+		.filter((l) => l.length > 0)
+	if (rawLines.length === 0) {
+		const formatted = formatSvgLatexLabel(stripOuterMathDelimiters(raw))
+		return { text: formatted, rawText: raw.trim() }
+	}
+	return {
+		text: rawLines.map((l) => formatSvgLatexLabel(stripOuterMathDelimiters(l))).join("\n"),
+		rawText: rawLines.join("\n")
+	}
+}
+
+const parseArc3DSpec = (
+	body: string,
+	afterArcPos: number,
+	macros: ReadonlyMap<string, number>
+): {
+	readonly startDeg: number
+	readonly endDeg: number
+	readonly rx: number
+	readonly ry: number
+	readonly nextPos: number
+} | null => {
+	const scan = skipWhitespace(body, afterArcPos)
+	if (body[scan] === "[") {
+		const optB = extractBalancedBlock(body, scan, "[", "]")
+		if (optB === null) return null
+		let startDeg = 0
+		let endDeg = 180
+		let rx = 1
+		let ry = 1
+		for (const part of splitTopLevelCsv(optB.content)) {
+			const eqIdx = part.indexOf("=")
+			if (eqIdx < 0) continue
+			const key = part.slice(0, eqIdx).trim().toLowerCase()
+			const val = evaluateTikzScalarExpr(part.slice(eqIdx + 1).trim(), macros)
+			if (val === null) continue
+			if (key === "start angle") startDeg = val
+			else if (key === "end angle") endDeg = val
+			else if (key === "radius") {
+				rx = val
+				ry = val
+			} else if (key === "x radius") rx = val
+			else if (key === "y radius") ry = val
+		}
+		return { startDeg, endDeg, rx, ry, nextPos: optB.endIdx }
+	}
+	if (body[scan] === "(") {
+		const parenB = extractBalancedBlock(body, scan, "(", ")")
+		if (parenB === null) return null
+		const parts = parenB.content.split(":").map((p) => p.trim())
+		if (parts.length < 3) return null
+		const startDeg = evaluateTikzScalarExpr(parts[0]!, macros) ?? 0
+		const endDeg = evaluateTikzScalarExpr(parts[1]!, macros) ?? 180
+		const radRaw = parts[2]!
+		const andParts = radRaw.split(/\band\b/i).map((p) => p.trim())
+		const rx = evaluateTikzScalarExpr(andParts[0] ?? "1", macros) ?? 1
+		const ry = andParts.length > 1 ? (evaluateTikzScalarExpr(andParts[1]!, macros) ?? rx) : rx
+		return { startDeg, endDeg, rx, ry, nextPos: parenB.endIdx }
+	}
+	return null
+}
+
+const parsePlotDomainSamplesVar = (
+	combinedOpts: string,
+	macros: ReadonlyMap<string, number>
+): {
+	readonly domainStart: number
+	readonly domainEnd: number
+	readonly sampleCount: number
+	readonly varName: string
+} => {
+	let domainStart = 0
+	let domainEnd = 360
+	let sampleCount = 80
+	let varName = "x"
+	for (const part of splitTopLevelCsv(combinedOpts)) {
+		const eqIdx = part.indexOf("=")
+		if (eqIdx < 0) continue
+		const key = part.slice(0, eqIdx).trim().toLowerCase()
+		const val = part.slice(eqIdx + 1).trim()
+		if (key === "domain") {
+			const colonIdx = val.indexOf(":")
+			if (colonIdx >= 0) {
+				const d1 = evaluateTikzScalarExpr(val.slice(0, colonIdx), macros)
+				const d2 = evaluateTikzScalarExpr(val.slice(colonIdx + 1), macros)
+				if (d1 !== null && d2 !== null) {
+					domainStart = d1
+					domainEnd = d2
+				}
+			}
+		} else if (key === "samples") {
+			const s = evaluateTikzScalarExpr(val, macros)
+			if (s !== null && Number.isFinite(s)) {
+				sampleCount = Math.max(8, Math.min(360, Math.round(s)))
+			}
+		} else if (key === "variable") {
+			const cleanedVar = val.replace(/^\\/, "").trim()
+			if (/^[A-Za-z][A-Za-z0-9]*$/.test(cleanedVar)) {
+				varName = cleanedVar
+			}
+		}
+	}
+	return { domainStart, domainEnd, sampleCount, varName }
+}
+
 const parseDrawPath3D = (
 	cmdKind: "draw" | "fill" | "filldraw" | "path",
 	opts: string,
@@ -331,10 +440,10 @@ const parseDrawPath3D = (
 			if (body[scan] === "{") {
 				const txtB = extractBalancedBlock(body, scan, "{", "}")
 				if (txtB !== null) {
-					const labelText = formatSvgLatexLabel(stripOuterMathDelimiters(txtB.content))
+					const { text: labelText, rawText } = formatMultilineLabel3D(txtB.content)
 					if (pendingConnector !== null) {
 						pendingLabels.push({
-							rawText: txtB.content,
+							rawText,
 							text: labelText,
 							opts: nodeOpts,
 							posT: resolveEdgeNodePosT(nodeOpts),
@@ -343,13 +452,117 @@ const parseDrawPath3D = (
 					} else if (lastTargetPoint !== null && labelText.length > 0) {
 						ctx.labels.push({
 							point: lastTargetPoint,
-							rawText: txtB.content,
+							rawText,
 							text: labelText,
 							opts: nodeOpts,
 							...(hasDraw && strokeColor !== undefined ? { parentColor: strokeColor } : {})
 						})
 					}
 					pos = txtB.endIdx
+					continue
+				}
+			}
+		}
+
+		if (body.startsWith("arc", pos) && !/[A-Za-z]/.test(body[pos + 3] ?? "")) {
+			const arcSpec = parseArc3DSpec(body, pos + 3, ctx.macros)
+			if (arcSpec !== null) {
+				flushPolygon()
+				const startPt: Point3D = prevPoint ?? { x: 0, y: 0, z: 0 }
+				const startRad = (arcSpec.startDeg * Math.PI) / 180
+				const cx = startPt.x - arcSpec.rx * Math.cos(startRad)
+				const cy = startPt.y - arcSpec.ry * Math.sin(startRad)
+				const cz = startPt.z
+				const steps = Math.max(24, Math.min(96, Math.ceil(Math.abs(arcSpec.endDeg - arcSpec.startDeg) / 5)))
+				const pts: Array<Point3D> = []
+				for (let s = 0; s <= steps; s += 1) {
+					const deg = arcSpec.startDeg + ((arcSpec.endDeg - arcSpec.startDeg) * s) / steps
+					const rad = (deg * Math.PI) / 180
+					pts.push({
+						x: cx + arcSpec.rx * Math.cos(rad),
+						y: cy + arcSpec.ry * Math.sin(rad),
+						z: cz
+					})
+				}
+				if (hasDraw) {
+					ctx.arcs.push({
+						points: pts,
+						drawOrder: ctx.nextDrawOrder++,
+						dashed,
+						strokeColor,
+						strokeWidth,
+						arrow,
+						labelOpts: ""
+					})
+				}
+				const endPt: Point3D = pts[pts.length - 1] ?? startPt
+				prevPoint = endPt
+				lastTargetPoint = endPt
+				pendingConnector = null
+				pendingLabels.length = 0
+				pos = arcSpec.nextPos
+				continue
+			}
+		}
+
+		if (body.startsWith("plot", pos) && !/[A-Za-z]/.test(body[pos + 4] ?? "")) {
+			let scan = skipWhitespace(body, pos + 4)
+			let localOpts = ""
+			if (body[scan] === "[") {
+				const optB = extractBalancedBlock(body, scan, "[", "]")
+				if (optB !== null) {
+					localOpts = optB.content
+					scan = skipWhitespace(body, optB.endIdx)
+				}
+			}
+			const combinedOpts = localOpts.length > 0 ? `${opts},${localOpts}` : opts
+			if (body[scan] === "(") {
+				const tupleB = extractBalancedBlock(body, scan, "(", ")")
+				if (tupleB !== null) {
+					const compRaw = splitTopLevelCsv(tupleB.content)
+					const { domainStart, domainEnd, sampleCount, varName } = parsePlotDomainSamplesVar(
+						combinedOpts,
+						ctx.macros
+					)
+					const pts: Array<Point3D> = []
+					const localMacros = new Map(ctx.macros)
+					for (let i = 0; i < sampleCount; i += 1) {
+						const t =
+							sampleCount === 1
+								? domainStart
+								: domainStart + ((domainEnd - domainStart) * i) / (sampleCount - 1)
+						localMacros.set(varName, t)
+						const xv =
+							compRaw.length >= 1 ? evaluateTikzScalarExpr(compRaw[0]!, localMacros) : null
+						const yv =
+							compRaw.length >= 2 ? evaluateTikzScalarExpr(compRaw[1]!, localMacros) : null
+						const zv =
+							compRaw.length >= 3 ? evaluateTikzScalarExpr(compRaw[2]!, localMacros) : 0
+						if (xv !== null && yv !== null && zv !== null) {
+							pts.push({ x: xv, y: yv, z: zv })
+						}
+					}
+					if (pts.length >= 2) {
+						flushPolygon()
+						const plotDraw = parseTikzDrawOptions("draw", combinedOpts)
+						ctx.arcs.push({
+							points: pts,
+							drawOrder: ctx.nextDrawOrder++,
+							dashed: isDashedStyleOption(combinedOpts),
+							strokeColor: plotDraw.strokeColor ?? strokeColor,
+							strokeWidth: plotDraw.strokeWidth ?? strokeWidth,
+							arrow: plotDraw.arrow !== "none" ? plotDraw.arrow : arrow,
+							labelOpts: ""
+						})
+						const lastPt = pts[pts.length - 1]!
+						prevPoint = lastPt
+						lastTargetPoint = lastPt
+						pendingConnector = null
+						pendingLabels.length = 0
+					} else {
+						ctx.errors.push(`Unresolved 3D plot (${tupleB.content})`)
+					}
+					pos = tupleB.endIdx
 					continue
 				}
 			}
@@ -634,8 +847,7 @@ const parse3DStatement = (
 		const atMatch = /\bat\s*\(([^)]+)\)\s*\{([\s\S]*)\}\s*;?$/.exec(tail)
 		if (atMatch !== null) {
 			const pt = resolvePointToken3D(atMatch[1]!, ctx)
-			const rawTxt = atMatch[2]!.trim()
-			const lbl = formatSvgLatexLabel(stripOuterMathDelimiters(rawTxt))
+			const { text: lbl, rawText: rawTxt } = formatMultilineLabel3D(atMatch[2]!.trim())
 			if (pt !== null && lbl.length > 0) {
 				ctx.labels.push({ point: pt, rawText: rawTxt, text: lbl, opts: optRes.opts })
 			}
@@ -853,15 +1065,21 @@ export function parseTikz3DPlot(
 	let vbMaxY = height
 	for (const lbl of labels) {
 		const fs = lbl.fontSize ?? 12.5
-		const estW = Math.max(12, lbl.text.length * fs * 0.62)
+		const lines = lbl.text.split("\n")
+		const maxLineLen = Math.max(1, ...lines.map((line) => line.length))
+		const hasFrac = lbl.rawText !== undefined && /\\(?:d|t)?frac\b/.test(lbl.rawText)
+		const estW = Math.max(12, maxLineLen * fs * 0.62)
+		const estH = lines.length > 1 ? lines.length * fs * 1.55 + (hasFrac ? 16 : 0) : fs + 10
 		const minXLabel =
 			lbl.anchor === "start" ? lbl.x : lbl.anchor === "end" ? lbl.x - estW : lbl.x - estW / 2
 		const maxXLabel =
 			lbl.anchor === "start" ? lbl.x + estW : lbl.anchor === "end" ? lbl.x : lbl.x + estW / 2
+		const minYLabel = lines.length > 1 ? lbl.y - estH / 2 : lbl.y - estH
+		const maxYLabel = lines.length > 1 ? lbl.y + estH / 2 : lbl.y + 14
 		vbMinX = Math.min(vbMinX, minXLabel - 14)
 		vbMaxX = Math.max(vbMaxX, maxXLabel + 14)
-		vbMinY = Math.min(vbMinY, lbl.y - fs - 10)
-		vbMaxY = Math.max(vbMaxY, lbl.y + 14)
+		vbMinY = Math.min(vbMinY, minYLabel - 10)
+		vbMaxY = Math.max(vbMaxY, maxYLabel + 12)
 	}
 	const finalMinX = round1(vbMinX)
 	const finalMinY = round1(vbMinY)

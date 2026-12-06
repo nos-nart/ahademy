@@ -831,7 +831,10 @@ export function evaluateTikzScalarExpr(
 			if (ident === "pi") {
 				return Math.PI * parseUnitFactor()
 			}
-			if (peek() !== "(") return null
+			if (peek() !== "(") {
+				const macroVal = macros.get(identMatch[1]!)
+				return macroVal !== undefined ? macroVal * parseUnitFactor() : null
+			}
 			pos += 1
 			const arg1 = parseExpr()
 			if (arg1 === null) return null

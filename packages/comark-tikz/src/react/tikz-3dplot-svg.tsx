@@ -1,8 +1,10 @@
 import { useId } from "react"
 import { formatSvgLatexLabel } from "../tikz-2d-projector"
+import { round1, stripOuterMathDelimiters } from "../tikz-lexer"
 import { GeometryArrowMarkerDefs, resolveGeometryMarkerProps } from "./geometry-2d-svg-shared"
 import type {
 	ProjectedTikz3DArc,
+	ProjectedTikz3DLabel,
 	ProjectedTikz3DPlot,
 	ProjectedTikz3DPolygon,
 	ProjectedTikz3DSegment
@@ -86,11 +88,31 @@ const UNICODE_SUB_REV: Record<string, string> = {
 	"ₓ": "x"
 }
 
+const UPRIGHT_MATH_FUNCS = new Set([
+	"sin",
+	"cos",
+	"tan",
+	"cot",
+	"sec",
+	"csc",
+	"ln",
+	"log",
+	"exp",
+	"lim",
+	"max",
+	"min",
+	"det"
+])
+
+const LOWER_GREEK_RE = /^[α-ωϕϑ]/
+
 const tokenizeTikz3DMath = (rawText: string, fallbackText: string): ReadonlyArray<Tikz3DMathRun> => {
 	const hasMathDelimiters =
 		rawText.includes("$") ||
 		rawText.includes("\\(") ||
-		/\\(?:mathbf|boldsymbol|bm|cdot|theta|phi|alpha|beta|gamma|delta|omega|Delta)\b/.test(rawText) ||
+		/\\(?:mathbf|boldsymbol|bm|cdot|pi|theta|phi|alpha|beta|gamma|delta|omega|Delta|sin|cos|tan|cot|ln|log|exp|dfrac|frac|tfrac)\b/.test(
+			rawText
+		) ||
 		rawText.includes("_") ||
 		rawText.includes("^")
 
@@ -156,9 +178,16 @@ const tokenizeTikz3DMath = (rawText: string, fallbackText: string): ReadonlyArra
 					while (i < cleaned.length && cleaned[i] === " ") i += 1
 					continue
 				}
+				if (UPRIGHT_MATH_FUNCS.has(cmd)) {
+					flushBuf()
+					runs.push({ kind: "upright", text: cmd, italic: false })
+					i = afterCmd
+					continue
+				}
 				const sym = formatSvgLatexLabel(cmdMatch[0])
 				flushBuf()
-				runs.push({ kind: "upright", text: sym, italic: false })
+				const isItalicGreek = LOWER_GREEK_RE.test(sym)
+				runs.push({ kind: isItalicGreek ? "text" : "upright", text: sym, italic: isItalicGreek })
 				i = afterCmd
 				continue
 			}
@@ -242,6 +271,154 @@ function Tikz3DMathText({
 				)
 			})}
 		</>
+	)
+}
+
+function Tikz3DLabelElement({ lbl }: { readonly lbl: ProjectedTikz3DLabel }) {
+	const rawStr = lbl.rawText ?? lbl.text
+	const fallbackStr = lbl.text
+	const fs = lbl.fontSize ?? 12.5
+	const fill = lbl.color ?? "currentColor"
+	const fontFamily = "KaTeX_Math, 'Times New Roman', Times, serif"
+	const hasFracCmd = /\\(?:d|t)?frac\b/.test(rawStr)
+
+	if (!rawStr.includes("\n") && !fallbackStr.includes("\n") && !hasFracCmd) {
+		return (
+			<text
+				x={lbl.x}
+				y={lbl.y}
+				textAnchor={lbl.anchor}
+				fontSize={fs}
+				fontStyle="normal"
+				fontFamily={fontFamily}
+				fill={fill}
+				transform={
+					lbl.rotateDeg !== undefined && lbl.rotateDeg !== 0
+						? `rotate(${lbl.rotateDeg}, ${lbl.x}, ${lbl.y})`
+						: undefined
+				}
+			>
+				<Tikz3DMathText rawText={lbl.rawText} fallbackText={lbl.text} />
+			</text>
+		)
+	}
+
+	const rawLines = rawStr.split("\n")
+	const fallbackLines = fallbackStr.split("\n")
+	const rowHeights = rawLines.map((line) => (/\\(?:d|t)?frac\b/.test(line) ? 30 : 18))
+	const totalH = rowHeights.reduce((sum, h) => sum + h, 0)
+	let cursorY = lbl.y - totalH / 2
+	const rows = rawLines.map((rawLine, idx) => {
+		const rowH = rowHeights[idx] ?? 18
+		const rowTop = cursorY
+		cursorY += rowH
+		return { rawLine, fbLine: fallbackLines[idx] ?? rawLine, rowH, rowTop }
+	})
+
+	return (
+		<g data-tikz3d-multiline-label="true">
+			{rows.map(({ rawLine, fbLine, rowH, rowTop }, idx) => {
+				const fracMatch = /\\(?:d|t)?frac\b/.exec(rawLine)
+				if (fracMatch === null) {
+					return (
+						<text
+							key={`${lbl.id}-line-${idx}`}
+							x={lbl.x}
+							y={round1(rowTop + rowH * 0.72)}
+							textAnchor={lbl.anchor}
+							fontSize={fs}
+							fontStyle="normal"
+							fontFamily={fontFamily}
+							fill={fill}
+						>
+							<Tikz3DMathText rawText={rawLine} fallbackText={fbLine} />
+						</text>
+					)
+				}
+
+				const prefixRaw = rawLine.slice(0, fracMatch.index).trim()
+				const numArg = readBracedArg(rawLine, fracMatch.index + fracMatch[0].length)
+				const denArg = readBracedArg(rawLine, numArg.nextIndex)
+				const suffixRaw = rawLine.slice(denArg.nextIndex).trim()
+
+				const prefixTxt = formatSvgLatexLabel(stripOuterMathDelimiters(prefixRaw))
+				const numTxt = formatSvgLatexLabel(stripOuterMathDelimiters(numArg.content))
+				const denTxt = formatSvgLatexLabel(stripOuterMathDelimiters(denArg.content))
+				const suffixTxt = formatSvgLatexLabel(stripOuterMathDelimiters(suffixRaw))
+
+				const charW = fs * 0.56
+				const prefixW = prefixTxt.length > 0 ? prefixTxt.length * charW + 4 : 0
+				const fracW = Math.max(18, Math.max(numTxt.length, denTxt.length) * charW + 8)
+				const suffixW = suffixTxt.length > 0 ? suffixTxt.length * charW + 4 : 0
+				const totalW = prefixW + fracW + suffixW
+				const startX =
+					lbl.anchor === "start" ? lbl.x : lbl.anchor === "end" ? lbl.x - totalW : lbl.x - totalW / 2
+				const fracLeft = startX + prefixW
+				const fracCx = round1(fracLeft + fracW / 2)
+				const fracMidY = rowTop + rowH / 2
+
+				return (
+					<g key={`${lbl.id}-line-${idx}`} data-tikz3d-fraction="true">
+						{prefixTxt.length > 0 && (
+							<text
+								x={round1(startX)}
+								y={round1(fracMidY + 4)}
+								textAnchor="start"
+								fontSize={fs}
+								fontStyle="normal"
+								fontFamily={fontFamily}
+								fill={fill}
+							>
+								<Tikz3DMathText rawText={`$${stripOuterMathDelimiters(prefixRaw)}$`} fallbackText={prefixTxt} />
+							</text>
+						)}
+						<line
+							x1={round1(fracLeft)}
+							y1={round1(fracMidY)}
+							x2={round1(fracLeft + fracW)}
+							y2={round1(fracMidY)}
+							stroke={fill}
+							strokeWidth={1.05}
+						/>
+						<text
+							x={fracCx}
+							y={round1(fracMidY - 5)}
+							textAnchor="middle"
+							fontSize={round1(fs * 0.88)}
+							fontStyle="normal"
+							fontFamily={fontFamily}
+							fill={fill}
+						>
+							<Tikz3DMathText rawText={`$${numArg.content}$`} fallbackText={numTxt} />
+						</text>
+						<text
+							x={fracCx}
+							y={round1(fracMidY + 13)}
+							textAnchor="middle"
+							fontSize={round1(fs * 0.88)}
+							fontStyle="normal"
+							fontFamily={fontFamily}
+							fill={fill}
+						>
+							<Tikz3DMathText rawText={`$${denArg.content}$`} fallbackText={denTxt} />
+						</text>
+						{suffixTxt.length > 0 && (
+							<text
+								x={round1(fracLeft + fracW + 4)}
+								y={round1(fracMidY + 4)}
+								textAnchor="start"
+								fontSize={fs}
+								fontStyle="normal"
+								fontFamily={fontFamily}
+								fill={fill}
+							>
+								<Tikz3DMathText rawText={`$${stripOuterMathDelimiters(suffixRaw)}$`} fallbackText={suffixTxt} />
+							</text>
+						)}
+					</g>
+				)
+			})}
+		</g>
 	)
 }
 
@@ -341,7 +518,9 @@ export function Tikz3DPlotSvg({
 								d={arc.pathD}
 								fill="none"
 								stroke={strokeColor}
-								strokeWidth={arc.strokeWidth ?? 1.35}
+								strokeWidth={arc.strokeWidth ?? 1.1}
+								strokeLinecap="round"
+								strokeLinejoin="round"
 								strokeDasharray={arc.dashed ? "4 3" : undefined}
 								{...markerProps}
 							/>
@@ -394,23 +573,7 @@ export function Tikz3DPlotSvg({
 				/>
 			))}
 			{spec.labels.map((lbl) => (
-				<text
-					key={lbl.id}
-					x={lbl.x}
-					y={lbl.y}
-					textAnchor={lbl.anchor}
-					fontSize={lbl.fontSize ?? 12.5}
-					fontStyle="normal"
-					fontFamily="KaTeX_Math, 'Times New Roman', Times, serif"
-					fill={lbl.color ?? "currentColor"}
-					transform={
-						lbl.rotateDeg !== undefined && lbl.rotateDeg !== 0
-							? `rotate(${lbl.rotateDeg}, ${lbl.x}, ${lbl.y})`
-							: undefined
-					}
-				>
-					<Tikz3DMathText rawText={lbl.rawText} fallbackText={lbl.text} />
-				</text>
+				<Tikz3DLabelElement key={lbl.id} lbl={lbl} />
 			))}
 		</svg>
 	)
