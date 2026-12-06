@@ -7,7 +7,7 @@ import {
 	parseTikz2D,
 	parseTikz3DPlot
 } from "@ahademy/comark-tikz"
-import { Tikz3DPlotSvg, TikzDiagram } from "@ahademy/comark-tikz/react"
+import { CircuitSvgCanvas, Tikz3DPlotSvg, TikzDiagram } from "@ahademy/comark-tikz/react"
 import { MarkdownDocument } from "@comark/react"
 import { render } from "@testing-library/react"
 import { type ElementNode, parseMarkdown } from "comark"
@@ -131,5 +131,58 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(parseTikz2D("\\draw (0,0) -- (2,0) -- (1,2) -- cycle;").ok).toBe(true)
 		expect(isCircuitikzCode("\\draw (0,0) to[R] (2,0);")).toBe(true)
 		expect(parseCircuitikzToPhysicsDiagram("\\begin{circuitikz}\\draw (0,0) to[R] (2,0);\\end{circuitikz}").ok).toBe(true)
+	})
+
+	it("parses and renders multi-terminal npn/op amp nodes with terminal anchors (Q.B, Q.C, Q.E) and vertical l_= sides", () => {
+		const bjtAmp = [
+			"\\begin{circuitikz}",
+			"  \\draw (3,0) node[npn] (Q) {};",
+			"  \\draw (1,3.2) -- (3,3.2) node[right] {$V_{CC}$};",
+			"  \\draw (1,3.2) to[R, l_=$R_1$, -*] (1,0) to[R, l_=$R_2$] (1,-3);",
+			"  \\draw (1,0) -- (Q.B);",
+			"  \\draw (Q.C) to[short, -*] (3,1.2) to[R, l=$R_C$] (3,3.2);",
+			"  \\draw (Q.E) to[short, -*] (3,-1.2) to[R, l_=$R_E$] (3,-3);",
+			"  \\draw (3,-1.2) -- (4.4,-1.2) to[C, l=$C_E$] (4.4,-3);",
+			"  \\draw (1,-3) -- (4.4,-3);",
+			"  \\draw (2.2,-3) node[ground] {};",
+			"  \\draw (-1.2,0) node[left] {$v_{in}$} to[C, l=$C_{in}$, o-] (1,0);",
+			"  \\draw (3,1.2) to[C, l=$C_{out}$, -o] (5.6,1.2) node[right] {$v_{out}$};",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		const parsed = parseCircuitikzToPhysicsDiagram(bjtAmp)
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok) {
+			const npnNode = parsed.spec.circuitNodes?.find((n) => n.kind === "npn")
+			expect(npnNode).toBeDefined()
+			expect(npnNode?.scale).toBeGreaterThan(0)
+			// Wire from (1,0) to (Q.B) stays horizontal and reaches the BJT base lead
+			const baseWire = parsed.spec.circuitDipoles?.find(
+				(d) => d.kind === "wire" && d.fromY === d.toY && Math.abs(d.toY - npnNode!.y) < 1e-6 && d.fromX < d.toX
+			)
+			expect(baseWire).toBeDefined()
+			expect(baseWire!.toX).toBeCloseTo(npnNode!.x - 0.84 * (npnNode!.scale ?? 56), 0)
+
+			const view = render(<CircuitSvgCanvas spec={parsed.spec} ariaLabel="BJT amp" />)
+			const npnG = view.container.querySelector('[data-circuit-node="npn"]')
+			expect(npnG).toBeTruthy()
+			expect(npnG?.querySelector("polygon")).toBeTruthy()
+			// Vertical resistor labels R1, R2, RC, RE sit left of their dipoles; CE sits right of its capacitor
+			const texts = [...view.container.querySelectorAll("text")]
+			const r1El = texts.find((t) => t.textContent === "R1")!
+			const cEEl = texts.find((t) => t.textContent === "CE")!
+			const r1Dipole = parsed.spec.circuitDipoles?.find((d) => d.label === "R₁")!
+			const cEDipole = parsed.spec.circuitDipoles?.find((d) => d.label === "C_E")!
+			expect(Number(r1El.getAttribute("x"))).toBeLessThan(r1Dipole.fromX)
+			expect(Number(cEEl.getAttribute("x"))).toBeGreaterThan(cEDipole.fromX)
+		}
+
+		const opAmpParsed = parseCircuitikzToPhysicsDiagram(
+			"\\begin{circuitikz}\\draw (0,0) node[op amp] (OA) {}; \\draw (OA.-) -- (-2,0.35) (OA.+) -- (-2,-0.35) (OA.out) -- (2,0);\\end{circuitikz}"
+		)
+		expect(opAmpParsed.ok).toBe(true)
+		if (opAmpParsed.ok) {
+			expect(opAmpParsed.spec.circuitNodes?.some((n) => n.kind === "op_amp")).toBe(true)
+		}
 	})
 })

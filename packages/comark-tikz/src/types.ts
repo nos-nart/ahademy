@@ -176,13 +176,27 @@ export interface CircuitDipoleSpec {
 	readonly endPole?: "solid" | "open" | undefined
 }
 
+export type CircuitNodeKind =
+	| "ground"
+	| "vcc"
+	| "junction"
+	| "open_terminal"
+	| "label"
+	| "npn"
+	| "pnp"
+	| "nmos"
+	| "pmos"
+	| "op_amp"
+
 export interface CircuitNodeSpec {
 	readonly id: string
-	readonly kind: "ground" | "vcc" | "junction" | "open_terminal" | "label"
+	readonly kind: CircuitNodeKind
 	readonly x: number
 	readonly y: number
 	readonly label?: string | undefined
 	readonly labelPos?: string | undefined
+	readonly scale?: number | undefined
+	readonly mirrorX?: boolean | undefined
 }
 
 export interface PhysicsDiagramBlockSpec {

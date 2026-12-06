@@ -46,6 +46,7 @@ interface RawNode {
 	readonly y: number
 	readonly label?: string | undefined
 	readonly labelPos?: string | undefined
+	readonly mirrorX?: boolean | undefined
 }
 
 interface ParsedToSpec {
@@ -371,11 +372,63 @@ const resolveCircuitCoord = (
 	return ctx.coords.get(trimmed) ?? null
 }
 
+const isMultiTerminalKind = (kind: CircuitNodeKind): boolean =>
+	kind === "npn" || kind === "pnp" || kind === "nmos" || kind === "pmos" || kind === "op_amp"
+
+const registerComponentAnchors = (
+	kind: "npn" | "pnp" | "nmos" | "pmos" | "op_amp",
+	nodeName: string,
+	atPos: { readonly x: number; readonly y: number },
+	mirrorX: boolean,
+	ctx: CircuitParseContext
+): void => {
+	const sx = mirrorX ? -1 : 1
+	if (kind === "npn" || kind === "pnp") {
+		const bPt = { x: atPos.x - 0.84 * sx, y: atPos.y }
+		const cPt = { x: atPos.x, y: atPos.y + 0.77 }
+		const ePt = { x: atPos.x, y: atPos.y - 0.77 }
+		ctx.coords.set(`${nodeName}.B`, bPt)
+		ctx.coords.set(`${nodeName}.b`, bPt)
+		ctx.coords.set(`${nodeName}.base`, bPt)
+		ctx.coords.set(`${nodeName}.C`, cPt)
+		ctx.coords.set(`${nodeName}.c`, cPt)
+		ctx.coords.set(`${nodeName}.collector`, cPt)
+		ctx.coords.set(`${nodeName}.E`, ePt)
+		ctx.coords.set(`${nodeName}.e`, ePt)
+		ctx.coords.set(`${nodeName}.emitter`, ePt)
+		return
+	}
+	if (kind === "nmos" || kind === "pmos") {
+		const gPt = { x: atPos.x - 0.84 * sx, y: atPos.y }
+		const dPt = { x: atPos.x, y: atPos.y + 0.77 }
+		const sPt = { x: atPos.x, y: atPos.y - 0.77 }
+		ctx.coords.set(`${nodeName}.G`, gPt)
+		ctx.coords.set(`${nodeName}.g`, gPt)
+		ctx.coords.set(`${nodeName}.gate`, gPt)
+		ctx.coords.set(`${nodeName}.D`, dPt)
+		ctx.coords.set(`${nodeName}.d`, dPt)
+		ctx.coords.set(`${nodeName}.drain`, dPt)
+		ctx.coords.set(`${nodeName}.S`, sPt)
+		ctx.coords.set(`${nodeName}.s`, sPt)
+		ctx.coords.set(`${nodeName}.source`, sPt)
+		return
+	}
+	const inMinus = { x: atPos.x - 0.85 * sx, y: atPos.y + 0.35 }
+	const inPlus = { x: atPos.x - 0.85 * sx, y: atPos.y - 0.35 }
+	const outPt = { x: atPos.x + 0.85 * sx, y: atPos.y }
+	ctx.coords.set(`${nodeName}.-`, inMinus)
+	ctx.coords.set(`${nodeName}.minus`, inMinus)
+	ctx.coords.set(`${nodeName}.+`, inPlus)
+	ctx.coords.set(`${nodeName}.plus`, inPlus)
+	ctx.coords.set(`${nodeName}.out`, outPt)
+}
+
 const pushNodeFromOpts = (
 	opts: string,
 	labelRaw: string,
 	atPos: { readonly x: number; readonly y: number },
-	ctx: CircuitParseContext
+	ctx: CircuitParseContext,
+	nodeName?: string | undefined
 ): void => {
 	const lower = opts.toLowerCase()
 	const optLabel = parseTikzLabelOption(opts)
@@ -383,6 +436,34 @@ const pushNodeFromOpts = (
 	const label =
 		explicitLabel ?? (optLabel.label !== undefined ? cleanCircuitLabelText(optLabel.label) : undefined)
 	const posDir = optLabel.labelPos ?? parseTikzPosFromOptions(opts)
+	const mirrorX = /\bxscale\s*=\s*-1\b/.test(lower) || /\bmirror\b/.test(lower)
+
+	const componentMatch: "npn" | "pnp" | "nmos" | "pmos" | "op_amp" | null = /\bnpn\b/.test(lower)
+		? "npn"
+		: /\bpnp\b/.test(lower)
+			? "pnp"
+			: /\bnmos\b/.test(lower)
+				? "nmos"
+				: /\bpmos\b/.test(lower)
+					? "pmos"
+					: /\bop\s+amp\b|\bop_amp\b/.test(lower)
+						? "op_amp"
+						: null
+	if (componentMatch !== null) {
+		if (nodeName !== undefined && nodeName.length > 0) {
+			registerComponentAnchors(componentMatch, nodeName, atPos, mirrorX, ctx)
+		}
+		ctx.nodes.push({
+			id: `n_${ctx.nodes.length + 1}`,
+			kind: componentMatch,
+			x: atPos.x,
+			y: atPos.y,
+			...(label !== undefined ? { label } : {}),
+			...(posDir !== undefined ? { labelPos: posDir } : {}),
+			...(mirrorX ? { mirrorX } : {})
+		})
+		return
+	}
 
 	if (/\bground\b|\btlground\b|\brground\b/.test(lower)) {
 		ctx.nodes.push({
@@ -610,7 +691,7 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 				if (nodeName !== undefined && nodeName.length > 0) {
 					ctx.coords.set(nodeName, nodePosTarget)
 				}
-				pushNodeFromOpts(nodeOpts, labelRaw, nodePosTarget, ctx)
+				pushNodeFromOpts(nodeOpts, labelRaw, nodePosTarget, ctx, nodeName)
 			}
 			continue
 		}
@@ -767,7 +848,7 @@ const parseCircuitStatement = (
 				ctx.coords.set(nodeName, coord)
 			}
 			const lblBlk = cleaned[pos] === "{" ? extractBalancedBlock(cleaned, pos, "{", "}") : null
-			pushNodeFromOpts(nodeOpts, lblBlk?.content ?? "", coord, ctx)
+			pushNodeFromOpts(nodeOpts, lblBlk?.content ?? "", coord, ctx, nodeName)
 		}
 		return
 	}
@@ -818,10 +899,17 @@ export function parseCircuitikzToPhysicsDiagram(
 		maxRawY = Math.max(maxRawY, d.fromY, d.toY)
 	}
 	for (const n of ctx.nodes) {
-		minRawX = Math.min(minRawX, n.x)
-		maxRawX = Math.max(maxRawX, n.x)
-		minRawY = Math.min(minRawY, n.y)
-		maxRawY = Math.max(maxRawY, n.y)
+		if (isMultiTerminalKind(n.kind)) {
+			minRawX = Math.min(minRawX, n.x - 0.85)
+			maxRawX = Math.max(maxRawX, n.x + 0.85)
+			minRawY = Math.min(minRawY, n.y - 0.77)
+			maxRawY = Math.max(maxRawY, n.y + 0.77)
+		} else {
+			minRawX = Math.min(minRawX, n.x)
+			maxRawX = Math.max(maxRawX, n.x)
+			minRawY = Math.min(minRawY, n.y)
+			maxRawY = Math.max(maxRawY, n.y)
+		}
 	}
 
 	const spanX = Math.max(1, maxRawX - minRawX)
@@ -841,7 +929,8 @@ export function parseCircuitikzToPhysicsDiagram(
 	const scaledNodes = ctx.nodes.map((n) => ({
 		...n,
 		x: toSvgX(n.x),
-		y: toSvgY(n.y)
+		y: toSvgY(n.y),
+		...(isMultiTerminalKind(n.kind) ? { scale: round1(pxPerUnit) } : {})
 	}))
 
 	const svgWidth = round1(spanX * pxPerUnit + 136)

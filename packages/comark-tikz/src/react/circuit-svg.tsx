@@ -611,6 +611,140 @@ function CircuitNodeGlyph({
 			</g>
 		)
 	}
+	if (node.kind === "npn" || node.kind === "pnp") {
+		const s = node.scale ?? 56
+		const bx = round1(-0.35 * s)
+		const baseLeadX = round1(-0.84 * s)
+		const termY = round1(0.77 * s)
+		const armY = round1(0.15 * s)
+		const kneeY = round1(0.38 * s)
+		const barH = round1(0.32 * s)
+		const x0 = bx
+		const y0 = armY
+		const x1 = 0
+		const y1 = kneeY
+		const vx = x1 - x0
+		const vy = y1 - y0
+		const vLen = Math.hypot(vx, vy)
+		const ux = vx / vLen
+		const uy = vy / vLen
+		const nx = -uy
+		const ny = ux
+		const halfW = Math.max(3.2, round1(0.068 * s))
+		const tipT = node.kind === "npn" ? 0.78 : 0.24
+		const tailT = node.kind === "npn" ? 0.42 : 0.6
+		const tipX = round1(x0 + vx * tipT)
+		const tipY = round1(y0 + vy * tipT)
+		const baseCenterX = round1(x0 + vx * tailT)
+		const baseCenterY = round1(y0 + vy * tailT)
+		const arrowPts = [
+			`${tipX},${tipY}`,
+			`${round1(baseCenterX + nx * halfW)},${round1(baseCenterY + ny * halfW)}`,
+			`${round1(baseCenterX - nx * halfW)},${round1(baseCenterY - ny * halfW)}`
+		].join(" ")
+		const flip = node.mirrorX ? " scale(-1, 1)" : ""
+
+		return (
+			<g>
+				<g transform={`translate(${node.x}, ${node.y})${flip}`}>
+					<line x1={baseLeadX} y1={0} x2={bx} y2={0} stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
+					<line x1={bx} y1={-barH} x2={bx} y2={barH} stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" />
+					<polyline
+						points={`${bx},${-armY} 0,${-kneeY} 0,${-termY}`}
+						fill="none"
+						stroke="currentColor"
+						strokeWidth={1.5}
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+					<polyline
+						points={`${bx},${armY} 0,${kneeY} 0,${termY}`}
+						fill="none"
+						stroke="currentColor"
+						strokeWidth={1.5}
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+					<polygon points={arrowPts} fill="currentColor" />
+				</g>
+				<CircuitNodeLabel node={node} defaultPos="right" />
+			</g>
+		)
+	}
+	if (node.kind === "nmos" || node.kind === "pmos") {
+		const s = node.scale ?? 56
+		const gx = round1(-0.46 * s)
+		const cx = round1(-0.32 * s)
+		const gateLeadX = round1(-0.84 * s)
+		const termY = round1(0.77 * s)
+		const armY = round1(0.24 * s)
+		const arrowX0 = node.kind === "nmos" ? 0 : cx
+		const arrowX1 = node.kind === "nmos" ? cx : 0
+		const dir = arrowX1 > arrowX0 ? 1 : -1
+		const tipX = round1((arrowX0 + arrowX1) / 2 + dir * 2.8)
+		const baseX = round1((arrowX0 + arrowX1) / 2 - dir * 3)
+		const flip = node.mirrorX ? " scale(-1, 1)" : ""
+
+		return (
+			<g>
+				<g transform={`translate(${node.x}, ${node.y})${flip}`}>
+					<line x1={gateLeadX} y1={0} x2={gx} y2={0} stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
+					<line x1={gx} y1={-armY} x2={gx} y2={armY} stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+					<line x1={cx} y1={-round1(0.32 * s)} x2={cx} y2={round1(0.32 * s)} stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" />
+					<polyline
+						points={`${cx},${-armY} 0,${-armY} 0,${-termY}`}
+						fill="none"
+						stroke="currentColor"
+						strokeWidth={1.5}
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+					<polyline
+						points={`${cx},${armY} 0,${armY} 0,${termY}`}
+						fill="none"
+						stroke="currentColor"
+						strokeWidth={1.5}
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+					<line x1={cx} y1={0} x2={0} y2={0} stroke="currentColor" strokeWidth={1.4} />
+					<polygon points={`${tipX},0 ${baseX},-3 ${baseX},3`} fill="currentColor" />
+				</g>
+				<CircuitNodeLabel node={node} defaultPos="right" />
+			</g>
+		)
+	}
+	if (node.kind === "op_amp") {
+		const s = node.scale ?? 56
+		const leftX = round1(-0.55 * s)
+		const rightX = round1(0.55 * s)
+		const leadLeftX = round1(-0.85 * s)
+		const leadRightX = round1(0.85 * s)
+		const halfH = round1(0.62 * s)
+		const inY = round1(0.35 * s)
+		const flip = node.mirrorX ? " scale(-1, 1)" : ""
+
+		return (
+			<g>
+				<g transform={`translate(${node.x}, ${node.y})${flip}`}>
+					<polygon
+						points={`${leftX},${-halfH} ${rightX},0 ${leftX},${halfH}`}
+						fill="var(--color-card)"
+						stroke="currentColor"
+						strokeWidth={1.6}
+						strokeLinejoin="round"
+					/>
+					<line x1={leadLeftX} y1={-inY} x2={leftX} y2={-inY} stroke="currentColor" strokeWidth={1.5} />
+					<line x1={leadLeftX} y1={inY} x2={leftX} y2={inY} stroke="currentColor" strokeWidth={1.5} />
+					<line x1={rightX} y1={0} x2={leadRightX} y2={0} stroke="currentColor" strokeWidth={1.5} />
+					<line x1={leftX + 5} y1={-inY} x2={leftX + 11} y2={-inY} stroke="currentColor" strokeWidth={1.3} />
+					<line x1={leftX + 5} y1={inY} x2={leftX + 11} y2={inY} stroke="currentColor" strokeWidth={1.3} />
+					<line x1={leftX + 8} y1={inY - 3} x2={leftX + 8} y2={inY + 3} stroke="currentColor" strokeWidth={1.3} />
+				</g>
+				<CircuitNodeLabel node={node} defaultPos="top" />
+			</g>
+		)
+	}
 	if (node.kind === "open_terminal") {
 		return (
 			<g>
@@ -626,10 +760,12 @@ function CircuitNodeGlyph({
 /** Renders a structured `PhysicsDiagramBlockSpec` circuit diagram into semantic SVG symbols. */
 export function CircuitSvgCanvas({
 	spec,
-	ariaLabel
+	ariaLabel,
+	className = "h-auto max-h-72 w-full select-none text-foreground"
 }: {
 	readonly spec: PhysicsDiagramBlockSpec
 	readonly ariaLabel: string
+	readonly className?: string | undefined
 }) {
 	const rawSvgId = useId()
 	const arrowMarkerId = toSvgSafeId("circuit-arrow", rawSvgId)
@@ -642,7 +778,7 @@ export function CircuitSvgCanvas({
 		<svg
 			data-slot="circuitikz-svg"
 			viewBox={`${vb.minX} ${vb.minY} ${vb.width} ${vb.height}`}
-			className="h-auto max-h-72 w-full select-none text-foreground"
+			className={className}
 			role="img"
 			aria-label={ariaLabel}
 		>
@@ -673,16 +809,7 @@ export function CircuitSvgCanvas({
 				const uy = dy / len
 				const lx = dy / len
 				const ly = -dx / len
-				const labelNormalSign =
-					dipole.labelSide === "above"
-						? ly <= 0.1
-							? 1
-							: -1
-						: dipole.labelSide === "below"
-							? ly >= -0.1
-								? 1
-								: -1
-							: 1
+				const labelNormalSign = dipole.labelSide === "below" ? -1 : 1
 				const lnx = lx * labelNormalSign
 				const lny = ly * labelNormalSign
 				const isRoundBody =
@@ -692,7 +819,11 @@ export function CircuitSvgCanvas({
 					dipole.kind === "ammeter" ||
 					dipole.kind === "voltmeter" ||
 					dipole.kind === "lamp"
-				const labelOffset = isRoundBody ? 22 : 14
+				const labelOffset = isRoundBody
+					? 22
+					: dipole.kind === "capacitor" || dipole.kind === "battery"
+						? 17
+						: 14
 				const labelAnchor = lnx < -0.35 ? "end" : lnx > 0.35 ? "start" : "middle"
 				const labelBaselineDy = Math.abs(lny) < 0.35 ? 4 : lny < 0 ? 0 : 10
 				const vSign = dipole.invert ? -1 : 1

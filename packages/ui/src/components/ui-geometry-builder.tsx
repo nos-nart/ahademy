@@ -3346,7 +3346,11 @@ function GeometryBuilderDialogContent({
 						<div className="relative overflow-hidden rounded border border-border bg-background">
 							{circuitPreviewSpec !== null ? (
 								<div className="flex h-[19.5rem] w-full items-center justify-center bg-card/40 p-4">
-									<CircuitSvgCanvas spec={circuitPreviewSpec} ariaLabel={copy.canvasAria2d} />
+									<CircuitSvgCanvas
+										spec={circuitPreviewSpec}
+										ariaLabel={copy.canvasAria2d}
+										className="h-full max-h-full w-full select-none text-foreground"
+									/>
 								</div>
 							) : tikz3DPlotPreviewSpec !== null ? (
 								<div className="flex h-[19.5rem] w-full items-center justify-center bg-card/40 p-4">

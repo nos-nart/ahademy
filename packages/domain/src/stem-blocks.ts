@@ -607,11 +607,24 @@ export const PhysicsDiagramBlockSpec = Schema.Struct({
 		Schema.Array(
 			Schema.Struct({
 				id: Schema.NonEmptyString,
-				kind: Schema.Literals(["ground", "vcc", "junction", "open_terminal", "label"]),
+				kind: Schema.Literals([
+					"ground",
+					"vcc",
+					"junction",
+					"open_terminal",
+					"label",
+					"npn",
+					"pnp",
+					"nmos",
+					"pmos",
+					"op_amp"
+				]),
 				x: Schema.Finite,
 				y: Schema.Finite,
 				label: Schema.optional(Schema.String),
-				labelPos: Schema.optional(Schema.String)
+				labelPos: Schema.optional(Schema.String),
+				scale: Schema.optional(Schema.Finite),
+				mirrorX: Schema.optional(Schema.Boolean)
 			})
 		)
 	)
