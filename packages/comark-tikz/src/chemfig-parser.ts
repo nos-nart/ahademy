@@ -229,8 +229,12 @@ const formatChemfigLabelText = (raw: string): string => {
 }
 
 const detectAtomSymbolAndCharge = (displayLabel: string): { symbol: string; charge: number } => {
+	const reversedHydride = /^H[₀-₉0-9]*(O|N|S|P|C)[⁺⁻₀-₉0-9]*$/.exec(displayLabel)
 	const symbolMatch = /^[A-Z][a-z]?/.exec(displayLabel)
-	const symbol = symbolMatch?.[0] ?? (displayLabel.length > 0 ? displayLabel[0]!.toUpperCase() : "C")
+	const symbol =
+		reversedHydride?.[1] ??
+		symbolMatch?.[0] ??
+		(displayLabel.length > 0 ? displayLabel[0]!.toUpperCase() : "C")
 	const charge = displayLabel.includes("⁺") ? 1 : displayLabel.includes("⁻") ? -1 : 0
 	return { symbol, charge }
 }

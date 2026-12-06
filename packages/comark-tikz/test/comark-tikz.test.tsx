@@ -532,6 +532,18 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(glucoseLayout.bonds).toHaveLength(13)
 		const [, , gW, gH] = glucoseLayout.viewBox.split(" ").map(Number)
 		expect(gH!).toBeGreaterThan(gW!)
+		const backbone = glucoseLayout.atoms.filter(
+			(a) => a.displayLabel === "CHO" || a.displayLabel === "C" || a.displayLabel === "CH₂OH"
+		)
+		expect(backbone).toHaveLength(6)
+		for (let i = 1; i < backbone.length; i += 1) {
+			expect(backbone[i]!.x).toBeCloseTo(backbone[0]!.x, 1)
+			expect(backbone[i]!.y).toBeGreaterThan(backbone[i - 1]!.y)
+		}
+		expect(glucoseLayout.atoms.find((a) => a.displayLabel === "HO")?.symbol).toBe("O")
+		expect(
+			glucoseLayout.atoms.filter((a) => a.displayLabel === "H").every((a) => a.symbol === "H")
+		).toBe(true)
 
 		const lewisTable = [
 			"\\begin{tabular}{c@{\\qquad}c@{\\qquad}c}",
