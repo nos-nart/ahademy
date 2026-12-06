@@ -53,6 +53,15 @@ export const ListMockExamsRpc = Rpc.make("ListMockExams", {
 	success: Schema.Array(MockExamSummary)
 })
 
+export const ListMockExamPacksRpc = Rpc.make("ListMockExamPacks", {
+	payload: {
+		stage: Schema.UndefinedOr(EducationStage),
+		gradeOrTrack: Schema.UndefinedOr(Schema.String),
+		subject: Schema.UndefinedOr(Subject)
+	},
+	success: Schema.Array(MockExam)
+})
+
 export const StartExamAttemptRpc = Rpc.make("StartExamAttempt", {
 	payload: {
 		userId: UserId,
@@ -116,6 +125,7 @@ export const GetExamAttemptReviewRpc = Rpc.make("GetExamAttemptReview", {
 
 export const ExamRpcs = RpcGroup.make(
 	ListMockExamsRpc,
+	ListMockExamPacksRpc,
 	StartExamAttemptRpc,
 	SaveExamCheckpointRpc,
 	SubmitExamAttemptRpc,

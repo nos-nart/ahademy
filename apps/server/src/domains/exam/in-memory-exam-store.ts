@@ -94,31 +94,24 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 			return yield* new ExamNotFoundError({ examId })
 		})
 
-	return ExamStore.of({
-		listMockExams: Effect.fn("ExamStore.listMockExams")(function*(filter) {
-			const summariesById = new Map<ExamId, MockExamSummary>()
-			for (const exam of state.examsById.values()) {
-				if (matchesExamFilter(exam, filter)) {
-					summariesById.set(exam.examId, toExamSummary(exam))
-				}
-			}
+	const hydrateMatchingExamRows = (filter: ExamFilter) =>
+		Effect.gen(function*() {
+			const fallbackSummariesById = new Map<ExamId, MockExamSummary>()
 			if (state.indexRepo !== undefined) {
 				const rows = yield* state.indexRepo.listExamIndexRows(filter)
 				const rowsToHydrate = rows.filter((row) => {
 					if (!matchesExamFilter(row, filter)) {
 						return false
 					}
-					const existing = summariesById.get(row.examId)
-					if (existing === undefined || row.version > existing.version) {
+					const cached = state.examsById.get(row.examId)
+					if (cached === undefined || row.version > cached.version) {
 						return true
 					}
-					if (row.version < existing.version) {
+					if (row.version < cached.version) {
 						return false
 					}
-					const cached = state.examsById.get(row.examId)
 					const cachedMeta = cachedMetaById.get(row.examId)
 					return (
-						cached === undefined ||
 						cachedMeta === undefined ||
 						cachedMeta.examRef !== cached ||
 						row.updatedAt.getTime() > cachedMeta.updatedAtMs
@@ -126,20 +119,21 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 				})
 				if (state.r2Reader !== undefined) {
 					const r2Reader = state.r2Reader
-					const hydrated = yield* Effect.forEach(
+					const results = yield* Effect.forEach(
 						rowsToHydrate,
 						(row) =>
 							r2Reader.readExamPack(row.examId, row.version).pipe(
-								Effect.map((exam): MockExamSummary => {
+								Effect.map((exam) => {
 									state.examsById.set(exam.examId, exam)
 									cachedMetaById.set(exam.examId, {
 										examRef: exam,
 										updatedAtMs: row.updatedAt.getTime()
 									})
-									return toExamSummary(exam)
+									return { _tag: "Loaded" as const, exam }
 								}),
-								Effect.orElseSucceed(
-									(): MockExamSummary => ({
+								Effect.orElseSucceed(() => ({
+									_tag: "Fallback" as const,
+									summary: {
 										examId: row.examId,
 										title: row.title,
 										stage: row.stage,
@@ -148,17 +142,19 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 										durationSeconds: row.durationSeconds,
 										questionCount: 0,
 										version: row.version
-									})
-								)
+									} satisfies MockExamSummary
+								}))
 							),
 						{ concurrency: 8 }
 					)
-					for (const summary of hydrated) {
-						summariesById.set(summary.examId, summary)
+					for (const item of results) {
+						if (item._tag === "Fallback") {
+							fallbackSummariesById.set(item.summary.examId, item.summary)
+						}
 					}
 				} else {
 					for (const row of rowsToHydrate) {
-						summariesById.set(row.examId, {
+						fallbackSummariesById.set(row.examId, {
 							examId: row.examId,
 							title: row.title,
 							stage: row.stage,
@@ -171,7 +167,36 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 					}
 				}
 			}
+			const exams: Array<MockExam> = []
+			for (const exam of state.examsById.values()) {
+				if (matchesExamFilter(exam, filter)) {
+					exams.push(exam)
+				}
+			}
+			return { exams, fallbackSummariesById }
+		})
+
+	return ExamStore.of({
+		listMockExams: Effect.fn("ExamStore.listMockExams")(function*(filter) {
+			const { exams, fallbackSummariesById } =
+				yield* hydrateMatchingExamRows(filter)
+			const summariesById = new Map<ExamId, MockExamSummary>()
+			for (const exam of exams) {
+				summariesById.set(exam.examId, toExamSummary(exam))
+			}
+			for (const [examId, summary] of fallbackSummariesById.entries()) {
+				const existing = summariesById.get(examId)
+				if (existing === undefined || summary.version > existing.version) {
+					summariesById.set(examId, summary)
+				}
+			}
 			return Array.from(summariesById.values())
+		}),
+		listMockExamPacks: Effect.fn("ExamStore.listMockExamPacks")(function*(
+			filter
+		) {
+			const { exams } = yield* hydrateMatchingExamRows(filter)
+			return exams
 		}),
 		startExamAttempt: Effect.fn("ExamStore.startExamAttempt")(function*({
 			examId,

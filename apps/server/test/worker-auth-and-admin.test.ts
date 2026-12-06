@@ -401,6 +401,21 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 						"shared-admin-exam-1"
 					)
 
+					const publicListExamPacks = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest("exam-list-packs-public", "ListMockExamPacks", {
+								stage: "high_school",
+								gradeOrTrack: "12",
+								subject: "math"
+							})
+						)
+					)
+					const publicListExamPacksText = yield* Effect.promise(() =>
+						publicListExamPacks.text()
+					)
+					expect(publicListExamPacksText).toContain("shared-admin-exam-1")
+					expect(publicListExamPacksText).toContain("q-shared-1")
+
 					const unauthStartExam = yield* Effect.promise(() =>
 						worker.fetch(
 							makeRpcRequest("exam-start-unauth", "StartExamAttempt", {
@@ -520,7 +535,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 	)
 
 	it.effect(
-		"enforces exhaustive auth policy across all 43 RPCs and shares ban/hide moderation between AdminStore and CommunityStore",
+		"enforces exhaustive auth policy across all 44 RPCs and shares ban/hide moderation between AdminStore and CommunityStore",
 		() =>
 			Effect.gen(function* () {
 				const samplePack = HIGH_SCHOOL_SEED_PACKS[0]!
@@ -579,6 +594,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 					},
 					SearchConcepts: { access: "public", payload: { query: "toan" } },
 					ListMockExams: { access: "public", payload: {} },
+					ListMockExamPacks: { access: "public", payload: {} },
 					StartExamAttempt: {
 						access: "user",
 						payload: {
@@ -808,7 +824,7 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 						}
 					]
 				>
-				expect(policyEntries).toHaveLength(43)
+				expect(policyEntries).toHaveLength(44)
 
 				const studentActor: AuthUserActor = {
 					id: UserId.make(sampleUserId),

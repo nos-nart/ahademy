@@ -438,6 +438,11 @@ describe("ExamStore and ProgressStore", () => {
 				expect(listed).toHaveLength(1)
 				expect(listed[0]?.questionCount).toBe(seedExam.questions.length)
 
+				const listedPacks = yield* examStore.listMockExamPacks({ subject: "chemistry" })
+				expect(listedPacks).toHaveLength(1)
+				expect(listedPacks[0]?.examId).toBe(seedExam.examId)
+				expect(listedPacks[0]?.questions).toHaveLength(seedExam.questions.length)
+
 				const started = yield* examStore.startExamAttempt({
 					userId: studentId,
 					examId: seedExam.examId,
@@ -904,6 +909,39 @@ describe("ExamStore and ProgressStore", () => {
 				expect(summary.needsReviewConceptIds).toEqual([partialFailConcept])
 				expect(summary.needsReviewConceptIds).not.toContain(unattemptedConcept)
 				expect(examStore).toBeDefined()
+			})
+	)
+
+	it.effect(
+		"replaces a stale cached v1 exam summary with a newer v2 index fallback summary when R2 read fails",
+		() =>
+			Effect.gen(function* () {
+				const indexRepo = makeInMemoryCurriculumIndexRepository()
+				const r2Bucket = makeInMemoryR2Bucket()
+				const r2Reader = makeR2ContentPackReader(r2Bucket)
+				const state = createExamProgressMemoryState({
+					exams: [seedExam],
+					indexRepo,
+					r2Reader
+				})
+				yield* indexRepo.upsertExamIndexRow({
+					examId: seedExam.examId,
+					title: "De kiem tra Hoa 10 (v2)",
+					stage: seedExam.stage,
+					gradeOrTrack: seedExam.gradeOrTrack,
+					subject: seedExam.subject,
+					examCategory: "mock_exam",
+					durationSeconds: seedExam.durationSeconds,
+					version: 2,
+					r2Key: r2KeyForExamPack(seedExam.examId, 2),
+					updatedAt: new Date(1_710_000_000_000)
+				})
+
+				const examStore = makeExamStoreService(state)
+				const listed = yield* examStore.listMockExams({})
+				const match = listed.find((item) => item.examId === seedExam.examId)
+				expect(match?.version).toBe(2)
+				expect(match?.title).toBe("De kiem tra Hoa 10 (v2)")
 			})
 	)
 })

@@ -21,6 +21,7 @@ import {
 	recordWhatIfTwistOutcome,
 	reopenRepairedMistake,
 	type SpacedReviewCardState,
+	StudentExamAttemptSummary,
 	StudentLearningLoopState,
 	type StudentMistakeItem,
 	type StudentProgressSummary,
@@ -46,6 +47,8 @@ import {
 } from "../curriculum/atoms"
 
 export const STUDENT_PROGRESS_STORAGE_KEY = "ahademy:student-progress:v1"
+export const EXAM_ATTEMPT_SUMMARIES_STORAGE_KEY =
+	"ahademy:exam-attempt-summaries:v1"
 
 export interface StudentProgressViewData {
 	readonly summary: StudentProgressSummary
@@ -53,8 +56,57 @@ export interface StudentProgressViewData {
 	readonly leaderboard: ReadonlyArray<LeaderboardEntry>
 	readonly mistakeQueue?: ReadonlyArray<StudentMistakeItem> | undefined
 	readonly spacedReviews?: ReadonlyArray<SpacedReviewCardState> | undefined
+	readonly examAttemptSummaries?: ReadonlyArray<StudentExamAttemptSummary> | undefined
 	readonly profile?: UserAcademicProfile | undefined
 	readonly xpCounters?: XpActivityCounterState | undefined
+}
+
+const ScopedExamAttemptSummariesSchema = Schema.Struct({
+	userId: Schema.String,
+	summaries: Schema.Array(StudentExamAttemptSummary)
+})
+const decodeScopedExamAttemptSummariesJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(ScopedExamAttemptSummariesSchema)
+)
+const encodeScopedExamAttemptSummariesJson = Schema.encodeSync(
+	Schema.fromJsonString(ScopedExamAttemptSummariesSchema)
+)
+
+export function loadStoredExamAttemptSummariesForUser(
+	userId: string
+): ReadonlyArray<StudentExamAttemptSummary> {
+	try {
+		const raw = storageServiceImplementation.getItem(
+			EXAM_ATTEMPT_SUMMARIES_STORAGE_KEY
+		)
+		if (raw === null || raw.trim() === "") {
+			return []
+		}
+		const decoded = decodeScopedExamAttemptSummariesJson(raw)
+		if (decoded._tag === "None" || decoded.value.userId !== userId) {
+			return []
+		}
+		return decoded.value.summaries
+	} catch {
+		return []
+	}
+}
+
+export function saveStoredExamAttemptSummariesForUser(
+	userId: string,
+	summaries: ReadonlyArray<StudentExamAttemptSummary>
+): void {
+	try {
+		storageServiceImplementation.setItem(
+			EXAM_ATTEMPT_SUMMARIES_STORAGE_KEY,
+			encodeScopedExamAttemptSummariesJson({
+				userId,
+				summaries
+			})
+		)
+	} catch {
+		return
+	}
 }
 
 export const EMPTY_PROGRESS_VIEW_DATA: StudentLearningLoopState =
@@ -161,6 +213,9 @@ function toLearningLoopState(
 		...(viewData.spacedReviews !== undefined
 			? { spacedReviews: viewData.spacedReviews }
 			: {}),
+		...(viewData.examAttemptSummaries !== undefined
+			? { examAttemptSummaries: viewData.examAttemptSummaries }
+			: {}),
 		...(viewData.profile !== undefined ? { profile: viewData.profile } : {}),
 		...(viewData.xpCounters !== undefined
 			? { xpCounters: viewData.xpCounters }
@@ -211,9 +266,14 @@ export function recordSubmittedExamInProgressAtoms(
 		registry.get(conceptCatalogAtom),
 		() => loadConceptCatalogFromStorage()
 	)
-	return updateStudentLearningLoopAtom(registry, (current) =>
+	const nextState = updateStudentLearningLoopAtom(registry, (current) =>
 		recordMockExamAttemptOutcome(current, exam, answers, catalog)
 	)
+	saveStoredExamAttemptSummariesForUser(
+		String(nextState.summary.userId),
+		nextState.examAttemptSummaries ?? []
+	)
+	return nextState
 }
 
 export function markMistakeRepairedInAtoms(
@@ -516,6 +576,7 @@ export function saveStoredWhiteboardForConcept(
 
 registerUserSessionResetHook((registry) => {
 	storageServiceImplementation.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
+	storageServiceImplementation.removeItem(EXAM_ATTEMPT_SUMMARIES_STORAGE_KEY)
 	storageServiceImplementation.removeItem(STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY)
 	storageServiceImplementation.removeItem(STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY)
 	registry.set(

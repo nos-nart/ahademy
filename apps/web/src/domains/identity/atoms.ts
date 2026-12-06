@@ -12,6 +12,7 @@ import {
 	normalizeOptionalAvatarUrl,
 	normalizeOptionalSchoolName,
 	ProviderConfigEvents,
+	type StudentExamAttemptSummary,
 	StudentGradeTrack,
 	type StudentLearningLoopState,
 	StudentScheduleEvents,
@@ -56,11 +57,32 @@ import {
 } from "../exam/atoms"
 import {
 	EMPTY_PROGRESS_VIEW_DATA,
+	loadStoredExamAttemptSummariesForUser,
 	studentProgressAtom,
 	studioCustomFlashcardsAtom,
 	studioQuizAttemptsAtom,
 	updateStudentLearningLoopAtom
 } from "../progress/atoms"
+
+function mergeUserExamAttemptSummaries(
+	userId: string,
+	inMemorySummaries: ReadonlyArray<StudentExamAttemptSummary> | undefined
+): ReadonlyArray<StudentExamAttemptSummary> {
+	const persistedSummaries = loadStoredExamAttemptSummariesForUser(userId)
+	const mergedSummariesById = new Map<string, StudentExamAttemptSummary>()
+	for (const item of [...persistedSummaries, ...(inMemorySummaries ?? [])]) {
+		const existing = mergedSummariesById.get(item.examId)
+		if (
+			existing === undefined ||
+			item.attemptCount > existing.attemptCount ||
+			(item.attemptCount === existing.attemptCount &&
+				item.lastAttemptedAtEpochMs > existing.lastAttemptedAtEpochMs)
+		) {
+			mergedSummariesById.set(item.examId, item)
+		}
+	}
+	return Array.from(mergedSummariesById.values())
+}
 
 export const hydratedAdminGuardActorAtom = Atom.make<
 	AdminGuardActor | undefined
@@ -570,12 +592,20 @@ export function hydrateAuthenticatedSessionInAtoms(
 		if (nextAvatarUrl !== undefined) {
 			nextProfile.avatarUrl = nextAvatarUrl
 		}
+		const mergedExamAttemptSummaries = mergeUserExamAttemptSummaries(
+			String(userId),
+			baseState.examAttemptSummaries
+		)
+
 		return {
 			...baseState,
 			summary: {
 				...baseState.summary,
 				userId
 			},
+			...(mergedExamAttemptSummaries.length > 0
+				? { examAttemptSummaries: mergedExamAttemptSummaries }
+				: {}),
 			profile: nextProfile
 		}
 	})
@@ -1104,12 +1134,20 @@ export function signInUserInAtoms(
 			authStatus: "authenticated",
 			onboardingCompleted
 		}
+		const mergedExamAttemptSummaries = mergeUserExamAttemptSummaries(
+			String(userId),
+			baseState.examAttemptSummaries
+		)
+
 		return {
 			...baseState,
 			summary: {
 				...baseState.summary,
 				userId
 			},
+			...(mergedExamAttemptSummaries.length > 0
+				? { examAttemptSummaries: mergedExamAttemptSummaries }
+				: {}),
 			profile: nextProfile
 		}
 	})

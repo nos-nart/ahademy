@@ -35,6 +35,9 @@ export class ExamStore extends Context.Service<
 		readonly listMockExams: (
 			filter: ExamFilter
 		) => Effect.Effect<ReadonlyArray<MockExamSummary>>
+		readonly listMockExamPacks: (
+			filter: ExamFilter
+		) => Effect.Effect<ReadonlyArray<MockExam>>
 		readonly startExamAttempt: (input: {
 			readonly userId: UserId
 			readonly examId: ExamId
@@ -86,6 +89,7 @@ export const ExamRpcHandlersLive = ExamRpcs.toLayer(
 		const sessionAuth = yield* RpcSessionAuth
 		return {
 			ListMockExams: (filter) => store.listMockExams(filter),
+			ListMockExamPacks: (filter) => store.listMockExamPacks(filter),
 			StartExamAttempt: ({ examId }, { headers }) =>
 				Effect.gen(function*() {
 					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)

@@ -159,27 +159,17 @@ export function AdminExamsWorkspaceView({
 					)
 				}),
 				examCatalogColumnHelper.accessor(
-					(entry) =>
-						entry.exam.examId === activeExamId
-							? t.admin.examsStatusPublic
-							: t.admin.examsStatusSaved,
+					() => t.admin.examsStatusPublic,
 					{
 						id: "status",
 						header: t.admin.examsColStatus,
 						enableSorting: true,
 						meta: { minWidthClass: "min-w-[155px]" },
-						cell: ({ row }) => {
-							const isCurrentPublic = row.original.exam.examId === activeExamId
-							return isCurrentPublic ? (
-								<Badge variant="success" className="whitespace-nowrap">
-									{t.admin.examsStatusPublic}
-								</Badge>
-							) : (
-								<Badge variant="subtle" className="whitespace-nowrap">
-									{t.admin.examsStatusSaved}
-								</Badge>
-							)
-						}
+						cell: () => (
+							<Badge variant="success" className="whitespace-nowrap">
+								{t.admin.examsStatusPublic}
+							</Badge>
+						)
 					}
 				),
 				examCatalogColumnHelper.display({
@@ -194,12 +184,12 @@ export function AdminExamsWorkspaceView({
 								<Button
 									type="button"
 									size="xs"
-									variant={isCurrentPublic ? "secondary" : "default"}
+									variant={isCurrentPublic ? "default" : "secondary"}
 									data-slot="storage-activate-exam"
 									className="whitespace-nowrap"
 									onClick={() => onActivateExam(entry.exam)}
 								>
-									{isCurrentPublic ? t.admin.examsActionOpenPublic : t.admin.examsActionActivate}
+									{t.admin.examsActionOpenPublic}
 								</Button>
 								<Button
 									type="button"

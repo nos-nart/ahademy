@@ -1,3 +1,4 @@
+import { SEED_THPT_MOCK_EXAMS } from "@ahademy/content-cli/exams"
 import {
 	type ExamId,
 	ExamQuestionAnswer,
@@ -10,7 +11,7 @@ import {
 import { useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
-import { callAhademyRpc } from "../../shared/rpc-client"
+import { type AhademyRpcCallOptions, callAhademyRpc } from "../../shared/rpc-client"
 import {
 	registerUserSessionResetHook,
 	storageServiceImplementation
@@ -240,6 +241,11 @@ export const examCatalogAtom = Atom.make<
 	Atom.withLabel("ahademy:exam-catalog")
 )
 
+export const selectedSimulatorExamIdAtom = Atom.make<string | null>(null).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:selected-simulator-exam-id")
+)
+
 export function usePublishedExamResult(): AsyncResult.AsyncResult<MockExam | null> {
 	return useAtomValue(publishedExamAtom)
 }
@@ -252,6 +258,117 @@ export function useExamCatalogResult(): AsyncResult.AsyncResult<
 	ReadonlyArray<StoredExamCatalogEntry>
 > {
 	return useAtomValue(examCatalogAtom)
+}
+
+const decodeMockExamArray = Schema.decodeUnknownOption(Schema.Array(MockExam))
+
+export function mergePublishedExamsWithSeeds(
+	catalogEntries: ReadonlyArray<StoredExamCatalogEntry>,
+	seedExams: ReadonlyArray<MockExam> = SEED_THPT_MOCK_EXAMS
+): ReadonlyArray<MockExam> {
+	const byId = new Map<string, MockExam>()
+	for (const entry of catalogEntries) {
+		const existing = byId.get(entry.exam.examId)
+		if (existing === undefined || entry.exam.version > existing.version) {
+			byId.set(entry.exam.examId, entry.exam)
+		}
+	}
+	for (const seed of seedExams) {
+		const existing = byId.get(seed.examId)
+		if (existing === undefined || seed.version > existing.version) {
+			byId.set(seed.examId, seed)
+		}
+	}
+	return Array.from(byId.values())
+}
+
+const examCatalogHydrationSeqByRegistry = new WeakMap<
+	AtomRegistry.AtomRegistry,
+	number
+>()
+
+const bumpExamCatalogHydrationSeq = (
+	registry: AtomRegistry.AtomRegistry
+): number => {
+	const nextSeq = (examCatalogHydrationSeqByRegistry.get(registry) ?? 0) + 1
+	examCatalogHydrationSeqByRegistry.set(registry, nextSeq)
+	return nextSeq
+}
+
+function readExamCatalogSafe(
+	registry: AtomRegistry.AtomRegistry
+): ReadonlyArray<StoredExamCatalogEntry> {
+	try {
+		return AsyncResult.getOrElse(registry.get(examCatalogAtom), () =>
+			loadPublishedExamCatalogFromStorage()
+		)
+	} catch {
+		return loadPublishedExamCatalogFromStorage()
+	}
+}
+
+export async function hydrateExamCatalogFromRpc(
+	registry: AtomRegistry.AtomRegistry,
+	options?: AhademyRpcCallOptions | undefined
+): Promise<ReadonlyArray<StoredExamCatalogEntry>> {
+	const requestSeq = bumpExamCatalogHydrationSeq(registry)
+	const remoteRaw = await callAhademyRpc<ReadonlyArray<unknown>>(
+		"ListMockExamPacks",
+		{},
+		options
+	)
+	const existingCatalog = readExamCatalogSafe(registry)
+	if (examCatalogHydrationSeqByRegistry.get(registry) !== requestSeq) {
+		return existingCatalog
+	}
+	if (remoteRaw === null) {
+		return existingCatalog
+	}
+	const decoded = decodeMockExamArray(remoteRaw)
+	if (decoded._tag === "None" || decoded.value.length === 0) {
+		return existingCatalog
+	}
+
+	const existingById = new Map<string, StoredExamCatalogEntry>(
+		existingCatalog.map((item) => [item.exam.examId, item])
+	)
+	const mergedById = new Map<string, StoredExamCatalogEntry>()
+	const nowIso = new Date().toISOString()
+
+	for (const remoteExam of decoded.value) {
+		const normalizedExam: MockExam = {
+			...remoteExam,
+			title: normalizePublishedExamTitle(remoteExam.title)
+		}
+		const prev = existingById.get(normalizedExam.examId)
+		if (prev !== undefined && prev.exam.version > normalizedExam.version) {
+			mergedById.set(normalizedExam.examId, prev)
+			continue
+		}
+		mergedById.set(normalizedExam.examId, {
+			exam: normalizedExam,
+			r2Key: r2KeyForExamPack(normalizedExam.examId, normalizedExam.version),
+			publishedAtIso: prev?.publishedAtIso ?? nowIso,
+			compressedImageBytes: prev?.compressedImageBytes ?? 0
+		})
+	}
+	for (const localEntry of existingCatalog) {
+		if (!mergedById.has(localEntry.exam.examId)) {
+			mergedById.set(localEntry.exam.examId, localEntry)
+		}
+	}
+
+	const mergedCatalog = Array.from(mergedById.values())
+	storageServiceImplementation.setItem(
+		PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
+		encodeCatalogJson(mergedCatalog)
+	)
+	try {
+		registry.set(examCatalogAtom, AsyncResult.success(mergedCatalog))
+	} catch {
+		return mergedCatalog
+	}
+	return mergedCatalog
 }
 
 export function selectActiveExamInAtoms(
@@ -333,6 +450,9 @@ export function removeExamFromAtoms(
 	if (currentDraft?.examId === examId) {
 		registry.set(draftAdminExamAtom, AsyncResult.success(null))
 	}
+	if (registry.get(selectedSimulatorExamIdAtom) === examId) {
+		registry.set(selectedSimulatorExamIdAtom, null)
+	}
 }
 
 registerUserSessionResetHook((registry) => {
@@ -342,6 +462,7 @@ registerUserSessionResetHook((registry) => {
 	registry.set(publishedExamAtom, AsyncResult.success(null))
 	registry.set(draftAdminExamAtom, AsyncResult.success(null))
 	registry.set(examCatalogAtom, AsyncResult.success([]))
+	registry.set(selectedSimulatorExamIdAtom, null)
 	registry.set(examAnswerProposalsAtom, AsyncResult.success([]))
 })
 

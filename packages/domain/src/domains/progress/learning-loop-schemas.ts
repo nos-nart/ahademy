@@ -173,6 +173,29 @@ export const SpacedReviewCardState = Schema.Struct({
 })
 export type SpacedReviewCardState = typeof SpacedReviewCardState.Type
 
+export const StudentExamAttemptSummary = Schema.Struct({
+	examId: Schema.String,
+	attemptCount: NonNegativeInt,
+	lastScoreOutOf10: Schema.Finite.check(
+		Schema.isBetween({ minimum: 0, maximum: 10 })
+	),
+	lastRawScore: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
+	lastMaxScore: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
+	lastCorrectCount: NonNegativeInt,
+	lastTotalQuestions: NonNegativeInt,
+	bestScoreOutOf10: Schema.Finite.check(
+		Schema.isBetween({ minimum: 0, maximum: 10 })
+	),
+	previousScoreOutOf10: Schema.optional(
+		Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 10 }))
+	),
+	previousBestScoreOutOf10: Schema.optional(
+		Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 10 }))
+	),
+	lastAttemptedAtEpochMs: Schema.Int
+})
+export type StudentExamAttemptSummary = typeof StudentExamAttemptSummary.Type
+
 export const StudentLearningLoopState = Schema.Struct({
 	summary: StudentProgressSummary,
 	mastery: Schema.Array(ConceptMasteryRecord),
@@ -180,7 +203,8 @@ export const StudentLearningLoopState = Schema.Struct({
 	mistakeQueue: Schema.Array(StudentMistakeItem),
 	profile: Schema.optional(UserAcademicProfile),
 	xpCounters: Schema.optional(XpActivityCounterState),
-	spacedReviews: Schema.optional(Schema.Array(SpacedReviewCardState))
+	spacedReviews: Schema.optional(Schema.Array(SpacedReviewCardState)),
+	examAttemptSummaries: Schema.optional(Schema.Array(StudentExamAttemptSummary))
 })
 export type StudentLearningLoopState = typeof StudentLearningLoopState.Type
 
@@ -260,7 +284,8 @@ export function createEmptyLearningLoopState(
 		mistakeQueue: [],
 		profile: createDefaultUserAcademicProfile(userId),
 		xpCounters: createEmptyXpActivityCounterState(),
-		spacedReviews: []
+		spacedReviews: [],
+		examAttemptSummaries: []
 	}
 }
 

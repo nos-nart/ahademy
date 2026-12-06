@@ -123,11 +123,13 @@ import {
 	hydrateAuthenticatedSessionInAtoms,
 	hydrateAuthenticatedSessionOnceFromServer,
 	hydrateConceptCatalogFromRpc,
+	hydrateExamCatalogFromRpc,
 	hydratedAdminGuardActorAtom,
 	isAsyncResultLoading,
 	loadStoredCustomConceptPacks,
 	markMistakeRepairedInAtoms,
 	mergeConceptCatalogWithSeeds,
+	mergePublishedExamsWithSeeds,
 	pendingAvatarPreviewAtom,
 	publishExamToAtoms,
 	removeExamFromAtoms,
@@ -140,6 +142,7 @@ import {
 	saveLearningPreferencesInAtoms,
 	saveLearningPreferencesOptimistically,
 	selectActiveExamInAtoms,
+	selectedSimulatorExamIdAtom,
 	signInUserInAtoms,
 	signOutSessionWithServer,
 	studentProgressAtom,
@@ -618,9 +621,14 @@ function computeCommunityUserLevel(
 }
 
 function buildRelatedExamsForConcept(
-	publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null,
+	publishedExamList: ReadonlyArray<Parameters<typeof selectActiveExamInAtoms>[1]>
 ) {
-	return [...(publishedExam !== null ? [publishedExam] : []), ...SEED_THPT_MOCK_EXAMS].filter(
+	return [
+		...(publishedExam !== null ? [publishedExam] : []),
+		...publishedExamList,
+		...SEED_THPT_MOCK_EXAMS
+	].filter(
 		(exam, idx, list) => list.findIndex((item) => item.examId === exam.examId) === idx
 	)
 }
@@ -736,7 +744,7 @@ function ShellAdminSectionContent({
 	onOpenAdminLessonEdit,
 	onOpenAdminLessonsCatalog,
 	onOpenAdminExamsView,
-	onSelectTab
+	onOpenExamSimulator
 }: {
 	readonly views: AhademyShellViews
 	readonly registry: AtomRegistry.AtomRegistry
@@ -755,7 +763,7 @@ function ShellAdminSectionContent({
 	readonly onOpenAdminLessonEdit: (conceptId: string) => void
 	readonly onOpenAdminLessonsCatalog: () => void
 	readonly onOpenAdminExamsView: (view: "library" | "editor") => void
-	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onOpenExamSimulator: (examId?: string | null) => void
 }) {
 	const adminRouteTarget = useAtomValue(adminRouteAtom)
 	const {
@@ -822,10 +830,12 @@ function ShellAdminSectionContent({
 					onPublishExam={(nextExam, imageBytes) =>
 						publishExamToAtoms(registry, nextExam, imageBytes)
 					}
-					onOpenPublicExam={() => onSelectTab("exam")}
+					onOpenPublicExam={() =>
+						onOpenExamSimulator(publishedExam?.examId ?? adminPreviewExam?.examId ?? null)
+					}
 					onActivateExam={(chosenExam) => {
 						selectActiveExamInAtoms(registry, chosenExam)
-						onSelectTab("exam")
+						onOpenExamSimulator(chosenExam.examId)
 					}}
 					onEditExamInBuilder={(chosenExam) => {
 						registry.set(draftAdminExamAtom, AsyncResult.success(chosenExam))
@@ -880,6 +890,7 @@ const ShellAdminLayoutView = memo(function ShellAdminLayoutView({
 	onOpenAdminLessonsCatalog,
 	onOpenAdminExamsView,
 	onOpenConceptLesson,
+	onOpenExamSimulator,
 	onSelectTab
 }: {
 	readonly views: AhademyShellViews
@@ -909,6 +920,7 @@ const ShellAdminLayoutView = memo(function ShellAdminLayoutView({
 	readonly onOpenAdminLessonsCatalog: () => void
 	readonly onOpenAdminExamsView: (view: "library" | "editor") => void
 	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onOpenExamSimulator: (examId?: string | null) => void
 	readonly onSelectTab: (tab: AhademyNavTab) => void
 }) {
 	const { AdminAccessDeniedView, AdminSidebar } = views
@@ -977,7 +989,7 @@ const ShellAdminLayoutView = memo(function ShellAdminLayoutView({
 								onOpenAdminLessonEdit={onOpenAdminLessonEdit}
 								onOpenAdminLessonsCatalog={onOpenAdminLessonsCatalog}
 								onOpenAdminExamsView={onOpenAdminExamsView}
-								onSelectTab={onSelectTab}
+								onOpenExamSimulator={onOpenExamSimulator}
 							/>
 						</Suspense>
 					</div>
@@ -1617,9 +1629,11 @@ function ShellLearnLessonView({
 	locale,
 	activeConcept,
 	publishedExam,
+	publishedExamList,
 	isAdminActor,
 	onSetSelectedConceptId,
 	onSelectTab,
+	onOpenExamSimulator,
 	onOpenAdminSection,
 	onAskAiAboutExercise
 }: {
@@ -1628,9 +1642,11 @@ function ShellLearnLessonView({
 	readonly locale: AhademyLocale
 	readonly activeConcept: ConceptPack
 	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExamList: ReadonlyArray<Parameters<typeof selectActiveExamInAtoms>[1]>
 	readonly isAdminActor: boolean
 	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
 	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onOpenExamSimulator: (examId?: string | null) => void
 	readonly onOpenAdminSection: (section: AdminWorkspaceSection) => void
 	readonly onAskAiAboutExercise: (request: QuestionAiCoachingRequest) => void
 }) {
@@ -1666,11 +1682,11 @@ function ShellLearnLessonView({
 				<ConceptReader
 					resetKey={`${activeConcept.conceptId}:${locale}:v${activeConcept.version}`}
 					pack={activeConcept}
-					relatedExams={buildRelatedExamsForConcept(publishedExam)}
+					relatedExams={buildRelatedExamsForConcept(publishedExam, publishedExamList)}
 					onOpenApplications={() => onSelectTab("applications")}
 					onOpenExamForQuestion={(chosenExam) => {
 						selectActiveExamInAtoms(registry, chosenExam)
-						onSelectTab("exam")
+						onOpenExamSimulator(chosenExam.examId)
 					}}
 					onOpenCommunityForConcept={() => {
 						onSelectTab("community")
@@ -1758,10 +1774,15 @@ function ShellExamTabView({
 	examView,
 	registry,
 	publishedExam,
+	publishedExamList,
+	activeSimulatorExam,
+	attemptSummaries,
+	isExamCatalogLoading,
 	publishedExamResult,
 	isGuestUser,
 	isAdminActor,
 	onSelectTab,
+	onSelectSimulatorExamId,
 	onNavigateInternalPath,
 	onSetActiveAiRequest,
 	onSetByokDrawerMode
@@ -1771,10 +1792,15 @@ function ShellExamTabView({
 	readonly examView: "simulator" | "contribute"
 	readonly registry: AtomRegistry.AtomRegistry
 	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExamList: ReadonlyArray<Parameters<typeof selectActiveExamInAtoms>[1]>
+	readonly activeSimulatorExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly attemptSummaries: ComponentProps<typeof ExamSimulatorComponent>["attemptSummaries"]
+	readonly isExamCatalogLoading: boolean
 	readonly publishedExamResult: ReturnType<typeof usePublishedExamResult>
 	readonly isGuestUser: boolean
 	readonly isAdminActor: boolean
 	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onSelectSimulatorExamId: (examId: string | null) => void
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
 	readonly onSetActiveAiRequest: (req: QuestionAiCoachingRequest | null) => void
 	readonly onSetByokDrawerMode: (mode: "closed" | "chat" | "settings") => void
@@ -1783,12 +1809,13 @@ function ShellExamTabView({
 		return (
 			<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
 				<ExamContributeWorkspace
-					exam={publishedExam}
-					starterExams={SEED_THPT_MOCK_EXAMS}
-					isLoading={isAsyncResultLoading(publishedExamResult)}
+					exam={activeSimulatorExam ?? publishedExam}
+					starterExams={publishedExamList}
+					isLoading={isAsyncResultLoading(publishedExamResult) || isExamCatalogLoading}
 					isGuest={isGuestUser}
 					onSelectStarterExam={(chosenExam) => {
 						selectActiveExamInAtoms(registry, chosenExam)
+						onSelectSimulatorExamId(chosenExam.examId)
 					}}
 					onBackToExam={() => {
 						if (onNavigateInternalPath !== undefined) {
@@ -1813,13 +1840,16 @@ function ShellExamTabView({
 	return (
 		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
 			<ExamSimulator
-				exam={publishedExam}
-				starterExams={SEED_THPT_MOCK_EXAMS}
-				isLoading={isAsyncResultLoading(publishedExamResult)}
+				exam={activeSimulatorExam}
+				starterExams={publishedExamList}
+				attemptSummaries={attemptSummaries}
+				isLoading={isAsyncResultLoading(publishedExamResult) || isExamCatalogLoading}
 				isGuest={isGuestUser}
 				onSelectStarterExam={(chosenExam) => {
 					selectActiveExamInAtoms(registry, chosenExam)
+					onSelectSimulatorExamId(chosenExam.examId)
 				}}
+				onBackToLibrary={() => onSelectSimulatorExamId(null)}
 				onOpenAdmin={isAdminActor ? () => onSelectTab("admin") : undefined}
 				onOpenContribute={
 					onNavigateInternalPath !== undefined
@@ -2062,6 +2092,9 @@ function ShellMainTabContent({
 	isGuestUser,
 	isAdminActor,
 	publishedExam,
+	publishedExamList,
+	activeSimulatorExam,
+	isExamCatalogLoading,
 	publishedExamResult,
 	studentProgress,
 	studentProgressResult,
@@ -2076,6 +2109,8 @@ function ShellMainTabContent({
 	onOpenConceptLesson,
 	onOpenStudioFlashcards,
 	onSelectTab,
+	onSelectSimulatorExamId,
+	onOpenExamSimulator,
 	onOpenOnboarding,
 	onNavigateInternalPath,
 	onSetSelectedConceptId,
@@ -2099,6 +2134,9 @@ function ShellMainTabContent({
 	readonly isGuestUser: boolean
 	readonly isAdminActor: boolean
 	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExamList: ReadonlyArray<Parameters<typeof selectActiveExamInAtoms>[1]>
+	readonly activeSimulatorExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly isExamCatalogLoading: boolean
 	readonly publishedExamResult: ReturnType<typeof usePublishedExamResult>
 	readonly studentProgress: ShellStudentProgressData
 	readonly studentProgressResult: ReturnType<typeof useStudentProgressResult>
@@ -2117,6 +2155,8 @@ function ShellMainTabContent({
 	readonly onOpenConceptLesson: (conceptId: string) => void
 	readonly onOpenStudioFlashcards: (targetConceptId?: string) => void
 	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onSelectSimulatorExamId: (examId: string | null) => void
+	readonly onOpenExamSimulator: (examId?: string | null) => void
 	readonly onOpenOnboarding: () => void
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
 	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
@@ -2134,9 +2174,11 @@ function ShellMainTabContent({
 				locale={locale}
 				activeConcept={activeConcept}
 				publishedExam={publishedExam}
+				publishedExamList={publishedExamList}
 				isAdminActor={isAdminActor}
 				onSetSelectedConceptId={onSetSelectedConceptId}
 				onSelectTab={onSelectTab}
+				onOpenExamSimulator={onOpenExamSimulator}
 				onOpenAdminSection={onOpenAdminSection}
 				onAskAiAboutExercise={(request) => {
 					onSetActiveAiRequest(request)
@@ -2171,10 +2213,15 @@ function ShellMainTabContent({
 					examView={examView}
 					registry={registry}
 					publishedExam={publishedExam}
+					publishedExamList={publishedExamList}
+					activeSimulatorExam={activeSimulatorExam}
+					attemptSummaries={studentProgress.examAttemptSummaries ?? []}
+					isExamCatalogLoading={isExamCatalogLoading}
 					publishedExamResult={publishedExamResult}
 					isGuestUser={isGuestUser}
 					isAdminActor={isAdminActor}
 					onSelectTab={onSelectTab}
+					onSelectSimulatorExamId={onSelectSimulatorExamId}
 					onNavigateInternalPath={onNavigateInternalPath}
 					onSetActiveAiRequest={onSetActiveAiRequest}
 					onSetByokDrawerMode={onSetByokDrawerMode}
@@ -2426,6 +2473,9 @@ function useAhademyShellNavigation(input: {
 
 	const selectTab = useCallback(
 		(tab: AhademyNavTab) => {
+			if (tab === "exam") {
+				registry.set(selectedSimulatorExamIdAtom, null)
+			}
 			if (onNavigateTab !== undefined) {
 				onNavigateTab(tab)
 				return
@@ -2438,7 +2488,19 @@ function useAhademyShellNavigation(input: {
 			}
 			setActiveTabState(tab)
 		},
-		[onNavigateTab, setStandaloneArticleId]
+		[onNavigateTab, registry, setStandaloneArticleId]
+	)
+
+	const openExamSimulator = useCallback(
+		(examId?: string | null) => {
+			registry.set(selectedSimulatorExamIdAtom, examId ?? null)
+			if (onNavigateTab !== undefined) {
+				onNavigateTab("exam")
+				return
+			}
+			setActiveTabState("exam")
+		},
+		[onNavigateTab, registry]
 	)
 
 	const openConceptLesson = useCallback(
@@ -2554,6 +2616,7 @@ function useAhademyShellNavigation(input: {
 		setStandaloneArticleId,
 		setActiveStudioTool,
 		selectTab,
+		openExamSimulator,
 		openConceptLesson,
 		openStudioFlashcards,
 		selectAdminSection,
@@ -2638,6 +2701,16 @@ function useAhademyShellCatalogAndFeed(input: {
 		searchQuery,
 		input.isAdminActor
 	])
+
+	useEffect(() => {
+		if (globalThis.window === undefined) {
+			return
+		}
+		if (input.activeTab !== "exam" && input.activeTab !== "admin") {
+			return
+		}
+		void hydrateExamCatalogFromRpc(input.registry)
+	}, [input.registry, input.activeTab])
 
 	const viCatalogPacks = AsyncResult.getOrElse(conceptCatalogResult, () => HIGH_SCHOOL_SEED_PACKS)
 	const seedPacks = resolveSeedPacksForLocale(input.locale, input.enSeedPacks, viCatalogPacks)
@@ -2775,6 +2848,9 @@ interface ShellFullChromeLayoutProps {
 	readonly personalizedHomeFeed: ReturnType<typeof buildPersonalizedHomeFeed>
 	readonly initialAdvancedSearchOpen: boolean
 	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExamList: ReadonlyArray<Parameters<typeof selectActiveExamInAtoms>[1]>
+	readonly activeSimulatorExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly isExamCatalogLoading: boolean
 	readonly publishedExamResult: ReturnType<typeof usePublishedExamResult>
 	readonly studentProgress: ShellStudentProgressData
 	readonly studentProgressResult: ReturnType<typeof useStudentProgressResult>
@@ -2803,6 +2879,8 @@ interface ShellFullChromeLayoutProps {
 	readonly onSetStandaloneArticleId: (articleId: string | undefined) => void
 	readonly onSetActiveTabState: (tab: AhademyNavTab) => void
 	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onSelectSimulatorExamId: (examId: string | null) => void
+	readonly onOpenExamSimulator: (examId?: string | null) => void
 	readonly onOpenOnboarding: () => void
 	readonly onCloseManualOnboarding: () => void
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
@@ -2843,6 +2921,9 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 		personalizedHomeFeed,
 		initialAdvancedSearchOpen,
 		publishedExam,
+		publishedExamList,
+		activeSimulatorExam,
+		isExamCatalogLoading,
 		publishedExamResult,
 		studentProgress,
 		studentProgressResult,
@@ -2867,6 +2948,8 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 		onSetStandaloneArticleId,
 		onSetActiveTabState,
 		onSelectTab,
+		onSelectSimulatorExamId,
+		onOpenExamSimulator,
 		onOpenOnboarding,
 		onCloseManualOnboarding,
 		onNavigateInternalPath,
@@ -2965,6 +3048,9 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 							isGuestUser={isGuestUser}
 							isAdminActor={isAdminActor}
 							publishedExam={publishedExam}
+							publishedExamList={publishedExamList}
+							activeSimulatorExam={activeSimulatorExam}
+							isExamCatalogLoading={isExamCatalogLoading}
 							publishedExamResult={publishedExamResult}
 							studentProgress={studentProgress}
 							studentProgressResult={studentProgressResult}
@@ -2979,6 +3065,8 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 							onOpenConceptLesson={onOpenConceptLesson}
 							onOpenStudioFlashcards={onOpenStudioFlashcards}
 							onSelectTab={onSelectTab}
+							onSelectSimulatorExamId={onSelectSimulatorExamId}
+							onOpenExamSimulator={onOpenExamSimulator}
 							onOpenOnboarding={onOpenOnboarding}
 							onNavigateInternalPath={onNavigateInternalPath}
 							onSetSelectedConceptId={onSetSelectedConceptId}
@@ -3195,17 +3283,40 @@ function AhademyAppShellBody({
 		(open: boolean) => setByokDrawerMode(open ? "chat" : "closed"),
 		[]
 	)
-	const [activeAiRequest, setActiveAiRequest] = useState<QuestionAiCoachingRequest | null>(null)
+	const activeAiRequestAtom = useMemo(
+		() => Atom.make<QuestionAiCoachingRequest | null>(null),
+		[]
+	)
+	const [activeAiRequest, setActiveAiRequest] = useAtom(activeAiRequestAtom)
 
 	const publishedExamResult = usePublishedExamResult()
 	const draftAdminExamResult = useDraftAdminExamResult()
 	const examCatalogResult = useExamCatalogResult()
+	const selectedSimulatorExamId = useAtomValue(selectedSimulatorExamIdAtom)
 	const studentProgressResult = useStudentProgressResult()
 	const communityStateResult = useCommunityStateResult()
 
 	const publishedExam = AsyncResult.getOrElse(publishedExamResult, () => null)
 	const draftAdminExam = AsyncResult.getOrElse(draftAdminExamResult, () => null)
 	const catalogEntries = AsyncResult.getOrElse(examCatalogResult, () => [])
+	const publishedExamList = useMemo(
+		() => mergePublishedExamsWithSeeds(catalogEntries, SEED_THPT_MOCK_EXAMS),
+		[catalogEntries]
+	)
+	const activeSimulatorExam = useMemo(
+		() =>
+			selectedSimulatorExamId !== null
+				? (publishedExamList.find((item) => item.examId === selectedSimulatorExamId) ?? null)
+				: null,
+		[publishedExamList, selectedSimulatorExamId]
+	)
+	const isExamCatalogLoading = isAsyncResultLoading(examCatalogResult)
+	const selectSimulatorExamId = useCallback(
+		(examId: string | null) => {
+			registry.set(selectedSimulatorExamIdAtom, examId)
+		},
+		[registry]
+	)
 	const studentProgress = AsyncResult.getOrElse(
 		studentProgressResult,
 		() => EMPTY_PROGRESS_VIEW_DATA
@@ -3331,6 +3442,7 @@ function AhademyAppShellBody({
 				onOpenAdminLessonsCatalog={nav.openAdminLessonsCatalog}
 				onOpenAdminExamsView={nav.openAdminExamsView}
 				onOpenConceptLesson={nav.openConceptLesson}
+				onOpenExamSimulator={nav.openExamSimulator}
 				onSelectTab={nav.selectTab}
 				onNavigateInternalPath={onNavigateInternalPath}
 				onNavigateStudioTool={onNavigateStudioTool}
@@ -3368,6 +3480,9 @@ function AhademyAppShellBody({
 			personalizedHomeFeed={personalizedHomeFeed}
 			initialAdvancedSearchOpen={initialAdvancedSearchOpen}
 			publishedExam={publishedExam}
+			publishedExamList={publishedExamList}
+			activeSimulatorExam={activeSimulatorExam}
+			isExamCatalogLoading={isExamCatalogLoading}
 			publishedExamResult={publishedExamResult}
 			studentProgress={studentProgress}
 			studentProgressResult={studentProgressResult}
@@ -3392,6 +3507,8 @@ function AhademyAppShellBody({
 			onSetStandaloneArticleId={nav.setStandaloneArticleId}
 			onSetActiveTabState={nav.setActiveTabState}
 			onSelectTab={nav.selectTab}
+			onSelectSimulatorExamId={selectSimulatorExamId}
+			onOpenExamSimulator={nav.openExamSimulator}
 			onOpenOnboarding={() => setIsManualOnboardingOpen(true)}
 			onCloseManualOnboarding={() => setIsManualOnboardingOpen(false)}
 			onNavigateInternalPath={onNavigateInternalPath}
@@ -3444,6 +3561,7 @@ interface ShellStandaloneRouteViewProps {
 	readonly onOpenAdminLessonsCatalog: () => void
 	readonly onOpenAdminExamsView: (view: "library" | "editor") => void
 	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onOpenExamSimulator: (examId?: string | null) => void
 	readonly onSelectTab: (tab: AhademyNavTab) => void
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
 	readonly onNavigateStudioTool?: ((tool: StudyStudioTab) => void) | undefined
@@ -3491,6 +3609,7 @@ function ShellStandaloneRouteView(props: ShellStandaloneRouteViewProps) {
 		onOpenAdminLessonsCatalog,
 		onOpenAdminExamsView,
 		onOpenConceptLesson,
+		onOpenExamSimulator,
 		onSelectTab,
 		onNavigateInternalPath,
 		onNavigateStudioTool,
@@ -3531,6 +3650,7 @@ function ShellStandaloneRouteView(props: ShellStandaloneRouteViewProps) {
 					onOpenAdminLessonsCatalog={onOpenAdminLessonsCatalog}
 					onOpenAdminExamsView={onOpenAdminExamsView}
 					onOpenConceptLesson={onOpenConceptLesson}
+					onOpenExamSimulator={onOpenExamSimulator}
 					onSelectTab={onSelectTab}
 				/>
 			)

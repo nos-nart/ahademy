@@ -22,6 +22,7 @@ describe("ExamRpcs and ProgressRpcs contracts", () => {
 	it.effect("registers all Phase 2 exam and progress RPC procedures", () =>
 		Effect.sync(() => {
 			expect(ExamRpcs.requests.has("ListMockExams")).toBe(true)
+			expect(ExamRpcs.requests.has("ListMockExamPacks")).toBe(true)
 			expect(ExamRpcs.requests.has("StartExamAttempt")).toBe(true)
 			expect(ExamRpcs.requests.has("SaveExamCheckpoint")).toBe(true)
 			expect(ExamRpcs.requests.has("SubmitExamAttempt")).toBe(true)

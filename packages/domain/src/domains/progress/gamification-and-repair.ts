@@ -1,3 +1,4 @@
+export * from "./exam-feedback"
 export * from "./gamification-and-repair-brief"
 export * from "./learning-loop-mutations"
 export * from "./learning-loop-schemas"

@@ -1,16 +1,20 @@
 import {
+	evaluateExamSubmissionFeedback,
 	ExamQuestion,
 	ExamQuestionAnswer,
 	ExamSimulatorEvents,
 	ExamSimulatorMachine,
+	type ExamSubmissionFeedback,
 	formatSubjectLabel,
 	getExamPaperSectionHeading,
 	getExamQuestionPartKind,
 	getExamQuestionSectionNumber,
 	type MockExam,
+	normalizeExamScoreOutOf10,
 	partitionExamQuestionsByPart,
 	type QuestionAiCoachingRequest,
 	QuestionId,
+	type StudentExamAttemptSummary,
 	type TutorCoachingStyle,
 	validateThptPart3GridInput
 } from "@ahademy/domain"
@@ -22,6 +26,7 @@ import {
 	announceStatus,
 	Badge,
 	Button,
+	ButtonGroup,
 	Card,
 	CardContent,
 	CardHeader,
@@ -43,23 +48,33 @@ import {
 } from "@typeonce/effect-machine-react"
 import { AsyncResult, Atom } from "effect/reactivity"
 import {
+	ArrowLeft,
+	Award,
 	BookmarkCheck,
 	BookOpen,
 	Clock,
 	Compass,
 	Flag,
+	HeartHandshake,
 	Layers,
 	LayoutGrid,
 	PenTool,
 	RefreshCw,
 	ShieldCheck,
 	Sparkles,
+	TrendingUp,
 	Users,
 	X
 } from "lucide-react"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ExamWhiteboardScratchpad } from "./domains/curriculum/study-studio/ExamWhiteboardScratchpad"
+import { ExamLibraryView } from "./domains/exam/ExamLibraryView"
+import {
+	ExamScoreDeltaBadge,
+	ExamScoreProgressBar,
+	formatDecimalScore
+} from "./domains/exam/exam-score-ui"
 import {
 	type ExamStrategyItem,
 	getExamPhaseSpotlight,
@@ -69,10 +84,12 @@ import {
 import { type AhademyLocale, type I18nMessages, useI18n } from "./i18n"
 import { MachineAtoms } from "./shared/atom-runtime"
 import {
+	EMPTY_PROGRESS_VIEW_DATA,
 	formatSubmittedAnswerLabel,
 	recordSubmittedExamAsCommunityVotesInAtoms,
 	recordSubmittedExamInProgressAtoms,
-	useAhademyAtomRegistry
+	useAhademyAtomRegistry,
+	useStudentProgressResult
 } from "./state/ahademy-atoms"
 
 function formatOfficialAnswerKey(
@@ -1161,37 +1178,30 @@ function ExamModeBar({
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2.5">
 			<div className="flex flex-wrap items-center gap-2.5">
-				<div
-					role="group"
-					aria-label={examCopy.modeAria}
-					data-slot="exam-mode-switcher"
-					className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded border border-border/80 bg-muted/60 p-0.5"
-				>
-					{modeOptions.map((option) => {
-						const isActive = mode === option.id
-						return (
-							<Button
-								key={option.id}
-								type="button"
-								size="xs"
-								variant="ghost"
-								aria-pressed={isActive}
-								disabled={isExamRunning && !isActive}
-								className={
-									isActive
-										? "rounded-sm bg-background px-3 py-1.5 text-xs font-semibold text-foreground ring-1 ring-inset ring-border/85 hover:not-disabled:bg-background"
-										: "rounded-sm px-3 py-1.5 text-xs font-medium text-muted-foreground hover:not-disabled:bg-transparent hover:not-disabled:text-foreground"
-								}
-								onClick={() => {
-									if (!isExamRunning) {
-										onSelectMode(option.id)
-									}
-								}}
-							>
-								{option.label}
-							</Button>
-						)
-					})}
+				<div data-slot="exam-mode-switcher">
+					<ButtonGroup aria-label={examCopy.modeAria} className="max-w-full flex-wrap">
+						{modeOptions.map((option) => {
+							const isActive = mode === option.id
+							return (
+								<Button
+									key={option.id}
+									type="button"
+									size="sm"
+									variant={isActive ? "default" : "secondary"}
+									aria-pressed={isActive}
+									disabled={isExamRunning && !isActive}
+									className={isActive ? "z-[5]" : undefined}
+									onClick={() => {
+										if (!isExamRunning) {
+											onSelectMode(option.id)
+										}
+									}}
+								>
+									{option.label}
+								</Button>
+							)
+						})}
+					</ButtonGroup>
 				</div>
 				{isExamRunning ? (
 					<span data-slot="exam-mode-locked-notice" className="text-xs text-muted-foreground">
@@ -1208,29 +1218,110 @@ function ExamModeBar({
 	)
 }
 
+function resolveFeedbackBannerContent(
+	feedback: ExamSubmissionFeedback,
+	examCopy: I18nMessages["exam"]
+): {
+	readonly title: string
+	readonly body: string
+	readonly containerClass: string
+	readonly titleClass: string
+} {
+	const currentText = formatDecimalScore(feedback.currentScoreOutOf10)
+	const bestText = formatDecimalScore(feedback.bestScoreOutOf10)
+	const prevText =
+		feedback.previousScoreOutOf10 !== undefined ? formatDecimalScore(feedback.previousScoreOutOf10) : "0"
+	const deltaText =
+		feedback.scoreDelta !== undefined ? formatDecimalScore(Math.abs(feedback.scoreDelta)) : "0"
+
+	switch (feedback.kind) {
+		case "improved_new_best":
+			return {
+				title: examCopy.feedbackImprovedNewBestTitleFormat(deltaText),
+				body: examCopy.feedbackImprovedNewBestBodyFormat(prevText, currentText),
+				containerClass:
+					"border-emerald-600/35 bg-emerald-500/10 text-foreground dark:border-emerald-500/45 dark:bg-emerald-500/15",
+				titleClass: "text-emerald-800 dark:text-emerald-200"
+			}
+		case "improved":
+			return {
+				title: examCopy.feedbackImprovedTitleFormat(deltaText),
+				body: examCopy.feedbackImprovedBodyFormat(prevText, currentText, bestText),
+				containerClass:
+					"border-emerald-600/35 bg-emerald-500/10 text-foreground dark:border-emerald-500/45 dark:bg-emerald-500/15",
+				titleClass: "text-emerald-800 dark:text-emerald-200"
+			}
+		case "low_score_encourage":
+			return {
+				title: examCopy.feedbackLowScoreTitle,
+				body: examCopy.feedbackLowScoreBodyFormat(currentText),
+				containerClass:
+					"border-amber-600/35 bg-amber-500/10 text-foreground dark:border-amber-500/45 dark:bg-amber-500/15",
+				titleClass: "text-amber-900 dark:text-amber-200"
+			}
+		case "dropped_encourage":
+			return {
+				title: examCopy.feedbackDroppedTitle,
+				body: examCopy.feedbackDroppedBodyFormat(currentText, prevText, bestText),
+				containerClass:
+					"border-amber-600/35 bg-amber-500/10 text-foreground dark:border-amber-500/45 dark:bg-amber-500/15",
+				titleClass: "text-amber-900 dark:text-amber-200"
+			}
+		case "building_momentum":
+			return {
+				title: examCopy.feedbackBuildingTitle,
+				body: examCopy.feedbackBuildingBodyFormat(currentText),
+				containerClass: "border-primary-border/35 bg-primary/8 text-foreground",
+				titleClass: "text-accent-ink"
+			}
+		case "steady_good":
+			return {
+				title: examCopy.feedbackSteadyTitle,
+				body: examCopy.feedbackSteadyBodyFormat(currentText),
+				containerClass: "border-primary-border/35 bg-primary/8 text-foreground",
+				titleClass: "text-accent-ink"
+			}
+		case "excellent":
+			return {
+				title: examCopy.feedbackExcellentTitle,
+				body: examCopy.feedbackExcellentBodyFormat(currentText),
+				containerClass:
+					"border-emerald-600/35 bg-emerald-500/10 text-foreground dark:border-emerald-500/45 dark:bg-emerald-500/15",
+				titleClass: "text-emerald-800 dark:text-emerald-200"
+			}
+	}
+}
+
 function ExamLobbyCard({
 	exam,
 	starterExams,
+	attemptSummary,
 	isGuest,
 	locale,
 	examCopy,
 	onSelectStarterExam,
+	onBackToLibrary,
 	onRequireLogin,
 	onStartExam,
 	onOpenContribute
 }: {
 	readonly exam: MockExam
 	readonly starterExams?: ReadonlyArray<MockExam> | undefined
+	readonly attemptSummary?: StudentExamAttemptSummary | undefined
 	readonly isGuest: boolean
 	readonly locale: AhademyLocale
 	readonly examCopy: I18nMessages["exam"]
 	readonly onSelectStarterExam?: ((exam: MockExam) => void) | undefined
+	readonly onBackToLibrary?: (() => void) | undefined
 	readonly onRequireLogin?: (() => void) | undefined
 	readonly onStartExam: () => void
 	readonly onOpenContribute?: (() => void) | undefined
 }) {
 	const showStarterSwitcher =
-		starterExams !== undefined && starterExams.length > 0 && onSelectStarterExam !== undefined
+		onBackToLibrary === undefined &&
+		starterExams !== undefined &&
+		starterExams.length > 0 &&
+		onSelectStarterExam !== undefined
 	const { part1, part2, part3 } = partitionExamQuestionsByPart(exam.questions)
 	const partSummaryItems = [
 		{ label: examCopy.part1Label, count: part1.length },
@@ -1241,6 +1332,20 @@ function ExamLobbyCard({
 	return (
 		<Card>
 			<CardHeader className="space-y-3 border-b border-border/70">
+				{onBackToLibrary !== undefined ? (
+					<div>
+						<Button
+							type="button"
+							size="xs"
+							variant="outline"
+							data-slot="back-to-exam-library-btn"
+							onClick={onBackToLibrary}
+						>
+							<ArrowLeft className="size-3.5" aria-hidden="true" />
+							<span>{examCopy.backToLibrary}</span>
+						</Button>
+					</div>
+				) : null}
 				<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
 					<span className="inline-flex items-center gap-1.5 font-medium text-foreground">
 						<SubjectIcon subject={exam.subject} size="xs" />
@@ -1285,6 +1390,21 @@ function ExamLobbyCard({
 						</span>
 					))}
 				</div>
+
+				{attemptSummary !== undefined ? (
+					<div
+						data-slot="exam-lobby-previous-attempt"
+						className="rounded-sm border border-primary-border/30 bg-primary/6 px-3.5 py-2.5 text-xs font-medium tabular-nums text-foreground"
+					>
+						{examCopy.lobbyPreviousAttemptFormat(
+							formatDecimalScore(attemptSummary.lastScoreOutOf10),
+							attemptSummary.lastCorrectCount,
+							attemptSummary.lastTotalQuestions,
+							formatDecimalScore(attemptSummary.bestScoreOutOf10),
+							attemptSummary.attemptCount
+						)}
+					</div>
+				) : null}
 
 				{showStarterSwitcher ? (
 					<div
@@ -1451,9 +1571,11 @@ function ExamCompletedCard({
 	maxScore,
 	correctQuestionCount,
 	missedQuestionIds,
+	feedback,
 	locale,
 	examCopy,
 	onRetakeExam,
+	onBackToLibrary,
 	onInspectQuestion,
 	onOpenContribute
 }: {
@@ -1462,9 +1584,11 @@ function ExamCompletedCard({
 	readonly maxScore: number
 	readonly correctQuestionCount: number
 	readonly missedQuestionIds: ReadonlyArray<QuestionId>
+	readonly feedback: ExamSubmissionFeedback | null
 	readonly locale: AhademyLocale
 	readonly examCopy: I18nMessages["exam"]
 	readonly onRetakeExam: () => void
+	readonly onBackToLibrary?: (() => void) | undefined
 	readonly onInspectQuestion: (questionId: QuestionId) => void
 	readonly onOpenContribute?: (() => void) | undefined
 }) {
@@ -1473,6 +1597,8 @@ function ExamCompletedCard({
 	const inspectTargets = hasOfficialKey
 		? missedQuestionIds
 		: exam.questions.map((q) => q.questionId)
+	const feedbackContent =
+		hasOfficialKey && feedback !== null ? resolveFeedbackBannerContent(feedback, examCopy) : null
 
 	return (
 		<Card>
@@ -1492,6 +1618,18 @@ function ExamCompletedCard({
 					</CardTitle>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
+					{onBackToLibrary !== undefined ? (
+						<Button
+							type="button"
+							size="sm"
+							variant="outline"
+							data-slot="back-to-exam-library-btn"
+							onClick={onBackToLibrary}
+						>
+							<ArrowLeft className="size-3.5" aria-hidden="true" />
+							<span>{examCopy.backToLibrary}</span>
+						</Button>
+					) : null}
 					<Button
 						type="button"
 						size="sm"
@@ -1518,9 +1656,75 @@ function ExamCompletedCard({
 			<CardContent className="space-y-5">
 				{hasOfficialKey ? (
 					<>
-						<p className="text-sm font-medium tabular-nums text-foreground">
-							{examCopy.fullyCorrectPrefix} {correctQuestionCount} / {exam.questions.length}
-						</p>
+						<div className="flex flex-wrap items-center justify-between gap-3">
+							<p className="text-sm font-medium tabular-nums text-foreground">
+								{examCopy.fullyCorrectPrefix} {correctQuestionCount} / {exam.questions.length}
+							</p>
+							{feedback !== null ? (
+								<div
+									data-slot="exam-attempt-progress-strip"
+									className="flex flex-wrap items-center gap-2 text-xs"
+								>
+									<Badge variant="outline" className="tabular-nums">
+										{examCopy.attemptNumberBadgeFormat(feedback.attemptNumber)}
+									</Badge>
+									<Badge variant="secondary" className="tabular-nums">
+										{examCopy.scoreNormalizedLabelFormat(
+											formatDecimalScore(feedback.currentScoreOutOf10)
+										)}
+									</Badge>
+									{feedback.previousScoreOutOf10 !== undefined ? (
+										<Badge variant="subtle" className="tabular-nums">
+											{examCopy.previousScoreChipFormat(
+												formatDecimalScore(feedback.previousScoreOutOf10)
+											)}
+										</Badge>
+									) : null}
+									<Badge variant="info" className="tabular-nums">
+										{examCopy.bestScoreChipFormat(formatDecimalScore(feedback.bestScoreOutOf10))}
+									</Badge>
+									{feedback.scoreDelta !== undefined ? (
+										<ExamScoreDeltaBadge scoreDelta={feedback.scoreDelta} examCopy={examCopy} />
+									) : null}
+								</div>
+							) : null}
+						</div>
+
+						{feedback !== null ? (
+							<ExamScoreProgressBar
+								scoreOutOf10={feedback.currentScoreOutOf10}
+								ariaLabel={examCopy.scoreNormalizedLabelFormat(
+									formatDecimalScore(feedback.currentScoreOutOf10)
+								)}
+								trackClassName="h-2 border-0 bg-muted/70"
+							/>
+						) : null}
+
+						{feedback !== null && feedbackContent !== null ? (
+							<div
+								data-slot="exam-submission-feedback"
+								data-feedback-kind={feedback.kind}
+								className={`flex items-start gap-3 rounded border px-4 py-3.5 ${feedbackContent.containerClass}`}
+							>
+								<span className={`mt-0.5 shrink-0 ${feedbackContent.titleClass}`}>
+									{feedback.kind === "improved_new_best" || feedback.kind === "excellent" ? (
+										<Award className="size-5" aria-hidden="true" />
+									) : feedback.kind === "improved" ? (
+										<TrendingUp className="size-5" aria-hidden="true" />
+									) : (
+										<HeartHandshake className="size-5" aria-hidden="true" />
+									)}
+								</span>
+								<div className="min-w-0 space-y-1">
+									<p className={`text-sm font-semibold ${feedbackContent.titleClass}`}>
+										{feedbackContent.title}
+									</p>
+									<p className="text-xs leading-relaxed text-foreground/90">
+										{feedbackContent.body}
+									</p>
+								</div>
+							</div>
+						) : null}
 						{partRows.length > 0 ? (
 							<div
 								data-slot="exam-part-breakdown"
@@ -1802,22 +2006,26 @@ const EMPTY_FLAGGED_QUESTION_IDS: ReadonlyArray<QuestionId> = []
 function ExamSimulatorInteractive({
 	exam,
 	starterExams,
+	attemptSummaries,
 	isGuest = false,
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
 	onSelectStarterExam,
+	onBackToLibrary,
 	onAskAiAboutQuestion,
 	onRequireLogin,
 	onOpenContribute
 }: {
 	readonly exam: MockExam
 	readonly starterExams?: ReadonlyArray<MockExam> | undefined
+	readonly attemptSummaries: ReadonlyArray<StudentExamAttemptSummary>
 	readonly isGuest?: boolean | undefined
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
 	readonly onSelectStarterExam?: ((exam: MockExam) => void) | undefined
+	readonly onBackToLibrary?: (() => void) | undefined
 	readonly onAskAiAboutQuestion?: ((request: ExamQuestionAiRequest) => void) | undefined
 	readonly onRequireLogin?: (() => void) | undefined
 	readonly onOpenContribute?: (() => void) | undefined
@@ -1827,6 +2035,15 @@ function ExamSimulatorInteractive({
 	const modeAtom = useMemo(() => Atom.make<ExamAttemptMode>(initialMode), [initialMode])
 	const [mode, setMode] = useAtom(modeAtom)
 	const hasRecordedSubmissionRef = useRef(false)
+	const capturedPreSubmitAtom = useMemo(
+		() =>
+			Atom.make<{
+				readonly examId: string
+				readonly summary: StudentExamAttemptSummary | undefined
+			} | null>(null),
+		[exam.examId]
+	)
+	const [capturedPreSubmit, setCapturedPreSubmit] = useAtom(capturedPreSubmitAtom)
 	const machine = ExamMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
@@ -1841,20 +2058,38 @@ function ExamSimulatorInteractive({
 			? Math.min(remainingSeconds, wallRemainingOverride)
 			: remainingSeconds
 
+	const liveExamAttemptSummary = useMemo(
+		() => attemptSummaries.find((item) => item.examId === exam.examId),
+		[attemptSummaries, exam.examId]
+	)
+	const latestLiveAttemptSummaryRef = useRef(liveExamAttemptSummary)
+	latestLiveAttemptSummaryRef.current = liveExamAttemptSummary
+
 	useEffect(() => {
 		if (rootSnapshot?.scoreSummary === undefined) {
 			hasRecordedSubmissionRef.current = false
+			setCapturedPreSubmit(null)
 			return
 		}
 		if (hasRecordedSubmissionRef.current) {
 			return
 		}
 		hasRecordedSubmissionRef.current = true
+		const previousSummary = latestLiveAttemptSummaryRef.current
+		setCapturedPreSubmit({
+			examId: exam.examId,
+			summary: previousSummary
+		})
 		recordSubmittedExamAsCommunityVotesInAtoms(registry, exam, answers)
 		if (exam.hasOfficialAnswerKey !== false) {
 			recordSubmittedExamInProgressAtoms(registry, exam, answers)
 		}
-	}, [rootSnapshot?.scoreSummary, registry, exam, answers])
+	}, [rootSnapshot?.scoreSummary, registry, exam, answers, setCapturedPreSubmit])
+
+	const effectivePreSubmitSummary =
+		capturedPreSubmit !== null && capturedPreSubmit.examId === exam.examId
+			? capturedPreSubmit.summary
+			: liveExamAttemptSummary
 
 	const hasAutoStartedInitialInProgressRef = useRef(false)
 	const activeMachinePath = AsyncResult.isSuccess(machineResult)
@@ -2014,10 +2249,12 @@ function ExamSimulatorInteractive({
 							<ExamLobbyCard
 								exam={exam}
 								starterExams={starterExams}
+								attemptSummary={liveExamAttemptSummary}
 								isGuest={isGuest}
 								locale={locale}
 								examCopy={t.exam}
 								onSelectStarterExam={onSelectStarterExam}
+								onBackToLibrary={onBackToLibrary}
 								onRequireLogin={onRequireLogin}
 								onStartExam={handleStartExam}
 								onOpenContribute={onOpenContribute}
@@ -2066,22 +2303,37 @@ function ExamSimulatorInteractive({
 					</MachineState>
 
 					<MachineState machine={machine} path="Completed" inactive={null}>
-						{({ value }) => (
-							<ExamCompletedCard
-								exam={exam}
-								totalScore={value.scoreSummary.totalScore}
-								maxScore={value.scoreSummary.maxScore}
-								correctQuestionCount={value.scoreSummary.correctQuestionCount}
-								missedQuestionIds={value.scoreSummary.missedQuestionIds}
-								locale={locale}
-								examCopy={t.exam}
-								onRetakeExam={handleRetakeExam}
-								onInspectQuestion={(questionId) =>
-									send(ExamSimulatorEvents.InspectQuestion({ questionId }))
-								}
-								onOpenContribute={onOpenContribute}
-							/>
-						)}
+						{({ value }) => {
+							const normalizedScore = normalizeExamScoreOutOf10(
+								value.scoreSummary.totalScore,
+								value.scoreSummary.maxScore
+							)
+							const feedback =
+								exam.hasOfficialAnswerKey !== false
+									? evaluateExamSubmissionFeedback({
+											currentScoreOutOf10: normalizedScore,
+											previousSummary: effectivePreSubmitSummary
+										})
+									: null
+							return (
+								<ExamCompletedCard
+									exam={exam}
+									totalScore={value.scoreSummary.totalScore}
+									maxScore={value.scoreSummary.maxScore}
+									correctQuestionCount={value.scoreSummary.correctQuestionCount}
+									missedQuestionIds={value.scoreSummary.missedQuestionIds}
+									feedback={feedback}
+									locale={locale}
+									examCopy={t.exam}
+									onRetakeExam={handleRetakeExam}
+									onBackToLibrary={onBackToLibrary}
+									onInspectQuestion={(questionId) =>
+										send(ExamSimulatorEvents.InspectQuestion({ questionId }))
+									}
+									onOpenContribute={onOpenContribute}
+								/>
+							)
+						}}
 					</MachineState>
 
 					<MachineState machine={machine} path="ReviewingWrongAnswers" inactive={null}>
@@ -2134,12 +2386,14 @@ export function ExamSimulatorSkeleton() {
 export function ExamSimulator({
 	exam = null,
 	starterExams,
+	attemptSummaries,
 	isLoading = false,
 	isGuest = false,
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
 	onSelectStarterExam,
+	onBackToLibrary,
 	onAskAiAboutQuestion,
 	onOpenAdmin,
 	onRequireLogin,
@@ -2147,18 +2401,28 @@ export function ExamSimulator({
 }: {
 	readonly exam?: MockExam | null | undefined
 	readonly starterExams?: ReadonlyArray<MockExam> | undefined
+	readonly attemptSummaries?: ReadonlyArray<StudentExamAttemptSummary> | undefined
 	readonly isLoading?: boolean | undefined
 	readonly isGuest?: boolean | undefined
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
 	readonly onSelectStarterExam?: ((exam: MockExam) => void) | undefined
+	readonly onBackToLibrary?: (() => void) | undefined
 	readonly onAskAiAboutQuestion?: ((request: ExamQuestionAiRequest) => void) | undefined
 	readonly onOpenAdmin?: (() => void) | undefined
 	readonly onRequireLogin?: (() => void) | undefined
 	readonly onOpenContribute?: (() => void) | undefined
 }) {
-	const { locale, t } = useI18n()
+	const { t } = useI18n()
+	const studentProgressResult = useStudentProgressResult()
+	const resolvedAttemptSummaries = useMemo(() => {
+		if (attemptSummaries !== undefined) {
+			return attemptSummaries
+		}
+		return AsyncResult.getOrElse(studentProgressResult, () => EMPTY_PROGRESS_VIEW_DATA)
+			.examAttemptSummaries ?? []
+	}, [attemptSummaries, studentProgressResult])
 
 	if (isLoading) {
 		return (
@@ -2187,59 +2451,13 @@ export function ExamSimulator({
 						}
 					/>
 				) : (
-					<div data-slot="public-exam-empty" className="space-y-6">
-						<header className="space-y-1.5">
-							<h1 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-								{t.exam.starterHeading}
-							</h1>
-							<p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-								{isGuest ? t.exam.starterNoticeGuest : t.exam.starterSubheading}
-							</p>
-						</header>
-
-						<div data-slot="starter-exam-picker" className="grid gap-3 md:grid-cols-3">
-							{starterExams.map((starter) => (
-								<div
-									key={starter.examId}
-									className="flex flex-col justify-between gap-4 rounded border border-border/80 bg-card p-5 transition-colors hover:border-accent-ink/70"
-								>
-									<div className="space-y-2">
-										<div className="flex flex-wrap items-center gap-2 text-xs">
-											<Badge variant="info" className="gap-1.5">
-												<SubjectIcon subject={starter.subject} size="xs" />
-												<span>{formatSubjectLabel(starter.subject, locale)}</span>
-											</Badge>
-											<span className="font-medium tabular-nums text-muted-foreground">
-												{Math.round(starter.durationSeconds / 60)} {t.exam.minutesSuffix}
-											</span>
-											<span className="text-muted-foreground" aria-hidden="true">
-												•
-											</span>
-											<span className="font-medium tabular-nums text-muted-foreground">
-												{starter.questions.length} {t.exam.questionCountSuffix}
-											</span>
-										</div>
-										<h2 className="font-serif text-lg font-bold leading-snug text-foreground">
-											{starter.title}
-										</h2>
-									</div>
-
-									<Button
-										type="button"
-										size="sm"
-										variant="default"
-										data-slot="load-starter-exam-btn"
-										data-exam-id={starter.examId}
-										className="h-auto w-full justify-between whitespace-normal py-2 text-left"
-										onClick={() => onSelectStarterExam(starter)}
-									>
-										<span>{t.exam.startExamButton}</span>
-										<span aria-hidden="true">→</span>
-									</Button>
-								</div>
-							))}
-						</div>
-					</div>
+					<ExamLibraryView
+						exams={starterExams}
+						attemptSummaries={resolvedAttemptSummaries}
+						isGuest={isGuest}
+						onSelectExam={onSelectStarterExam}
+						onOpenAdmin={onOpenAdmin}
+					/>
 				)}
 			</section>
 		)
@@ -2250,11 +2468,13 @@ export function ExamSimulator({
 			<ExamSimulatorInteractive
 				exam={exam}
 				starterExams={starterExams}
+				attemptSummaries={resolvedAttemptSummaries}
 				isGuest={isGuest}
 				initialState={initialState}
 				initialMode={initialMode}
 				initialActiveQuestionId={initialActiveQuestionId}
 				onSelectStarterExam={onSelectStarterExam}
+				onBackToLibrary={onBackToLibrary}
 				onAskAiAboutQuestion={onAskAiAboutQuestion}
 				onRequireLogin={onRequireLogin}
 				onOpenContribute={onOpenContribute}

@@ -4,6 +4,7 @@ import {
 	scoreExamQuestion,
 	scoreMockExam
 } from "../../exam-scoring"
+import { normalizeExamScoreOutOf10 } from "./exam-feedback"
 import type { BackwardNodeId, ConceptId } from "../../ids"
 import type { MockExam } from "../../rpc/admin-rpcs"
 import type {
@@ -13,6 +14,7 @@ import type {
 import {
 	ensureXpCounters,
 	type LearningAttemptEvent,
+	type StudentExamAttemptSummary,
 	type StudentLearningLoopState,
 	type StudentMistakeItem,
 	type StudentMistakeSource,
@@ -289,15 +291,10 @@ export function recordMockExamAttemptOutcome(
 	}
 	const safeSubmittedAtMs = sanitizeEpochMs(submittedAtEpochMs)
 	const scoreSummary = scoreMockExam(exam, answers)
-	const rawScoreOutOf10 =
-		scoreSummary.maxScore > 0
-			? Number(
-					((scoreSummary.totalScore / scoreSummary.maxScore) * 10).toFixed(2)
-				)
-			: scoreSummary.totalScore
-	const normalizedScoreOutOf10 = Number.isFinite(rawScoreOutOf10)
-		? Math.min(10, Math.max(0, rawScoreOutOf10))
-		: 0
+	const normalizedScoreOutOf10 = normalizeExamScoreOutOf10(
+		scoreSummary.totalScore,
+		scoreSummary.maxScore
+	)
 	const prevExamCount = Math.max(0, state.summary.completedExamCount)
 	const prevAverageScore = Number.isFinite(state.summary.averageScore)
 		? Math.max(0, state.summary.averageScore)
@@ -380,6 +377,35 @@ export function recordMockExamAttemptOutcome(
 		}
 	}
 
+	const prevAttemptSummaries = state.examAttemptSummaries ?? []
+	const prevAttemptSummary = prevAttemptSummaries.find(
+		(entry) => entry.examId === exam.examId
+	)
+	const nextAttemptSummary: StudentExamAttemptSummary = {
+		examId: exam.examId,
+		attemptCount: (prevAttemptSummary?.attemptCount ?? 0) + 1,
+		lastScoreOutOf10: normalizedScoreOutOf10,
+		lastRawScore: scoreSummary.totalScore,
+		lastMaxScore: scoreSummary.maxScore,
+		lastCorrectCount: scoreSummary.correctQuestionCount,
+		lastTotalQuestions: exam.questions.length,
+		bestScoreOutOf10:
+			prevAttemptSummary !== undefined
+				? Math.max(prevAttemptSummary.bestScoreOutOf10, normalizedScoreOutOf10)
+				: normalizedScoreOutOf10,
+		...(prevAttemptSummary !== undefined
+			? {
+					previousScoreOutOf10: prevAttemptSummary.lastScoreOutOf10,
+					previousBestScoreOutOf10: prevAttemptSummary.bestScoreOutOf10
+				}
+			: {}),
+		lastAttemptedAtEpochMs: safeSubmittedAtMs
+	}
+	const nextAttemptSummaries = [
+		nextAttemptSummary,
+		...prevAttemptSummaries.filter((entry) => entry.examId !== exam.examId)
+	]
+
 	let nextState: StudentLearningLoopState = {
 		...state,
 		summary: {
@@ -390,7 +416,8 @@ export function recordMockExamAttemptOutcome(
 		xpCounters: {
 			...prevCounters,
 			completedMockExamScores: nextMockExamScores
-		}
+		},
+		examAttemptSummaries: nextAttemptSummaries
 	}
 
 	const catalogById = new Map(catalog.map((pack) => [pack.conceptId, pack]))

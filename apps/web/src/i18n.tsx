@@ -372,6 +372,77 @@ export interface I18nMessages {
 		readonly contributeNoMatches: string
 		readonly contributeLobbyHint: string
 		readonly contributeCompletedCta: string
+		readonly libraryHeading: string
+		readonly librarySubheading: string
+		readonly libraryGuestSubheading: string
+		readonly libraryProgressCompletedLabel: string
+		readonly libraryProgressCompletedValueFormat: (attempted: number, total: number) => string
+		readonly libraryProgressAvgLabel: string
+		readonly libraryProgressAttemptsLabel: string
+		readonly libraryProgressNoScore: string
+		readonly librarySearchPlaceholder: string
+		readonly librarySearchClear: string
+		readonly libraryFilterSubjectAria: string
+		readonly libraryFilterGradeAria: string
+		readonly libraryFilterAllSubjects: string
+		readonly libraryFilterAllGrades: string
+		readonly libraryStatusAll: string
+		readonly libraryStatusNotAttempted: string
+		readonly libraryStatusAttempted: string
+		readonly libraryStatusNeedsImprovement: string
+		readonly libraryStatusAria: string
+		readonly librarySortAria: string
+		readonly librarySortDefault: string
+		readonly librarySortLowest: string
+		readonly librarySortHighest: string
+		readonly librarySortTitle: string
+		readonly libraryCountSummaryFormat: (shown: number, total: number) => string
+		readonly libraryResetFilters: string
+		readonly libraryNoMatchesTitle: string
+		readonly libraryNoMatchesDescription: string
+		readonly libraryRowLastScoreLabel: string
+		readonly libraryRowBestScoreFormat: (score: string) => string
+		readonly libraryRowAttemptsFormat: (count: number) => string
+		readonly libraryRowNotAttempted: string
+		readonly libraryRowTakeCta: string
+		readonly libraryRowRetakeCta: string
+		readonly libraryDeltaUpFormat: (delta: string) => string
+		readonly libraryDeltaDownFormat: (delta: string) => string
+		readonly libraryDeltaSame: string
+		readonly backToLibrary: string
+		readonly lobbyPreviousAttemptFormat: (
+			last: string,
+			correct: number,
+			total: number,
+			best: string,
+			attempts: number
+		) => string
+		readonly scoreNormalizedLabelFormat: (score: string) => string
+		readonly attemptNumberBadgeFormat: (count: number) => string
+		readonly previousScoreChipFormat: (score: string) => string
+		readonly bestScoreChipFormat: (score: string) => string
+		readonly feedbackImprovedNewBestTitleFormat: (delta: string) => string
+		readonly feedbackImprovedNewBestBodyFormat: (previous: string, current: string) => string
+		readonly feedbackImprovedTitleFormat: (delta: string) => string
+		readonly feedbackImprovedBodyFormat: (
+			previous: string,
+			current: string,
+			best: string
+		) => string
+		readonly feedbackLowScoreTitle: string
+		readonly feedbackLowScoreBodyFormat: (current: string) => string
+		readonly feedbackDroppedTitle: string
+		readonly feedbackDroppedBodyFormat: (
+			current: string,
+			previous: string,
+			best: string
+		) => string
+		readonly feedbackBuildingTitle: string
+		readonly feedbackBuildingBodyFormat: (current: string) => string
+		readonly feedbackSteadyTitle: string
+		readonly feedbackSteadyBodyFormat: (current: string) => string
+		readonly feedbackExcellentTitle: string
+		readonly feedbackExcellentBodyFormat: (current: string) => string
 	}
 	readonly progress: {
 		readonly sectionAria: string
@@ -500,6 +571,9 @@ export interface I18nMessages {
 		readonly whyItMatters: string
 		readonly everydayAnalogy: string
 		readonly reactionPrompt: string
+		readonly reactionThanks: string
+		readonly practiceBandEyebrow: string
+		readonly practiceBandDescription: string
 		readonly nextStoryHeading: string
 		readonly viewGridLabel: string
 		readonly viewStackLabel: string
@@ -1811,7 +1885,71 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			contributeTfPlaceholder: m.exam_contribute_tf_placeholder({}, opt),
 			contributeNoMatches: m.exam_contribute_no_matches({}, opt),
 			contributeLobbyHint: m.exam_contribute_lobby_hint({}, opt),
-			contributeCompletedCta: m.exam_contribute_completed_cta({}, opt)
+			contributeCompletedCta: m.exam_contribute_completed_cta({}, opt),
+			libraryHeading: m.exam_library_heading({}, opt),
+			librarySubheading: m.exam_library_subheading({}, opt),
+			libraryGuestSubheading: m.exam_library_guest_subheading({}, opt),
+			libraryProgressCompletedLabel: m.exam_library_progress_completed_label({}, opt),
+			libraryProgressCompletedValueFormat: (attempted, total) =>
+				m.exam_library_progress_completed_value({ attempted, total }, opt),
+			libraryProgressAvgLabel: m.exam_library_progress_avg_label({}, opt),
+			libraryProgressAttemptsLabel: m.exam_library_progress_attempts_label({}, opt),
+			libraryProgressNoScore: m.exam_library_progress_no_score({}, opt),
+			librarySearchPlaceholder: m.exam_library_search_placeholder({}, opt),
+			librarySearchClear: m.exam_library_search_clear({}, opt),
+			libraryFilterSubjectAria: m.exam_library_filter_subject_aria({}, opt),
+			libraryFilterGradeAria: m.exam_library_filter_grade_aria({}, opt),
+			libraryFilterAllSubjects: m.exam_library_filter_all_subjects({}, opt),
+			libraryFilterAllGrades: m.exam_library_filter_all_grades({}, opt),
+			libraryStatusAll: m.exam_library_status_all({}, opt),
+			libraryStatusNotAttempted: m.exam_library_status_not_attempted({}, opt),
+			libraryStatusAttempted: m.exam_library_status_attempted({}, opt),
+			libraryStatusNeedsImprovement: m.exam_library_status_needs_improvement({}, opt),
+			libraryStatusAria: m.exam_library_status_aria({}, opt),
+			librarySortAria: m.exam_library_sort_aria({}, opt),
+			librarySortDefault: m.exam_library_sort_default({}, opt),
+			librarySortLowest: m.exam_library_sort_lowest({}, opt),
+			librarySortHighest: m.exam_library_sort_highest({}, opt),
+			librarySortTitle: m.exam_library_sort_title({}, opt),
+			libraryCountSummaryFormat: (shown, total) =>
+				m.exam_library_count_summary({ shown, total }, opt),
+			libraryResetFilters: m.exam_library_reset_filters({}, opt),
+			libraryNoMatchesTitle: m.exam_library_no_matches_title({}, opt),
+			libraryNoMatchesDescription: m.exam_library_no_matches_description({}, opt),
+			libraryRowLastScoreLabel: m.exam_library_row_last_score_label({}, opt),
+			libraryRowBestScoreFormat: (score) => m.exam_library_row_best_score({ score }, opt),
+			libraryRowAttemptsFormat: (count) => m.exam_library_row_attempts({ count }, opt),
+			libraryRowNotAttempted: m.exam_library_row_not_attempted({}, opt),
+			libraryRowTakeCta: m.exam_library_row_take_cta({}, opt),
+			libraryRowRetakeCta: m.exam_library_row_retake_cta({}, opt),
+			libraryDeltaUpFormat: (delta) => m.exam_library_delta_up({ delta }, opt),
+			libraryDeltaDownFormat: (delta) => m.exam_library_delta_down({ delta }, opt),
+			libraryDeltaSame: m.exam_library_delta_same({}, opt),
+			backToLibrary: m.exam_back_to_library({}, opt),
+			lobbyPreviousAttemptFormat: (last, correct, total, best, attempts) =>
+				m.exam_lobby_previous_attempt({ last, correct, total, best, attempts }, opt),
+			scoreNormalizedLabelFormat: (score) => m.exam_score_normalized_label({ score }, opt),
+			attemptNumberBadgeFormat: (count) => m.exam_attempt_number_badge({ count }, opt),
+			previousScoreChipFormat: (score) => m.exam_previous_score_chip({ score }, opt),
+			bestScoreChipFormat: (score) => m.exam_best_score_chip({ score }, opt),
+			feedbackImprovedNewBestTitleFormat: (delta) =>
+				m.exam_feedback_improved_new_best_title({ delta }, opt),
+			feedbackImprovedNewBestBodyFormat: (previous, current) =>
+				m.exam_feedback_improved_new_best_body({ previous, current }, opt),
+			feedbackImprovedTitleFormat: (delta) => m.exam_feedback_improved_title({ delta }, opt),
+			feedbackImprovedBodyFormat: (previous, current, best) =>
+				m.exam_feedback_improved_body({ previous, current, best }, opt),
+			feedbackLowScoreTitle: m.exam_feedback_low_score_title({}, opt),
+			feedbackLowScoreBodyFormat: (current) => m.exam_feedback_low_score_body({ current }, opt),
+			feedbackDroppedTitle: m.exam_feedback_dropped_title({}, opt),
+			feedbackDroppedBodyFormat: (current, previous, best) =>
+				m.exam_feedback_dropped_body({ current, previous, best }, opt),
+			feedbackBuildingTitle: m.exam_feedback_building_title({}, opt),
+			feedbackBuildingBodyFormat: (current) => m.exam_feedback_building_body({ current }, opt),
+			feedbackSteadyTitle: m.exam_feedback_steady_title({}, opt),
+			feedbackSteadyBodyFormat: (current) => m.exam_feedback_steady_body({ current }, opt),
+			feedbackExcellentTitle: m.exam_feedback_excellent_title({}, opt),
+			feedbackExcellentBodyFormat: (current) => m.exam_feedback_excellent_body({ current }, opt)
 		},
 		progress: {
 			sectionAria: m.progress_section_aria({}, opt),
@@ -1947,6 +2085,9 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			whyItMatters: m.apps_why_it_matters({}, opt),
 			everydayAnalogy: m.apps_everyday_analogy({}, opt),
 			reactionPrompt: m.apps_reaction_prompt({}, opt),
+			reactionThanks: m.apps_reaction_thanks({}, opt),
+			practiceBandEyebrow: m.apps_practice_band_eyebrow({}, opt),
+			practiceBandDescription: m.apps_practice_band_description({}, opt),
 			nextStoryHeading: m.apps_next_story_heading({}, opt),
 			viewGridLabel: m.apps_view_grid_label({}, opt),
 			viewStackLabel: m.apps_view_stack_label({}, opt),

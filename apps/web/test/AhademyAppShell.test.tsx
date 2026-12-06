@@ -51,6 +51,7 @@ import {
 	reviewTeacherVerificationInAtoms,
 	saveLearningPreferencesInAtoms,
 	saveStoredWhiteboardForConcept,
+	selectedSimulatorExamIdAtom,
 	SHELL_CONTAINER_CLASS,
 	signInUserInAtoms,
 	signOutUserInAtoms,
@@ -357,13 +358,23 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		const publicExamHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="exam" atomRegistry={registry} />
 		)
-		expect(publicExamHtml).toContain("Bắt đầu làm bài")
-		expect(publicExamHtml).toContain('data-slot="exam-login-required-gate"')
-		expect(publicExamHtml).toContain('data-slot="exam-login-cta-button"')
+		expect(publicExamHtml).toContain('data-slot="exam-library-row"')
 		expect(publicExamHtml).toContain(
 			"Đề thi thử Tốt nghiệp THPT 2026 — Môn Toán"
 		)
+		expect(publicExamHtml).toContain(
+			"Đề chuẩn cấu trúc THPT 2025 — Toán 12 (Khảo sát hàm số &amp; Cực trị)"
+		)
 		expect(publicExamHtml).toContain("Toán")
+
+		registry.set(selectedSimulatorExamIdAtom, samplePublishedExam.examId)
+		const selectedExamLobbyHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="exam" atomRegistry={registry} />
+		)
+		expect(selectedExamLobbyHtml).toContain("Bắt đầu làm bài")
+		expect(selectedExamLobbyHtml).toContain('data-slot="exam-login-required-gate"')
+		expect(selectedExamLobbyHtml).toContain('data-slot="exam-login-cta-button"')
+		registry.set(selectedSimulatorExamIdAtom, null)
 
 		const storageAdminHtml = renderToStaticMarkup(
 			<AhademyAppShell
