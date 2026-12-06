@@ -1125,4 +1125,36 @@ describe("GeometryBuilderDialog", () => {
 		expect(onApplyRawFence).toHaveBeenCalledWith("tikz-3dplot", tikz3dSnippet)
 		expect(onApply).not.toHaveBeenCalled()
 	})
+
+	it("previews pasted \\chemfig live inside GeometryBuilderDialog and inserts a chem-2d fence", () => {
+		const onApplyRawFence = vi.fn()
+		const onApply = vi.fn()
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+				onApplyRawFence={onApplyRawFence}
+			/>
+		)
+
+		fireEvent.click(screen.getByRole("tab", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tabDsl }))
+		const dslTextarea = document.querySelector<HTMLTextAreaElement>(
+			'[data-slot="geometry-dsl-textarea"]'
+		)!
+
+		const caffeineSnippet = "\\chemfig{*6((=O)-N(-CH_3)-(=O)-N(-CH_3)-*5(-N=-N(-CH_3)-)=-)}"
+		fireEvent.change(dslTextarea, { target: { value: caffeineSnippet } })
+		expect(document.querySelector('[data-slot="geometry-dsl-error"]')).toBeNull()
+
+		const chemSvg = document.querySelector('[data-slot="chem-2d-svg"]')
+		expect(chemSvg).not.toBeNull()
+		expect(chemSvg?.textContent).toContain("CH₃")
+
+		fireEvent.click(screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel }))
+		expect(onApplyRawFence).toHaveBeenCalledTimes(1)
+		expect(onApplyRawFence).toHaveBeenCalledWith("chem-2d", caffeineSnippet)
+		expect(onApply).not.toHaveBeenCalled()
+	})
 })

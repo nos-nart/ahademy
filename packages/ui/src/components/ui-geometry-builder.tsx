@@ -67,11 +67,15 @@ import { type PortalContainer } from "../lib/portal-provider"
 import { cn, toSvgSafeId } from "../lib/utils"
 import { clientToSvgPoint, getSvgMeetScale } from "../lib/svg-coords"
 import {
+	type Chem2DLayout,
+	isChemfigCode,
 	isTikz3DPlotCode,
+	layoutChemfig,
 	parseTikz3DPlot,
 	type ProjectedTikz3DPlot
 } from "@ahademy/comark-tikz/core"
 import {
+	ChemfigSvgCanvas,
 	CircuitSvgCanvas,
 	collectGeometryArrowColors,
 	GeometryArrowMarkerDefs,
@@ -819,6 +823,7 @@ function GeometryBuilderDialogContent({
 	const [circuitPreviewSpec, setCircuitPreviewSpec] = React.useState<PhysicsDiagramBlockSpec | null>(null)
 	const [tikz3DPlotPreviewSpec, setTikz3DPlotPreviewSpec] =
 		React.useState<ProjectedTikz3DPlot | null>(null)
+	const [chemPreviewLayout, setChemPreviewLayout] = React.useState<Chem2DLayout | null>(null)
 	const [snapPreview2D, setSnapPreview2D] = React.useState<Geometry2DSnapCandidate | null>(null)
 	const [hoverCoord2D, setHoverCoord2D] = React.useState<{
 		readonly x: number
@@ -941,6 +946,7 @@ function GeometryBuilderDialogContent({
 		setDslErrors([])
 		setCircuitPreviewSpec(null)
 		setTikz3DPlotPreviewSpec(null)
+		setChemPreviewLayout(null)
 		setAiPrompt("")
 		setIsAiGenerating(false)
 		setAiError(null)
@@ -1085,6 +1091,7 @@ function GeometryBuilderDialogContent({
 			setActiveMode(nextValue)
 			setCircuitPreviewSpec(null)
 			setTikz3DPlotPreviewSpec(null)
+			setChemPreviewLayout(null)
 			setSelectedItem(null)
 			setPendingVertexIds([])
 			setSnapPreview2D(null)
@@ -1097,6 +1104,7 @@ function GeometryBuilderDialogContent({
 		setPreset2DKey(nextKey)
 		setCircuitPreviewSpec(null)
 		setTikz3DPlotPreviewSpec(null)
+		setChemPreviewLayout(null)
 		viewport2DRef.current = DEFAULT_VIEWPORT_2D
 		setViewport2D(DEFAULT_VIEWPORT_2D)
 		commit2D(() => makeMathGeometryPreset(nextKey))
@@ -1108,6 +1116,7 @@ function GeometryBuilderDialogContent({
 		setPreset3DKey(nextKey)
 		setCircuitPreviewSpec(null)
 		setTikz3DPlotPreviewSpec(null)
+		setChemPreviewLayout(null)
 		commit3D(() => makeMath3DPreset(nextKey))
 		setSelectedItem(null)
 		setPendingVertexIds([])
@@ -1146,6 +1155,7 @@ function GeometryBuilderDialogContent({
 	const handleResetPreset = () => {
 		setCircuitPreviewSpec(null)
 		setTikz3DPlotPreviewSpec(null)
+		setChemPreviewLayout(null)
 		if (activeMode === "math-geometry") {
 			viewport2DRef.current = DEFAULT_VIEWPORT_2D
 			setViewport2D(DEFAULT_VIEWPORT_2D)
@@ -1256,6 +1266,7 @@ function GeometryBuilderDialogContent({
 		setCodeFormat(nextFormat)
 		setCircuitPreviewSpec(null)
 		setTikz3DPlotPreviewSpec(null)
+		setChemPreviewLayout(null)
 		setDslErrors([])
 		syncDslFromSpec(activeMode === "math-geometry" ? draft2DRef.current : draft3DRef.current)
 	}
@@ -1275,6 +1286,7 @@ function GeometryBuilderDialogContent({
 			}
 			setCircuitPreviewSpec(parsedCircuit.spec)
 			setTikz3DPlotPreviewSpec(null)
+			setChemPreviewLayout(null)
 			setDslErrors([])
 			return
 		}
@@ -1292,11 +1304,29 @@ function GeometryBuilderDialogContent({
 				return
 			}
 			setTikz3DPlotPreviewSpec(parsed3D.spec)
+			setChemPreviewLayout(null)
 			setDslErrors([])
 			return
 		}
 		if (tikz3DPlotPreviewSpec !== null) {
 			setTikz3DPlotPreviewSpec(null)
+		}
+		if (isChemfigCode(nextText)) {
+			if (codeFormatRef.current !== "tikz") {
+				codeFormatRef.current = "tikz"
+				setCodeFormat("tikz")
+			}
+			const parsedChem = layoutChemfig(nextText)
+			if (parsedChem === null) {
+				setDslErrors([{ line: 1, message: "Invalid chemfig expression" }])
+				return
+			}
+			setChemPreviewLayout(parsedChem)
+			setDslErrors([])
+			return
+		}
+		if (chemPreviewLayout !== null) {
+			setChemPreviewLayout(null)
 		}
 		if (activeMode === "math-3d" && codeFormatRef.current === "tikz") {
 			return
@@ -2207,6 +2237,11 @@ function GeometryBuilderDialogContent({
 		}
 		if (tikz3DPlotPreviewSpec !== null && onApplyRawFence !== undefined) {
 			onApplyRawFence("tikz-3dplot", dslText.trim())
+			onOpenChange(false)
+			return
+		}
+		if (chemPreviewLayout !== null && onApplyRawFence !== undefined) {
+			onApplyRawFence("chem-2d", dslText.trim())
 			onOpenChange(false)
 			return
 		}
@@ -3356,6 +3391,14 @@ function GeometryBuilderDialogContent({
 								<div className="flex h-[19.5rem] w-full items-center justify-center bg-card/40 p-4">
 									<Tikz3DPlotSvg spec={tikz3DPlotPreviewSpec} ariaLabel={copy.canvasAria3d} />
 								</div>
+							) : chemPreviewLayout !== null ? (
+								<div className="flex h-[19.5rem] w-full items-center justify-center bg-card/40 p-4">
+									<ChemfigSvgCanvas
+										layout={chemPreviewLayout}
+										ariaLabel={copy.canvasAria2d}
+										className="h-full max-h-full w-full select-none text-foreground"
+									/>
+								</div>
 							) : activeMode === "math-geometry" && projection2D !== null && solved2DMap !== null ? (
 								<svg
 									ref={handleSvg2DRef}
@@ -3974,6 +4017,7 @@ function GeometryBuilderDialogContent({
 							) : null}
 							{circuitPreviewSpec === null &&
 								tikz3DPlotPreviewSpec === null &&
+								chemPreviewLayout === null &&
 								activeMode === "math-geometry" &&
 								projection2D !== null && (
 								<div

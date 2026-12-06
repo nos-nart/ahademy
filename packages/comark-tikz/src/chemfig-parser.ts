@@ -650,7 +650,7 @@ const parseRingBlock = (
 		}
 
 		if (ringSrc[rPos] === "*") {
-			const childSign: 1 | -1 = stepSign > 0 ? -1 : 1
+			const childSign: 1 | -1 = stepSign
 			let look = rPos + 1
 			if (ringSrc[look] === "*") look += 1
 			const childMatch = /^(\d+)/.exec(ringSrc.slice(look))
@@ -658,14 +658,13 @@ const parseRingBlock = (
 			const childN = Number.isFinite(rawChildN)
 				? Math.min(MAX_RING_SIDES, Math.max(3, Math.floor(rawChildN)))
 				: 6
-			const prevEdgeIdx = edgeIdx > 0 ? edgeIdx - 1 : n - 1
-			const lastParentEdgeDeg = edgeAngleDeg + prevEdgeIdx * stepSign * extStepDeg
-			const childEdge0Deg = lastParentEdgeDeg + childSign * (360 / childN)
+			const nextParentEdgeDeg = edgeAngleDeg + edgeIdx * stepSign * extStepDeg
+			const childEdge0Deg = nextParentEdgeDeg - stepSign * (180 - 360 / childN)
 			rPos = parseRingBlock(
 				ringSrc,
 				rPos,
 				prevAtomIdx,
-				lastParentEdgeDeg,
+				nextParentEdgeDeg,
 				false,
 				state,
 				depth + 1,

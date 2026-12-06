@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import {
 	comarkTikz,
+	isChemfigCode,
 	isCircuitikzCode,
 	isTikz3DPlotCode,
+	layoutChemfig,
 	parseCircuitikzToPhysicsDiagram,
 	parseTikz2D,
 	parseTikz3DPlot
 } from "@ahademy/comark-tikz"
-import { CircuitSvgCanvas, Tikz3DPlotSvg, TikzDiagram } from "@ahademy/comark-tikz/react"
+import { ChemfigSvgCanvas, CircuitSvgCanvas, Tikz3DPlotSvg, TikzDiagram } from "@ahademy/comark-tikz/react"
 import { MarkdownDocument } from "@comark/react"
 import { render } from "@testing-library/react"
 import { type ElementNode, parseMarkdown } from "comark"
@@ -418,5 +420,35 @@ describe("@ahademy/comark-tikz standalone package", () => {
 			expect(Number(currentText.getAttribute("y"))).toBeLessThan(resistor!.fromY)
 			expect(Number(resistorText.getAttribute("y"))).toBeGreaterThan(resistor!.fromY)
 		}
+	})
+
+	it("lays out and renders caffeine fused 6-5 rings without atom overlap or valence violations", () => {
+		const caffeine = "\\chemfig{*6((=O)-N(-CH_3)-(=O)-N(-CH_3)-*5(-N=-N(-CH_3)-)=-)}"
+		expect(isChemfigCode(caffeine)).toBe(true)
+		const layout = layoutChemfig(caffeine)
+		expect(layout).not.toBeNull()
+		expect(layout!.atoms).toHaveLength(14)
+		expect(layout!.bonds).toHaveLength(15)
+
+		for (let i = 0; i < layout!.atoms.length; i += 1) {
+			const a = layout!.atoms[i]!
+			for (let j = i + 1; j < layout!.atoms.length; j += 1) {
+				const b = layout!.atoms[j]!
+				expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(20)
+			}
+			if (a.symbol === "N") {
+				const degree = layout!.bonds.filter(
+					(b) => Math.hypot(b.x1 - a.x, b.y1 - a.y) < 1e-2 || Math.hypot(b.x2 - a.x, b.y2 - a.y) < 1e-2
+				).length
+				expect(degree).toBeLessThanOrEqual(3)
+			}
+		}
+
+		const view = render(<ChemfigSvgCanvas layout={layout!} ariaLabel="Caffeine" />)
+		const svg = view.container.querySelector('[data-slot="chem-2d-svg"]')
+		expect(svg).toBeTruthy()
+		expect(svg?.textContent).toContain("O")
+		expect(svg?.textContent).toContain("N")
+		expect(svg?.textContent).toContain("CH₃")
 	})
 })
