@@ -595,6 +595,7 @@ export const PhysicsDiagramBlockSpec = Schema.Struct({
 				labelSide: Schema.optional(Schema.Literals(["above", "below"])),
 				currentLabel: Schema.optional(Schema.String),
 				currentDir: Schema.optional(Schema.Literals(["forward", "backward"])),
+				currentSide: Schema.optional(Schema.Literals(["above", "below"])),
 				voltageLabel: Schema.optional(Schema.String),
 				voltageSide: Schema.optional(Schema.Literals(["above", "below"])),
 				invert: Schema.optional(Schema.Boolean),

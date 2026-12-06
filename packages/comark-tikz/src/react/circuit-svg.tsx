@@ -94,8 +94,38 @@ const UPRIGHT_MATH_WORDS = new Set([
 	"lim",
 	"max",
 	"min",
-	"det"
+	"det",
+	"mA",
+	"uA",
+	"nA",
+	"kA",
+	"mV",
+	"uV",
+	"kV",
+	"mW",
+	"kW",
+	"MW",
+	"Hz",
+	"kHz",
+	"MHz",
+	"GHz",
+	"pF",
+	"nF",
+	"uF",
+	"mF",
+	"mH",
+	"uH",
+	"nH",
+	"LED",
+	"GND",
+	"VCC",
+	"OUT",
+	"IN",
+	"AC",
+	"DC"
 ])
+
+const UPRIGHT_SI_SINGLE_UNITS = new Set(["V", "A", "W", "F", "H", "s"])
 
 const parseCircuitMathTokens = (raw: string): {
 	readonly isMath: boolean
@@ -111,7 +141,8 @@ const parseCircuitMathTokens = (raw: string): {
 		trimmed.includes("^") ||
 		hasUnicodeScript ||
 		/^[A-Za-z]'?$/.test(trimmed) ||
-		/^[A-Za-z]'?\([A-Za-z0-9,'\s+-]+\)$/.test(trimmed)
+		/^[A-Za-z]'?\([A-Za-z0-9,'\s+-]+\)$/.test(trimmed) ||
+		/\b[A-Za-z]\s*=/.test(trimmed)
 	const stripped = trimmed.replace(/\$/g, "")
 	const tokens: Array<CircuitMathToken> = []
 	let buffer = ""
@@ -201,8 +232,14 @@ function CircuitMathText({ text }: { readonly text: string }) {
 				}
 				const baseRuns = isMath ? token.text.match(/[A-Za-z]+|[^A-Za-z]+/g) ?? [token.text] : [token.text]
 				return baseRuns.map((run, runIdx) => {
+					const prevRun = runIdx > 0 ? (baseRuns[runIdx - 1] ?? "") : ""
+					const isPrecededByNumber = /\d\s+$/.test(prevRun)
+					const isSiSingleUnit = isPrecededByNumber && UPRIGHT_SI_SINGLE_UNITS.has(run)
 					const isItalicWord =
-						isMath && /^[A-Za-z]+$/.test(run) && !UPRIGHT_MATH_WORDS.has(run)
+						isMath &&
+						/^[A-Za-z]+$/.test(run) &&
+						!UPRIGHT_MATH_WORDS.has(run) &&
+						!isSiSingleUnit
 					return (
 						<tspan key={`${idx}-${runIdx}`} fontStyle={isItalicWord ? "italic" : "normal"}>
 							{run}
@@ -434,19 +471,19 @@ function DipoleSymbolGlyph({
 			case "diode":
 			case "led":
 				return {
-					gapHalf: 8,
+					gapHalf: 10,
 					glyph: (
 						<g transform={dirSign < 0 ? "scale(-1, 1)" : undefined}>
 							<polygon
-								points="-8,-8 -8,8 8,0"
+								points="-10,-10 -10,10 10,0"
 								fill={dipole.filled ? "currentColor" : "var(--color-card)"}
 								{...strokeProps}
 							/>
-							<line x1={8} y1={-8.5} x2={8} y2={8.5} {...strokeProps} strokeWidth={2} />
+							<line x1={10} y1={-10.5} x2={10} y2={10.5} {...strokeProps} strokeWidth={2} />
 							{dipole.kind === "led" ? (
 								<g>
-									<line x1={0} y1={-10} x2={5} y2={-16} stroke="currentColor" strokeWidth={1.2} markerEnd={`url(#${arrowMarkerId})`} />
-									<line x1={5} y1={-8} x2={10} y2={-14} stroke="currentColor" strokeWidth={1.2} markerEnd={`url(#${arrowMarkerId})`} />
+									<line x1={0} y1={-13} x2={7} y2={-21} stroke="currentColor" strokeWidth={1.25} markerEnd={`url(#${arrowMarkerId})`} />
+									<line x1={5} y1={-10} x2={12} y2={-18} stroke="currentColor" strokeWidth={1.25} markerEnd={`url(#${arrowMarkerId})`} />
 								</g>
 							) : null}
 						</g>
@@ -560,6 +597,66 @@ function CircuitNodeLabel({
 	if (node.label === undefined) return null
 	const offset = resolveNodeLabelOffset(node.labelPos, defaultPos)
 	const lines = node.label.split("\n")
+	if (lines.length === 1 && (node.labelPos ?? defaultPos) === "center") {
+		const fracMatch = /^([^=]+=\s*)\(([^()]+)\)\/(?:\(([^()]+)\)|([A-Za-z0-9_₀-₉ₐ-ₓ]+))$/.exec(
+			lines[0]!.trim()
+		)
+		if (fracMatch !== null) {
+			const prefix = fracMatch[1]!
+			const num = fracMatch[2]!
+			const den = fracMatch[3] ?? fracMatch[4]!
+			const prefixW = prefix.trim().length * 7.8
+			const fracW = Math.max(num.length, den.length) * 8 + 10
+			const totalW = prefixW + 6 + fracW
+			const leftX = round1(node.x - totalW / 2)
+			const fracCx = round1(leftX + prefixW + 6 + fracW / 2)
+			return (
+				<g data-circuit-fraction="true">
+					<text
+						x={leftX}
+						y={node.y + 5}
+						textAnchor="start"
+						fontSize={15.5}
+						fontWeight={node.bold ? 700 : 500}
+						fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+						fill="currentColor"
+					>
+						<CircuitMathText text={prefix.trim()} />
+					</text>
+					<line
+						x1={round1(fracCx - fracW / 2)}
+						y1={node.y}
+						x2={round1(fracCx + fracW / 2)}
+						y2={node.y}
+						stroke="currentColor"
+						strokeWidth={1.15}
+					/>
+					<text
+						x={fracCx}
+						y={node.y - 6}
+						textAnchor="middle"
+						fontSize={15.5}
+						fontWeight={node.bold ? 700 : 500}
+						fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+						fill="currentColor"
+					>
+						<CircuitMathText text={num} />
+					</text>
+					<text
+						x={fracCx}
+						y={node.y + 16}
+						textAnchor="middle"
+						fontSize={15.5}
+						fontWeight={node.bold ? 700 : 500}
+						fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+						fill="currentColor"
+					>
+						<CircuitMathText text={den} />
+					</text>
+				</g>
+			)
+		}
+	}
 	const baseX = node.x + offset.dx
 	const baseY =
 		lines.length > 1 ? round1(node.y + offset.dy - ((lines.length - 1) * 19) / 2) : node.y + offset.dy
@@ -1097,15 +1194,27 @@ export function CircuitSvgCanvas({
 										? 21
 										: dipole.kind === "inductor"
 											? 16
-											: dipole.kind === "wire"
-												? 0
-												: 8
+											: dipole.kind === "diode" || dipole.kind === "led"
+												? 10
+												: dipole.kind === "wire"
+													? 0
+													: 8
 								const currDist = (len / 2 + leadGap) / 2
+								const currNormalSign =
+									dipole.currentSide === "below"
+										? -1
+										: dipole.currentSide === "above"
+											? 1
+											: labelNormalSign
+								const cnx = lx * currNormalSign
+								const cny = ly * currNormalSign
+								const currAnchor = cnx < -0.35 ? "end" : cnx > 0.35 ? "start" : "middle"
+								const currBaselineDy = Math.abs(cny) < 0.35 ? 5 : cny < 0 ? -1 : 12
 								return (
 									<text
-										x={round1(mx - ux * currDist + lnx * 16)}
-										y={round1(my - uy * currDist + lny * 16 + labelBaselineDy)}
-										textAnchor={labelAnchor}
+										x={round1(mx - ux * currDist + cnx * 14)}
+										y={round1(my - uy * currDist + cny * 14 + currBaselineDy)}
+										textAnchor={currAnchor}
 										fontSize={15.5}
 										fontWeight={500}
 										fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
@@ -1118,28 +1227,79 @@ export function CircuitSvgCanvas({
 						)}
 						{dipole.voltageLabel !== undefined && (
 							<g data-circuit-voltage-arrow="true">
-								{len > 24 ? (
-									<line
-										x1={round1(ax - ux * vSign * vHalfLen)}
-										y1={round1(ay - uy * vSign * vHalfLen)}
-										x2={round1(ax + ux * vSign * vHalfLen)}
-										y2={round1(ay + uy * vSign * vHalfLen)}
-										stroke="currentColor"
-										strokeWidth={1.3}
-										markerEnd={`url(#${arrowMarkerId})`}
-									/>
-								) : null}
-								<text
-									x={round1(mx + vnx * (vArrowOffset + 8))}
-									y={round1(my + vny * (vArrowOffset + 8) + vTextDy)}
-									textAnchor={vTextAnchor}
-									fontSize={15.5}
-									fontWeight={500}
-									fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
-									fill="currentColor"
-								>
-									<CircuitMathText text={dipole.voltageLabel} />
-								</text>
+								{effectiveStyle === "american" && len > 24 ? (
+									<>
+										{(() => {
+											const vPolDist = Math.min(len * 0.34, Math.max(22, (isRoundBody ? 15 : 12) + 18))
+											const pX = round1(mx - ux * vSign * vPolDist + vnx * 16)
+											const pY = round1(my - uy * vSign * vPolDist + vny * 16)
+											const mX = round1(mx + ux * vSign * vPolDist + vnx * 16)
+											const mY = round1(my + uy * vSign * vPolDist + vny * 16)
+											return (
+												<>
+													<text
+														x={pX}
+														y={pY + 4}
+														textAnchor="middle"
+														fontSize={14}
+														fontWeight={500}
+														fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+														fill="currentColor"
+													>
+														+
+													</text>
+													<text
+														x={mX}
+														y={mY + 4}
+														textAnchor="middle"
+														fontSize={14}
+														fontWeight={500}
+														fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+														fill="currentColor"
+													>
+														−
+													</text>
+												</>
+											)
+										})()}
+										<text
+											x={round1(mx + vnx * (dipole.kind === "led" ? 32 : 24))}
+											y={round1(my + vny * (dipole.kind === "led" ? 32 : 24) + vTextDy)}
+											textAnchor={vTextAnchor}
+											fontSize={15.5}
+											fontWeight={500}
+											fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+											fill="currentColor"
+										>
+											<CircuitMathText text={dipole.voltageLabel} />
+										</text>
+									</>
+								) : (
+									<>
+										{len > 24 ? (
+											<line
+												x1={round1(ax - ux * vSign * vHalfLen)}
+												y1={round1(ay - uy * vSign * vHalfLen)}
+												x2={round1(ax + ux * vSign * vHalfLen)}
+												y2={round1(ay + uy * vSign * vHalfLen)}
+												stroke="currentColor"
+												strokeWidth={1.3}
+												markerEnd={`url(#${arrowMarkerId})`}
+											/>
+										) : null}
+										<text
+											x={round1(mx + vnx * (vArrowOffset + 8))}
+											y={round1(my + vny * (vArrowOffset + 8) + vTextDy)}
+											textAnchor={vTextAnchor}
+											fontSize={15.5}
+											fontWeight={500}
+											fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+											fill="currentColor"
+										>
+											<CircuitMathText text={dipole.voltageLabel} />
+										</text>
+									</>
+								)}
 							</g>
 						)}
 					</g>

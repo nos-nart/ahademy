@@ -169,6 +169,7 @@ export interface CircuitDipoleSpec {
 	readonly labelSide?: "above" | "below" | undefined
 	readonly currentLabel?: string | undefined
 	readonly currentDir?: "forward" | "backward" | undefined
+	readonly currentSide?: "above" | "below" | undefined
 	readonly voltageLabel?: string | undefined
 	readonly voltageSide?: "above" | "below" | undefined
 	readonly invert?: boolean | undefined

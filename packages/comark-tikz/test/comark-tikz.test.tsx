@@ -380,4 +380,43 @@ describe("@ahademy/comark-tikz standalone package", () => {
 			expect(tspans.find((t) => t.textContent === "t")?.getAttribute("font-style")).toBe("italic")
 		}
 	})
+
+	it("renders LED current-limiting resistor schematic with leD*, currentSide above, American polarity, SI units, and stacked fraction", () => {
+		const ledCircuit = [
+			"\\begin{circuitikz}[american voltages]",
+			"  % R = (V_s - V_F) / I = (9 - 2) / 0.02 = 350 ohms.",
+			"  \\draw (0,0) to[battery1, l={$V_s = 9\\,\\mathrm{V}$}] (0,3) -- (0.6,3)",
+			"  to[R, l_={$R = 350\\,\\Omega$}, i>^={$I = 20\\,\\mathrm{mA}$}] (5,3)",
+			"  to[leD*, l_=LED, v^={$V_F = 2\\,\\mathrm{V}$}] (5,0) -- (0,0);",
+			"  \\node at (2.3,1.5) {$R = \\dfrac{V_s - V_F}{I}$};",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		const parsed = parseCircuitikzToPhysicsDiagram(ledCircuit)
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok) {
+			const led = parsed.spec.circuitDipoles?.find((d) => d.kind === "led")
+			expect(led).toBeDefined()
+			expect(led?.filled).toBe(true)
+			const resistor = parsed.spec.circuitDipoles?.find((d) => d.kind === "resistor")
+			expect(resistor?.currentSide).toBe("above")
+			expect(resistor?.labelSide).toBe("below")
+			expect(resistor?.currentLabel).toBe("I = 20 mA")
+			expect(resistor?.label).toBe("R = 350 Ω")
+			const fracNode = parsed.spec.circuitNodes?.find((n) => n.kind === "label")
+			expect(fracNode?.label).not.toContain("\\dfrac")
+
+			const view = render(<CircuitSvgCanvas spec={parsed.spec} ariaLabel="LED resistor circuit" />)
+			expect(view.container.querySelector('[data-circuit-dipole="led"]')).toBeTruthy()
+			expect(view.container.querySelector('[data-circuit-current-arrow="true"]')).toBeTruthy()
+			expect(view.container.querySelector('[data-circuit-voltage-arrow="true"]')).toBeTruthy()
+			expect(view.container.querySelector('[data-circuit-fraction="true"]')).toBeTruthy()
+
+			const texts = [...view.container.querySelectorAll("text")]
+			const currentText = texts.find((t) => t.textContent === "I = 20 mA")!
+			const resistorText = texts.find((t) => t.textContent === "R = 350 Ω")!
+			expect(Number(currentText.getAttribute("y"))).toBeLessThan(resistor!.fromY)
+			expect(Number(resistorText.getAttribute("y"))).toBeGreaterThan(resistor!.fromY)
+		}
+	})
 })

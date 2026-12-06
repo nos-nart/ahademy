@@ -339,6 +339,45 @@ const mapSubscript = (sub: string): string | null => {
 	return out
 }
 
+const replaceBalancedLatexFracs = (input: string): string => {
+	const extractBraced = (src: string, braceStart: number): { readonly content: string; readonly nextIdx: number } | null => {
+		if (src[braceStart] !== "{") return null
+		let depth = 0
+		for (let i = braceStart; i < src.length; i += 1) {
+			if (src[i] === "{") depth += 1
+			else if (src[i] === "}") {
+				depth -= 1
+				if (depth === 0) {
+					return { content: src.slice(braceStart + 1, i), nextIdx: i + 1 }
+				}
+			}
+		}
+		return null
+	}
+
+	let cur = input
+	for (let pass = 0; pass < 6; pass += 1) {
+		const m = /\\(?:d|t)?frac\b/.exec(cur)
+		if (m === null) break
+		let pos = m.index + m[0].length
+		while (pos < cur.length && /\s/.test(cur[pos]!)) pos += 1
+		const numBlk = extractBraced(cur, pos)
+		if (numBlk === null) break
+		pos = numBlk.nextIdx
+		while (pos < cur.length && /\s/.test(cur[pos]!)) pos += 1
+		const denBlk = extractBraced(cur, pos)
+		if (denBlk === null) break
+		const cleanNum = /^[A-Za-z0-9]+$/.test(numBlk.content.trim())
+			? numBlk.content.trim()
+			: `(${numBlk.content.trim()})`
+		const cleanDen = /^[A-Za-z0-9]+$/.test(denBlk.content.trim())
+			? denBlk.content.trim()
+			: `(${denBlk.content.trim()})`
+		cur = `${cur.slice(0, m.index)}${cleanNum}/${cleanDen}${cur.slice(denBlk.nextIdx)}`
+	}
+	return cur
+}
+
 export function formatSvgLatexLabel(raw: string): string {
 	let s = raw.trim()
 	if (s.length === 0) {
@@ -354,11 +393,7 @@ export function formatSvgLatexLabel(raw: string): string {
 	s = s.replace(/\\(?:displaystyle|textstyle|scriptstyle|scriptscriptstyle)\b/g, "")
 	s = s.replace(/\\(?:quad|qquad|,|:|;)/g, " ")
 	s = s.replace(/\\!/g, "")
-	s = s.replace(/\\(?:d|t)?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, (_m, num: string, den: string) => {
-		const cleanNum = /^[A-Za-z0-9]+$/.test(num.trim()) ? num.trim() : `(${num.trim()})`
-		const cleanDen = /^[A-Za-z0-9]+$/.test(den.trim()) ? den.trim() : `(${den.trim()})`
-		return `${cleanNum}/${cleanDen}`
-	})
+	s = replaceBalancedLatexFracs(s)
 	s = s.replace(/\\sqrt\s*\[\s*3\s*\]\s*\{([^{}]+)\}/g, (_m, inner: string) => {
 		const t = inner.trim()
 		return /^[A-Za-z0-9]+$/.test(t) ? `∛${t}` : `∛(${t})`

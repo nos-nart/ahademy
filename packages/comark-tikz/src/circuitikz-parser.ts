@@ -38,6 +38,7 @@ interface RawDipole {
 	readonly labelSide?: "above" | "below" | undefined
 	readonly currentLabel?: string | undefined
 	readonly currentDir?: "forward" | "backward" | undefined
+	readonly currentSide?: "above" | "below" | undefined
 	readonly voltageLabel?: string | undefined
 	readonly voltageSide?: "above" | "below" | undefined
 	readonly invert?: boolean | undefined
@@ -69,6 +70,7 @@ interface ParsedToSpec {
 	readonly labelSide?: "above" | "below" | undefined
 	readonly currentLabel?: string | undefined
 	readonly currentDir?: "forward" | "backward" | undefined
+	readonly currentSide?: "above" | "below" | undefined
 	readonly voltageLabel?: string | undefined
 	readonly voltageSide?: "above" | "below" | undefined
 	readonly invert?: boolean | undefined
@@ -81,7 +83,7 @@ interface ParsedToSpec {
 }
 
 const CIRCUIT_TO_COMPONENT_PATTERN =
-	/\\draw\b[^;]*\bto\s*\[\s*(?:american\s+|european\s+)?(?:R|vR|pR|C|eC|vC|L|V|sV|I|D|Do|D\*|leD|led|nos|cspst|short|ammeter|voltmeter|rmeterwa|rmeter|galvanometer|battery1?|battery2|lamp|bulb|fuse|resistor|capacitor|inductor|voltage\s+source|sinusoidal\s+voltage\s+source|opening\s+switch|closing\s+switch|closed\s+switch|variable\s+resistor)/i
+	/\\draw\b[^;]*\bto\s*\[\s*(?:american\s+|european\s+)?(?:R|vR|pR|C|eC|vC|L|V|sV|I|D|Do|D\*|leD\*|leDo|leD|led\*|led|nos|cspst|short|ammeter|voltmeter|rmeterwa|rmeter|galvanometer|battery1?|battery2|lamp|bulb|fuse|resistor|capacitor|inductor|voltage\s+source|sinusoidal\s+voltage\s+source|opening\s+switch|closing\s+switch|closed\s+switch|variable\s+resistor)/i
 
 /** Detects whether raw text is a CircuiTikZ / electrical circuit diagram snippet. */
 export function isCircuitikzCode(raw: string): boolean {
@@ -215,7 +217,10 @@ const mapComponentTokenToKind = (
 	if (cleaned === "D" || baseLower === "diode" || cleaned === "Do") {
 		return withStyle("diode")
 	}
-	if (baseLower === "led") {
+	if (cleaned === "leD*" || baseLower === "led*" || baseLower === "full led" || baseLower === "filled led") {
+		return withStyle("led", true)
+	}
+	if (baseLower === "led" || baseLower === "empty led" || cleaned === "leDo") {
 		return withStyle("led")
 	}
 	if (baseLower === "fuse") {
@@ -257,6 +262,7 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 	let labelSide: "above" | "below" | undefined
 	let currentLabel: string | undefined
 	let currentDir: "forward" | "backward" | undefined
+	let currentSide: "above" | "below" | undefined
 	let voltageLabel: string | undefined
 	let voltageSide: "above" | "below" | undefined
 	let rmeterText: string | undefined
@@ -280,6 +286,8 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 			} else if (/^i[<>_^]*$|^f[<>_^]*$/i.test(rawKey)) {
 				currentLabel = cleanCircuitLabelText(val) ?? currentLabel
 				currentDir = rawKey.includes("<") ? "backward" : "forward"
+				if (rawKey.includes("_")) currentSide = "below"
+				else if (rawKey.includes("^")) currentSide = "above"
 			} else if (/^v[<>_^]*$/i.test(rawKey)) {
 				voltageLabel = cleanCircuitLabelText(val) ?? voltageLabel
 				if (rawKey.includes("_")) voltageSide = "below"
@@ -341,6 +349,7 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 		...(labelSide !== undefined ? { labelSide } : {}),
 		...(currentLabel !== undefined ? { currentLabel } : {}),
 		...(currentDir !== undefined ? { currentDir } : {}),
+		...(currentSide !== undefined ? { currentSide } : {}),
 		...(voltageLabel !== undefined ? { voltageLabel } : {}),
 		...(voltageSide !== undefined ? { voltageSide } : {}),
 		...(invert ? { invert } : {}),
@@ -983,6 +992,7 @@ const parseCircuitDrawPath = (
 			...(spec?.labelSide !== undefined ? { labelSide: spec.labelSide } : {}),
 			...(spec?.currentLabel !== undefined ? { currentLabel: spec.currentLabel } : {}),
 			...(spec?.currentDir !== undefined ? { currentDir: spec.currentDir } : {}),
+			...(spec?.currentSide !== undefined ? { currentSide: spec.currentSide } : {}),
 			...(spec?.voltageLabel !== undefined ? { voltageLabel: spec.voltageLabel } : {}),
 			...(spec?.voltageSide !== undefined ? { voltageSide: spec.voltageSide } : {}),
 			...(spec?.invert ? { invert: true } : {}),
