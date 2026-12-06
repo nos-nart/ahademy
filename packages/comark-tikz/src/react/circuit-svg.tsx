@@ -81,6 +81,22 @@ const UNICODE_SUP_TO_ASCII: Record<string, string> = {
 	"ⁱ": "i"
 }
 
+const UPRIGHT_MATH_WORDS = new Set([
+	"sin",
+	"cos",
+	"tan",
+	"cot",
+	"sec",
+	"csc",
+	"ln",
+	"log",
+	"exp",
+	"lim",
+	"max",
+	"min",
+	"det"
+])
+
 const parseCircuitMathTokens = (raw: string): {
 	readonly isMath: boolean
 	readonly tokens: ReadonlyArray<CircuitMathToken>
@@ -94,7 +110,8 @@ const parseCircuitMathTokens = (raw: string): {
 		trimmed.includes("_") ||
 		trimmed.includes("^") ||
 		hasUnicodeScript ||
-		/^[A-Za-z]'?$/.test(trimmed)
+		/^[A-Za-z]'?$/.test(trimmed) ||
+		/^[A-Za-z]'?\([A-Za-z0-9,'\s+-]+\)$/.test(trimmed)
 	const stripped = trimmed.replace(/\$/g, "")
 	const tokens: Array<CircuitMathToken> = []
 	let buffer = ""
@@ -182,14 +199,16 @@ function CircuitMathText({ text }: { readonly text: string }) {
 						</tspan>
 					)
 				}
-				return (
-					<tspan
-						key={idx}
-						fontStyle={isMath && /[a-zA-Z]/.test(token.text) ? "italic" : "normal"}
-					>
-						{token.text}
-					</tspan>
-				)
+				const baseRuns = isMath ? token.text.match(/[A-Za-z]+|[^A-Za-z]+/g) ?? [token.text] : [token.text]
+				return baseRuns.map((run, runIdx) => {
+					const isItalicWord =
+						isMath && /^[A-Za-z]+$/.test(run) && !UPRIGHT_MATH_WORDS.has(run)
+					return (
+						<tspan key={`${idx}-${runIdx}`} fontStyle={isItalicWord ? "italic" : "normal"}>
+							{run}
+						</tspan>
+					)
+				})
 			})}
 		</>
 	)
@@ -464,24 +483,21 @@ function DipoleSymbolGlyph({
 					{glyph}
 				</>
 			)}
-			{dipole.currentLabel !== undefined && halfSpan > 16 ? (
-				<line
-					x1={
+			{dipole.currentLabel !== undefined && halfSpan - gapHalf > 8 ? (
+				(() => {
+					const arrowX = round1(-(halfSpan + gapHalf) / 2)
+					const points =
 						dipole.currentDir === "backward"
-							? -Math.min(halfSpan - 10, gapHalf + 7)
-							: -Math.min(halfSpan - 4, gapHalf + 18)
-					}
-					y1={0}
-					x2={
-						dipole.currentDir === "backward"
-							? -Math.min(halfSpan - 4, gapHalf + 18)
-							: -Math.min(halfSpan - 10, gapHalf + 7)
-					}
-					y2={0}
-					stroke="var(--color-math-command)"
-					strokeWidth={1.6}
-					markerEnd={`url(#${arrowMarkerId})`}
-				/>
+							? `${arrowX - 5.5},0 ${arrowX + 4.5},-4.8 ${arrowX + 4.5},4.8`
+							: `${arrowX + 5.5},0 ${arrowX - 4.5},-4.8 ${arrowX - 4.5},4.8`
+					return (
+						<polygon
+							data-circuit-current-arrow="true"
+							points={points}
+							fill="currentColor"
+						/>
+					)
+				})()
 			) : null}
 		</g>
 	)
@@ -945,8 +961,8 @@ export function CircuitSvgCanvas({
 				<marker
 					id={arrowMarkerId}
 					viewBox="0 0 10 10"
-					markerWidth="6.5"
-					markerHeight="6.5"
+					markerWidth="8.5"
+					markerHeight="8.5"
 					refX="8.5"
 					refY="5"
 					orient="auto"
@@ -1074,17 +1090,31 @@ export function CircuitSvgCanvas({
 							</text>
 						)}
 						{dipole.currentLabel !== undefined && (
-							<text
-								x={round1((dipole.fromX + mx) / 2 + lnx * 16)}
-								y={round1((dipole.fromY + my) / 2 + lny * 16 + labelBaselineDy)}
-								textAnchor={labelAnchor}
-								fontSize={13.5}
-								fontWeight={500}
-								fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
-								fill="var(--color-math-command)"
-							>
-								<CircuitMathText text={dipole.currentLabel} />
-							</text>
+							(() => {
+								const leadGap = isRoundBody
+									? 15
+									: dipole.kind === "resistor" || dipole.kind === "variable_resistor"
+										? 21
+										: dipole.kind === "inductor"
+											? 16
+											: dipole.kind === "wire"
+												? 0
+												: 8
+								const currDist = (len / 2 + leadGap) / 2
+								return (
+									<text
+										x={round1(mx - ux * currDist + lnx * 16)}
+										y={round1(my - uy * currDist + lny * 16 + labelBaselineDy)}
+										textAnchor={labelAnchor}
+										fontSize={15.5}
+										fontWeight={500}
+										fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+										fill="currentColor"
+									>
+										<CircuitMathText text={dipole.currentLabel} />
+									</text>
+								)
+							})()
 						)}
 						{dipole.voltageLabel !== undefined && (
 							<g data-circuit-voltage-arrow="true">

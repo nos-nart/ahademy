@@ -359,4 +359,25 @@ describe("@ahademy/comark-tikz standalone package", () => {
 			expect(vTspan?.closest("text")?.getAttribute("font-size")).toBe("15.5")
 		}
 	})
+
+	it("renders current arrows (i=$i(t)$) as bold filled black polygons with italic math variables and upright parens", () => {
+		const parsed = parseCircuitikzToPhysicsDiagram(
+			"\\begin{circuitikz}\\draw (0,0) to[R, l=$R$, i=$i(t)$] (3,0);\\end{circuitikz}"
+		)
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok) {
+			const view = render(<CircuitSvgCanvas spec={parsed.spec} ariaLabel="Current resistor" />)
+			const arrow = view.container.querySelector('polygon[data-circuit-current-arrow="true"]')
+			expect(arrow).toBeTruthy()
+			expect(arrow?.getAttribute("fill")).toBe("currentColor")
+			const texts = [...view.container.querySelectorAll("text")]
+			const currText = texts.find((el) => el.textContent === "i(t)")
+			expect(currText).toBeTruthy()
+			expect(currText?.getAttribute("font-size")).toBe("15.5")
+			const tspans = [...(currText?.querySelectorAll("tspan") ?? [])]
+			expect(tspans.find((t) => t.textContent === "i")?.getAttribute("font-style")).toBe("italic")
+			expect(tspans.find((t) => t.textContent === "(")?.getAttribute("font-style")).toBe("normal")
+			expect(tspans.find((t) => t.textContent === "t")?.getAttribute("font-style")).toBe("italic")
+		}
+	})
 })
