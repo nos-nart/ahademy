@@ -8,6 +8,7 @@ import {
 	type Geometry2DSnapCandidate,
 	GeometryBlockSpec,
 	type GeometryDslError,
+	isTikzGeometryCode,
 	type Math3DBlockSpec,
 	Math3DCurvedSolid,
 	type Math3DEdge,
@@ -737,6 +738,20 @@ export function GeometryBuilderDialog(props: GeometryBuilderDialogProps) {
 	return <GeometryBuilderDialogContent {...props} />
 }
 
+const AHADEMY_DSL_HEAD_PATTERN =
+	/^(?:2d|3d|preset|grid|point|circle|seg|poly|polygon|right|angle|vertex|edge|solid|height|plane)\b/i
+
+function isAhademyDslCode(text: string): boolean {
+	for (const rawLine of text.split(/\r?\n/)) {
+		const trimmed = rawLine.trim()
+		if (trimmed.length === 0 || trimmed.startsWith("#") || trimmed.startsWith("//") || trimmed.startsWith("%")) {
+			continue
+		}
+		return !trimmed.startsWith("\\") && AHADEMY_DSL_HEAD_PATTERN.test(trimmed)
+	}
+	return false
+}
+
 function GeometryBuilderDialogContent({
 	open,
 	onOpenChange,
@@ -772,6 +787,7 @@ function GeometryBuilderDialogContent({
 	const [selectedItem, setSelectedItem] = React.useState<SelectedItem | null>(null)
 	const [pendingVertexIds, setPendingVertexIds] = React.useState<ReadonlyArray<string>>([])
 	const [leftTab, setLeftTab] = React.useState<LeftPaneTab>("objects")
+	const [codeFormat, setCodeFormat] = React.useState<"dsl" | "tikz">("dsl")
 	const [dslText, setDslText] = React.useState<string>("")
 	const [dslErrors, setDslErrors] = React.useState<ReadonlyArray<GeometryDslError>>([])
 	const [aiPrompt, setAiPrompt] = React.useState<string>("")
@@ -800,6 +816,7 @@ function GeometryBuilderDialogContent({
 	const draft3DRef = React.useRef<Math3DBlockSpec>(draft3D)
 	const viewport2DRef = React.useRef<Viewport2DState>(viewport2D)
 	const leftTabRef = React.useRef<LeftPaneTab>(leftTab)
+	const codeFormatRef = React.useRef<"dsl" | "tikz">(codeFormat)
 	const dslErrorsRef = React.useRef<ReadonlyArray<GeometryDslError>>(dslErrors)
 	const pendingVertexIdsRef = React.useRef<ReadonlyArray<string>>(pendingVertexIds)
 	const snapPreview2DRef = React.useRef<Geometry2DSnapCandidate | null>(snapPreview2D)
@@ -810,6 +827,7 @@ function GeometryBuilderDialogContent({
 	draft3DRef.current = draft3D
 	viewport2DRef.current = viewport2D
 	leftTabRef.current = leftTab
+	codeFormatRef.current = codeFormat
 	dslErrorsRef.current = dslErrors
 	pendingVertexIdsRef.current = pendingVertexIds
 	snapPreview2DRef.current = snapPreview2D
@@ -860,7 +878,9 @@ function GeometryBuilderDialogContent({
 			}
 			return
 		}
-		setDslText(formatGeometrySpecToDsl(spec))
+		setDslText(
+			codeFormatRef.current === "tikz" ? exportGeometrySpecToTikz(spec) : formatGeometrySpecToDsl(spec)
+		)
 		if (dslErrorsRef.current.length > 0) {
 			setDslErrors([])
 		}
@@ -885,6 +905,8 @@ function GeometryBuilderDialogContent({
 		setPendingVertexIds([])
 		leftTabRef.current = "objects"
 		setLeftTab("objects")
+		codeFormatRef.current = "dsl"
+		setCodeFormat("dsl")
 		setDslText("")
 		setDslErrors([])
 		setAiPrompt("")
@@ -1170,9 +1192,31 @@ function GeometryBuilderDialogContent({
 		applyGeneratedSpec(localResult)
 	}
 
+	const handleCodeFormatChange = (nextFormat: "dsl" | "tikz") => {
+		if (codeFormatRef.current === nextFormat) {
+			return
+		}
+		codeFormatRef.current = nextFormat
+		setCodeFormat(nextFormat)
+		setDslErrors([])
+		syncDslFromSpec(activeMode === "math-geometry" ? draft2DRef.current : draft3DRef.current)
+	}
+
 	const handleDslTextChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+		if (activeMode === "math-3d" && codeFormatRef.current === "tikz") {
+			return
+		}
 		const nextText = event.target.value
 		setDslText(nextText)
+		if (isTikzGeometryCode(nextText)) {
+			if (codeFormatRef.current !== "tikz") {
+				codeFormatRef.current = "tikz"
+				setCodeFormat("tikz")
+			}
+		} else if (codeFormatRef.current === "tikz" && isAhademyDslCode(nextText)) {
+			codeFormatRef.current = "dsl"
+			setCodeFormat("dsl")
+		}
 		const parsed = parseGeometryDsl(nextText, activeMode)
 		if (!parsed.ok) {
 			setDslErrors(parsed.errors)
@@ -2940,10 +2984,35 @@ function GeometryBuilderDialogContent({
 								</ScrollArea>
 							) : (
 								<div className="flex min-h-0 flex-1 flex-col gap-1.5 p-2">
+									<ButtonGroup aria-label={copy.tabDsl} className="w-full shrink-0">
+										<Button
+											type="button"
+											size="xs"
+											data-slot="geometry-code-format-dsl"
+											variant={codeFormat === "dsl" ? "default" : "secondary"}
+											aria-pressed={codeFormat === "dsl"}
+											onClick={() => handleCodeFormatChange("dsl")}
+											className="flex-1"
+										>
+											DSL
+										</Button>
+										<Button
+											type="button"
+											size="xs"
+											data-slot="geometry-code-format-tikz"
+											variant={codeFormat === "tikz" ? "default" : "secondary"}
+											aria-pressed={codeFormat === "tikz"}
+											onClick={() => handleCodeFormatChange("tikz")}
+											className="flex-1"
+										>
+											TikZ
+										</Button>
+									</ButtonGroup>
 									<Textarea
 										data-slot="geometry-dsl-textarea"
 										aria-label={copy.tabDsl}
 										variant="outline"
+										readOnly={activeMode === "math-3d" && codeFormat === "tikz"}
 										placeholder={copy.dslPlaceholder}
 										value={dslText}
 										onChange={handleDslTextChange}

@@ -179,16 +179,36 @@ describe("geometry DSL, TikZ interop, and deterministic local generator", () => 
 		}
 	})
 
-	it("exports 2D and 3D specs to TikZ and decodes non-JSON fences via decodeStemBlockFence", () => {
+	it("exports 2D and 3D specs to standard TikZ and decodes non-JSON fences via decodeStemBlockFence", () => {
 		const tikz2D = exportGeometrySpecToTikz(makeMathGeometryPreset("isosceles_triangle"))
-		expect(tikz2D).toContain("\\begin{tikzpicture}")
-		expect(tikz2D).toContain("\\tkzDefMidPoint(B,C)\\tkzGetPoint{M}")
-		expect(tikz2D).toContain("\\tkzMarkRightAngle")
+		expect(tikz2D).toContain("\\begin{tikzpicture}[thick]")
+		expect(tikz2D).toContain("($(")
+		expect(tikz2D).toContain("!0.5!(")
+		expect(tikz2D).toContain("\\pic[draw, angle radius=4mm")
+		expect(tikz2D).toContain("{right angle=")
 		const reparsed = parseGeometryDsl(tikz2D, "math-geometry")
 		expect(reparsed.ok).toBe(true)
 
+		for (const preset of [
+			"right_triangle",
+			"isosceles_triangle",
+			"circle_inscribed",
+			"parallelogram"
+		] as const) {
+			const original = makeMathGeometryPreset(preset)
+			const exported = exportGeometrySpecToTikz(original)
+			const parsedBack = parseGeometryDsl(exported, "math-geometry")
+			expect(parsedBack.ok).toBe(true)
+			if (parsedBack.ok && parsedBack.spec._tag === "math-geometry") {
+				expect(parsedBack.spec.points.length).toBeGreaterThanOrEqual(original.points.length)
+				expect(parsedBack.spec.segments.length).toBe(original.segments.length)
+				expect((parsedBack.spec.angles ?? []).length).toBe((original.angles ?? []).length)
+			}
+		}
+
 		const tikz3D = exportGeometrySpecToTikz(makeMath3DPreset("pyramid_sabcd"))
-		expect(tikz3D).toContain("\\coordinate (S)")
+		expect(tikz3D).toContain("\\begin{tikzpicture}[thick]")
+		expect(tikz3D).toContain("\\coordinate[label=above:{$S$}] (S)")
 		expect(tikz3D).toContain("\\draw[dashed]")
 
 		const decoded2D = Effect.runSync(
@@ -210,6 +230,81 @@ describe("geometry DSL, TikZ interop, and deterministic local generator", () => 
 			Effect.flip(decodeStemBlockFence("math-geometry", "3d\nvertex S 0 0 3"))
 		)
 		expect(mismatchedError._tag).toBe("InvalidStemBlockError")
+	})
+
+	it("parses standard TikZ triangles with \\coordinate[label=...], \\pic angle arcs, and inline edge nodes", () => {
+		const tikz = [
+			"\\begin{tikzpicture}[thick]",
+			"  \\coordinate[label=below left:$A$] (A) at (0,0);",
+			"  \\coordinate[label=below right:$B$] (B) at (5,0);",
+			"  \\coordinate[label=above:$C$] (C) at (1.6,3);",
+			'  \\pic[draw, angle radius=7mm, angle eccentricity=1.5, "$\\alpha$"] {angle=B--A--C};',
+			'  \\pic[draw, angle radius=7mm, angle eccentricity=1.5, "$\\beta$"] {angle=C--B--A};',
+			'  \\pic[draw, angle radius=6mm, angle eccentricity=1.6, "$\\gamma$"] {angle=A--C--B};',
+			"  \\draw (A) -- node[below] {$c$} (B) -- node[above right] {$a$} (C) -- node[above left] {$b$} cycle;",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		const parsed = parseGeometryDsl(tikz, "math-geometry")
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok && parsed.spec._tag === "math-geometry") {
+			const ptA = parsed.spec.points.find((p) => p.id === "A")
+			const ptB = parsed.spec.points.find((p) => p.id === "B")
+			const ptC = parsed.spec.points.find((p) => p.id === "C")
+			expect(ptA?.labelPos).toBe("bottom-left")
+			expect(ptB?.labelPos).toBe("bottom-right")
+			expect(ptC?.labelPos).toBe("top")
+			expect(parsed.spec.angles?.map((a) => ({ kind: a.kind, label: a.label }))).toEqual([
+				{ kind: "arc", label: "\\alpha" },
+				{ kind: "arc", label: "\\beta" },
+				{ kind: "arc", label: "\\gamma" }
+			])
+			expect(
+				parsed.spec.segments.map((s) => ({ from: s.from, to: s.to, label: s.label }))
+			).toEqual([
+				{ from: "A", to: "B", label: "c" },
+				{ from: "B", to: "C", label: "a" },
+				{ from: "C", to: "A", label: "b" }
+			])
+			expect(parsed.spec.polygons?.[0]?.vertexIds).toEqual(["A", "B", "C"])
+		}
+	})
+
+	it("parses texer.org TikZ idioms (preamble, macros, polar/calc coords, multiline draw, fill dots/polygons, arcs)", () => {
+		const texerTikz = [
+			"\\documentclass[tikz,border=4pt]{standalone}",
+			"\\usetikzlibrary{calc,angles,quotes}",
+			"\\begin{tikzpicture}",
+			"  \\pgfmathsetmacro{\\r}{3}",
+			"  \\coordinate[label=below left:$A$] (A) at (0,0);",
+			"  \\coordinate[label=below right:$B$] (B) at (4,0);",
+			"  \\coordinate[label=above:$C$] (C) at (60:\\r);",
+			"  \\coordinate[label=below:$H$] (H) at ($(A)!(C)!(B)$);",
+			"  \\filldraw[fill=blue!15, draw=black]",
+			"    (A) -- (B) -- (C) -- cycle;",
+			"  \\draw[dashed] (C) -- node[right] {$h$} (H);",
+			"  \\pic[draw, angle radius=4mm] {right angle=A--H--C};",
+			"  \\draw (2,0) arc (0:60:2);",
+			"  \\fill[black] (H) circle (1.5pt);",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		const parsed = parseGeometryDsl(texerTikz, "math-geometry")
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok && parsed.spec._tag === "math-geometry") {
+			expect(parsed.spec.points.find((p) => p.id === "H")?.constraint).toEqual({
+				_tag: "perpendicular_foot",
+				pointId: "C",
+				lineAId: "A",
+				lineBId: "B"
+			})
+			expect(parsed.spec.polygons?.[0]?.fill).toBe("primary")
+			expect(parsed.spec.segments.find((s) => s.label === "h")?.style).toBe("dashed")
+			expect(parsed.spec.angles?.[0]?.kind).toBe("right")
+			expect(parsed.spec.circles).toHaveLength(1)
+			expect(parsed.spec.circles?.[0]?.startAngleDeg).toBe(0)
+			expect(parsed.spec.circles?.[0]?.endAngleDeg).toBe(60)
+		}
 	})
 
 	it("extracts geometry specs from AI responses and documents DSL in tutor prompt", () => {
@@ -290,12 +385,82 @@ describe("geometry DSL, TikZ interop, and deterministic local generator", () => 
 
 	it("splits single-line semicolon-separated TikZ statements", () => {
 		const singleLineTikz =
-			"\\coordinate (A) at (0,0); \\coordinate (B) at (4,0); \\coordinate (C) at (2,3); \\draw (A) -- (B) -- (C) -- cycle;"
+			"\\begin{tikzpicture}[thick] \\coordinate (A) at (0,0); \\coordinate (B) at (4,0); \\coordinate (C) at (2,3); \\draw (A) -- (B) -- (C) -- cycle; \\end{tikzpicture}"
 		const parsed = parseGeometryDsl(singleLineTikz, "math-geometry")
 		expect(parsed.ok).toBe(true)
 		if (parsed.ok && parsed.spec._tag === "math-geometry") {
 			expect(parsed.spec.points.map((p) => p.id)).toEqual(["A", "B", "C"])
 			expect(parsed.spec.segments).toHaveLength(3)
+		}
+	})
+
+	it("handles TikZ #1 macros, multiline boilerplate, coord aliasing, units, showDot, arcs, errors, and topological export", () => {
+		const tikzOnly = [
+			"\\begin{tikzpicture}[",
+			"  thick,",
+			"  pt/.style={label=#1}",
+			"]",
+			"\\tikzset{mybox/.style={label={above:#1}}}",
+			"\\pgfmathsetmacro{\\len}{\\sqrt{9} cm}",
+			"\\coordinate[label=below left:{$A,1$}] (A) at (0,0);",
+			"\\coordinate (B) at (\\len, 0);",
+			"\\coordinate (AliasA) at (A);",
+			"\\coordinate[label=below right:{$C$}] (C) at (2, \\sin{30} cm + 1);",
+			"\\draw (A) -- (B) node[near end] {$c$};",
+			"\\draw (2,0) arc [start angle=0, delta angle=90, radius=2];",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		const parsed = parseGeometryDsl(tikzOnly, "math-geometry")
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok && parsed.spec._tag === "math-geometry") {
+			// Aliasing (AliasA) at (A) preserves A and creates AliasA
+			expect(parsed.spec.points.some((p) => p.id === "A")).toBe(true)
+			expect(parsed.spec.points.some((p) => p.id === "AliasA")).toBe(true)
+			expect(parsed.spec.points.find((p) => p.id === "A")?.label).toBe("A,1")
+			// Segment node[near end] attaches to segment AB instead of vertex B
+			expect(parsed.spec.segments.find((s) => s.from === "A" && s.to === "B")?.label).toBe("c")
+			expect(parsed.spec.points.find((p) => p.id === "B")?.label).not.toBe("c")
+			// Arc with delta angle creates 1 hidden center and zero orphan P# start point
+			expect(parsed.spec.points.some((p) => /^P\d+$/.test(p.id))).toBe(false)
+			expect(parsed.spec.circles).toHaveLength(1)
+			expect(parsed.spec.circles?.[0]?.startAngleDeg).toBe(0)
+			expect(parsed.spec.circles?.[0]?.endAngleDeg).toBe(90)
+			// Re-export strips outer $ and braces labels containing commas
+			const exported = exportGeometrySpecToTikz(parsed.spec)
+			expect(exported).not.toContain("$$")
+			expect(exported).toContain("[label=below left:{$A,1$}]")
+		}
+
+		// Preserve O.showDot === false on \draw (O) circle (r)
+		const circleDotParsed = parseGeometryDsl(
+			["point O 100 100 dot=false", "\\draw (O) circle (1);"].join("\n"),
+			"math-geometry"
+		)
+		expect(circleDotParsed.ok).toBe(true)
+		if (circleDotParsed.ok && circleDotParsed.spec._tag === "math-geometry") {
+			expect(circleDotParsed.spec.points.find((p) => p.id === "O")?.showDot).toBe(false)
+		}
+
+		// Malformed macro & node report explicit errors instead of silent no-op
+		const badMacro = parseGeometryDsl("\\pgfmathsetmacro{\\x}{unknown_fn(1)}", "math-geometry")
+		expect(badMacro.ok).toBe(false)
+		const badNode = parseGeometryDsl("\\node (X) {hello};", "math-geometry")
+		expect(badNode.ok).toBe(false)
+
+		// Export sorts constrained points topologically after their dependencies
+		const outOfOrderSpec = makeMathGeometryPreset("right_triangle")
+		const reversedSpec = {
+			...outOfOrderSpec,
+			points: [...outOfOrderSpec.points].reverse()
+		}
+		const topoTikz = exportGeometrySpecToTikz(reversedSpec)
+		const idxA = topoTikz.indexOf("\\coordinate")
+		const idxH = topoTikz.indexOf("(H) at ($(")
+		if (idxH >= 0) {
+			expect(idxA).toBeLessThan(idxH)
+			expect(topoTikz.indexOf("(B)")).toBeLessThan(idxH)
+			expect(topoTikz.indexOf("(C)")).toBeLessThan(idxH)
 		}
 	})
 })

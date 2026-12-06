@@ -825,4 +825,99 @@ describe("GeometryBuilderDialog", () => {
 		expect(dslEditor?.value).toContain("point A")
 		expect(dslEditor?.value).toContain("grid on")
 	})
+
+	it("auto-detects pasted TikZ code with \\pic angles and edge nodes, renders labels, and converts bidirectionally between DSL and TikZ", () => {
+		const onApply = vi.fn()
+		const { rerender } = render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+
+		fireEvent.click(screen.getByRole("tab", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tabDsl }))
+		const dslBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="geometry-code-format-dsl"]'
+		)!
+		const tikzBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="geometry-code-format-tikz"]'
+		)!
+		const dslTextarea = document.querySelector<HTMLTextAreaElement>(
+			'[data-slot="geometry-dsl-textarea"]'
+		)!
+
+		expect(dslBtn.getAttribute("aria-pressed")).toBe("true")
+		expect(tikzBtn.getAttribute("aria-pressed")).toBe("false")
+
+		fireEvent.click(tikzBtn)
+		expect(tikzBtn.getAttribute("aria-pressed")).toBe("true")
+		expect(dslTextarea.value).toContain("\\begin{tikzpicture}")
+
+		fireEvent.click(dslBtn)
+		expect(dslBtn.getAttribute("aria-pressed")).toBe("true")
+		expect(dslTextarea.value).toContain("point A")
+
+		const pastedTikz = [
+			"\\begin{tikzpicture}[thick]",
+			"  \\coordinate[label=below left:$A$] (A) at (0,0);",
+			"  \\coordinate[label=below right:$B$] (B) at (5,0);",
+			"  \\coordinate[label=above:$C$] (C) at (1.6,3);",
+			'  \\pic[draw, angle radius=7mm, angle eccentricity=1.5, "$\\alpha$"] {angle=B--A--C};',
+			'  \\pic[draw, angle radius=7mm, angle eccentricity=1.5, "$\\beta$"] {angle=C--B--A};',
+			'  \\pic[draw, angle radius=6mm, angle eccentricity=1.6, "$\\gamma$"] {angle=A--C--B};',
+			"  \\draw (A) -- node[below] {$c$} (B) -- node[above right] {$a$} (C) -- node[above left] {$b$} cycle;",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		fireEvent.change(dslTextarea, { target: { value: pastedTikz } })
+		expect(tikzBtn.getAttribute("aria-pressed")).toBe("true")
+		expect(document.querySelector('[data-slot="geometry-dsl-error"]')).toBeNull()
+		expect(document.querySelector('[data-slot="geometry-dsl-status"]')?.textContent).toContain(
+			DEFAULT_GEOMETRY_BUILDER_COPY.dslValidStatus
+		)
+
+		const canvas2d = screen.getByRole("img", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d
+		})
+		const textContent = canvas2d.textContent ?? ""
+		expect(textContent).toContain("α")
+		expect(textContent).toContain("β")
+		expect(textContent).toContain("γ")
+		expect(textContent).toContain("a")
+		expect(textContent).toContain("b")
+		expect(textContent).toContain("c")
+
+		// Bidirectional paste: pasting Ahademy DSL while in TikZ mode switches back to DSL
+		fireEvent.change(dslTextarea, {
+			target: { value: "point A 80 200\npoint B 300 200\nseg A B" }
+		})
+		expect(dslBtn.getAttribute("aria-pressed")).toBe("true")
+		expect(tikzBtn.getAttribute("aria-pressed")).toBe("false")
+		expect(document.querySelector('[data-slot="geometry-dsl-error"]')).toBeNull()
+
+		// 3D mode + TikZ toggle shows read-only 2D TikZ preview without flattening 3D mode
+		rerender(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMath3DPreset("pyramid_sabcd")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+			/>
+		)
+		fireEvent.click(screen.getByRole("tab", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tabDsl }))
+		const tikzBtn3d = document.querySelector<HTMLButtonElement>(
+			'[data-slot="geometry-code-format-tikz"]'
+		)!
+		const dslTextarea3d = document.querySelector<HTMLTextAreaElement>(
+			'[data-slot="geometry-dsl-textarea"]'
+		)!
+		fireEvent.click(tikzBtn3d)
+		expect(tikzBtn3d.getAttribute("aria-pressed")).toBe("true")
+		expect(dslTextarea3d.readOnly).toBe(true)
+		expect(
+			screen.getByRole("img", { name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria3d })
+		).toBeTruthy()
+	})
 })

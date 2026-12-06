@@ -1,6 +1,9 @@
 import { Effect, Schema } from "effect"
-import { formatSvgLatexLabel, solveMathGeometry2DPoints } from "./geometry-2d-projector"
-import { projectMath3DToSvg, solveMath3DVertices } from "./geometry-3d-projector"
+import { solveMathGeometry2DPoints } from "./geometry-2d-projector"
+import { solveMath3DVertices } from "./geometry-3d-projector"
+import { formatGeometrySpecToTikz } from "./geometry-tikz-exporter"
+import { isTikzGeometryCode, splitGeometryInputStatements } from "./geometry-tikz-lexer"
+import { parseTikzStatement, type Tikz2DParseContext } from "./geometry-tikz-parser"
 import {
 	GeometryBlockSpec,
 	type Math3DBlockSpec,
@@ -37,6 +40,8 @@ export type GeometryDslParseResult =
 			readonly errors: ReadonlyArray<GeometryDslError>
 			readonly error: string
 	  }
+
+export { isTikzGeometryCode }
 
 const UnknownJsonFromString = Schema.fromJsonString(Schema.Unknown)
 
@@ -246,31 +251,6 @@ export function formatGeometrySpecToDsl(spec: GeometryBlockSpec): string {
 	})
 }
 
-const stripLineComment = (raw: string): string => {
-	let inQuote = false
-	let quoteChar = ""
-	for (let i = 0; i < raw.length; i += 1) {
-		const ch = raw[i]
-		const prev = i > 0 ? raw[i - 1] : ""
-		if ((ch === '"' || ch === "'") && prev !== "\\") {
-			if (!inQuote) {
-				inQuote = true
-				quoteChar = ch
-			} else if (quoteChar === ch) {
-				inQuote = false
-			}
-		} else if (!inQuote) {
-			if (ch === "#" || ch === "%") {
-				return raw.slice(0, i).trim()
-			}
-			if (ch === "/" && raw[i + 1] === "/") {
-				return raw.slice(0, i).trim()
-			}
-		}
-	}
-	return raw.trim()
-}
-
 const tokenizeDslLine = (line: string): Array<string> => {
 	const tokens: Array<string> = []
 	let current = ""
@@ -458,7 +438,6 @@ export function parseGeometryDsl(
 	const rawLines = input.split(/\r?\n/)
 	let mode: "math-geometry" | "math-3d" = defaultMode
 	let modeExplicit = false
-	let sawTikzCoords = false
 
 	let preset2D: MathGeometryPresetKind = "custom"
 	const points2D: Array<MathGeometryPoint> = []
@@ -488,8 +467,6 @@ export function parseGeometryDsl(
 	let cameraElevationDeg = 24
 
 	const errors: Array<GeometryDslError> = []
-	let pendingTkzConstraint: MathGeometryPointConstraint | null = null
-	let anonCounter = 1
 
 	const upsertPoint2D = (pt: MathGeometryPoint) => {
 		const idx = points2D.findIndex((p) => p.id === pt.id)
@@ -537,6 +514,22 @@ export function parseGeometryDsl(
 		}
 	}
 
+	const tikzCtx: Tikz2DParseContext = {
+		points2D,
+		segments2D,
+		polygons2D,
+		circles2D,
+		angles2D,
+		errors,
+		macros: new Map(),
+		pendingTkzConstraint: null,
+		sawTikzCoords: false,
+		anonCounter: 1,
+		upsertPoint2D,
+		nextSegId,
+		addSegment2DIfNew
+	}
+
 	const seed2DPreset = (preset: Exclude<MathGeometryPresetKind, "custom">) => {
 		const p = makeMathGeometryPreset(preset)
 		preset2D = preset
@@ -561,392 +554,13 @@ export function parseGeometryDsl(
 		cameraElevationDeg = p.cameraElevationDeg
 	}
 
-	const ensure2DCoordPoint = (token: string): string | null => {
-		const trimmed = token.trim()
-		if (trimmed.length === 0) return null
-		if (trimmed.includes(",")) {
-			const coords = parseTupleCoords(trimmed)
-			if (coords !== null && coords.length >= 2) {
-				const id = `P${anonCounter++}`
-				upsertPoint2D({ id, x: coords[0]!, y: coords[1]!, showDot: false })
-				return id
-			}
-		}
-		return trimmed
-	}
-
-	const statements: Array<{ readonly lineNum: number; readonly cleaned: string }> = []
-	for (let lineIdx = 0; lineIdx < rawLines.length; lineIdx += 1) {
-		const rawCleaned = stripLineComment(rawLines[lineIdx] ?? "")
-		if (rawCleaned.length === 0) {
-			continue
-		}
-		const chunks = rawCleaned.startsWith("\\")
-			? rawCleaned
-					.split(/;\s*(?=\\)/)
-					.map((s) => s.trim())
-					.filter((s) => s.length > 0)
-			: [rawCleaned]
-		for (const chunk of chunks) {
-			statements.push({ lineNum: lineIdx + 1, cleaned: chunk })
-		}
-	}
+	const statements = splitGeometryInputStatements(rawLines)
 
 	for (const { lineNum, cleaned } of statements) {
-		if (
-			cleaned.startsWith("\\begin{tikzpicture}") ||
-			cleaned.startsWith("\\end{tikzpicture}") ||
-			cleaned.startsWith("\\usetikzlibrary") ||
-			cleaned.startsWith("\\tkzInit") ||
-			cleaned.startsWith("\\tkzClip")
-		) {
-			continue
-		}
-
 		if (cleaned.startsWith("\\")) {
 			mode = "math-geometry"
 			modeExplicit = true
-
-			// Support chained \tkzDefMidPoint(B,C)\tkzGetPoint{M} or separate lines
-			let remaining = cleaned
-			let handledTkz = false
-
-			const midMatch = /\\tkzDefMidPoint\s*\(\s*([^,)]+)\s*,\s*([^)]+)\s*\)/.exec(remaining)
-			if (midMatch !== null) {
-				sawTikzCoords = true
-				pendingTkzConstraint = {
-					_tag: "midpoint",
-					aId: midMatch[1]!.trim(),
-					bId: midMatch[2]!.trim()
-				}
-				remaining = remaining.replace(midMatch[0], "").trim()
-				handledTkz = true
-			}
-
-			const projMatch =
-				/\\tkzDefPointBy\s*\[\s*projection\s*=\s*onto\s+([^\s-]+)\s*--\s*([^\]]+)\s*\]\s*\(\s*([^)]+)\s*\)/.exec(
-					remaining
-				)
-			if (projMatch !== null) {
-				sawTikzCoords = true
-				pendingTkzConstraint = {
-					_tag: "perpendicular_foot",
-					pointId: projMatch[3]!.trim(),
-					lineAId: projMatch[1]!.trim(),
-					lineBId: projMatch[2]!.trim()
-				}
-				remaining = remaining.replace(projMatch[0], "").trim()
-				handledTkz = true
-			}
-
-			const circumMatch =
-				/\\tkzDefCircle\s*\[\s*circum\s*\]\s*\(\s*([^,)]+)\s*,\s*([^,)]+)\s*,\s*([^)]+)\s*\)/.exec(
-					remaining
-				)
-			if (circumMatch !== null) {
-				sawTikzCoords = true
-				pendingTkzConstraint = {
-					_tag: "circumcenter",
-					aId: circumMatch[1]!.trim(),
-					bId: circumMatch[2]!.trim(),
-					cId: circumMatch[3]!.trim()
-				}
-				remaining = remaining.replace(circumMatch[0], "").trim()
-				handledTkz = true
-			}
-
-			const getPointMatch = /\\tkzGetPoint\s*\{\s*([^}]+)\s*\}/.exec(remaining)
-			if (getPointMatch !== null) {
-				const id = getPointMatch[1]!.trim()
-				if (pendingTkzConstraint !== null) {
-					upsertPoint2D({
-						id,
-						x: 200,
-						y: 140,
-						label: id,
-						showDot: true,
-						constraint: pendingTkzConstraint
-					})
-					pendingTkzConstraint = null
-				}
-				remaining = remaining.replace(getPointMatch[0], "").trim()
-				handledTkz = true
-			}
-
-			if (handledTkz && (remaining.length === 0 || remaining === ";")) {
-				continue
-			}
-
-			const coordMatch =
-				/^\\coordinate(?:\s*\[([^\]]*)\])?\s*\(\s*([^)]+)\s*\)\s+at\s*\(\s*([^,)]+)\s*,\s*([^)]+)\s*\)\s*;?$/.exec(
-					remaining
-				)
-			if (coordMatch !== null) {
-				sawTikzCoords = true
-				const id = coordMatch[2]!.trim()
-				const x = parseFiniteNumber(coordMatch[3])
-				const y = parseFiniteNumber(coordMatch[4])
-				if (x === null || y === null) {
-					errors.push({ line: lineNum, message: "Invalid \\coordinate coordinates" })
-					continue
-				}
-				upsertPoint2D({ id, x, y, label: id, showDot: true })
-				continue
-			}
-
-			const tkzPointMatch =
-				/^\\tkzDefPoint(?:\s*\[([^\]]*)\])?\s*\(\s*([^,)]+)\s*,\s*([^)]+)\s*\)\s*\{\s*([^}]+)\s*\}\s*;?$/.exec(
-					remaining
-				)
-			if (tkzPointMatch !== null) {
-				sawTikzCoords = true
-				const x = parseFiniteNumber(tkzPointMatch[2])
-				const y = parseFiniteNumber(tkzPointMatch[3])
-				const id = tkzPointMatch[4]!.trim()
-				if (x === null || y === null) {
-					errors.push({ line: lineNum, message: "Invalid \\tkzDefPoint coordinates" })
-					continue
-				}
-				upsertPoint2D({ id, x, y, label: id, showDot: true })
-				continue
-			}
-
-			const tkzPointsMatch = /^\\tkzDefPoints\s*\{\s*([^}]+)\s*\}\s*;?$/.exec(remaining)
-			if (tkzPointsMatch !== null) {
-				sawTikzCoords = true
-				const items = tkzPointsMatch[1]!.split(",")
-				let bad = false
-				for (const item of items) {
-					const parts = item.trim().split("/")
-					if (parts.length !== 3) {
-						bad = true
-						break
-					}
-					const x = parseFiniteNumber(parts[0])
-					const y = parseFiniteNumber(parts[1])
-					const id = parts[2]!.trim()
-					if (x === null || y === null || id.length === 0) {
-						bad = true
-						break
-					}
-					upsertPoint2D({ id, x, y, label: id, showDot: true })
-				}
-				if (bad) {
-					errors.push({ line: lineNum, message: "Invalid \\tkzDefPoints entry" })
-				}
-				continue
-			}
-
-			const drawCircleMatch =
-				/^\\draw(?:\s*\[([^\]]*)\])?\s*\(\s*([^)]+)\s*\)\s+circle\s*(?:\(\s*([^)]+)\s*\)|\[\s*radius\s*=\s*([^\]]+)\s*\])\s*;?$/.exec(
-					remaining
-				)
-			if (drawCircleMatch !== null) {
-				sawTikzCoords = true
-				const opts = (drawCircleMatch[1] ?? "").toLowerCase()
-				const centerRaw = drawCircleMatch[2]!.trim()
-				const centerId = ensure2DCoordPoint(centerRaw)
-				const radius = parseFiniteNumber(drawCircleMatch[3] ?? drawCircleMatch[4])
-				if (centerId === null || radius === null || radius <= 0) {
-					errors.push({ line: lineNum, message: "Invalid \\draw circle specification" })
-					continue
-				}
-				const style: "solid" | "dashed" =
-					opts.includes("dashed") || opts.includes("dotted") ? "dashed" : "solid"
-				circles2D.push({
-					id: `c_${circles2D.length + 1}`,
-					centerId,
-					radius,
-					style
-				})
-				continue
-			}
-
-			const drawPathMatch = /^\\draw(?:\s*\[([^\]]*)\])?\s+(.+?)\s*;?$/.exec(remaining)
-			if (drawPathMatch !== null) {
-				sawTikzCoords = true
-				const opts = (drawPathMatch[1] ?? "").toLowerCase()
-				const style: "solid" | "dashed" =
-					opts.includes("dashed") || opts.includes("dotted") ? "dashed" : "solid"
-				const body = drawPathMatch[2]!
-				const chainTokens = body
-					.split(/\s*--\s*/)
-					.map((part) => part.trim())
-					.filter((part) => part.length > 0)
-				const hasCycle = chainTokens[chainTokens.length - 1]?.toLowerCase() === "cycle"
-				const nodeTokens = hasCycle ? chainTokens.slice(0, -1) : chainTokens
-				const vertexIds: Array<string> = []
-				for (const nodeTok of nodeTokens) {
-					const paren = /^\(\s*([^)]+)\s*\)$/.exec(nodeTok)
-					const id = ensure2DCoordPoint(paren !== null ? paren[1]! : nodeTok)
-					if (id !== null) {
-						vertexIds.push(id)
-					}
-				}
-				if (vertexIds.length < 2) {
-					errors.push({ line: lineNum, message: "Invalid \\draw path" })
-					continue
-				}
-				for (let i = 0; i < vertexIds.length - 1; i += 1) {
-					const from = vertexIds[i]!
-					const to = vertexIds[i + 1]!
-					addSegment2DIfNew({ id: nextSegId(from, to), from, to, style })
-				}
-				if (hasCycle && vertexIds.length >= 3) {
-					const from = vertexIds[vertexIds.length - 1]!
-					const to = vertexIds[0]!
-					addSegment2DIfNew({ id: nextSegId(from, to), from, to, style })
-					polygons2D.push({
-						id: `p_${polygons2D.length + 1}`,
-						vertexIds,
-						fill: "none"
-					})
-				}
-				continue
-			}
-
-			const tkzSegMatch = /^\\tkzDrawSegments?(?:\s*\[([^\]]*)\])?\s*\(\s*([^)]+)\s*\)\s*;?$/.exec(
-				remaining
-			)
-			if (tkzSegMatch !== null) {
-				sawTikzCoords = true
-				const opts = (tkzSegMatch[1] ?? "").toLowerCase()
-				const style: "solid" | "dashed" =
-					opts.includes("dashed") || opts.includes("dotted") ? "dashed" : "solid"
-				const pairs = tkzSegMatch[2]!.trim().split(/\s+/)
-				for (const pair of pairs) {
-					const pts = splitArgsCsv(pair)
-					if (pts.length >= 2) {
-						const from = pts[0]!
-						const to = pts[1]!
-						addSegment2DIfNew({ id: nextSegId(from, to), from, to, style })
-					}
-				}
-				continue
-			}
-
-			const tkzPolyMatch = /^\\tkzDrawPolygon(?:\s*\[([^\]]*)\])?\s*\(\s*([^)]+)\s*\)\s*;?$/.exec(
-				remaining
-			)
-			if (tkzPolyMatch !== null) {
-				sawTikzCoords = true
-				const opts = (tkzPolyMatch[1] ?? "").toLowerCase()
-				const style: "solid" | "dashed" =
-					opts.includes("dashed") || opts.includes("dotted") ? "dashed" : "solid"
-				const pts = splitArgsCsv(tkzPolyMatch[2]!)
-				if (pts.length < 3) {
-					errors.push({ line: lineNum, message: "Invalid \\tkzDrawPolygon vertices" })
-					continue
-				}
-				for (let i = 0; i < pts.length; i += 1) {
-					const from = pts[i]!
-					const to = pts[(i + 1) % pts.length]!
-					addSegment2DIfNew({ id: nextSegId(from, to), from, to, style })
-				}
-				polygons2D.push({
-					id: `p_${polygons2D.length + 1}`,
-					vertexIds: pts,
-					fill: "none"
-				})
-				continue
-			}
-
-			const tkzCircleMatch =
-				/^\\tkzDrawCircle(?:\s*\[([^\]]*)\])?\s*\(\s*([^,)]+)\s*,\s*([^)]+)\s*\)\s*;?$/.exec(
-					remaining
-				)
-			if (tkzCircleMatch !== null) {
-				sawTikzCoords = true
-				const opts = tkzCircleMatch[1] ?? ""
-				const optsLower = opts.toLowerCase()
-				const style: "solid" | "dashed" =
-					optsLower.includes("dashed") || optsLower.includes("dotted") ? "dashed" : "solid"
-				const centerId = tkzCircleMatch[2]!.trim()
-				const arg2 = tkzCircleMatch[3]!.trim()
-				const maybeR = parseFiniteNumber(arg2)
-				if (/\bR\b/.test(opts) || maybeR !== null) {
-					if (maybeR === null || maybeR <= 0) {
-						errors.push({ line: lineNum, message: "Invalid \\tkzDrawCircle radius" })
-						continue
-					}
-					circles2D.push({
-						id: `c_${circles2D.length + 1}`,
-						centerId,
-						radius: maybeR,
-						style
-					})
-				} else {
-					circles2D.push({
-						id: `c_${circles2D.length + 1}`,
-						centerId,
-						throughPointId: arg2,
-						style
-					})
-				}
-				continue
-			}
-
-			const tkzRightMatch =
-				/^\\tkzMarkRightAngle(?:\s*\[[^\]]*\])?\s*\(\s*([^,)]+)\s*,\s*([^,)]+)\s*,\s*([^)]+)\s*\)\s*;?$/.exec(
-					remaining
-				)
-			if (tkzRightMatch !== null) {
-				angles2D.push({
-					id: `ang_${angles2D.length + 1}`,
-					vertexId: tkzRightMatch[2]!.trim(),
-					fromId: tkzRightMatch[1]!.trim(),
-					toId: tkzRightMatch[3]!.trim(),
-					kind: "right"
-				})
-				continue
-			}
-
-			const tkzAngleMatch =
-				/^\\tkzMarkAngle(?:\s*\[[^\]]*\])?\s*\(\s*([^,)]+)\s*,\s*([^,)]+)\s*,\s*([^)]+)\s*\)\s*;?$/.exec(
-					remaining
-				)
-			if (tkzAngleMatch !== null) {
-				angles2D.push({
-					id: `ang_${angles2D.length + 1}`,
-					vertexId: tkzAngleMatch[2]!.trim(),
-					fromId: tkzAngleMatch[1]!.trim(),
-					toId: tkzAngleMatch[3]!.trim(),
-					kind: "arc"
-				})
-				continue
-			}
-
-			if (
-				/^\\tkzDrawPoints/.test(remaining) ||
-				/^\\tkzLabelPoints/.test(remaining) ||
-				/^\\tkzLabelPoint/.test(remaining) ||
-				/^\\node/.test(remaining)
-			) {
-				const nodeMatch =
-					/^\\node(?:\s*\[([^\]]*)\])?(?:\s*\(([^)]+)\))?\s+at\s*\(\s*([^,)]+)\s*,\s*([^)]+)\s*\)\s*\{([^}]*)\}\s*;?$/.exec(
-						remaining
-					)
-				if (nodeMatch !== null) {
-					sawTikzCoords = true
-					const x = parseFiniteNumber(nodeMatch[3])
-					const y = parseFiniteNumber(nodeMatch[4])
-					const rawLabel = (nodeMatch[5] ?? "").trim()
-					const cleanLabel = formatSvgLatexLabel(rawLabel)
-					const id = (nodeMatch[2] ?? cleanLabel) || `N${anonCounter++}`
-					if (x !== null && y !== null) {
-						upsertPoint2D({
-							id,
-							x,
-							y,
-							label: rawLabel.length > 0 ? rawLabel : id,
-							showDot: true
-						})
-					}
-				}
-				continue
-			}
-
-			errors.push({ line: lineNum, message: `Unsupported TikZ/tkz command: ${cleaned}` })
+			parseTikzStatement(cleaned, lineNum, tikzCtx)
 			continue
 		}
 
@@ -1504,7 +1118,7 @@ export function parseGeometryDsl(
 	}
 
 	// Auto-fit TikZ / tkz-euclide coordinates into 400x280 canvas with Y-up -> Y-down flip
-	if (sawTikzCoords && spec2D.points.length > 0) {
+	if (tikzCtx.sawTikzCoords && spec2D.points.length > 0) {
 		let minX = Number.POSITIVE_INFINITY
 		let maxX = Number.NEGATIVE_INFINITY
 		let minY = Number.POSITIVE_INFINITY
@@ -1575,108 +1189,7 @@ export function parseGeometryDsl(
 }
 
 export function exportGeometrySpecToTikz(spec: GeometryBlockSpec): string {
-	return GeometryBlockSpec.match(spec, {
-		"math-geometry": (geom) => {
-			const solved = solveMathGeometry2DPoints(geom)
-			let minX = Number.POSITIVE_INFINITY
-			let maxY = Number.NEGATIVE_INFINITY
-			for (const pt of geom.points) {
-				const pos = solved.get(pt.id)
-				if (pos === undefined) continue
-				if (pos.x < minX) minX = pos.x
-				if (pos.y > maxY) maxY = pos.y
-			}
-			if (!Number.isFinite(minX)) minX = 0
-			if (!Number.isFinite(maxY)) maxY = 280
-			const scale = 50
-
-			const lines: Array<string> = ["\\begin{tikzpicture}"]
-			for (const pt of geom.points) {
-				const pos = solved.get(pt.id)
-				if (pos === undefined) continue
-				if (pt.constraint !== undefined) {
-					const isMidpoint = MathGeometryPointConstraint.match(pt.constraint, {
-						midpoint: (c) => c,
-						ratio: () => null,
-						perpendicular_foot: () => null,
-						on_circle: () => null,
-						intersection_ll: () => null,
-						parallel_offset: () => null,
-						circumcenter: () => null
-					})
-					if (isMidpoint !== null) {
-						lines.push(
-							`  \\tkzDefMidPoint(${isMidpoint.aId},${isMidpoint.bId})\\tkzGetPoint{${pt.id}}`
-						)
-						continue
-					}
-				}
-				const tx = round2((pos.x - minX) / scale)
-				const ty = round2((maxY - pos.y) / scale)
-				lines.push(`  \\coordinate (${pt.id}) at (${tx},${ty});`)
-			}
-			for (const circle of geom.circles ?? []) {
-				const opt = circle.style === "dashed" ? "[dashed]" : ""
-				if (circle.throughPointId !== undefined) {
-					lines.push(`  \\tkzDrawCircle${opt}(${circle.centerId},${circle.throughPointId})`)
-				} else {
-					const rCm = round2((circle.radius ?? 45) / scale)
-					lines.push(`  \\draw${opt} (${circle.centerId}) circle (${rCm});`)
-				}
-			}
-			for (const seg of geom.segments) {
-				const opt = seg.style === "dashed" ? "[dashed]" : ""
-				lines.push(`  \\draw${opt} (${seg.from}) -- (${seg.to});`)
-			}
-			for (const ang of geom.angles ?? []) {
-				if (ang.kind === "right") {
-					lines.push(`  \\tkzMarkRightAngle(${ang.fromId},${ang.vertexId},${ang.toId})`)
-				} else {
-					lines.push(`  \\tkzMarkAngle(${ang.fromId},${ang.vertexId},${ang.toId})`)
-				}
-			}
-			for (const pt of geom.points) {
-				if (pt.showDot !== false) {
-					const labelText = pt.label ?? pt.id
-					lines.push(`  \\node[above] at (${pt.id}) {$${labelText}$};`)
-				}
-			}
-			lines.push("\\end{tikzpicture}")
-			return lines.join("\n")
-		},
-		"math-3d": (solidSpec) => {
-			const proj = projectMath3DToSvg(solidSpec)
-			let minX = Number.POSITIVE_INFINITY
-			let maxY = Number.NEGATIVE_INFINITY
-			for (const v of proj.vertices2D) {
-				if (v.x < minX) minX = v.x
-				if (v.y > maxY) maxY = v.y
-			}
-			if (!Number.isFinite(minX)) minX = 0
-			if (!Number.isFinite(maxY)) maxY = 240
-			const scale = 42
-
-			const lines: Array<string> = ["\\begin{tikzpicture}"]
-			for (const v of proj.vertices2D) {
-				const tx = round2((v.x - minX) / scale)
-				const ty = round2((maxY - v.y) / scale)
-				lines.push(`  \\coordinate (${v.id}) at (${tx},${ty});`)
-			}
-			for (const edge of solidSpec.edges) {
-				const projEdge = proj.edges2D.find((e) => e.id === `${edge.from}-${edge.to}`)
-				const isDashed =
-					edge.style === "dashed" ||
-					(projEdge !== undefined && projEdge.strokeDasharray !== undefined)
-				const opt = isDashed ? "[dashed]" : ""
-				lines.push(`  \\draw${opt} (${edge.from}) -- (${edge.to});`)
-			}
-			for (const v of proj.vertices2D) {
-				lines.push(`  \\node[above] at (${v.id}) {$${v.labelLatex}$};`)
-			}
-			lines.push("\\end{tikzpicture}")
-			return lines.join("\n")
-		}
-	})
+	return formatGeometrySpecToTikz(spec)
 }
 
 export const GEOMETRY_AI_SYSTEM_PROMPT = [
