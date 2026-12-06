@@ -131,6 +131,7 @@ export function transformRedactSvgAttributesSource(
 
 function redactVitestAndSsrParityPlugin() {
 	return {
+		// Suffix -v2 busts stale .vitest-cache entries from earlier @tanstack/redact/dist/core/attributes.js transforms.
 		name: "ahademy:redact-vitest-and-ssr-parity-v2",
 		config(userConfig: { readonly test?: unknown }) {
 			const ssrMainFields = ["module", "jsnext:main", "jsnext", "main"]

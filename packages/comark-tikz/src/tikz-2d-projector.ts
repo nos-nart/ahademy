@@ -1,3 +1,4 @@
+import { extractBalancedBlock } from "./tikz-lexer"
 import type {
 	MathGeometryBlockSpec,
 	MathGeometryCircle,
@@ -340,32 +341,17 @@ const mapSubscript = (sub: string): string | null => {
 }
 
 const replaceBalancedLatexFracs = (input: string): string => {
-	const extractBraced = (src: string, braceStart: number): { readonly content: string; readonly nextIdx: number } | null => {
-		if (src[braceStart] !== "{") return null
-		let depth = 0
-		for (let i = braceStart; i < src.length; i += 1) {
-			if (src[i] === "{") depth += 1
-			else if (src[i] === "}") {
-				depth -= 1
-				if (depth === 0) {
-					return { content: src.slice(braceStart + 1, i), nextIdx: i + 1 }
-				}
-			}
-		}
-		return null
-	}
-
 	let cur = input
 	for (let pass = 0; pass < 6; pass += 1) {
 		const m = /\\(?:d|t)?frac\b/.exec(cur)
 		if (m === null) break
 		let pos = m.index + m[0].length
 		while (pos < cur.length && /\s/.test(cur[pos]!)) pos += 1
-		const numBlk = extractBraced(cur, pos)
+		const numBlk = extractBalancedBlock(cur, pos, "{", "}")
 		if (numBlk === null) break
-		pos = numBlk.nextIdx
+		pos = numBlk.endIdx
 		while (pos < cur.length && /\s/.test(cur[pos]!)) pos += 1
-		const denBlk = extractBraced(cur, pos)
+		const denBlk = extractBalancedBlock(cur, pos, "{", "}")
 		if (denBlk === null) break
 		const cleanNum = /^[A-Za-z0-9]+$/.test(numBlk.content.trim())
 			? numBlk.content.trim()
@@ -373,7 +359,7 @@ const replaceBalancedLatexFracs = (input: string): string => {
 		const cleanDen = /^[A-Za-z0-9]+$/.test(denBlk.content.trim())
 			? denBlk.content.trim()
 			: `(${denBlk.content.trim()})`
-		cur = `${cur.slice(0, m.index)}${cleanNum}/${cleanDen}${cur.slice(denBlk.nextIdx)}`
+		cur = `${cur.slice(0, m.index)}${cleanNum}/${cleanDen}${cur.slice(denBlk.endIdx)}`
 	}
 	return cur
 }

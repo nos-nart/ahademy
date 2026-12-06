@@ -254,6 +254,8 @@ const parseArc3DSpec = (
 		if (optB === null) return null
 		let startDeg = 0
 		let endDeg = 180
+		let hasEndDeg = false
+		let deltaDeg: number | null = null
 		let rx = 1
 		let ry = 1
 		for (const part of splitTopLevelCsv(optB.content)) {
@@ -263,12 +265,19 @@ const parseArc3DSpec = (
 			const val = evaluateTikzScalarExpr(part.slice(eqIdx + 1).trim(), macros)
 			if (val === null) continue
 			if (key === "start angle") startDeg = val
-			else if (key === "end angle") endDeg = val
-			else if (key === "radius") {
+			else if (key === "end angle") {
+				endDeg = val
+				hasEndDeg = true
+			} else if (key === "delta angle") {
+				deltaDeg = val
+			} else if (key === "radius") {
 				rx = val
 				ry = val
 			} else if (key === "x radius") rx = val
 			else if (key === "y radius") ry = val
+		}
+		if (!hasEndDeg && deltaDeg !== null) {
+			endDeg = startDeg + deltaDeg
 		}
 		return { startDeg, endDeg, rx, ry, nextPos: optB.endIdx }
 	}
@@ -305,7 +314,10 @@ const parsePlotDomainSamplesVar = (
 		const eqIdx = part.indexOf("=")
 		if (eqIdx < 0) continue
 		const key = part.slice(0, eqIdx).trim().toLowerCase()
-		const val = part.slice(eqIdx + 1).trim()
+		let val = part.slice(eqIdx + 1).trim()
+		if (val.startsWith("{") && val.endsWith("}")) {
+			val = val.slice(1, -1).trim()
+		}
 		if (key === "domain") {
 			const colonIdx = val.indexOf(":")
 			if (colonIdx >= 0) {

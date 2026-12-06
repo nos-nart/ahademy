@@ -158,7 +158,6 @@ describe("@ahademy/comark-tikz standalone package", () => {
 			const npnNode = parsed.spec.circuitNodes?.find((n) => n.kind === "npn")
 			expect(npnNode).toBeDefined()
 			expect(npnNode?.scale).toBeGreaterThan(0)
-			// Wire from (1,0) to (Q.B) stays horizontal and reaches the BJT base lead
 			const baseWire = parsed.spec.circuitDipoles?.find(
 				(d) => d.kind === "wire" && d.fromY === d.toY && Math.abs(d.toY - npnNode!.y) < 1e-6 && d.fromX < d.toX
 			)
@@ -169,7 +168,6 @@ describe("@ahademy/comark-tikz standalone package", () => {
 			const npnG = view.container.querySelector('[data-circuit-node="npn"]')
 			expect(npnG).toBeTruthy()
 			expect(npnG?.querySelector("polygon")).toBeTruthy()
-			// Vertical resistor labels R1, R2, RC, RE sit left of their dipoles; CE sits right of its capacitor
 			const texts = [...view.container.querySelectorAll("text")]
 			const r1El = texts.find((t) => t.textContent === "R1")!
 			const cEEl = texts.find((t) => t.textContent === "CE")!
@@ -260,7 +258,6 @@ describe("@ahademy/comark-tikz standalone package", () => {
 			const ic = parsed.spec.circuitNodes?.find((n) => n.kind === "muxdemux")
 			expect(ic?.muxdemux).toBeDefined()
 			expect(ic?.muxdemux?.fillColor).toBeTruthy()
-			// Only 3 of 4 left pins (1,3,4) + 1 right + 2 top + 2 bottom = 8 drawn pins
 			expect(ic?.muxdemux?.pins).toHaveLength(8)
 			const titleNode = parsed.spec.circuitNodes?.find((n) => n.label === "555")
 			expect(titleNode?.bold).toBe(true)
@@ -296,7 +293,6 @@ describe("@ahademy/comark-tikz standalone package", () => {
 			expect(eqNode?.label?.split("\n")).toHaveLength(3)
 			expect(eqNode?.label).not.toContain("\\cos")
 			expect(eqNode?.label).not.toContain("\\[2pt]")
-			// ViewBox expands past the equation node's anchor x so equations do not clip
 			expect(tpParsed.spec.circuitViewBox!.width).toBeGreaterThan(eqNode!.x + 120)
 
 			const view = render(<CircuitSvgCanvas spec={tpParsed.spec} ariaLabel="3-phase Y-source" />)
@@ -664,11 +660,9 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		if (!parsed.ok) return
 
 		const { spec } = parsed
-		// 1 polygon (no duplicate border segments) + 5 segments (3 axes + orange + red)
 		expect(spec.polygons).toHaveLength(1)
 		expect(spec.segments).toHaveLength(5)
 
-		// Plane must be a parallelogram: opposite edge vectors match
 		const polyPts = spec.polygons[0]!.pointsStr.split(" ").map((pair) => {
 			const [x, y] = pair.split(",").map(Number)
 			return { x: x!, y: y! }
@@ -677,14 +671,12 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(polyPts[1]!.x - polyPts[0]!.x).toBeCloseTo(polyPts[2]!.x - polyPts[3]!.x, 0)
 		expect(polyPts[1]!.y - polyPts[0]!.y).toBeCloseTo(polyPts[2]!.y - polyPts[3]!.y, 0)
 
-		// Red normal vector points UP in SVG (y2 < y1)
 		const orangeSeg = spec.segments.find((s) => s.strokeWidth === 1.65)
 		const redSeg = spec.segments.find((s) => s.strokeWidth === 2)
 		expect(orangeSeg).toBeDefined()
 		expect(redSeg).toBeDefined()
 		expect(redSeg!.y2).toBeLessThan(redSeg!.y1)
 
-		// Sloped midpoint label sits away from P, inherits orange color, and uses footnotesize
 		const rVecLbl = spec.labels.find((l) => l.text.includes("r - r₀"))
 		const pLbl = spec.labels.find((l) => l.text === "P")
 		const nLbl = spec.labels.find((l) => l.text === "n")
@@ -700,14 +692,12 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(nLbl!.color).toBe(redSeg!.strokeColor)
 		expect(nLbl!.y).toBeLessThan(redSeg!.y2)
 
-		// Expanded viewBox accommodates anchor=west equation
 		const [vbX, , vbW] = spec.viewBox.split(" ").map(Number)
 		expect(vbX! + vbW!).toBeGreaterThan(eqLbl!.x + 40)
 
 		const view = render(<Tikz3DPlotSvg spec={spec} ariaLabel="Plane equation 3D" />)
 		const svg = view.container.querySelector('[data-slot="tikz-3dplot-svg"]')
 		expect(svg).toBeTruthy()
-		// Painter order: polygon rendered before axis/vector lines
 		const shapes = Array.from(svg?.querySelectorAll("polygon, line") ?? [])
 		expect(shapes[0]?.tagName.toLowerCase()).toBe("polygon")
 		expect(svg?.querySelectorAll('tspan[font-weight="700"]').length).toBeGreaterThanOrEqual(4)
@@ -743,7 +733,6 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(zAxis).toBeDefined()
 		expect(helixArc!.drawOrder).toBeGreaterThan(zAxis!.drawOrder ?? -1)
 
-		// 1 z-axis + 2 orange pitch ticks from \foreach + 1 <-> pitch dimension = 4 segments
 		expect(spec.segments).toHaveLength(4)
 		const pitchDim = spec.segments.find((s) => s.arrow === "both")
 		expect(pitchDim).toBeDefined()
@@ -767,5 +756,152 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(svg?.textContent).toContain("2π")
 		expect(svg?.textContent).toContain("h")
 		expect(svg?.textContent).toContain("z")
+	})
+
+	it("renders full diode/led filled, pnp emitter at top, reversed v<= polarity, upright 5V, and off-center R = V/I", () => {
+		const circuit = [
+			"\\begin{circuitikz}[american voltages]",
+			"  \\draw (0,0) to[full diode, l=$U_0 = 5V$] (2,0);",
+			"  \\draw (2,0) to[full led] (4,0);",
+			"  \\draw (4,0) to[R, v<=$U_1$] (6,0);",
+			"  \\draw (6,0) to[R, v>=$U_2$] (8,0);",
+			"  \\draw (2,3) node[pnp] (Q) {};",
+			"  \\draw (Q.E) -- ++(0,0.8) (Q.C) -- ++(0,-0.8);",
+			"  \\node[anchor=west] at (0,-2) {$R = \\dfrac{V}{I}$};",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		const parsed = parseCircuitikzToPhysicsDiagram(circuit)
+		expect(parsed.ok).toBe(true)
+		if (!parsed.ok) return
+
+		const diode = parsed.spec.circuitDipoles?.find((d) => d.kind === "diode")
+		const led = parsed.spec.circuitDipoles?.find((d) => d.kind === "led")
+		expect(diode?.filled).toBe(true)
+		expect(led?.filled).toBe(true)
+
+		const resistors = parsed.spec.circuitDipoles?.filter((d) => d.kind === "resistor") ?? []
+		expect(resistors[0]?.voltageDir).toBe("backward")
+		expect(resistors[1]?.voltageDir).toBe("forward")
+
+		const pnpNode = parsed.spec.circuitNodes?.find((n) => n.kind === "pnp")
+		expect(pnpNode).toBeDefined()
+		const eWire = parsed.spec.circuitDipoles?.find(
+			(d) => d.kind === "wire" && d.fromY > d.toY
+		)
+		const cWire = parsed.spec.circuitDipoles?.find(
+			(d) => d.kind === "wire" && d.fromY < d.toY
+		)
+		expect(eWire).toBeDefined()
+		expect(cWire).toBeDefined()
+		expect(eWire!.fromY).toBeLessThan(cWire!.fromY)
+
+		const view = render(<CircuitSvgCanvas spec={parsed.spec} ariaLabel="Circuit fixes" />)
+		const diodePolys = view.container.querySelectorAll('[data-circuit-dipole="diode"] polygon, [data-circuit-dipole="led"] polygon')
+		expect(diodePolys).toHaveLength(2)
+		for (const poly of diodePolys) {
+			expect(poly.getAttribute("fill")).toBe("currentColor")
+		}
+
+		const pnpArrowPts = view.container
+			.querySelector('[data-circuit-node="pnp"] polygon')
+			?.getAttribute("points")
+		expect(pnpArrowPts).toBeTruthy()
+		const arrowYCoords = (pnpArrowPts ?? "")
+			.split(" ")
+			.map((pair) => Number(pair.split(",")[1]))
+		expect(arrowYCoords.every((y) => y < 0)).toBe(true)
+
+		const polGroups = view.container.querySelectorAll("[data-circuit-polarity], [data-circuit-voltage-arrow]")
+		expect(polGroups).toHaveLength(2)
+		const backwardPlusX = Number(
+			[...polGroups[0]!.querySelectorAll("text")].find((t) => t.textContent === "+")?.getAttribute("x")
+		)
+		const backwardMinusX = Number(
+			[...polGroups[0]!.querySelectorAll("text")].find((t) => t.textContent === "−")?.getAttribute("x")
+		)
+		const forwardPlusX = Number(
+			[...polGroups[1]!.querySelectorAll("text")].find((t) => t.textContent === "+")?.getAttribute("x")
+		)
+		const forwardMinusX = Number(
+			[...polGroups[1]!.querySelectorAll("text")].find((t) => t.textContent === "−")?.getAttribute("x")
+		)
+		expect(backwardPlusX).toBeGreaterThan(backwardMinusX)
+		expect(forwardPlusX).toBeLessThan(forwardMinusX)
+
+		const unitTspan = [
+			...view.container.querySelectorAll('[data-circuit-dipole="diode"] tspan')
+		].find((t) => t.textContent === "V")
+		expect(unitTspan?.getAttribute("font-style")).toBe("normal")
+
+		const stackedEqGroup = view.container.querySelector('[data-circuit-node="label"] line')
+		expect(stackedEqGroup).toBeTruthy()
+		const stackedTexts = [...view.container.querySelectorAll('[data-circuit-node="label"] text')].map(
+			(t) => t.textContent
+		)
+		expect(stackedTexts).toContain("R =")
+		expect(stackedTexts).toContain("V")
+		expect(stackedTexts).toContain("I")
+	})
+
+	it("preserves H^+ ions, resolves ChemFig [::60] after leading [6], and parses tabular \\tikz\\draw[<->]", () => {
+		const schemeLayout = layoutChemfig("\\schemestart A + H^+ \\arrow{->} B \\schemestop")
+		expect(schemeLayout.schemePlusSigns).toHaveLength(1)
+		expect(schemeLayout.atoms.some((a) => a.displayLabel === "H⁺")).toBe(true)
+		expect(schemeLayout.atoms.some((a) => a.displayLabel.endsWith("^"))).toBe(false)
+
+		const relLayout = layoutChemfig("\\chemfig{[6]A-[0]B-[::60]C}")
+		const atomA = relLayout.atoms.find((a) => a.displayLabel === "A")!
+		const atomB = relLayout.atoms.find((a) => a.displayLabel === "B")!
+		const atomC = relLayout.atoms.find((a) => a.displayLabel === "C")!
+		expect(atomB.y).toBeCloseTo(atomA.y, 1)
+		expect(atomB.x).toBeGreaterThan(atomA.x)
+		expect(atomC.y).toBeLessThan(atomB.y)
+		const bcAngleDeg = (Math.atan2(-(atomC.y - atomB.y), atomC.x - atomB.x) * 180) / Math.PI
+		expect(bcAngleDeg).toBeCloseTo(60, 0)
+
+		const tabLayout = layoutChemfig(
+			"\\begin{tabular}{c}\n\\chemfig{A} \\\\[2pt]\n\\tikz\\draw[<->, thick] (0,0) -- (0,-0.8); \\\\[2pt]\n\\chemfig{B}\n\\end{tabular}"
+		)
+		expect(tabLayout.schemeArrows?.[0]?.kind).toBe("double")
+	})
+
+	it("supports 3D delta angle arcs, braced domain/variable plots, rotated sloped fractions, unary minus, and multiple inline fractions", () => {
+		const tex = [
+			"\\tdplotsetmaincoords{65}{120}",
+			"\\begin{tikzpicture}[tdplot_main_coords, scale=1.5]",
+			"  \\draw (1,0,0) arc[start angle=0, delta angle=90, radius=1];",
+			"  \\draw[domain={-1:1}, samples=12, variable={\\t}] plot ({\\t}, {0}, {\\t*\\t});",
+			"  \\draw (0,0,0) -- node[sloped] {$\\dfrac{a}{b}$} (2,0,0);",
+			"  \\node at (-1,0,0) {$(-1, 0)$};",
+			"  \\node at (0,2,0) {$\\dfrac{1}{2} + \\dfrac{3}{4}$};",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		const parsed = parseTikz3DPlot(tex)
+		expect(parsed.ok).toBe(true)
+		if (!parsed.ok) return
+
+		expect(parsed.spec.arcs).toHaveLength(2)
+		const deltaArc = parsed.spec.arcs.find((a) => a.drawOrder === 0)!
+		expect(deltaArc.pathD.split(" L ")).toHaveLength(25)
+
+		const plotArc = parsed.spec.arcs.find((a) => a.drawOrder === 1)!
+		expect(plotArc.pathD.split(" L ")).toHaveLength(12)
+
+		const view = render(<Tikz3DPlotSvg spec={parsed.spec} ariaLabel="3D fixes" />)
+		const rotatedMultiline = view.container.querySelector(
+			'[data-tikz3d-multiline-label="true"][transform*="rotate("]'
+		)
+		expect(rotatedMultiline).toBeTruthy()
+		expect(view.container.textContent).toContain("(−1, 0)")
+		expect(view.container.textContent).not.toContain("( − 1, 0)")
+
+		const fracLines = view.container.querySelectorAll('[data-tikz3d-fraction="true"] line')
+		expect(fracLines).toHaveLength(3)
+		const horizontalMultiline = [...view.container.querySelectorAll('[data-tikz3d-multiline-label="true"]')].find(
+			(el) => !el.hasAttribute("transform")
+		)
+		expect(horizontalMultiline?.querySelectorAll('[data-tikz3d-fraction="true"] line')).toHaveLength(2)
 	})
 })

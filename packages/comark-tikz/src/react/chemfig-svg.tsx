@@ -221,7 +221,6 @@ function Chem2DAtomElement({
 	)
 }
 
-/** Renders symmetric top/bottom (or right/left when vertical) half-harpoons for equilibrium arrows. */
 function ChemEquilibriumArrow({
 	x1,
 	y1,

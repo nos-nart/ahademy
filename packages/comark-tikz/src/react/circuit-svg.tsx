@@ -1,255 +1,12 @@
 import { useId } from "react"
 import { toSvgSafeId } from "../svg-utils"
 import type { PhysicsDiagramBlockSpec } from "../types"
+import { SvgMathText } from "./svg-math-text"
 
 type CircuitDipole = NonNullable<PhysicsDiagramBlockSpec["circuitDipoles"]>[number]
 type CircuitNode = NonNullable<PhysicsDiagramBlockSpec["circuitNodes"]>[number]
 
 const round1 = (n: number): number => Math.round(n * 10) / 10
-
-interface CircuitMathToken {
-	readonly kind: "base" | "sub" | "sup"
-	readonly text: string
-}
-
-const readBracedGroup = (input: string, start: number): { readonly content: string; readonly nextIndex: number } => {
-	if (input[start] !== "{") {
-		return { content: input[start] ?? "", nextIndex: start + 1 }
-	}
-	let depth = 0
-	let i = start
-	while (i < input.length) {
-		const ch = input[i]
-		if (ch === "{") depth += 1
-		else if (ch === "}") {
-			depth -= 1
-			if (depth === 0) {
-				return { content: input.slice(start + 1, i), nextIndex: i + 1 }
-			}
-		}
-		i += 1
-	}
-	return { content: input.slice(start + 1), nextIndex: input.length }
-}
-
-const UNICODE_SUB_TO_ASCII: Record<string, string> = {
-	"₀": "0",
-	"₁": "1",
-	"₂": "2",
-	"₃": "3",
-	"₄": "4",
-	"₅": "5",
-	"₆": "6",
-	"₇": "7",
-	"₈": "8",
-	"₉": "9",
-	"ₐ": "a",
-	"ₑ": "e",
-	"ₕ": "h",
-	"ᵢ": "i",
-	"ⱼ": "j",
-	"ₖ": "k",
-	"ₗ": "l",
-	"ₘ": "m",
-	"ₙ": "n",
-	"ₒ": "o",
-	"ₚ": "p",
-	"ᵣ": "r",
-	"ₛ": "s",
-	"ₜ": "t",
-	"ᵤ": "u",
-	"ᵥ": "v",
-	"ₓ": "x",
-	"₋": "-",
-	"₊": "+"
-}
-
-const UNICODE_SUP_TO_ASCII: Record<string, string> = {
-	"⁰": "0",
-	"¹": "1",
-	"²": "2",
-	"³": "3",
-	"⁴": "4",
-	"⁵": "5",
-	"⁶": "6",
-	"⁷": "7",
-	"⁸": "8",
-	"⁹": "9",
-	"⁺": "+",
-	"⁻": "-",
-	"ⁿ": "n",
-	"ⁱ": "i"
-}
-
-const UPRIGHT_MATH_WORDS = new Set([
-	"sin",
-	"cos",
-	"tan",
-	"cot",
-	"sec",
-	"csc",
-	"ln",
-	"log",
-	"exp",
-	"lim",
-	"max",
-	"min",
-	"det",
-	"mA",
-	"uA",
-	"nA",
-	"kA",
-	"mV",
-	"uV",
-	"kV",
-	"mW",
-	"kW",
-	"MW",
-	"Hz",
-	"kHz",
-	"MHz",
-	"GHz",
-	"pF",
-	"nF",
-	"uF",
-	"mF",
-	"mH",
-	"uH",
-	"nH",
-	"LED",
-	"GND",
-	"VCC",
-	"OUT",
-	"IN",
-	"AC",
-	"DC"
-])
-
-const UPRIGHT_SI_SINGLE_UNITS = new Set(["V", "A", "W", "F", "H", "s"])
-
-const parseCircuitMathTokens = (raw: string): {
-	readonly isMath: boolean
-	readonly tokens: ReadonlyArray<CircuitMathToken>
-} => {
-	const trimmed = raw.trim()
-	const hasUnicodeScript = [...trimmed].some(
-		(ch) => UNICODE_SUB_TO_ASCII[ch] !== undefined || UNICODE_SUP_TO_ASCII[ch] !== undefined
-	)
-	const isMath =
-		trimmed.includes("$") ||
-		trimmed.includes("_") ||
-		trimmed.includes("^") ||
-		hasUnicodeScript ||
-		/^[A-Za-z]'?$/.test(trimmed) ||
-		/^[A-Za-z]'?\([A-Za-z0-9,'\s+-]+\)$/.test(trimmed) ||
-		/\b[A-Za-z]\s*=/.test(trimmed)
-	const stripped = trimmed.replace(/\$/g, "")
-	const tokens: Array<CircuitMathToken> = []
-	let buffer = ""
-	const flushBase = () => {
-		if (buffer.length > 0) {
-			tokens.push({ kind: "base", text: buffer })
-			buffer = ""
-		}
-	}
-	let i = 0
-	while (i < stripped.length) {
-		const ch = stripped[i] ?? ""
-		if (ch === "_" || ch === "^") {
-			flushBase()
-			const { content, nextIndex } = readBracedGroup(stripped, i + 1)
-			if (content.length > 0) {
-				tokens.push({ kind: ch === "_" ? "sub" : "sup", text: content })
-			}
-			i = nextIndex
-			continue
-		}
-		const mappedSub = UNICODE_SUB_TO_ASCII[ch]
-		if (mappedSub !== undefined) {
-			flushBase()
-			let subRun = mappedSub
-			while (i + 1 < stripped.length) {
-				const nextSub = UNICODE_SUB_TO_ASCII[stripped[i + 1] ?? ""]
-				if (nextSub === undefined) break
-				subRun += nextSub
-				i += 1
-			}
-			tokens.push({ kind: "sub", text: subRun })
-			i += 1
-			continue
-		}
-		const mappedSup = UNICODE_SUP_TO_ASCII[ch]
-		if (mappedSup !== undefined) {
-			flushBase()
-			let supRun = mappedSup
-			while (i + 1 < stripped.length) {
-				const nextSup = UNICODE_SUP_TO_ASCII[stripped[i + 1] ?? ""]
-				if (nextSup === undefined) break
-				supRun += nextSup
-				i += 1
-			}
-			tokens.push({ kind: "sup", text: supRun })
-			i += 1
-			continue
-		}
-		if (ch !== "{" && ch !== "}") {
-			buffer += ch
-		}
-		i += 1
-	}
-	flushBase()
-	return { isMath, tokens }
-}
-
-function CircuitMathText({ text }: { readonly text: string }) {
-	const { isMath, tokens } = parseCircuitMathTokens(text)
-	return (
-		<>
-			{tokens.map((token, idx) => {
-				if (token.kind === "sub") {
-					return (
-						<tspan
-							key={idx}
-							baselineShift="sub"
-							fontSize="74%"
-							fontStyle={isMath && /[a-zA-Z]/.test(token.text) ? "italic" : "normal"}
-						>
-							{token.text}
-						</tspan>
-					)
-				}
-				if (token.kind === "sup") {
-					return (
-						<tspan
-							key={idx}
-							baselineShift="super"
-							fontSize="74%"
-							fontStyle={isMath && /[a-zA-Z]/.test(token.text) ? "italic" : "normal"}
-						>
-							{token.text}
-						</tspan>
-					)
-				}
-				const baseRuns = isMath ? token.text.match(/[A-Za-z]+|[^A-Za-z]+/g) ?? [token.text] : [token.text]
-				return baseRuns.map((run, runIdx) => {
-					const prevRun = runIdx > 0 ? (baseRuns[runIdx - 1] ?? "") : ""
-					const isPrecededByNumber = /\d\s+$/.test(prevRun)
-					const isSiSingleUnit = isPrecededByNumber && UPRIGHT_SI_SINGLE_UNITS.has(run)
-					const isItalicWord =
-						isMath &&
-						/^[A-Za-z]+$/.test(run) &&
-						!UPRIGHT_MATH_WORDS.has(run) &&
-						!isSiSingleUnit
-					return (
-						<tspan key={`${idx}-${runIdx}`} fontStyle={isItalicWord ? "italic" : "normal"}>
-							{run}
-						</tspan>
-					)
-				})
-			})}
-		</>
-	)
-}
 
 function DipoleSymbolGlyph({
 	dipole,
@@ -597,61 +354,69 @@ function CircuitNodeLabel({
 	if (node.label === undefined) return null
 	const offset = resolveNodeLabelOffset(node.labelPos, defaultPos)
 	const lines = node.label.split("\n")
-	if (lines.length === 1 && (node.labelPos ?? defaultPos) === "center") {
-		const fracMatch = /^([^=]+=\s*)\(([^()]+)\)\/(?:\(([^()]+)\)|([A-Za-z0-9_₀-₉ₐ-ₓ]+))$/.exec(
-			lines[0]!.trim()
-		)
+	if (lines.length === 1) {
+		const fracMatch =
+			/^([^=]+=\s*)(?:\(([^()]+)\)|([A-Za-z0-9_₀-₉ₐ-ₓ+\-−*\s]+?))\s*\/\s*(?:\(([^()]+)\)|([A-Za-z0-9_₀-₉ₐ-ₓ+\-−*]+))$/.exec(
+				lines[0]!.trim()
+			)
 		if (fracMatch !== null) {
 			const prefix = fracMatch[1]!
-			const num = fracMatch[2]!
-			const den = fracMatch[3] ?? fracMatch[4]!
+			const num = (fracMatch[2] ?? fracMatch[3]!).trim()
+			const den = (fracMatch[4] ?? fracMatch[5]!).trim()
 			const prefixW = prefix.trim().length * 7.8
 			const fracW = Math.max(num.length, den.length) * 8 + 10
 			const totalW = prefixW + 6 + fracW
-			const leftX = round1(node.x - totalW / 2)
+			const anchorX = node.x + offset.dx
+			const leftX =
+				offset.anchor === "start"
+					? round1(anchorX)
+					: offset.anchor === "end"
+						? round1(anchorX - totalW)
+						: round1(anchorX - totalW / 2)
 			const fracCx = round1(leftX + prefixW + 6 + fracW / 2)
+			const fracY = (node.labelPos ?? defaultPos) === "center" ? node.y : round1(node.y + offset.dy - 4)
 			return (
 				<g data-circuit-fraction="true">
 					<text
 						x={leftX}
-						y={node.y + 5}
+						y={fracY + 5}
 						textAnchor="start"
 						fontSize={15.5}
 						fontWeight={node.bold ? 700 : 500}
 						fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 						fill="currentColor"
 					>
-						<CircuitMathText text={prefix.trim()} />
+						<SvgMathText text={prefix.trim()} />
 					</text>
 					<line
 						x1={round1(fracCx - fracW / 2)}
-						y1={node.y}
+						y1={fracY}
 						x2={round1(fracCx + fracW / 2)}
-						y2={node.y}
+						y2={fracY}
 						stroke="currentColor"
 						strokeWidth={1.15}
 					/>
 					<text
 						x={fracCx}
-						y={node.y - 6}
+						y={fracY - 6}
 						textAnchor="middle"
 						fontSize={15.5}
 						fontWeight={node.bold ? 700 : 500}
 						fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 						fill="currentColor"
 					>
-						<CircuitMathText text={num} />
+						<SvgMathText text={num} />
 					</text>
 					<text
 						x={fracCx}
-						y={node.y + 16}
+						y={fracY + 16}
 						textAnchor="middle"
 						fontSize={15.5}
 						fontWeight={node.bold ? 700 : 500}
 						fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 						fill="currentColor"
 					>
-						<CircuitMathText text={den} />
+						<SvgMathText text={den} />
 					</text>
 				</g>
 			)
@@ -671,11 +436,11 @@ function CircuitNodeLabel({
 			fill="currentColor"
 		>
 			{lines.length === 1 ? (
-				<CircuitMathText text={lines[0]!} />
+				<SvgMathText text={lines[0]!} />
 			) : (
 				lines.map((line, lineIdx) => (
 					<tspan key={lineIdx} x={baseX} dy={lineIdx === 0 ? 0 : 19}>
-						<CircuitMathText text={line} />
+						<SvgMathText text={line} />
 					</tspan>
 				))
 			)}
@@ -709,7 +474,7 @@ function CircuitNodeGlyph({
 						fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 						fill="currentColor"
 					>
-						<CircuitMathText text={node.label} />
+						<SvgMathText text={node.label} />
 					</text>
 				) : null}
 			</g>
@@ -737,7 +502,7 @@ function CircuitNodeGlyph({
 						fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 						fill="currentColor"
 					>
-						<CircuitMathText text={node.label} />
+						<SvgMathText text={node.label} />
 					</text>
 				) : null}
 			</g>
@@ -752,6 +517,7 @@ function CircuitNodeGlyph({
 		)
 	}
 	if (node.kind === "npn" || node.kind === "pnp") {
+		const isPnp = node.kind === "pnp"
 		const s = node.scale ?? 56
 		const bx = round1(-0.35 * s)
 		const baseLeadX = round1(-0.84 * s)
@@ -760,9 +526,9 @@ function CircuitNodeGlyph({
 		const kneeY = round1(0.38 * s)
 		const barH = round1(0.32 * s)
 		const x0 = bx
-		const y0 = armY
+		const y0 = isPnp ? -armY : armY
 		const x1 = 0
-		const y1 = kneeY
+		const y1 = isPnp ? -kneeY : kneeY
 		const vx = x1 - x0
 		const vy = y1 - y0
 		const vLen = Math.hypot(vx, vy)
@@ -771,8 +537,8 @@ function CircuitNodeGlyph({
 		const nx = -uy
 		const ny = ux
 		const halfW = Math.max(3.2, round1(0.068 * s))
-		const tipT = node.kind === "npn" ? 0.78 : 0.24
-		const tailT = node.kind === "npn" ? 0.42 : 0.6
+		const tipT = isPnp ? 0.24 : 0.78
+		const tailT = isPnp ? 0.6 : 0.42
 		const tipX = round1(x0 + vx * tipT)
 		const tipY = round1(y0 + vy * tipT)
 		const baseCenterX = round1(x0 + vx * tailT)
@@ -993,7 +759,7 @@ function CircuitNodeGlyph({
 										fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 										fill="currentColor"
 									>
-										<CircuitMathText text={pin.innerLabel} />
+										<SvgMathText text={pin.innerLabel} />
 									</text>
 								) : null}
 								{pin.outerLabel !== undefined ? (
@@ -1006,7 +772,7 @@ function CircuitNodeGlyph({
 										fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 										fill="currentColor"
 									>
-										<CircuitMathText text={pin.outerLabel} />
+										<SvgMathText text={pin.outerLabel} />
 									</text>
 								) : null}
 							</g>
@@ -1099,6 +865,7 @@ export function CircuitSvgCanvas({
 				const labelAnchor = lnx < -0.35 ? "end" : lnx > 0.35 ? "start" : "middle"
 				const labelBaselineDy = Math.abs(lny) < 0.35 ? 5 : lny < 0 ? -1 : 12
 				const vSign = dipole.invert ? -1 : 1
+				const voltageArrowSign = vSign * (dipole.voltageDir === "backward" ? -1 : 1)
 				const plusX = round1(mx + ux * vSign * 5.2)
 				const plusY = round1(my + uy * vSign * 5.2)
 				const minusX = round1(mx - ux * vSign * 5.2)
@@ -1183,7 +950,7 @@ export function CircuitSvgCanvas({
 								fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 								fill="currentColor"
 							>
-								<CircuitMathText text={dipole.label} />
+								<SvgMathText text={dipole.label} />
 							</text>
 						)}
 						{dipole.currentLabel !== undefined && (
@@ -1220,7 +987,7 @@ export function CircuitSvgCanvas({
 										fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 										fill="currentColor"
 									>
-										<CircuitMathText text={dipole.currentLabel} />
+										<SvgMathText text={dipole.currentLabel} />
 									</text>
 								)
 							})()
@@ -1231,10 +998,10 @@ export function CircuitSvgCanvas({
 									<>
 										{(() => {
 											const vPolDist = Math.min(len * 0.34, Math.max(22, (isRoundBody ? 15 : 12) + 18))
-											const pX = round1(mx - ux * vSign * vPolDist + vnx * 16)
-											const pY = round1(my - uy * vSign * vPolDist + vny * 16)
-											const mX = round1(mx + ux * vSign * vPolDist + vnx * 16)
-											const mY = round1(my + uy * vSign * vPolDist + vny * 16)
+											const pX = round1(mx - ux * voltageArrowSign * vPolDist + vnx * 16)
+											const pY = round1(my - uy * voltageArrowSign * vPolDist + vny * 16)
+											const mX = round1(mx + ux * voltageArrowSign * vPolDist + vnx * 16)
+											const mY = round1(my + uy * voltageArrowSign * vPolDist + vny * 16)
 											return (
 												<>
 													<text
@@ -1271,17 +1038,17 @@ export function CircuitSvgCanvas({
 											fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 											fill="currentColor"
 										>
-											<CircuitMathText text={dipole.voltageLabel} />
+											<SvgMathText text={dipole.voltageLabel} />
 										</text>
 									</>
 								) : (
 									<>
 										{len > 24 ? (
 											<line
-												x1={round1(ax - ux * vSign * vHalfLen)}
-												y1={round1(ay - uy * vSign * vHalfLen)}
-												x2={round1(ax + ux * vSign * vHalfLen)}
-												y2={round1(ay + uy * vSign * vHalfLen)}
+												x1={round1(ax - ux * voltageArrowSign * vHalfLen)}
+												y1={round1(ay - uy * voltageArrowSign * vHalfLen)}
+												x2={round1(ax + ux * voltageArrowSign * vHalfLen)}
+												y2={round1(ay + uy * voltageArrowSign * vHalfLen)}
 												stroke="currentColor"
 												strokeWidth={1.3}
 												markerEnd={`url(#${arrowMarkerId})`}
@@ -1296,7 +1063,7 @@ export function CircuitSvgCanvas({
 											fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 											fill="currentColor"
 										>
-											<CircuitMathText text={dipole.voltageLabel} />
+											<SvgMathText text={dipole.voltageLabel} />
 										</text>
 									</>
 								)}

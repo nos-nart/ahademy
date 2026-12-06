@@ -261,7 +261,8 @@ const matchBondToken = (
 
 const parseBondBracketSpec = (
 	rawOpts: string,
-	defaultAngleDeg: number
+	defaultAngleDeg: number,
+	relativeBaseAngleDeg = defaultAngleDeg
 ): {
 	readonly angleDeg: number
 	readonly lenPx: number
@@ -275,7 +276,7 @@ const parseBondBracketSpec = (
 	let angleDeg = defaultAngleDeg
 	if (angleSlot.startsWith("::")) {
 		const rel = Number(angleSlot.slice(2).trim())
-		if (Number.isFinite(rel)) angleDeg = defaultAngleDeg + rel
+		if (Number.isFinite(rel)) angleDeg = relativeBaseAngleDeg + rel
 	} else if (angleSlot.startsWith(":")) {
 		const abs = Number(angleSlot.slice(1).trim())
 		if (Number.isFinite(abs)) angleDeg = abs
@@ -888,7 +889,7 @@ function parseChemfigSequence(
 			if (src[pos] === "[") {
 				const optBlk = extractBalancedBlock(src, pos, "[", "]")
 				if (optBlk !== null) {
-					const parsed = parseBondBracketSpec(optBlk.content, bareBondDefault === 0 ? cursor.angleDeg : bareBondDefault)
+					const parsed = parseBondBracketSpec(optBlk.content, bareBondDefault, cursor.angleDeg)
 					bondAngleDeg = parsed.angleDeg
 					bondLenPx = parsed.lenPx
 					bondStrokeColor = parsed.strokeColor
@@ -1208,7 +1209,7 @@ const layoutSchemeRow = (
 			pos += 2
 			continue
 		}
-		if (schemeBody[pos] === "+") {
+		if (schemeBody[pos] === "+" && (pos === 0 || (schemeBody[pos - 1] !== "^" && schemeBody[pos - 1] !== "{"))) {
 			tokens.push({ kind: "plus" })
 			pos += 1
 			continue
@@ -1407,15 +1408,20 @@ const layoutSchemeRow = (
 			continue
 		}
 
-		// Bare chunk until next TeX command or math/tabular delimiter
+		let braceDepth = schemeBody[pos] === "{" ? 1 : 0
 		let nextPos = pos + 1
-		while (
-			nextPos < schemeBody.length &&
-			schemeBody[nextPos] !== "\\" &&
-			schemeBody[nextPos] !== "$" &&
-			schemeBody[nextPos] !== "+" &&
-			schemeBody[nextPos] !== "&"
-		) {
+		while (nextPos < schemeBody.length) {
+			const ch = schemeBody[nextPos]!
+			if (ch === "{") {
+				braceDepth += 1
+			} else if (ch === "}") {
+				if (braceDepth > 0) braceDepth -= 1
+			} else if (
+				braceDepth === 0 &&
+				(ch === "\\" || ch === "$" || ch === "&" || (ch === "+" && schemeBody[nextPos - 1] !== "^"))
+			) {
+				break
+			}
 			nextPos += 1
 		}
 		const bare = schemeBody.slice(pos, nextPos).trim()
@@ -1728,7 +1734,7 @@ const layoutTabularChemScheme = (
 		const grid: Array<Array<LaidOutSchemeRow>> = splitRows.map((cells) =>
 			cells.map((cell) => {
 				const trimmedCell = cell.trim()
-				if (/\\(?:chemfig|chemname|arrow|\+)|\$\\(?:rightarrow|leftrightarrow|rightleftharpoons)\$|\$\+\$/.test(trimmedCell)) {
+				if (/\\(?:chemfig|chemname|arrow|tikz|\+)|\$\\(?:rightarrow|leftrightarrow|rightleftharpoons)\$|\$\+\$/.test(trimmedCell)) {
 					return layoutSchemeRow(trimmedCell, submols)
 				}
 				return makeCaptionSchemeRow(trimmedCell)
@@ -1786,7 +1792,7 @@ const layoutTabularChemScheme = (
 		}
 	}
 
-	type VerticalArrowRow = { readonly kind: "vertical_arrow"; readonly arrowKind: "forward" | "backward" }
+	type VerticalArrowRow = { readonly kind: "vertical_arrow"; readonly arrowKind: SchemeArrowKind }
 	type ParsedTabularEntry =
 		| VerticalArrowRow
 		| { readonly kind: "row"; readonly row: LaidOutSchemeRow }
@@ -1804,7 +1810,14 @@ const layoutTabularChemScheme = (
 			if (from !== null && to !== null && Math.abs(to.y - from.y) > Math.abs(to.x - from.x)) {
 				const pointsUp = to.y > from.y
 				const isBackward = (opts.includes("<-") && !opts.includes("->")) !== pointsUp
-				entries.push({ kind: "vertical_arrow", arrowKind: isBackward ? "backward" : "forward" })
+				const arrowKind: SchemeArrowKind = opts.includes("<=>")
+					? "equilibrium"
+					: opts.includes("<->")
+						? "double"
+						: isBackward
+							? "backward"
+							: "forward"
+				entries.push({ kind: "vertical_arrow", arrowKind })
 				continue
 			}
 		}

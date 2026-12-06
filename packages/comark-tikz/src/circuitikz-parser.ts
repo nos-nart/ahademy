@@ -17,39 +17,16 @@ import {
 } from "./tikz-lexer"
 import { expandForeachStatements } from "./tikz-2d-parser"
 import type {
+	CircuitDipoleSpec,
 	CircuitMuxDemuxPinEntry,
 	CircuitMuxDemuxSpec,
 	PhysicsDiagramBlockSpec
 } from "./types"
 
-type CircuitDipoleKind = NonNullable<
-	PhysicsDiagramBlockSpec["circuitDipoles"]
->[number]["kind"]
+type CircuitDipoleKind = CircuitDipoleSpec["kind"]
 type CircuitNodeKind = NonNullable<PhysicsDiagramBlockSpec["circuitNodes"]>[number]["kind"]
 
-interface RawDipole {
-	readonly id: string
-	readonly kind: CircuitDipoleKind
-	readonly fromX: number
-	readonly fromY: number
-	readonly toX: number
-	readonly toY: number
-	readonly label?: string | undefined
-	readonly labelSide?: "above" | "below" | undefined
-	readonly currentLabel?: string | undefined
-	readonly currentDir?: "forward" | "backward" | undefined
-	readonly currentSide?: "above" | "below" | undefined
-	readonly voltageLabel?: string | undefined
-	readonly voltageSide?: "above" | "below" | undefined
-	readonly invert?: boolean | undefined
-	readonly filled?: boolean | undefined
-	readonly strokeWidth?: number | undefined
-	readonly meterText?: string | undefined
-	readonly meterArrow?: boolean | undefined
-	readonly style?: "european" | "american" | undefined
-	readonly startPole?: "solid" | "open" | undefined
-	readonly endPole?: "solid" | "open" | undefined
-}
+type RawDipole = CircuitDipoleSpec
 
 interface RawNode {
 	readonly id: string
@@ -63,23 +40,8 @@ interface RawNode {
 	readonly muxdemux?: CircuitMuxDemuxSpec | undefined
 }
 
-interface ParsedToSpec {
-	readonly kind: CircuitDipoleKind
+type ParsedToSpec = Omit<CircuitDipoleSpec, "id" | "fromX" | "fromY" | "toX" | "toY" | "strokeWidth"> & {
 	readonly name?: string | undefined
-	readonly label?: string | undefined
-	readonly labelSide?: "above" | "below" | undefined
-	readonly currentLabel?: string | undefined
-	readonly currentDir?: "forward" | "backward" | undefined
-	readonly currentSide?: "above" | "below" | undefined
-	readonly voltageLabel?: string | undefined
-	readonly voltageSide?: "above" | "below" | undefined
-	readonly invert?: boolean | undefined
-	readonly filled?: boolean | undefined
-	readonly meterText?: string | undefined
-	readonly meterArrow?: boolean | undefined
-	readonly style?: "european" | "american" | undefined
-	readonly startPole?: "solid" | "open" | undefined
-	readonly endPole?: "solid" | "open" | undefined
 }
 
 const CIRCUIT_TO_COMPONENT_PATTERN =
@@ -132,6 +94,7 @@ const mapComponentTokenToKind = (
 		: /\beuropean\b/.test(lower)
 			? ("european" as const)
 			: undefined
+	const isFullPrefix = /\bfull\b/.test(lower)
 	const baseLower = lower.replace(/^(?:(?:american|european|cute|empty|full|straight)\s+)+/, "")
 
 	const withStyle = (
@@ -211,13 +174,13 @@ const mapComponentTokenToKind = (
 	if (baseLower === "lamp" || baseLower === "bulb") {
 		return withStyle("lamp")
 	}
-	if (cleaned === "D*" || baseLower === "full diode" || baseLower === "d*") {
+	if (cleaned === "D*" || baseLower === "d*" || (baseLower === "diode" && isFullPrefix)) {
 		return withStyle("diode", true)
 	}
 	if (cleaned === "D" || baseLower === "diode" || cleaned === "Do") {
 		return withStyle("diode")
 	}
-	if (cleaned === "leD*" || baseLower === "led*" || baseLower === "full led" || baseLower === "filled led") {
+	if (cleaned === "leD*" || baseLower === "led*" || baseLower === "filled led" || (baseLower === "led" && isFullPrefix)) {
 		return withStyle("led", true)
 	}
 	if (baseLower === "led" || baseLower === "empty led" || cleaned === "leDo") {
@@ -264,6 +227,7 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 	let currentDir: "forward" | "backward" | undefined
 	let currentSide: "above" | "below" | undefined
 	let voltageLabel: string | undefined
+	let voltageDir: "forward" | "backward" | undefined
 	let voltageSide: "above" | "below" | undefined
 	let rmeterText: string | undefined
 	let defaultMeterText: string | undefined
@@ -290,6 +254,8 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 				else if (rawKey.includes("^")) currentSide = "above"
 			} else if (/^v[<>_^]*$/i.test(rawKey)) {
 				voltageLabel = cleanCircuitLabelText(val) ?? voltageLabel
+				if (rawKey.includes("<")) voltageDir = "backward"
+				else if (rawKey.includes(">")) voltageDir = "forward"
 				if (rawKey.includes("_")) voltageSide = "below"
 				else if (rawKey.includes("^")) voltageSide = "above"
 			} else if (rawKey.toLowerCase() === "name") {
@@ -351,6 +317,7 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 		...(currentDir !== undefined ? { currentDir } : {}),
 		...(currentSide !== undefined ? { currentSide } : {}),
 		...(voltageLabel !== undefined ? { voltageLabel } : {}),
+		...(voltageDir !== undefined ? { voltageDir } : {}),
 		...(voltageSide !== undefined ? { voltageSide } : {}),
 		...(invert ? { invert } : {}),
 		...(filled ? { filled } : {}),
@@ -761,8 +728,8 @@ const registerComponentAnchors = (
 	const sx = mirrorX ? -1 : 1
 	if (kind === "npn" || kind === "pnp") {
 		const bPt = { x: atPos.x - 0.84 * sx, y: atPos.y }
-		const cPt = { x: atPos.x, y: atPos.y + 0.77 }
-		const ePt = { x: atPos.x, y: atPos.y - 0.77 }
+		const cPt = { x: atPos.x, y: atPos.y + (kind === "pnp" ? -0.77 : 0.77) }
+		const ePt = { x: atPos.x, y: atPos.y + (kind === "pnp" ? 0.77 : -0.77) }
 		ctx.coords.set(`${nodeName}.B`, bPt)
 		ctx.coords.set(`${nodeName}.b`, bPt)
 		ctx.coords.set(`${nodeName}.base`, bPt)
@@ -981,28 +948,15 @@ const parseCircuitDrawPath = (
 			ctx.coords.set(`${spec.name}.east`, { x: Math.max(from.x, to.x), y: mid.y })
 			ctx.coords.set(`${spec.name}.west`, { x: Math.min(from.x, to.x), y: mid.y })
 		}
+		const { name: _omitName, ...dipoleAttrs } = spec ?? { kind: "wire" as const, name: undefined }
 		ctx.dipoles.push({
 			id: `d_${ctx.dipoles.length + 1}`,
-			kind: spec?.kind ?? "wire",
+			...dipoleAttrs,
 			fromX: from.x,
 			fromY: from.y,
 			toX: to.x,
 			toY: to.y,
-			...(spec?.label !== undefined ? { label: spec.label } : {}),
-			...(spec?.labelSide !== undefined ? { labelSide: spec.labelSide } : {}),
-			...(spec?.currentLabel !== undefined ? { currentLabel: spec.currentLabel } : {}),
-			...(spec?.currentDir !== undefined ? { currentDir: spec.currentDir } : {}),
-			...(spec?.currentSide !== undefined ? { currentSide: spec.currentSide } : {}),
-			...(spec?.voltageLabel !== undefined ? { voltageLabel: spec.voltageLabel } : {}),
-			...(spec?.voltageSide !== undefined ? { voltageSide: spec.voltageSide } : {}),
-			...(spec?.invert ? { invert: true } : {}),
-			...(spec?.filled ? { filled: true } : {}),
-			...(defaultStrokeWidth !== undefined ? { strokeWidth: defaultStrokeWidth } : {}),
-			...(spec?.meterText !== undefined ? { meterText: spec.meterText } : {}),
-			...(spec?.meterArrow ? { meterArrow: true } : {}),
-			...(spec?.style !== undefined ? { style: spec.style } : {}),
-			...(spec?.startPole !== undefined ? { startPole: spec.startPole } : {}),
-			...(spec?.endPole !== undefined ? { endPole: spec.endPole } : {})
+			...(defaultStrokeWidth !== undefined ? { strokeWidth: defaultStrokeWidth } : {})
 		})
 	}
 

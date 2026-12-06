@@ -776,6 +776,11 @@ function isAhademyDslCode(text: string): boolean {
 	return false
 }
 
+type ExternalTikzPreview =
+	| { readonly kind: "circuit"; readonly spec: PhysicsDiagramBlockSpec }
+	| { readonly kind: "tikz-3dplot"; readonly spec: ProjectedTikz3DPlot }
+	| { readonly kind: "chem"; readonly layout: Chem2DLayout }
+
 function GeometryBuilderDialogContent({
 	open,
 	onOpenChange,
@@ -820,10 +825,7 @@ function GeometryBuilderDialogContent({
 	const [aiError, setAiError] = React.useState<string | null>(null)
 	const [copiedTikz, setCopiedTikz] = React.useState<boolean>(false)
 	const [copiedCode, setCopiedCode] = React.useState<boolean>(false)
-	const [circuitPreviewSpec, setCircuitPreviewSpec] = React.useState<PhysicsDiagramBlockSpec | null>(null)
-	const [tikz3DPlotPreviewSpec, setTikz3DPlotPreviewSpec] =
-		React.useState<ProjectedTikz3DPlot | null>(null)
-	const [chemPreviewLayout, setChemPreviewLayout] = React.useState<Chem2DLayout | null>(null)
+	const [externalPreview, setExternalPreview] = React.useState<ExternalTikzPreview | null>(null)
 	const [snapPreview2D, setSnapPreview2D] = React.useState<Geometry2DSnapCandidate | null>(null)
 	const [hoverCoord2D, setHoverCoord2D] = React.useState<{
 		readonly x: number
@@ -944,9 +946,7 @@ function GeometryBuilderDialogContent({
 		setCodeFormat("dsl")
 		setDslText("")
 		setDslErrors([])
-		setCircuitPreviewSpec(null)
-		setTikz3DPlotPreviewSpec(null)
-		setChemPreviewLayout(null)
+		setExternalPreview(null)
 		setAiPrompt("")
 		setIsAiGenerating(false)
 		setAiError(null)
@@ -1089,9 +1089,7 @@ function GeometryBuilderDialogContent({
 	const handleModeChange = (nextValue: string | null) => {
 		if (nextValue === "math-geometry" || nextValue === "math-3d") {
 			setActiveMode(nextValue)
-			setCircuitPreviewSpec(null)
-			setTikz3DPlotPreviewSpec(null)
-			setChemPreviewLayout(null)
+			setExternalPreview(null)
 			setSelectedItem(null)
 			setPendingVertexIds([])
 			setSnapPreview2D(null)
@@ -1102,9 +1100,7 @@ function GeometryBuilderDialogContent({
 
 	const handleSelectPreset2D = (nextKey: Preset2DKey) => {
 		setPreset2DKey(nextKey)
-		setCircuitPreviewSpec(null)
-		setTikz3DPlotPreviewSpec(null)
-		setChemPreviewLayout(null)
+		setExternalPreview(null)
 		viewport2DRef.current = DEFAULT_VIEWPORT_2D
 		setViewport2D(DEFAULT_VIEWPORT_2D)
 		commit2D(() => makeMathGeometryPreset(nextKey))
@@ -1114,9 +1110,7 @@ function GeometryBuilderDialogContent({
 
 	const handleSelectPreset3D = (nextKey: Preset3DKey) => {
 		setPreset3DKey(nextKey)
-		setCircuitPreviewSpec(null)
-		setTikz3DPlotPreviewSpec(null)
-		setChemPreviewLayout(null)
+		setExternalPreview(null)
 		commit3D(() => makeMath3DPreset(nextKey))
 		setSelectedItem(null)
 		setPendingVertexIds([])
@@ -1153,9 +1147,7 @@ function GeometryBuilderDialogContent({
 	}
 
 	const handleResetPreset = () => {
-		setCircuitPreviewSpec(null)
-		setTikz3DPlotPreviewSpec(null)
-		setChemPreviewLayout(null)
+		setExternalPreview(null)
 		if (activeMode === "math-geometry") {
 			viewport2DRef.current = DEFAULT_VIEWPORT_2D
 			setViewport2D(DEFAULT_VIEWPORT_2D)
@@ -1264,9 +1256,7 @@ function GeometryBuilderDialogContent({
 		}
 		codeFormatRef.current = nextFormat
 		setCodeFormat(nextFormat)
-		setCircuitPreviewSpec(null)
-		setTikz3DPlotPreviewSpec(null)
-		setChemPreviewLayout(null)
+		setExternalPreview(null)
 		setDslErrors([])
 		syncDslFromSpec(activeMode === "math-geometry" ? draft2DRef.current : draft3DRef.current)
 	}
@@ -1281,17 +1271,15 @@ function GeometryBuilderDialogContent({
 			}
 			const parsedCircuit = parseCircuitikzToPhysicsDiagram(nextText)
 			if (!parsedCircuit.ok) {
+				if (externalPreview !== null && externalPreview.kind !== "circuit") {
+					setExternalPreview(null)
+				}
 				setDslErrors([{ line: 1, message: parsedCircuit.error }])
 				return
 			}
-			setCircuitPreviewSpec(parsedCircuit.spec)
-			setTikz3DPlotPreviewSpec(null)
-			setChemPreviewLayout(null)
+			setExternalPreview({ kind: "circuit", spec: parsedCircuit.spec })
 			setDslErrors([])
 			return
-		}
-		if (circuitPreviewSpec !== null) {
-			setCircuitPreviewSpec(null)
 		}
 		if (isTikz3DPlotCode(nextText)) {
 			if (codeFormatRef.current !== "tikz") {
@@ -1300,16 +1288,15 @@ function GeometryBuilderDialogContent({
 			}
 			const parsed3D = parseTikz3DPlot(nextText)
 			if (!parsed3D.ok) {
+				if (externalPreview !== null && externalPreview.kind !== "tikz-3dplot") {
+					setExternalPreview(null)
+				}
 				setDslErrors([{ line: 1, message: parsed3D.error }])
 				return
 			}
-			setTikz3DPlotPreviewSpec(parsed3D.spec)
-			setChemPreviewLayout(null)
+			setExternalPreview({ kind: "tikz-3dplot", spec: parsed3D.spec })
 			setDslErrors([])
 			return
-		}
-		if (tikz3DPlotPreviewSpec !== null) {
-			setTikz3DPlotPreviewSpec(null)
 		}
 		if (isChemfigCode(nextText)) {
 			if (codeFormatRef.current !== "tikz") {
@@ -1317,16 +1304,21 @@ function GeometryBuilderDialogContent({
 				setCodeFormat("tikz")
 			}
 			const parsedChem = layoutChemfig(nextText)
-			if (parsedChem === null) {
+			if (
+				parsedChem.atoms.length === 0 &&
+				(parsedChem.annotations?.length ?? 0) === 0 &&
+				(parsedChem.schemeArrows?.length ?? 0) === 0
+			) {
+				setExternalPreview(null)
 				setDslErrors([{ line: 1, message: "Invalid chemfig expression" }])
 				return
 			}
-			setChemPreviewLayout(parsedChem)
+			setExternalPreview({ kind: "chem", layout: parsedChem })
 			setDslErrors([])
 			return
 		}
-		if (chemPreviewLayout !== null) {
-			setChemPreviewLayout(null)
+		if (externalPreview !== null) {
+			setExternalPreview(null)
 		}
 		if (activeMode === "math-3d" && codeFormatRef.current === "tikz") {
 			return
@@ -2230,18 +2222,14 @@ function GeometryBuilderDialogContent({
 	}
 
 	const handleApply = () => {
-		if (circuitPreviewSpec !== null && onApplyRawFence !== undefined) {
-			onApplyRawFence("physics-diagram", dslText.trim())
-			onOpenChange(false)
-			return
-		}
-		if (tikz3DPlotPreviewSpec !== null && onApplyRawFence !== undefined) {
-			onApplyRawFence("tikz-3dplot", dslText.trim())
-			onOpenChange(false)
-			return
-		}
-		if (chemPreviewLayout !== null && onApplyRawFence !== undefined) {
-			onApplyRawFence("chem-2d", dslText.trim())
+		if (externalPreview !== null && onApplyRawFence !== undefined) {
+			const fenceLanguage =
+				externalPreview.kind === "circuit"
+					? "physics-diagram"
+					: externalPreview.kind === "tikz-3dplot"
+						? "tikz-3dplot"
+						: "chem-2d"
+			onApplyRawFence(fenceLanguage, dslText.trim())
 			onOpenChange(false)
 			return
 		}
@@ -3379,25 +3367,23 @@ function GeometryBuilderDialogContent({
 						)}
 
 						<div className="relative overflow-hidden rounded border border-border bg-background">
-							{circuitPreviewSpec !== null ? (
+							{externalPreview !== null ? (
 								<div className="flex h-[19.5rem] w-full items-center justify-center bg-card/40 p-4">
-									<CircuitSvgCanvas
-										spec={circuitPreviewSpec}
-										ariaLabel={copy.canvasAria2d}
-										className="h-full max-h-full w-full select-none text-foreground"
-									/>
-								</div>
-							) : tikz3DPlotPreviewSpec !== null ? (
-								<div className="flex h-[19.5rem] w-full items-center justify-center bg-card/40 p-4">
-									<Tikz3DPlotSvg spec={tikz3DPlotPreviewSpec} ariaLabel={copy.canvasAria3d} />
-								</div>
-							) : chemPreviewLayout !== null ? (
-								<div className="flex h-[19.5rem] w-full items-center justify-center bg-card/40 p-4">
-									<ChemfigSvgCanvas
-										layout={chemPreviewLayout}
-										ariaLabel={copy.canvasAria2d}
-										className="h-full max-h-full w-full select-none text-foreground"
-									/>
+									{externalPreview.kind === "circuit" ? (
+										<CircuitSvgCanvas
+											spec={externalPreview.spec}
+											ariaLabel={copy.canvasAria2d}
+											className="h-full max-h-full w-full select-none text-foreground"
+										/>
+									) : externalPreview.kind === "tikz-3dplot" ? (
+										<Tikz3DPlotSvg spec={externalPreview.spec} ariaLabel={copy.canvasAria3d} />
+									) : (
+										<ChemfigSvgCanvas
+											layout={externalPreview.layout}
+											ariaLabel={copy.canvasAria2d}
+											className="h-full max-h-full w-full select-none text-foreground"
+										/>
+									)}
 								</div>
 							) : activeMode === "math-geometry" && projection2D !== null && solved2DMap !== null ? (
 								<svg
@@ -4015,9 +4001,7 @@ function GeometryBuilderDialogContent({
 									})}
 								</svg>
 							) : null}
-							{circuitPreviewSpec === null &&
-								tikz3DPlotPreviewSpec === null &&
-								chemPreviewLayout === null &&
+							{externalPreview === null &&
 								activeMode === "math-geometry" &&
 								projection2D !== null && (
 								<div

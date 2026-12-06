@@ -97,7 +97,8 @@ import {
 	AHADEMY_REDACT_OPTIONS,
 	isRedactRuntimeActive,
 	resolveAhademyRedactOptions,
-	transformRedactServerEscapeSource
+	transformRedactServerEscapeSource,
+	transformRedactSvgAttributesSource
 } from "@ahademy/config/redact"
 import { getMonthGridRange, STEM_FENCE_LANGUAGES } from "@ahademy/domain"
 // @ts-expect-error -- @types/jsdom is not installed in workspace devDependencies
@@ -488,6 +489,60 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 				"/node_modules/@tanstack/redact/dist/server/escape.js"
 			)
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
+
+		expect(
+			transformRedactSvgAttributesSource(
+				"export const a = /^(clip|fill|stroke)/.test(x)",
+				"/node_modules/@tanstack/redact/dist/other/attributes.js"
+			)
+		).toBeNull()
+
+		expect(() =>
+			transformRedactSvgAttributesSource(
+				"export const a = /nope/.test(x)",
+				"/node_modules/@tanstack/redact/dist/core/attributes.js"
+			)
+		).toThrow(/Failed to patch @tanstack\/redact SVG attribute module/)
+
+		const patchedAttrSource = transformRedactSvgAttributesSource(
+			"const isSvgPresentationAttr = /^(clip|fill|stroke)/.test(name)",
+			"/node_modules/@tanstack/redact/dist/core/attributes.js"
+		)
+		expect(patchedAttrSource).not.toBeNull()
+		const regexMatch = patchedAttrSource?.match(/\/(\^\([^/]+\))\//)
+		expect(regexMatch?.[1]).toBeDefined()
+		const patchedSvgAttrRegex = new RegExp(regexMatch![1]!)
+
+		for (const camelAttr of [
+			"markerWidth",
+			"markerHeight",
+			"markerUnits",
+			"clipPathUnits",
+			"textLength",
+			"glyphRef",
+			"viewBox",
+			"refX",
+			"refY",
+			"preserveAspectRatio"
+		]) {
+			expect(patchedSvgAttrRegex.test(camelAttr)).toBe(false)
+		}
+
+		for (const kebabAttr of [
+			"markerStart",
+			"markerMid",
+			"markerEnd",
+			"clipPath",
+			"clipRule",
+			"strokeWidth",
+			"fillOpacity",
+			"dominantBaseline",
+			"textAnchor",
+			"fontSize",
+			"stopColor"
+		]) {
+			expect(patchedSvgAttrRegex.test(kebabAttr)).toBe(true)
+		}
 	})
 
 	it("exports the 31-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {

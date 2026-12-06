@@ -1,9 +1,11 @@
+import type { CircuitDipoleSpec, CircuitNodeSpec } from "@ahademy/comark-tikz"
 import { Effect } from "effect"
-import { describe, expect, it } from "vite-plus/test"
+import { describe, expect, expectTypeOf, it } from "vite-plus/test"
 import {
 	decodeStemBlockFence,
 	isCircuitikzCode,
-	parseCircuitikzToPhysicsDiagram
+	parseCircuitikzToPhysicsDiagram,
+	type PhysicsDiagramBlockSpec
 } from "../src/index"
 
 describe("CircuiTikZ parser", () => {
@@ -160,5 +162,18 @@ describe("CircuiTikZ parser", () => {
 			const gndLabel = parsed.spec.circuitNodes?.find((n) => n.label === "GND")
 			expect(gndLabel?.labelPos).toBe("right")
 		}
+	})
+
+	it("keeps PhysicsDiagramBlockSpec circuitDipoles and circuitNodes schemas in compile-time parity with @ahademy/comark-tikz", () => {
+		type DomainCircuitDipole = NonNullable<PhysicsDiagramBlockSpec["circuitDipoles"]>[number]
+		type DomainCircuitNode = NonNullable<PhysicsDiagramBlockSpec["circuitNodes"]>[number]
+
+		expectTypeOf<keyof DomainCircuitDipole>().toEqualTypeOf<keyof CircuitDipoleSpec>()
+		expectTypeOf<DomainCircuitDipole>().toExtend<CircuitDipoleSpec>()
+		expectTypeOf<CircuitDipoleSpec>().toExtend<DomainCircuitDipole>()
+
+		expectTypeOf<keyof DomainCircuitNode>().toEqualTypeOf<keyof CircuitNodeSpec>()
+		expectTypeOf<DomainCircuitNode>().toExtend<CircuitNodeSpec>()
+		expectTypeOf<CircuitNodeSpec>().toExtend<DomainCircuitNode>()
 	})
 })
