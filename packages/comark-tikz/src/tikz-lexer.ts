@@ -361,9 +361,34 @@ export function isTikzGeometryCode(text: string): boolean {
 export const isTikzBoilerplateStatement = (cleaned: string): boolean =>
 	TIKZ_BOILERPLATE_PREFIXES.some((prefix) => cleaned.startsWith(prefix))
 
+const TIKZ_ANCHOR_TO_LABEL_POS: Readonly<Record<string, MathGeometryLabelPos>> = {
+	west: "right",
+	east: "left",
+	north: "bottom",
+	south: "top",
+	"north west": "bottom-right",
+	"west north": "bottom-right",
+	"south west": "top-right",
+	"west south": "top-right",
+	"north east": "bottom-left",
+	"east north": "bottom-left",
+	"south east": "top-left",
+	"east south": "top-left",
+	center: "auto"
+}
+
 export const parseTikzPosFromOptions = (opts: string): MathGeometryLabelPos | undefined => {
 	for (const rawTok of splitTopLevelCsv(opts)) {
 		const eqIdx = rawTok.indexOf("=")
+		if (eqIdx > 0) {
+			const key = rawTok.slice(0, eqIdx).toLowerCase().replace(/\s+/g, " ").trim()
+			if (key === "anchor") {
+				const val = rawTok.slice(eqIdx + 1).toLowerCase().replace(/\s+/g, " ").trim()
+				if (val in TIKZ_ANCHOR_TO_LABEL_POS) {
+					return TIKZ_ANCHOR_TO_LABEL_POS[val]
+				}
+			}
+		}
 		const candidate = eqIdx > 0 ? rawTok.slice(0, eqIdx) : rawTok
 		const normalized = candidate.toLowerCase().replace(/\s+/g, " ").trim()
 		if (normalized in TIKZ_POS_TO_LABEL_POS) {

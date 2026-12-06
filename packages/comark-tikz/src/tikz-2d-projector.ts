@@ -263,8 +263,37 @@ const GREEK_AND_SYMBOL_MAP: Readonly<Record<string, string>> = {
 	neq: "≠",
 	approx: "≈",
 	angle: "∠",
-	triangle: "△"
+	triangle: "△",
+	int: "∫",
+	sum: "∑",
+	prod: "∏",
+	partial: "∂",
+	nabla: "∇",
+	to: "→",
+	rightarrow: "→"
 }
+
+const MATH_FUNCTION_NAMES = new Set([
+	"sin",
+	"cos",
+	"tan",
+	"cot",
+	"sec",
+	"csc",
+	"arcsin",
+	"arccos",
+	"arctan",
+	"sinh",
+	"cosh",
+	"tanh",
+	"ln",
+	"log",
+	"exp",
+	"lim",
+	"max",
+	"min",
+	"det"
+])
 
 const SUBSCRIPT_CHAR_MAP: Readonly<Record<string, string>> = {
 	"0": "₀",
@@ -322,7 +351,10 @@ export function formatSvgLatexLabel(raw: string): string {
 	s = s.replace(/\^\s*\\circ\b/g, "°")
 	s = s.replace(/\^\s*\{\s*o\s*\}/g, "°")
 	s = s.replace(/\^o(?![A-Za-z0-9])/g, "°")
-	s = s.replace(/\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, (_m, num: string, den: string) => {
+	s = s.replace(/\\(?:displaystyle|textstyle|scriptstyle|scriptscriptstyle)\b/g, "")
+	s = s.replace(/\\(?:quad|qquad|,|:|;)/g, " ")
+	s = s.replace(/\\!/g, "")
+	s = s.replace(/\\(?:d|t)?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, (_m, num: string, den: string) => {
 		const cleanNum = /^[A-Za-z0-9]+$/.test(num.trim()) ? num.trim() : `(${num.trim()})`
 		const cleanDen = /^[A-Za-z0-9]+$/.test(den.trim()) ? den.trim() : `(${den.trim()})`
 		return `${cleanNum}/${cleanDen}`
@@ -339,10 +371,24 @@ export function formatSvgLatexLabel(raw: string): string {
 		if (next === s) break
 		s = next
 	}
-	s = s.replace(/\\([A-Za-z]+)\b/g, (full, cmd: string) => {
-		const mapped = GREEK_AND_SYMBOL_MAP[cmd]
-		return mapped !== undefined ? mapped : full
-	})
+	s = s.replace(
+		/\\([A-Za-z]+)(?=\s|\\|\(|[A-Za-z0-9_^{}]|$)/g,
+		(full, cmd: string, offset: number, src: string) => {
+			const mapped = GREEK_AND_SYMBOL_MAP[cmd]
+			if (mapped !== undefined) {
+				const after = src.slice(offset + full.length)
+				if ((cmd === "int" || cmd === "sum" || cmd === "prod") && /^[^\s_^]/.test(after)) {
+					return `${mapped} `
+				}
+				return mapped
+			}
+			if (MATH_FUNCTION_NAMES.has(cmd)) {
+				const after = src.slice(offset + full.length)
+				return /^[A-Za-z\\]/.test(after) ? `${cmd} ` : cmd
+			}
+			return full
+		}
+	)
 	s = s.replace(/_\{([^{}]+)\}/g, (_m, inner: string) => {
 		const mapped = mapSubscript(inner.trim())
 		return mapped ?? `_${inner.trim()}`

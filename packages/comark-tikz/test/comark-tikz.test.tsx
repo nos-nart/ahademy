@@ -185,4 +185,149 @@ describe("@ahademy/comark-tikz standalone package", () => {
 			expect(opAmpParsed.spec.circuitNodes?.some((n) => n.kind === "op_amp")).toBe(true)
 		}
 	})
+
+	it("renders center-tap full-wave rectifier with S.midtap, mirrored inductor, filled D*, and voltage arrow", () => {
+		const rectifier = [
+			"\\begin{circuitikz}[american voltages]",
+			"  \\draw (0,1.2) to[sV, l_=$v_{in}$] (0,-1.2);",
+			"  \\draw (0,1.2) -- (1,1.2) to[L, mirror] (1,-1.2) -- (0,-1.2);",
+			"  \\draw[thick] (1.35,1.3) -- (1.35,-1.3) (1.5,1.3) -- (1.5,-1.3);",
+			"  \\draw (1.85,1.2) to[L, name=S] (1.85,-1.2);",
+			"  \\draw (1.85,1.2) -- (1.85,2.2) to[D*, l=$D_1$] (3.6,2.2) -- (7.6,2.2);",
+			"  \\draw (1.85,-1.2) to[D*, l_=$D_2$] (7.6,-1.2) -- (7.6,2.2);",
+			"  % The center tap is the inductor's midtap anchor.",
+			"  \\draw (S.midtap) to[short, *-] (6.2,0 |- S.midtap);",
+			"  \\draw (4.8,2.2) to[C, l_=$C$, *-*] (4.8,0 |- S.midtap);",
+			"  \\draw (6.2,2.2) to[R, l_=$R_L$, v^=$v_{out}$, *-] (6.2,0 |- S.midtap);",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		const parsed = parseCircuitikzToPhysicsDiagram(rectifier)
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok) {
+			const inductors = parsed.spec.circuitDipoles?.filter((d) => d.kind === "inductor") ?? []
+			expect(inductors).toHaveLength(2)
+			expect(inductors[0]?.invert).toBe(true)
+			const secondaryMidY = (inductors[1]!.fromY + inductors[1]!.toY) / 2
+			const midtapWire = parsed.spec.circuitDipoles?.find(
+				(d) =>
+					d.kind === "wire" &&
+					Math.abs(d.fromX - inductors[1]!.fromX) < 1e-6 &&
+					Math.abs(d.fromY - secondaryMidY) < 1e-6
+			)
+			expect(midtapWire).toBeDefined()
+			const diodes = parsed.spec.circuitDipoles?.filter((d) => d.kind === "diode") ?? []
+			expect(diodes).toHaveLength(2)
+			expect(diodes.every((d) => d.filled === true)).toBe(true)
+			const loadR = parsed.spec.circuitDipoles?.find((d) => d.kind === "resistor")
+			expect(loadR?.voltageLabel).toBe("vₒᵤₜ")
+			expect(loadR?.voltageSide).toBe("above")
+
+			const view = render(<CircuitSvgCanvas spec={parsed.spec} ariaLabel="Full-wave rectifier" />)
+			expect(view.container.querySelectorAll('[data-circuit-dipole="inductor"]')).toHaveLength(2)
+			expect(view.container.querySelectorAll('[data-circuit-dipole="diode"]')).toHaveLength(2)
+			expect(view.container.querySelector('[data-circuit-voltage-arrow="true"]')).toBeTruthy()
+		}
+	})
+
+	it("renders 555 timer astable oscillator with muxdemux pins, calc coordinates, and fill tint", () => {
+		const timer555 = [
+			"\\begin{circuitikz}",
+			"  \\node[muxdemux, muxdemux def={Lh=8, NL=4, Rh=8, NR=1, NB=2, NT=2, w=5},",
+			"    muxdemux label={L1=DIS, L3=THR, L4=TRIG, T1=VCC, T2=RST, B1=CV, B2=GND, R1=OUT,",
+			"      LU1=7, LU3=6, LU4=2, TL1=8, TL2=4, BL1=5, BL2=1, RU1=3},",
+			"      draw only left pins={1,3,4}, external pins width=0.4, circuitikz/muxdemuxes/fill=blue!8] (A) at (0,0) {};",
+			"      \\node[font=\\bfseries] at (-0.3,0.4) {555};",
+			"      \\coordinate (top) at ($(A.tpin 1)+(0,1.6)$);",
+			"      \\coordinate (gnd) at ($(A.bpin 1)+(0,-2)$);",
+			"      \\coordinate (x) at ($(A.lpin 1)+(-1.4,0)$);",
+			"      \\draw (A.tpin 1) to[short, -*] (A.tpin 1 |- top) -- ++(0,0.4) node[vcc] {$V_{CC}$};",
+			"      \\draw (A.tpin 2) |- (top) -- (x |- top) to[R, l_=$R_1$, -*] (x |- A.lpin 1) -- (A.lpin 1);",
+			"      \\draw (x |- A.lpin 1) to[R, l_=$R_2$, -*] (x |- A.lpin 3) -- (A.lpin 3);",
+			"      \\draw (x |- A.lpin 3) to[short, -*] (x |- A.lpin 4) -- (A.lpin 4);",
+			"      \\draw (x |- A.lpin 4) to[C, l_=$C$] (x |- gnd);",
+			"      \\draw (A.bpin 1) to[C, l_=10 nF] (A.bpin 1 |- gnd);",
+			"      \\draw (x |- gnd) -- (A.bpin 2 |- gnd) node[ground] {} -- (A.bpin 2);",
+			"      \\draw (A.rpin 1) to[short, -o] ++(1,0) node[right] {$v_{out}$};",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		const parsed = parseCircuitikzToPhysicsDiagram(timer555)
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok) {
+			const ic = parsed.spec.circuitNodes?.find((n) => n.kind === "muxdemux")
+			expect(ic?.muxdemux).toBeDefined()
+			expect(ic?.muxdemux?.fillColor).toBeTruthy()
+			// Only 3 of 4 left pins (1,3,4) + 1 right + 2 top + 2 bottom = 8 drawn pins
+			expect(ic?.muxdemux?.pins).toHaveLength(8)
+			const titleNode = parsed.spec.circuitNodes?.find((n) => n.label === "555")
+			expect(titleNode?.bold).toBe(true)
+
+			const view = render(<CircuitSvgCanvas spec={parsed.spec} ariaLabel="555 timer" />)
+			const icGroup = view.container.querySelector('[data-circuit-node="muxdemux"]')
+			expect(icGroup).toBeTruthy()
+			for (const text of ["DIS", "THR", "TRIG", "VCC", "RST", "CV", "GND", "OUT", "7", "6", "2", "8", "4", "5", "1", "3"]) {
+				expect(icGroup?.textContent).toContain(text)
+			}
+			expect(view.container.textContent).toContain("555")
+		}
+	})
+
+	it("renders 3-phase Y-source with anchor=west multiline equations and op-amp integrator without raw LaTeX commands", () => {
+		const threePhase = [
+			"\\begin{circuitikz}[circuitikz/label/align=straight]",
+			"  \\draw (0,0) to[sV, l=$v_a$, *-o] (90:2.8) node[above] {$a$};",
+			"  \\draw (0,0) to[sV, l_=$v_b$, -o] (330:2.8) node[right] {$b$};",
+			"  \\draw (0,0) to[sV, l=$v_c$, -o] (210:2.8) node[left] {$c$};",
+			"  \\draw (0,0) -- (0,-0.9) node[ground] {};",
+			"  \\node[above left=1pt] at (0,0) {$N$};",
+			"  \\node[anchor=west, align=left] at (2.4,1.6) {$v_a = V_m\\cos\\omega t$\\\\[2pt] $v_b = V_m\\cos(\\omega t - 120^\\circ)$\\\\[2pt] $v_c = V_m\\cos(\\omega t + 120^\\circ)$};",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		const tpParsed = parseCircuitikzToPhysicsDiagram(threePhase)
+		expect(tpParsed.ok).toBe(true)
+		if (tpParsed.ok) {
+			const eqNode = tpParsed.spec.circuitNodes?.find((n) => n.label?.includes("cos"))
+			expect(eqNode).toBeDefined()
+			expect(eqNode?.labelPos).toBe("right")
+			expect(eqNode?.label?.split("\n")).toHaveLength(3)
+			expect(eqNode?.label).not.toContain("\\cos")
+			expect(eqNode?.label).not.toContain("\\[2pt]")
+			// ViewBox expands past the equation node's anchor x so equations do not clip
+			expect(tpParsed.spec.circuitViewBox!.width).toBeGreaterThan(eqNode!.x + 120)
+
+			const view = render(<CircuitSvgCanvas spec={tpParsed.spec} ariaLabel="3-phase Y-source" />)
+			expect(view.container.querySelectorAll("text tspan").length).toBeGreaterThanOrEqual(6)
+		}
+
+		const integrator = [
+			"\\begin{circuitikz}",
+			"  \\draw (0,0) node[op amp] (oa) {};",
+			"  \\draw (oa.-) to[short, -*] ++(-0.6,0) coordinate (inv)",
+			"  to[R, l=$R$, -o] ++(-2.4,0) node[left] {$v_{in}$};",
+			"  \\draw (inv) -- ++(0,1.6) coordinate (top)",
+			"  to[C, l=$C$] (top -| oa.out) to[short, -*] (oa.out);",
+			"  \\draw (oa.+) -- ++(-0.6,0) node[ground] {};",
+			"  \\draw (oa.out) to[short, -o] ++(1,0) node[right] {$v_{out}$};",
+			"  \\node at (0,-1.9) {$v_{out}(t) = -\\dfrac{1}{RC}\\displaystyle\\int_0^t v_{in}\\,dt'$};",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		const intParsed = parseCircuitikzToPhysicsDiagram(integrator)
+		expect(intParsed.ok).toBe(true)
+		if (intParsed.ok) {
+			const eqNode = intParsed.spec.circuitNodes?.find((n) => n.label?.includes("∫"))
+			expect(eqNode).toBeDefined()
+			expect(eqNode?.label).toContain("1/RC")
+			expect(eqNode?.label).not.toContain("\\dfrac")
+			expect(eqNode?.label).not.toContain("\\displaystyle")
+			expect(eqNode?.label).not.toContain("\\int")
+			expect(eqNode?.label).not.toContain("\\,")
+
+			const view = render(<CircuitSvgCanvas spec={intParsed.spec} ariaLabel="Op-amp integrator" />)
+			expect(view.container.querySelector('[data-circuit-node="op_amp"]')).toBeTruthy()
+			expect(view.container.textContent).toContain("∫")
+		}
+	})
 })

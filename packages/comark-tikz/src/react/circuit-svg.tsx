@@ -194,11 +194,13 @@ function CircuitMathText({ text }: { readonly text: string }) {
 function DipoleSymbolGlyph({
 	dipole,
 	halfSpan,
+	angleDeg,
 	defaultStyle,
 	arrowMarkerId
 }: {
 	readonly dipole: CircuitDipole
 	readonly halfSpan: number
+	readonly angleDeg: number
 	readonly defaultStyle: "standard" | "european" | "american"
 	readonly arrowMarkerId: string
 }) {
@@ -206,7 +208,7 @@ function DipoleSymbolGlyph({
 	const dirSign = dipole.invert ? -1 : 1
 	const strokeProps = {
 		stroke: "currentColor",
-		strokeWidth: 1.5,
+		strokeWidth: dipole.strokeWidth ?? 1.5,
 		strokeLinecap: "round" as const,
 		strokeLinejoin: "round" as const
 	}
@@ -291,7 +293,8 @@ function DipoleSymbolGlyph({
 						</g>
 					)
 				}
-			case "inductor":
+			case "inductor": {
+				const flipInductor = (angleDeg >= 90 || angleDeg < -90) !== Boolean(dipole.invert)
 				return {
 					gapHalf: 16,
 					glyph:
@@ -299,12 +302,14 @@ function DipoleSymbolGlyph({
 							<rect x={-16} y={-5.5} width={32} height={11} rx={1} fill="currentColor" />
 						) : (
 							<path
+								transform={flipInductor ? "scale(1, -1)" : undefined}
 								d="M -16 0 A 4 5 0 0 1 -8 0 A 4 5 0 0 1 0 0 A 4 5 0 0 1 8 0 A 4 5 0 0 1 16 0"
 								fill="none"
 								{...strokeProps}
 							/>
 						)
 				}
+			}
 			case "battery":
 				return {
 					gapHalf: 4,
@@ -409,7 +414,11 @@ function DipoleSymbolGlyph({
 					gapHalf: 8,
 					glyph: (
 						<g transform={dirSign < 0 ? "scale(-1, 1)" : undefined}>
-							<polygon points="-8,-8 -8,8 8,0" fill="var(--color-card)" {...strokeProps} />
+							<polygon
+								points="-8,-8 -8,8 8,0"
+								fill={dipole.filled ? "currentColor" : "var(--color-card)"}
+								{...strokeProps}
+							/>
 							<line x1={8} y1={-8.5} x2={8} y2={8.5} {...strokeProps} strokeWidth={2} />
 							{dipole.kind === "led" ? (
 								<g>
@@ -500,6 +509,8 @@ const resolveNodeLabelOffset = (
 	defaultPos = "top"
 ): { readonly dx: number; readonly dy: number; readonly anchor: "start" | "middle" | "end" } => {
 	switch (labelPos ?? defaultPos) {
+		case "center":
+			return { dx: 0, dy: 4, anchor: "middle" }
 		case "bottom":
 			return { dx: 0, dy: 14, anchor: "middle" }
 		case "left":
@@ -528,17 +539,29 @@ function CircuitNodeLabel({
 }) {
 	if (node.label === undefined) return null
 	const offset = resolveNodeLabelOffset(node.labelPos, defaultPos)
+	const lines = node.label.split("\n")
+	const baseX = node.x + offset.dx
+	const baseY =
+		lines.length > 1 ? round1(node.y + offset.dy - ((lines.length - 1) * 16) / 2) : node.y + offset.dy
 	return (
 		<text
-			x={node.x + offset.dx}
-			y={node.y + offset.dy}
+			x={baseX}
+			y={baseY}
 			textAnchor={offset.anchor}
 			fontSize={12.5}
-			fontWeight={500}
+			fontWeight={node.bold ? 700 : 500}
 			fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
 			fill="currentColor"
 		>
-			<CircuitMathText text={node.label} />
+			{lines.length === 1 ? (
+				<CircuitMathText text={lines[0]!} />
+			) : (
+				lines.map((line, lineIdx) => (
+					<tspan key={lineIdx} x={baseX} dy={lineIdx === 0 ? 0 : 16}>
+						<CircuitMathText text={line} />
+					</tspan>
+				))
+			)}
 		</text>
 	)
 }
@@ -745,6 +768,138 @@ function CircuitNodeGlyph({
 			</g>
 		)
 	}
+	if (node.kind === "muxdemux" && node.muxdemux !== undefined) {
+		const m = node.muxdemux
+		const s = node.scale ?? 52
+		const halfW = round1((m.widthUnits / 2) * s)
+		const halfHL = round1((m.leftHeightUnits / 2) * s)
+		const halfHR = round1((m.rightHeightUnits / 2) * s)
+		const extLen = round1(m.extPinUnits * s)
+		const polyPoints = `${-halfW},${-halfHL} ${halfW},${-halfHR} ${halfW},${halfHR} ${-halfW},${halfHL}`
+		const halfH = Math.max(halfHL, halfHR)
+
+		return (
+			<g>
+				<g transform={`translate(${node.x}, ${node.y})`}>
+					<polygon points={polyPoints} fill="var(--color-card)" stroke="none" />
+					{m.fillColor !== undefined ? (
+						<polygon
+							points={polyPoints}
+							fill={m.fillColor}
+							fillOpacity={m.fillOpacity ?? 0.12}
+							stroke="none"
+						/>
+					) : null}
+					<polygon
+						points={polyPoints}
+						fill="none"
+						stroke="currentColor"
+						strokeWidth={1.6}
+						strokeLinejoin="round"
+					/>
+					{m.pins.map((pin) => {
+						const count =
+							pin.side === "left"
+								? Math.max(1, m.nl)
+								: pin.side === "right"
+									? Math.max(1, m.nr)
+									: pin.side === "top"
+										? Math.max(1, m.nt)
+										: Math.max(1, m.nb)
+						let bx = 0
+						let by = 0
+						let ox = 0
+						let oy = 0
+						let ix = 0
+						let iy = 0
+						let iAnchor: "start" | "middle" | "end" = "middle"
+						let px = 0
+						let py = 0
+						let pAnchor: "start" | "middle" | "end" = "middle"
+
+						if (pin.side === "left") {
+							by = round1(-halfHL + ((pin.index - 0.5) / count) * (2 * halfHL))
+							bx = -halfW
+							ox = -halfW - extLen
+							oy = by
+							ix = bx + 4
+							iy = by + 3.2
+							iAnchor = "start"
+							px = round1((bx + ox) / 2)
+							py = pin.outerPos === "below" ? by + 10.5 : by - 3.5
+							pAnchor = "middle"
+						} else if (pin.side === "right") {
+							by = round1(-halfHR + ((pin.index - 0.5) / count) * (2 * halfHR))
+							bx = halfW
+							ox = halfW + extLen
+							oy = by
+							ix = bx - 4
+							iy = by + 3.2
+							iAnchor = "end"
+							px = round1((bx + ox) / 2)
+							py = pin.outerPos === "below" ? by + 10.5 : by - 3.5
+							pAnchor = "middle"
+						} else if (pin.side === "top") {
+							bx = round1(-halfW + ((pin.index - 0.5) / count) * (2 * halfW))
+							by = -halfH
+							ox = bx
+							oy = -halfH - extLen
+							ix = bx
+							iy = by + 11.5
+							iAnchor = "middle"
+							px = pin.outerPos === "right" ? bx + 4 : bx - 4
+							py = round1((by + oy) / 2 + 3)
+							pAnchor = pin.outerPos === "right" ? "start" : "end"
+						} else {
+							bx = round1(-halfW + ((pin.index - 0.5) / count) * (2 * halfW))
+							by = halfH
+							ox = bx
+							oy = halfH + extLen
+							ix = bx
+							iy = by - 4
+							iAnchor = "middle"
+							px = pin.outerPos === "right" ? bx + 4 : bx - 4
+							py = round1((by + oy) / 2 + 3)
+							pAnchor = pin.outerPos === "right" ? "start" : "end"
+						}
+
+						return (
+							<g key={`${pin.side}:${pin.index}`}>
+								<line x1={bx} y1={by} x2={ox} y2={oy} stroke="currentColor" strokeWidth={1.5} />
+								{pin.innerLabel !== undefined ? (
+									<text
+										x={ix}
+										y={iy}
+										textAnchor={iAnchor}
+										fontSize={9}
+										fontWeight={500}
+										fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+										fill="currentColor"
+									>
+										<CircuitMathText text={pin.innerLabel} />
+									</text>
+								) : null}
+								{pin.outerLabel !== undefined ? (
+									<text
+										x={px}
+										y={py}
+										textAnchor={pAnchor}
+										fontSize={9}
+										fontWeight={500}
+										fontFamily="KaTeX_Main, 'Times New Roman', Times, serif"
+										fill="currentColor"
+									>
+										<CircuitMathText text={pin.outerLabel} />
+									</text>
+								) : null}
+							</g>
+						)
+					})}
+				</g>
+				<CircuitNodeLabel node={node} defaultPos="center" />
+			</g>
+		)
+	}
 	if (node.kind === "open_terminal") {
 		return (
 			<g>
@@ -754,7 +909,7 @@ function CircuitNodeGlyph({
 		)
 	}
 
-	return <CircuitNodeLabel node={node} defaultPos="top" />
+	return <CircuitNodeLabel node={node} defaultPos={node.kind === "label" ? "center" : "top"} />
 }
 
 /** Renders a structured `PhysicsDiagramBlockSpec` circuit diagram into semantic SVG symbols. */
@@ -831,7 +986,14 @@ export function CircuitSvgCanvas({
 				const plusY = round1(my + uy * vSign * 5.2)
 				const minusX = round1(mx - ux * vSign * 5.2)
 				const minusY = round1(my - uy * vSign * 5.2)
-				const vNormalSign = dipole.label === undefined ? labelNormalSign : -labelNormalSign
+				const vNormalSign =
+					dipole.voltageSide === "below"
+						? -1
+						: dipole.voltageSide === "above"
+							? 1
+							: dipole.label === undefined
+								? labelNormalSign
+								: -labelNormalSign
 				const vnx = lx * vNormalSign
 				const vny = ly * vNormalSign
 				const vArrowOffset = isRoundBody ? 23 : 19
@@ -851,6 +1013,7 @@ export function CircuitSvgCanvas({
 							<DipoleSymbolGlyph
 								dipole={dipole}
 								halfSpan={len / 2}
+								angleDeg={angleDeg}
 								defaultStyle={defaultStyle}
 								arrowMarkerId={arrowMarkerId}
 							/>

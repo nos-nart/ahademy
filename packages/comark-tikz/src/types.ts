@@ -170,7 +170,10 @@ export interface CircuitDipoleSpec {
 	readonly currentLabel?: string | undefined
 	readonly currentDir?: "forward" | "backward" | undefined
 	readonly voltageLabel?: string | undefined
+	readonly voltageSide?: "above" | "below" | undefined
 	readonly invert?: boolean | undefined
+	readonly filled?: boolean | undefined
+	readonly strokeWidth?: number | undefined
 	readonly style?: "european" | "american" | undefined
 	readonly startPole?: "solid" | "open" | undefined
 	readonly endPole?: "solid" | "open" | undefined
@@ -187,6 +190,29 @@ export type CircuitNodeKind =
 	| "nmos"
 	| "pmos"
 	| "op_amp"
+	| "muxdemux"
+
+export interface CircuitMuxDemuxPinEntry {
+	readonly side: "left" | "right" | "top" | "bottom"
+	readonly index: number
+	readonly innerLabel?: string | undefined
+	readonly outerLabel?: string | undefined
+	readonly outerPos?: "above" | "below" | "left" | "right" | undefined
+}
+
+export interface CircuitMuxDemuxSpec {
+	readonly widthUnits: number
+	readonly leftHeightUnits: number
+	readonly rightHeightUnits: number
+	readonly nl: number
+	readonly nr: number
+	readonly nt: number
+	readonly nb: number
+	readonly extPinUnits: number
+	readonly fillColor?: string | undefined
+	readonly fillOpacity?: number | undefined
+	readonly pins: ReadonlyArray<CircuitMuxDemuxPinEntry>
+}
 
 export interface CircuitNodeSpec {
 	readonly id: string
@@ -197,6 +223,8 @@ export interface CircuitNodeSpec {
 	readonly labelPos?: string | undefined
 	readonly scale?: number | undefined
 	readonly mirrorX?: boolean | undefined
+	readonly bold?: boolean | undefined
+	readonly muxdemux?: CircuitMuxDemuxSpec | undefined
 }
 
 export interface PhysicsDiagramBlockSpec {

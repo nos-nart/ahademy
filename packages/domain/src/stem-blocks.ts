@@ -596,7 +596,10 @@ export const PhysicsDiagramBlockSpec = Schema.Struct({
 				currentLabel: Schema.optional(Schema.String),
 				currentDir: Schema.optional(Schema.Literals(["forward", "backward"])),
 				voltageLabel: Schema.optional(Schema.String),
+				voltageSide: Schema.optional(Schema.Literals(["above", "below"])),
 				invert: Schema.optional(Schema.Boolean),
+				filled: Schema.optional(Schema.Boolean),
+				strokeWidth: Schema.optional(Schema.Finite),
 				style: Schema.optional(Schema.Literals(["european", "american"])),
 				startPole: Schema.optional(Schema.Literals(["solid", "open"])),
 				endPole: Schema.optional(Schema.Literals(["solid", "open"]))
@@ -617,14 +620,39 @@ export const PhysicsDiagramBlockSpec = Schema.Struct({
 					"pnp",
 					"nmos",
 					"pmos",
-					"op_amp"
+					"op_amp",
+					"muxdemux"
 				]),
 				x: Schema.Finite,
 				y: Schema.Finite,
 				label: Schema.optional(Schema.String),
 				labelPos: Schema.optional(Schema.String),
 				scale: Schema.optional(Schema.Finite),
-				mirrorX: Schema.optional(Schema.Boolean)
+				mirrorX: Schema.optional(Schema.Boolean),
+				bold: Schema.optional(Schema.Boolean),
+				muxdemux: Schema.optional(
+					Schema.Struct({
+						widthUnits: Schema.Finite,
+						leftHeightUnits: Schema.Finite,
+						rightHeightUnits: Schema.Finite,
+						nl: Schema.Finite,
+						nr: Schema.Finite,
+						nt: Schema.Finite,
+						nb: Schema.Finite,
+						extPinUnits: Schema.Finite,
+						fillColor: Schema.optional(Schema.String),
+						fillOpacity: Schema.optional(Schema.Finite),
+						pins: Schema.Array(
+							Schema.Struct({
+								side: Schema.Literals(["left", "right", "top", "bottom"]),
+								index: Schema.Finite,
+								innerLabel: Schema.optional(Schema.String),
+								outerLabel: Schema.optional(Schema.String),
+								outerPos: Schema.optional(Schema.Literals(["above", "below", "left", "right"]))
+							})
+						)
+					})
+				)
 			})
 		)
 	)

@@ -5,7 +5,9 @@ import {
 	extractBalancedBlock,
 	parseTikzLabelOption,
 	parseTikzPosFromOptions,
+	resolveTikzColorSpec,
 	round1,
+	round2,
 	skipWhitespace,
 	splitGeometryInputStatements,
 	splitTopLevelByChar,
@@ -14,7 +16,11 @@ import {
 	stripOuterMathDelimiters
 } from "./tikz-lexer"
 import { expandForeachStatements } from "./tikz-2d-parser"
-import type { PhysicsDiagramBlockSpec } from "./types"
+import type {
+	CircuitMuxDemuxPinEntry,
+	CircuitMuxDemuxSpec,
+	PhysicsDiagramBlockSpec
+} from "./types"
 
 type CircuitDipoleKind = NonNullable<
 	PhysicsDiagramBlockSpec["circuitDipoles"]
@@ -33,7 +39,10 @@ interface RawDipole {
 	readonly currentLabel?: string | undefined
 	readonly currentDir?: "forward" | "backward" | undefined
 	readonly voltageLabel?: string | undefined
+	readonly voltageSide?: "above" | "below" | undefined
 	readonly invert?: boolean | undefined
+	readonly filled?: boolean | undefined
+	readonly strokeWidth?: number | undefined
 	readonly style?: "european" | "american" | undefined
 	readonly startPole?: "solid" | "open" | undefined
 	readonly endPole?: "solid" | "open" | undefined
@@ -47,16 +56,21 @@ interface RawNode {
 	readonly label?: string | undefined
 	readonly labelPos?: string | undefined
 	readonly mirrorX?: boolean | undefined
+	readonly bold?: boolean | undefined
+	readonly muxdemux?: CircuitMuxDemuxSpec | undefined
 }
 
 interface ParsedToSpec {
 	readonly kind: CircuitDipoleKind
+	readonly name?: string | undefined
 	readonly label?: string | undefined
 	readonly labelSide?: "above" | "below" | undefined
 	readonly currentLabel?: string | undefined
 	readonly currentDir?: "forward" | "backward" | undefined
 	readonly voltageLabel?: string | undefined
+	readonly voltageSide?: "above" | "below" | undefined
 	readonly invert?: boolean | undefined
+	readonly filled?: boolean | undefined
 	readonly style?: "european" | "american" | undefined
 	readonly startPole?: "solid" | "open" | undefined
 	readonly endPole?: "solid" | "open" | undefined
@@ -98,7 +112,11 @@ const resolveCircuitStyle = (raw: string): "standard" | "european" | "american" 
 const mapComponentTokenToKind = (
 	rawToken: string,
 	rmeterText: string | undefined
-): { readonly kind: CircuitDipoleKind; readonly style?: "european" | "american" | undefined } | null => {
+): {
+	readonly kind: CircuitDipoleKind
+	readonly style?: "european" | "american" | undefined
+	readonly filled?: boolean | undefined
+} | null => {
 	const cleaned = rawToken.trim()
 	const lower = cleaned.toLowerCase().replace(/\s+/g, " ")
 	const style = /\bamerican\b/.test(lower)
@@ -108,9 +126,10 @@ const mapComponentTokenToKind = (
 			: undefined
 	const baseLower = lower.replace(/^(?:(?:american|european|cute|empty|full|straight)\s+)+/, "")
 
-	const withStyle = (kind: CircuitDipoleKind) => ({
+	const withStyle = (kind: CircuitDipoleKind, filled = false) => ({
 		kind,
-		...(style !== undefined ? { style } : {})
+		...(style !== undefined ? { style } : {}),
+		...(filled ? { filled: true } : {})
 	})
 
 	if (cleaned === "R" || baseLower === "resistor") {
@@ -170,7 +189,10 @@ const mapComponentTokenToKind = (
 	if (baseLower === "lamp" || baseLower === "bulb") {
 		return withStyle("lamp")
 	}
-	if (cleaned === "D" || baseLower === "diode" || cleaned === "Do" || cleaned === "D*") {
+	if (cleaned === "D*" || baseLower === "full diode" || baseLower === "d*") {
+		return withStyle("diode", true)
+	}
+	if (cleaned === "D" || baseLower === "diode" || cleaned === "Do") {
 		return withStyle("diode")
 	}
 	if (baseLower === "led") {
@@ -193,6 +215,13 @@ const cleanCircuitLabelText = (raw: string): string | undefined => {
 	if (s.startsWith("{") && s.endsWith("}")) {
 		s = s.slice(1, -1).trim()
 	}
+	const rawLines = s.split(/\\\\(?:\s*\[[^\]]*\])?/)
+	if (rawLines.length > 1) {
+		const cleanedLines = rawLines
+			.map((line) => formatSvgLatexLabel(stripOuterMathDelimiters(line.trim())))
+			.filter((line) => line.length > 0)
+		return cleanedLines.length > 0 ? cleanedLines.join("\n") : undefined
+	}
 	s = stripOuterMathDelimiters(s)
 	const formatted = formatSvgLatexLabel(s)
 	return formatted.length > 0 ? formatted : undefined
@@ -201,6 +230,7 @@ const cleanCircuitLabelText = (raw: string): string | undefined => {
 const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 	const tokens = splitTopLevelCsv(opts)
 	let kind: CircuitDipoleKind = "wire"
+	let name: string | undefined
 	let kindExplicit = false
 	let style: "european" | "american" | undefined
 	let label: string | undefined
@@ -208,8 +238,10 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 	let currentLabel: string | undefined
 	let currentDir: "forward" | "backward" | undefined
 	let voltageLabel: string | undefined
+	let voltageSide: "above" | "below" | undefined
 	let rmeterText: string | undefined
 	let invert = false
+	let filled = false
 	let startPole: "solid" | "open" | undefined
 	let endPole: "solid" | "open" | undefined
 
@@ -228,6 +260,11 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 				currentDir = rawKey.includes("<") ? "backward" : "forward"
 			} else if (/^v[<>_^]*$/i.test(rawKey)) {
 				voltageLabel = cleanCircuitLabelText(val) ?? voltageLabel
+				if (rawKey.includes("_")) voltageSide = "below"
+				else if (rawKey.includes("^")) voltageSide = "above"
+			} else if (rawKey.toLowerCase() === "name") {
+				const cleanName = val.replace(/^\{|\}$/g, "").trim()
+				if (cleanName.length > 0) name = cleanName
 			} else if (rawKey.toLowerCase() === "t") {
 				rmeterText = cleanCircuitLabelText(val) ?? rmeterText
 			} else if (!kindExplicit) {
@@ -235,6 +272,7 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 				if (mapped !== null) {
 					kind = mapped.kind
 					style = mapped.style ?? style
+					filled = filled || Boolean(mapped.filled)
 					kindExplicit = true
 					label = cleanCircuitLabelText(val) ?? label
 				}
@@ -259,6 +297,7 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 		if (mapped !== null) {
 			kind = mapped.kind
 			style = mapped.style ?? style
+			filled = filled || Boolean(mapped.filled)
 			kindExplicit = true
 		}
 	}
@@ -269,12 +308,15 @@ const parseCircuitToOptions = (opts: string): ParsedToSpec => {
 
 	return {
 		kind,
+		...(name !== undefined ? { name } : {}),
 		...(label !== undefined ? { label } : {}),
 		...(labelSide !== undefined ? { labelSide } : {}),
 		...(currentLabel !== undefined ? { currentLabel } : {}),
 		...(currentDir !== undefined ? { currentDir } : {}),
 		...(voltageLabel !== undefined ? { voltageLabel } : {}),
+		...(voltageSide !== undefined ? { voltageSide } : {}),
 		...(invert ? { invert } : {}),
+		...(filled ? { filled } : {}),
 		...(style !== undefined ? { style } : {}),
 		...(startPole !== undefined ? { startPole } : {}),
 		...(endPole !== undefined ? { endPole } : {})
@@ -321,6 +363,90 @@ const splitTopLevelTwoChar = (input: string, op: "|-" | "-|"): [string, string] 
 	return null
 }
 
+const unwrapOuterBraces = (raw: string): string => {
+	const trimmed = raw.trim()
+	if (trimmed.startsWith("{")) {
+		const blk = extractBalancedBlock(trimmed, 0, "{", "}")
+		if (blk !== null && blk.endIdx === trimmed.length) {
+			return blk.content.trim()
+		}
+	}
+	return trimmed
+}
+
+const resolveCalcCircuitCoord = (
+	innerExpr: string,
+	lastPos: { readonly x: number; readonly y: number } | null,
+	ctx: CircuitParseContext
+): { readonly x: number; readonly y: number } | null => {
+	const inner = innerExpr.trim()
+	if (inner.length === 0) return null
+
+	// Check linear interpolation: (<left>)!<t>!(<right>)
+	let parenDepth = 0
+	const bangIndices: Array<number> = []
+	for (let i = 0; i < inner.length; i += 1) {
+		const ch = inner[i]!
+		if (ch === "(") parenDepth += 1
+		else if (ch === ")" && parenDepth > 0) parenDepth -= 1
+		else if (ch === "!" && parenDepth === 0) bangIndices.push(i)
+	}
+	if (bangIndices.length === 2) {
+		const leftPart = inner.slice(0, bangIndices[0]!).trim()
+		const tPart = inner.slice(bangIndices[0]! + 1, bangIndices[1]!).trim()
+		const rightPart = inner.slice(bangIndices[1]! + 1).trim()
+		const t = evaluateTikzScalarExpr(tPart, ctx.macros)
+		const leftBlk = leftPart.startsWith("(") ? extractBalancedBlock(leftPart, 0, "(", ")") : null
+		const rightBlk = rightPart.startsWith("(") ? extractBalancedBlock(rightPart, 0, "(", ")") : null
+		if (t !== null && leftBlk !== null && rightBlk !== null) {
+			const leftPt = resolveCircuitCoord(leftBlk.content, false, lastPos, ctx)
+			const rightPt = resolveCircuitCoord(rightBlk.content, false, lastPos, ctx)
+			if (leftPt !== null && rightPt !== null) {
+				return {
+					x: leftPt.x + t * (rightPt.x - leftPt.x),
+					y: leftPt.y + t * (rightPt.y - leftPt.y)
+				}
+			}
+		}
+		return null
+	}
+
+	// Parse additive coordinate terms: [+-]? [scalar*] (coord) ...
+	let pos = 0
+	let sumX = 0
+	let sumY = 0
+	let termCount = 0
+	while (pos < inner.length) {
+		pos = skipWhitespace(inner, pos)
+		if (pos >= inner.length) break
+		let sign = 1
+		while (pos < inner.length && (inner[pos] === "+" || inner[pos] === "-")) {
+			if (inner[pos] === "-") sign *= -1
+			pos = skipWhitespace(inner, pos + 1)
+		}
+		let scalar = 1
+		const parenIdx = inner.indexOf("(", pos)
+		if (parenIdx < 0) return null
+		const prefix = inner.slice(pos, parenIdx).trim()
+		if (prefix.length > 0) {
+			const scalarStr = prefix.endsWith("*") ? prefix.slice(0, -1).trim() : prefix
+			const parsedScalar = evaluateTikzScalarExpr(scalarStr, ctx.macros)
+			if (parsedScalar === null) return null
+			scalar = parsedScalar
+		}
+		const coordBlk = extractBalancedBlock(inner, parenIdx, "(", ")")
+		if (coordBlk === null) return null
+		const pt = resolveCircuitCoord(coordBlk.content, false, lastPos, ctx)
+		if (pt === null) return null
+		sumX += sign * scalar * pt.x
+		sumY += sign * scalar * pt.y
+		termCount += 1
+		pos = coordBlk.endIdx
+	}
+
+	return termCount > 0 ? { x: sumX, y: sumY } : null
+}
+
 const resolveCircuitCoord = (
 	rawInner: string,
 	isRelative: boolean,
@@ -329,6 +455,10 @@ const resolveCircuitCoord = (
 ): { readonly x: number; readonly y: number } | null => {
 	const trimmed = rawInner.trim()
 	if (trimmed.length === 0) return null
+
+	if (trimmed.startsWith("$") && trimmed.endsWith("$") && trimmed.length > 2 && !isRelative) {
+		return resolveCalcCircuitCoord(trimmed.slice(1, -1), lastPos, ctx)
+	}
 
 	const hvSplit = splitTopLevelTwoChar(trimmed, "-|")
 	if (hvSplit !== null && !isRelative) {
@@ -372,8 +502,215 @@ const resolveCircuitCoord = (
 	return ctx.coords.get(trimmed) ?? null
 }
 
+const MUX_UNIT = 0.42
+
 const isMultiTerminalKind = (kind: CircuitNodeKind): boolean =>
-	kind === "npn" || kind === "pnp" || kind === "nmos" || kind === "pmos" || kind === "op_amp"
+	kind === "npn" ||
+	kind === "pnp" ||
+	kind === "nmos" ||
+	kind === "pmos" ||
+	kind === "op_amp" ||
+	kind === "muxdemux"
+
+const parseMuxDemuxSpecAndRegisterAnchors = (
+	opts: string,
+	atPos: { readonly x: number; readonly y: number },
+	nodeName: string | undefined,
+	ctx: CircuitParseContext
+): CircuitMuxDemuxSpec => {
+	let widthDefs = 3
+	let lhDefs = 4
+	let rhDefs = 4
+	let nl = 2
+	let nr = 1
+	let nt = 0
+	let nb = 0
+	let extPinUnits = 0.4
+	let fillColor: string | undefined
+	let fillOpacity: number | undefined
+
+	const onlyPins: Record<"left" | "right" | "top" | "bottom", Set<number> | null> = {
+		left: null,
+		right: null,
+		top: null,
+		bottom: null
+	}
+	const pinMap = new Map<string, CircuitMuxDemuxPinEntry>()
+
+	const upsertPin = (
+		side: "left" | "right" | "top" | "bottom",
+		index: number,
+		patch: Partial<CircuitMuxDemuxPinEntry>
+	): void => {
+		const key = `${side}:${index}`
+		const existing = pinMap.get(key)
+		pinMap.set(key, {
+			side,
+			index,
+			...(existing ?? {}),
+			...patch
+		})
+	}
+
+	for (const rawTok of splitTopLevelCsv(opts)) {
+		const eqIdx = rawTok.indexOf("=")
+		if (eqIdx <= 0) continue
+		const key = rawTok.slice(0, eqIdx).trim().toLowerCase().replace(/\s+/g, " ")
+		const valRaw = unwrapOuterBraces(rawTok.slice(eqIdx + 1))
+
+		if (key === "muxdemux def") {
+			for (const entry of splitTopLevelCsv(valRaw)) {
+				const subEq = entry.indexOf("=")
+				if (subEq <= 0) continue
+				const subKey = entry.slice(0, subEq).trim().toLowerCase()
+				const num = evaluateTikzScalarExpr(entry.slice(subEq + 1).trim(), ctx.macros)
+				if (num === null) continue
+				if (subKey === "lh") lhDefs = Math.max(1, num)
+				else if (subKey === "rh") rhDefs = Math.max(1, num)
+				else if (subKey === "w") widthDefs = Math.max(1, num)
+				else if (subKey === "nl") nl = Math.max(0, Math.round(num))
+				else if (subKey === "nr") nr = Math.max(0, Math.round(num))
+				else if (subKey === "nt") nt = Math.max(0, Math.round(num))
+				else if (subKey === "nb") nb = Math.max(0, Math.round(num))
+			}
+			continue
+		}
+
+		if (key === "muxdemux label") {
+			for (const entry of splitTopLevelCsv(valRaw)) {
+				const subEq = entry.indexOf("=")
+				if (subEq <= 0) continue
+				const subKey = entry.slice(0, subEq).trim().toUpperCase()
+				const subValRaw = unwrapOuterBraces(entry.slice(subEq + 1))
+				const subVal = cleanCircuitLabelText(subValRaw) ?? subValRaw
+				const innerMatch = /^([LRTB])(\d+)$/.exec(subKey)
+				if (innerMatch !== null) {
+					const dirChar = innerMatch[1]!
+					const idx = Number(innerMatch[2]!)
+					const side =
+						dirChar === "L"
+							? "left"
+							: dirChar === "R"
+								? "right"
+								: dirChar === "T"
+									? "top"
+									: "bottom"
+					upsertPin(side, idx, { innerLabel: subVal })
+					continue
+				}
+				const outerMatch = /^([LR])([UD])(\d+)$/.exec(subKey)
+				if (outerMatch !== null) {
+					const side = outerMatch[1] === "L" ? "left" : "right"
+					const outerPos = outerMatch[2] === "U" ? "above" : "below"
+					const idx = Number(outerMatch[3]!)
+					upsertPin(side, idx, { outerLabel: subVal, outerPos })
+					continue
+				}
+				const tbOuterMatch = /^([TB])([LR])(\d+)$/.exec(subKey)
+				if (tbOuterMatch !== null) {
+					const side = tbOuterMatch[1] === "T" ? "top" : "bottom"
+					const outerPos = tbOuterMatch[2] === "L" ? "left" : "right"
+					const idx = Number(tbOuterMatch[3]!)
+					upsertPin(side, idx, { outerLabel: subVal, outerPos })
+				}
+			}
+			continue
+		}
+
+		if (key === "external pins width") {
+			const num = evaluateTikzScalarExpr(valRaw, ctx.macros)
+			if (num !== null && num >= 0) extPinUnits = num
+			continue
+		}
+
+		const onlyMatch = /^draw only (left|right|top|bottom) pins$/.exec(key)
+		if (onlyMatch !== null) {
+			const side = onlyMatch[1] as "left" | "right" | "top" | "bottom"
+			const set = new Set<number>()
+			for (const numTok of splitTopLevelCsv(valRaw)) {
+				const parsed = Number(numTok.trim())
+				if (Number.isInteger(parsed) && parsed > 0) set.add(parsed)
+			}
+			onlyPins[side] = set
+			continue
+		}
+
+		if (key === "circuitikz/muxdemuxes/fill" || key === "fill") {
+			const resolved = resolveTikzColorSpec(valRaw, "fill")
+			if (resolved.color !== undefined) {
+				fillColor = resolved.color
+				fillOpacity = resolved.opacity
+			}
+		}
+	}
+
+	const widthUnits = round2(widthDefs * MUX_UNIT)
+	const leftHeightUnits = round2(lhDefs * MUX_UNIT)
+	const rightHeightUnits = round2(rhDefs * MUX_UNIT)
+	const halfW = widthUnits / 2
+	const halfHL = leftHeightUnits / 2
+	const halfHR = rightHeightUnits / 2
+	const halfH = Math.max(halfHL, halfHR)
+
+	if (nodeName !== undefined && nodeName.length > 0) {
+		ctx.coords.set(`${nodeName}.center`, atPos)
+		ctx.coords.set(`${nodeName}.north`, { x: atPos.x, y: atPos.y + halfH })
+		ctx.coords.set(`${nodeName}.south`, { x: atPos.x, y: atPos.y - halfH })
+		ctx.coords.set(`${nodeName}.east`, { x: atPos.x + halfW, y: atPos.y })
+		ctx.coords.set(`${nodeName}.west`, { x: atPos.x - halfW, y: atPos.y })
+
+		for (let k = 1; k <= nl; k += 1) {
+			const y = atPos.y + halfHL - ((k - 0.5) / nl) * (2 * halfHL)
+			ctx.coords.set(`${nodeName}.blpin ${k}`, { x: atPos.x - halfW, y })
+			ctx.coords.set(`${nodeName}.lpin ${k}`, { x: atPos.x - halfW - extPinUnits, y })
+		}
+		for (let k = 1; k <= nr; k += 1) {
+			const y = atPos.y + halfHR - ((k - 0.5) / nr) * (2 * halfHR)
+			ctx.coords.set(`${nodeName}.brpin ${k}`, { x: atPos.x + halfW, y })
+			ctx.coords.set(`${nodeName}.rpin ${k}`, { x: atPos.x + halfW + extPinUnits, y })
+		}
+		for (let k = 1; k <= nt; k += 1) {
+			const x = atPos.x - halfW + ((k - 0.5) / nt) * (2 * halfW)
+			ctx.coords.set(`${nodeName}.btpin ${k}`, { x, y: atPos.y + halfH })
+			ctx.coords.set(`${nodeName}.tpin ${k}`, { x, y: atPos.y + halfH + extPinUnits })
+		}
+		for (let k = 1; k <= nb; k += 1) {
+			const x = atPos.x - halfW + ((k - 0.5) / nb) * (2 * halfW)
+			ctx.coords.set(`${nodeName}.bbpin ${k}`, { x, y: atPos.y - halfH })
+			ctx.coords.set(`${nodeName}.bpin ${k}`, { x, y: atPos.y - halfH - extPinUnits })
+		}
+	}
+
+	const pins: Array<CircuitMuxDemuxPinEntry> = []
+	const sideCounts: ReadonlyArray<readonly ["left" | "right" | "top" | "bottom", number]> = [
+		["left", nl],
+		["right", nr],
+		["top", nt],
+		["bottom", nb]
+	]
+	for (const [side, count] of sideCounts) {
+		const allowed = onlyPins[side]
+		for (let k = 1; k <= count; k += 1) {
+			if (allowed !== null && !allowed.has(k)) continue
+			const entry = pinMap.get(`${side}:${k}`)
+			pins.push(entry ?? { side, index: k })
+		}
+	}
+
+	return {
+		widthUnits,
+		leftHeightUnits,
+		rightHeightUnits,
+		nl,
+		nr,
+		nt,
+		nb,
+		extPinUnits,
+		...(fillColor !== undefined ? { fillColor } : {}),
+		...(fillOpacity !== undefined ? { fillOpacity } : {}),
+		pins
+	}
+}
 
 const registerComponentAnchors = (
 	kind: "npn" | "pnp" | "nmos" | "pmos" | "op_amp",
@@ -437,6 +774,23 @@ const pushNodeFromOpts = (
 		explicitLabel ?? (optLabel.label !== undefined ? cleanCircuitLabelText(optLabel.label) : undefined)
 	const posDir = optLabel.labelPos ?? parseTikzPosFromOptions(opts)
 	const mirrorX = /\bxscale\s*=\s*-1\b/.test(lower) || /\bmirror\b/.test(lower)
+	const bold = /\\bf(?:series)?\b/i.test(opts)
+
+	if (/\bmuxdemux\b/.test(lower)) {
+		const muxdemux = parseMuxDemuxSpecAndRegisterAnchors(opts, atPos, nodeName, ctx)
+		ctx.nodes.push({
+			id: `n_${ctx.nodes.length + 1}`,
+			kind: "muxdemux",
+			x: atPos.x,
+			y: atPos.y,
+			...(label !== undefined ? { label } : {}),
+			...(posDir !== undefined ? { labelPos: posDir } : {}),
+			...(mirrorX ? { mirrorX } : {}),
+			...(bold ? { bold } : {}),
+			muxdemux
+		})
+		return
+	}
 
 	const componentMatch: "npn" | "pnp" | "nmos" | "pmos" | "op_amp" | null = /\bnpn\b/.test(lower)
 		? "npn"
@@ -516,7 +870,8 @@ const pushNodeFromOpts = (
 			x: atPos.x,
 			y: atPos.y,
 			label,
-			...(posDir !== undefined ? { labelPos: posDir } : {})
+			...(posDir !== undefined ? { labelPos: posDir } : {}),
+			...(bold ? { bold } : {})
 		})
 	}
 }
@@ -524,7 +879,11 @@ const pushNodeFromOpts = (
 const hasWordBoundaryBefore = (src: string, idx: number): boolean =>
 	idx === 0 || !/[A-Za-z0-9_\\]/.test(src[idx - 1]!)
 
-const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
+const parseCircuitDrawPath = (
+	body: string,
+	ctx: CircuitParseContext,
+	defaultStrokeWidth?: number
+): void => {
 	let pos = 0
 	let lastPos: { readonly x: number; readonly y: number } | null = null
 	let subpathStartPos: { readonly x: number; readonly y: number } | null = null
@@ -542,7 +901,8 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 				fromX: from.x,
 				fromY: from.y,
 				toX: corner.x,
-				toY: corner.y
+				toY: corner.y,
+				...(defaultStrokeWidth !== undefined ? { strokeWidth: defaultStrokeWidth } : {})
 			},
 			{
 				id: `d_${ctx.dipoles.length + 2}`,
@@ -550,7 +910,8 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 				fromX: corner.x,
 				fromY: corner.y,
 				toX: to.x,
-				toY: to.y
+				toY: to.y,
+				...(defaultStrokeWidth !== undefined ? { strokeWidth: defaultStrokeWidth } : {})
 			}
 		)
 	}
@@ -569,6 +930,18 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 			return
 		}
 		const spec = activeConn.toSpec
+		if (spec?.name !== undefined && spec.name.length > 0) {
+			const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+			ctx.coords.set(spec.name, mid)
+			ctx.coords.set(`${spec.name}.center`, mid)
+			ctx.coords.set(`${spec.name}.midtap`, mid)
+			ctx.coords.set(`${spec.name}.left`, from)
+			ctx.coords.set(`${spec.name}.right`, to)
+			ctx.coords.set(`${spec.name}.north`, { x: mid.x, y: Math.max(from.y, to.y) })
+			ctx.coords.set(`${spec.name}.south`, { x: mid.x, y: Math.min(from.y, to.y) })
+			ctx.coords.set(`${spec.name}.east`, { x: Math.max(from.x, to.x), y: mid.y })
+			ctx.coords.set(`${spec.name}.west`, { x: Math.min(from.x, to.x), y: mid.y })
+		}
 		ctx.dipoles.push({
 			id: `d_${ctx.dipoles.length + 1}`,
 			kind: spec?.kind ?? "wire",
@@ -581,7 +954,10 @@ const parseCircuitDrawPath = (body: string, ctx: CircuitParseContext): void => {
 			...(spec?.currentLabel !== undefined ? { currentLabel: spec.currentLabel } : {}),
 			...(spec?.currentDir !== undefined ? { currentDir: spec.currentDir } : {}),
 			...(spec?.voltageLabel !== undefined ? { voltageLabel: spec.voltageLabel } : {}),
+			...(spec?.voltageSide !== undefined ? { voltageSide: spec.voltageSide } : {}),
 			...(spec?.invert ? { invert: true } : {}),
+			...(spec?.filled ? { filled: true } : {}),
+			...(defaultStrokeWidth !== undefined ? { strokeWidth: defaultStrokeWidth } : {}),
 			...(spec?.style !== undefined ? { style: spec.style } : {}),
 			...(spec?.startPole !== undefined ? { startPole: spec.startPole } : {}),
 			...(spec?.endPole !== undefined ? { endPole: spec.endPole } : {})
@@ -856,7 +1232,19 @@ const parseCircuitStatement = (
 	const drawMatch = /^\\(?:draw|path)(?=\s|\[|\()/.exec(cleaned)
 	if (drawMatch !== null) {
 		const optRes = consumeBracketOptions(cleaned, drawMatch[0].length)
-		parseCircuitDrawPath(cleaned.slice(optRes.nextPos).trim(), ctx)
+		const optLower = optRes.opts.toLowerCase()
+		const drawStrokeWidth = /\bultra\s+thick\b/.test(optLower)
+			? 2.8
+			: /\bvery\s+thick\b/.test(optLower)
+				? 2.4
+				: /\bthick\b/.test(optLower)
+					? 2.1
+					: /\bsemithick\b/.test(optLower)
+						? 1.75
+						: /\bthin\b/.test(optLower)
+							? 1.15
+							: undefined
+		parseCircuitDrawPath(cleaned.slice(optRes.nextPos).trim(), ctx, drawStrokeWidth)
 		return
 	}
 }
@@ -899,7 +1287,16 @@ export function parseCircuitikzToPhysicsDiagram(
 		maxRawY = Math.max(maxRawY, d.fromY, d.toY)
 	}
 	for (const n of ctx.nodes) {
-		if (isMultiTerminalKind(n.kind)) {
+		if (n.kind === "muxdemux" && n.muxdemux !== undefined) {
+			const halfW = n.muxdemux.widthUnits / 2 + n.muxdemux.extPinUnits
+			const halfH =
+				Math.max(n.muxdemux.leftHeightUnits, n.muxdemux.rightHeightUnits) / 2 +
+				n.muxdemux.extPinUnits
+			minRawX = Math.min(minRawX, n.x - halfW)
+			maxRawX = Math.max(maxRawX, n.x + halfW)
+			minRawY = Math.min(minRawY, n.y - halfH)
+			maxRawY = Math.max(maxRawY, n.y + halfH)
+		} else if (isMultiTerminalKind(n.kind)) {
 			minRawX = Math.min(minRawX, n.x - 0.85)
 			maxRawX = Math.max(maxRawX, n.x + 0.85)
 			minRawY = Math.min(minRawY, n.y - 0.77)
@@ -933,8 +1330,40 @@ export function parseCircuitikzToPhysicsDiagram(
 		...(isMultiTerminalKind(n.kind) ? { scale: round1(pxPerUnit) } : {})
 	}))
 
-	const svgWidth = round1(spanX * pxPerUnit + 136)
-	const svgHeight = round1(spanY * pxPerUnit + 96)
+	let vbMinX = 0
+	let vbMinY = 0
+	let vbMaxX = spanX * pxPerUnit + 136
+	let vbMaxY = spanY * pxPerUnit + 96
+
+	for (const n of scaledNodes) {
+		if (n.label === undefined) continue
+		const lines = n.label.split("\n")
+		const maxLineChars = lines.reduce((acc, line) => Math.max(acc, line.length), 0)
+		const estWidth = maxLineChars * 6.8 + 16
+		const estHeight = lines.length * 16 + 12
+		const pos = n.labelPos ?? (n.kind === "label" ? "center" : "top")
+		if (pos === "right" || pos === "top-right" || pos === "bottom-right") {
+			vbMaxX = Math.max(vbMaxX, n.x + 10 + estWidth)
+		} else if (pos === "left" || pos === "top-left" || pos === "bottom-left") {
+			vbMinX = Math.min(vbMinX, n.x - 10 - estWidth)
+		} else {
+			vbMinX = Math.min(vbMinX, n.x - estWidth / 2)
+			vbMaxX = Math.max(vbMaxX, n.x + estWidth / 2)
+		}
+		if (pos === "bottom" || pos === "bottom-left" || pos === "bottom-right") {
+			vbMaxY = Math.max(vbMaxY, n.y + 14 + estHeight)
+		} else if (pos === "top" || pos === "top-left" || pos === "top-right") {
+			vbMinY = Math.min(vbMinY, n.y - 10 - estHeight)
+		} else {
+			vbMinY = Math.min(vbMinY, n.y - estHeight / 2)
+			vbMaxY = Math.max(vbMaxY, n.y + estHeight / 2)
+		}
+	}
+
+	const finalMinX = round1(vbMinX)
+	const finalMinY = round1(vbMinY)
+	const svgWidth = round1(vbMaxX - finalMinX)
+	const svgHeight = round1(vbMaxY - finalMinY)
 
 	return {
 		ok: true,
@@ -944,8 +1373,8 @@ export function parseCircuitikzToPhysicsDiagram(
 			elements: [],
 			circuitStyle,
 			circuitViewBox: {
-				minX: 0,
-				minY: 0,
+				minX: finalMinX,
+				minY: finalMinY,
 				width: svgWidth,
 				height: svgHeight
 			},
