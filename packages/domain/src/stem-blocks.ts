@@ -554,7 +554,7 @@ export const PhysicsDiagramBlockSpec = Schema.Struct({
 		)
 	),
 	notes: Schema.optional(Schema.String),
-	circuitStyle: Schema.optional(Schema.Literals(["european", "american"])),
+	circuitStyle: Schema.optional(Schema.Literals(["standard", "european", "american"])),
 	circuitViewBox: Schema.optional(
 		Schema.Struct({
 			minX: Schema.Finite,

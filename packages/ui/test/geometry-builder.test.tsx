@@ -1036,4 +1036,49 @@ describe("GeometryBuilderDialog", () => {
 		expect(svg?.textContent).toContain("90°")
 		expect(svg?.textContent).not.toMatch(/\b(?:P1|P2|P3|P5|C7)\b/)
 	})
+
+	it("previews pasted \\begin{circuitikz} live inside GeometryBuilderDialog and inserts a physics-diagram fence", () => {
+		const onApplyRawFence = vi.fn()
+		const onApply = vi.fn()
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={onApply}
+				onApplyRawFence={onApplyRawFence}
+			/>
+		)
+
+		fireEvent.click(screen.getByRole("tab", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tabDsl }))
+		const dslTextarea = document.querySelector<HTMLTextAreaElement>(
+			'[data-slot="geometry-dsl-textarea"]'
+		)!
+
+		const circuitSnippet = [
+			"\\begin{circuitikz}",
+			"  \\draw (0,0) to[V, v=$V_{in}$] (0,3)",
+			"        to[R, l=$R_1$] (3,3)",
+			"        to[short, -o] (4.2,3) node[right] {$V_{out}$};",
+			"  \\draw (3,3) to[R, l=$R_2$] (3,0);",
+			"  \\draw (0,0) -- (3,0) to[short, -o] (4.2,0) node[right] {GND};",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		fireEvent.change(dslTextarea, { target: { value: circuitSnippet } })
+		expect(document.querySelector('[data-slot="geometry-dsl-error"]')).toBeNull()
+
+		const circuitSvg = document.querySelector('[data-slot="circuitikz-svg"]')
+		expect(circuitSvg).not.toBeNull()
+		expect(circuitSvg?.querySelector('[data-circuit-dipole="voltage_source"] line')).not.toBeNull()
+		expect(circuitSvg?.querySelectorAll('[data-circuit-dipole="resistor"] polyline')).toHaveLength(2)
+		expect(circuitSvg?.querySelector('[data-circuit-voltage-arrow="true"] line[marker-end]')).not.toBeNull()
+		expect(circuitSvg?.textContent).toContain("GND")
+		expect(circuitSvg?.textContent).not.toMatch(/\b(?:P1|P2|P3|P4|P5|P6|P8)\b/)
+
+		fireEvent.click(screen.getByRole("button", { name: DEFAULT_GEOMETRY_BUILDER_COPY.insertLabel }))
+		expect(onApplyRawFence).toHaveBeenCalledTimes(1)
+		expect(onApplyRawFence).toHaveBeenCalledWith("physics-diagram", circuitSnippet)
+		expect(onApply).not.toHaveBeenCalled()
+	})
 })

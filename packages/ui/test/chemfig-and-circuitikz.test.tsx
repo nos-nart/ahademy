@@ -182,15 +182,36 @@ describe("chemfig and circuitikz rendering", () => {
 					"",
 					"\\begin{circuitikz}\\node[ground] at (0,0) {GND};\\end{circuitikz}",
 					"",
-					"\\begin{circuitikz}\\draw (0,0) to[V, l=$U$] (2,0) to[battery, l=$E$] (4,0) to[open, o-o] (4,2);\\end{circuitikz}"
+					"\\begin{circuitikz}[american]\\draw (0,0) to[V, l=$U$] (2,0) to[battery, l=$E$] (4,0) to[open, o-o] (4,2);\\end{circuitikz}",
+					"",
+					"\\begin{circuitikz}",
+					"  \\draw (0,0) to[V, v=$V_{in}$] (0,3) to[R, l=$R_1$] (3,3) to[short, -o] (4.2,3) node[right] {$V_{out}$};",
+					"  \\draw (3,3) to[R, l=$R_2$] (3,0);",
+					"  \\draw (0,0) -- (3,0) to[short, -o] (4.2,0) node[right] {GND};",
+					"\\end{circuitikz}"
 				].join("\n")}
 				locale="en"
 			/>
 		)
 		expect(rendered.container.querySelector('marker[orient="auto-start-reverse"]')).toBeTruthy()
-		expect(rendered.container.querySelectorAll('[data-slot="circuitikz-svg"]')).toHaveLength(2)
+		const circuits = rendered.container.querySelectorAll('[data-slot="circuitikz-svg"]')
+		expect(circuits).toHaveLength(3)
 		expect(rendered.container.querySelectorAll('[data-circuit-dipole="open"] line')).toHaveLength(0)
 		expect(rendered.container.querySelectorAll('[data-circuit-dipole="battery"] line')).toHaveLength(4)
 		expect(rendered.container.querySelector('[data-circuit-polarity="true"]')).toBeTruthy()
+
+		const stdSvg = circuits[2]!
+		expect(stdSvg.querySelector('[data-circuit-dipole="resistor"] polyline')).toBeTruthy()
+		expect(stdSvg.querySelector('[data-circuit-dipole="voltage_source"][data-circuit-style="standard"]')).toBeTruthy()
+		expect(stdSvg.querySelector('[data-circuit-polarity="true"]')).toBeNull()
+		expect(stdSvg.querySelector('[data-circuit-voltage-arrow="true"] line[marker-end]')).toBeTruthy()
+		const subTexts = [...stdSvg.querySelectorAll('tspan[baseline-shift="sub"], tspan')].map(
+			(el) => el.textContent
+		)
+		expect(subTexts).toContain("in")
+		expect(subTexts).toContain("out")
+		expect(subTexts).toContain("1")
+		expect(subTexts).toContain("2")
+		expect(stdSvg.textContent).toContain("GND")
 	})
 })

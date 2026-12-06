@@ -135,4 +135,30 @@ describe("CircuiTikZ parser", () => {
 			expect(nodeOnly.spec.circuitNodes?.[1]?.labelPos).toBe("top")
 		}
 	})
+
+	it("defaults plain \\begin{circuitikz} without style option to standard (zigzag R + European V)", () => {
+		const dividerTex = [
+			"\\begin{circuitikz}",
+			"  \\draw (0,0) to[V, v=$V_{in}$] (0,3)",
+			"        to[R, l=$R_1$] (3,3)",
+			"        to[short, -o] (4.2,3) node[right] {$V_{out}$};",
+			"  \\draw (3,3) to[R, l=$R_2$] (3,0);",
+			"  \\draw (0,0) -- (3,0) to[short, -o] (4.2,0) node[right] {GND};",
+			"\\end{circuitikz}"
+		].join("\n")
+
+		const parsed = parseCircuitikzToPhysicsDiagram(dividerTex)
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok) {
+			expect(parsed.spec.circuitStyle).toBe("standard")
+			const v = parsed.spec.circuitDipoles?.find((d) => d.kind === "voltage_source")
+			expect(v?.voltageLabel).toBe("Vᵢₙ")
+			const resistors = parsed.spec.circuitDipoles?.filter((d) => d.kind === "resistor") ?? []
+			expect(resistors).toHaveLength(2)
+			expect(resistors[0]?.label).toBe("R₁")
+			expect(resistors[1]?.label).toBe("R₂")
+			const gndLabel = parsed.spec.circuitNodes?.find((n) => n.label === "GND")
+			expect(gndLabel?.labelPos).toBe("right")
+		}
+	})
 })

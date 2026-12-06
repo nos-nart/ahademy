@@ -76,7 +76,7 @@ export function isCircuitikzCode(raw: string): boolean {
 	)
 }
 
-const resolveCircuitStyle = (raw: string): "european" | "american" => {
+const resolveCircuitStyle = (raw: string): "standard" | "european" | "american" => {
 	const cleanedRaw = raw
 		.split(/\r?\n/)
 		.map((line) => stripLineComment(line, true))
@@ -86,7 +86,12 @@ const resolveCircuitStyle = (raw: string): "european" | "american" => {
 			cleanedRaw
 		)
 	if (americanMatch) return "american"
-	return "european"
+	const europeanMatch =
+		/\\(?:usepackage|begin\{circuitikz\}|ctikzset)\s*(?:\[[^\]]*\beuropean\b[^\]]*\]|\{[^}]*\beuropean\b[^}]*\})/i.test(
+			cleanedRaw
+		)
+	if (europeanMatch) return "european"
+	return "standard"
 }
 
 const mapComponentTokenToKind = (
@@ -823,8 +828,8 @@ export function parseCircuitikzToPhysicsDiagram(
 	const spanY = Math.max(1, maxRawY - minRawY)
 	const pxPerUnit = Math.min(78, Math.max(52, Math.min(340 / spanX, 220 / spanY)))
 
-	const toSvgX = (x: number): number => round1((x - minRawX) * pxPerUnit + 56)
-	const toSvgY = (y: number): number => round1((maxRawY - y) * pxPerUnit + 44)
+	const toSvgX = (x: number): number => round1((x - minRawX) * pxPerUnit + 68)
+	const toSvgY = (y: number): number => round1((maxRawY - y) * pxPerUnit + 48)
 
 	const scaledDipoles = ctx.dipoles.map((d) => ({
 		...d,
@@ -839,8 +844,8 @@ export function parseCircuitikzToPhysicsDiagram(
 		y: toSvgY(n.y)
 	}))
 
-	const svgWidth = round1(spanX * pxPerUnit + 112)
-	const svgHeight = round1(spanY * pxPerUnit + 88)
+	const svgWidth = round1(spanX * pxPerUnit + 136)
+	const svgHeight = round1(spanY * pxPerUnit + 96)
 
 	return {
 		ok: true,

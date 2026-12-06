@@ -2822,17 +2822,12 @@ export function StemMarkdownEditor({
 		setGeometryDialogState({ mode: "insert" })
 	}
 
-	const handleApplyGeometrySpec = (spec: GeometryBlockSpec) => {
+	const dispatchFenceInsertOrReplace = (formattedFence: string) => {
 		const view = editor.viewRef.current
 		if (view === null || readOnly) {
 			setGeometryDialogState(null)
 			return
 		}
-		const fenceLang = GeometryBlockSpec.match(spec, {
-			"math-geometry": () => "math-geometry",
-			"math-3d": () => "math-3d"
-		})
-		const formattedFence = `\`\`\`${fenceLang}\n${formatGeometrySpecToDsl(spec)}\n\`\`\``
 		if (
 			geometryDialogState?.replaceFrom !== undefined &&
 			geometryDialogState.replaceTo !== undefined
@@ -2871,6 +2866,21 @@ export function StemMarkdownEditor({
 		}
 		setGeometryDialogState(null)
 		view.focus()
+	}
+
+	const handleApplyGeometrySpec = (spec: GeometryBlockSpec) => {
+		const fenceLang = GeometryBlockSpec.match(spec, {
+			"math-geometry": () => "math-geometry",
+			"math-3d": () => "math-3d"
+		})
+		dispatchFenceInsertOrReplace(`\`\`\`${fenceLang}\n${formatGeometrySpecToDsl(spec)}\n\`\`\``)
+	}
+
+	const handleApplyRawStemFence = (
+		fenceLanguage: "physics-diagram" | "chem-2d",
+		rawCode: string
+	) => {
+		dispatchFenceInsertOrReplace(`\`\`\`${fenceLanguage}\n${rawCode}\n\`\`\``)
 	}
 
 	const contextMenuItems = useMemo(() => buildContextMenuItems(locale), [locale])
@@ -3137,6 +3147,7 @@ export function StemMarkdownEditor({
 						container={portalContainer}
 						onGenerateFromPrompt={onGenerateGeometryFromPrompt}
 						onApply={handleApplyGeometrySpec}
+						onApplyRawFence={handleApplyRawStemFence}
 					/>
 				</Suspense>
 			) : null}
