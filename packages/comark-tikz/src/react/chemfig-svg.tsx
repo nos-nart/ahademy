@@ -221,6 +221,105 @@ function Chem2DAtomElement({
 	)
 }
 
+/** Renders symmetric top/bottom (or right/left when vertical) half-harpoons for equilibrium arrows. */
+function ChemEquilibriumArrow({
+	x1,
+	y1,
+	x2,
+	y2,
+	isVertical,
+	mx
+}: {
+	readonly x1: number
+	readonly y1: number
+	readonly x2: number
+	readonly y2: number
+	readonly isVertical: boolean
+	readonly mx: number
+}) {
+	const sep = 2.4
+	const strokeWidth = 1.5
+	const halfStroke = strokeWidth / 2
+	const barbHeight = 4.8
+
+	if (isVertical) {
+		const topY = Math.min(y1, y2)
+		const botY = Math.max(y1, y2)
+		const span = Math.max(1, botY - topY)
+		const barbLen = Math.min(8.5, span * 0.45)
+		const notchLen = barbLen * 0.73
+		const shaftTrim = barbLen * 0.65
+		const xRight = mx + sep
+		const xLeft = mx - sep
+		return (
+			<>
+				<line
+					x1={xRight}
+					y1={topY}
+					x2={xRight}
+					y2={botY - shaftTrim}
+					stroke="currentColor"
+					strokeWidth={strokeWidth}
+				/>
+				<polygon
+					points={`${xRight - halfStroke},${botY} ${xRight + barbHeight},${botY - barbLen} ${xRight + halfStroke},${botY - notchLen} ${xRight - halfStroke},${botY - notchLen}`}
+					fill="currentColor"
+				/>
+				<line
+					x1={xLeft}
+					y1={topY + shaftTrim}
+					x2={xLeft}
+					y2={botY}
+					stroke="currentColor"
+					strokeWidth={strokeWidth}
+				/>
+				<polygon
+					points={`${xLeft + halfStroke},${topY} ${xLeft - barbHeight},${topY + barbLen} ${xLeft - halfStroke},${topY + notchLen} ${xLeft + halfStroke},${topY + notchLen}`}
+					fill="currentColor"
+				/>
+			</>
+		)
+	}
+
+	const leftX = Math.min(x1, x2)
+	const rightX = Math.max(x1, x2)
+	const span = Math.max(1, rightX - leftX)
+	const barbLen = Math.min(8.5, span * 0.45)
+	const notchLen = barbLen * 0.73
+	const shaftTrim = barbLen * 0.65
+	const yTop = y1 - sep
+	const yBot = y1 + sep
+
+	return (
+		<>
+			<line
+				x1={leftX}
+				y1={yTop}
+				x2={rightX - shaftTrim}
+				y2={yTop}
+				stroke="currentColor"
+				strokeWidth={strokeWidth}
+			/>
+			<polygon
+				points={`${rightX},${yTop + halfStroke} ${rightX - barbLen},${yTop - barbHeight} ${rightX - notchLen},${yTop - halfStroke} ${rightX - notchLen},${yTop + halfStroke}`}
+				fill="currentColor"
+			/>
+			<line
+				x1={leftX + shaftTrim}
+				y1={yBot}
+				x2={rightX}
+				y2={yBot}
+				stroke="currentColor"
+				strokeWidth={strokeWidth}
+			/>
+			<polygon
+				points={`${leftX},${yBot - halfStroke} ${leftX + barbLen},${yBot + barbHeight} ${leftX + notchLen},${yBot + halfStroke} ${leftX + notchLen},${yBot - halfStroke}`}
+				fill="currentColor"
+			/>
+		</>
+	)
+}
+
 /** Renders a parsed chemical diagram layout (`Chem2DLayout`) into pure semantic SVG. */
 export function ChemfigSvgCanvas({
 	layout,
@@ -247,13 +346,15 @@ export function ChemfigSvgCanvas({
 			<defs>
 				<marker
 					id={arrowMarkerId}
-					markerWidth="7"
-					markerHeight="7"
-					refX="6"
-					refY="3.5"
+					viewBox="0 0 10 10"
+					markerUnits="userSpaceOnUse"
+					markerWidth="9"
+					markerHeight="9"
+					refX="8.8"
+					refY="5"
 					orient="auto-start-reverse"
 				>
-					<path d="M0,0 L7,3.5 L0,7 Z" fill="currentColor" />
+					<path d="M 0.5 1.5 L 9.5 5 L 0.5 8.5 L 2.5 5 Z" fill="currentColor" />
 				</marker>
 			</defs>
 			{layout.ringCircles?.map((rc, idx) => (
@@ -303,26 +404,14 @@ export function ChemfigSvgCanvas({
 				return (
 					<g key={`scheme-arrow-${idx}`} data-chem-scheme-arrow={arr.kind}>
 						{arr.kind === "equilibrium" ? (
-							<>
-								<line
-									x1={isVertical ? arr.x1 - 2.5 : arr.x1}
-									y1={isVertical ? arr.y : arr.y - 2.5}
-									x2={isVertical ? arr.x2 - 2.5 : arr.x2}
-									y2={isVertical ? y2 : y2 - 2.5}
-									stroke="currentColor"
-									strokeWidth={1.5}
-									markerEnd={`url(#${arrowMarkerId})`}
-								/>
-								<line
-									x1={isVertical ? arr.x2 + 2.5 : arr.x2}
-									y1={isVertical ? y2 : arr.y + 2.5}
-									x2={isVertical ? arr.x1 + 2.5 : arr.x1}
-									y2={isVertical ? arr.y : y2 + 2.5}
-									stroke="currentColor"
-									strokeWidth={1.5}
-									markerEnd={`url(#${arrowMarkerId})`}
-								/>
-							</>
+							<ChemEquilibriumArrow
+								x1={arr.x1}
+								y1={arr.y}
+								x2={arr.x2}
+								y2={y2}
+								isVertical={isVertical}
+								mx={mx}
+							/>
 						) : (
 							<line
 								x1={arr.kind === "backward" ? arr.x2 : arr.x1}
@@ -338,7 +427,7 @@ export function ChemfigSvgCanvas({
 						{arr.above !== undefined ? (
 							<text
 								x={isVertical ? mx + 10 : mx}
-								y={isVertical ? my : arr.y - 9}
+								y={isVertical ? my : arr.kind === "equilibrium" ? arr.y - 11 : arr.y - 9}
 								textAnchor={isVertical ? "start" : "middle"}
 								dominantBaseline={isVertical ? "central" : undefined}
 								fontSize={10.5}
@@ -351,7 +440,7 @@ export function ChemfigSvgCanvas({
 						{arr.below !== undefined ? (
 							<text
 								x={isVertical ? mx - 10 : mx}
-								y={isVertical ? my : arr.y + 15}
+								y={isVertical ? my : arr.kind === "equilibrium" ? arr.y + 18 : arr.y + 15}
 								textAnchor={isVertical ? "end" : "middle"}
 								dominantBaseline={isVertical ? "central" : undefined}
 								fontSize={10.5}

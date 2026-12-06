@@ -119,7 +119,7 @@ export function transformRedactSvgAttributesSource(
 	}
 	const patched = code.replace(
 		"/^(clip|fill|stroke)/",
-		"/^(clip|fill|stroke|stop|font|text|dominant|alignment|baseline|letter|word|marker|paint|shape|vector|pointer|color|flood|lighting|image|unicode|writing|overline|underline|strikethrough|glyph|horiz|vert|rendering|units|cap|xHeight)/"
+		"/^(clip(?!PathUnits\\b)|fill|stroke|stop|font|text(?!Length\\b)|dominant|alignment|baseline|letter|word|marker(?:Start|Mid|End)\\b|paint|shape|vector|pointer|color|flood|lighting|image|unicode|writing|overline|underline|strikethrough|glyph(?!Ref\\b)|horiz|vert|rendering|units|cap|xHeight)/"
 	)
 	if (!patched.includes("stop|font|text")) {
 		throw new Error(
@@ -131,7 +131,7 @@ export function transformRedactSvgAttributesSource(
 
 function redactVitestAndSsrParityPlugin() {
 	return {
-		name: "ahademy:redact-vitest-and-ssr-parity",
+		name: "ahademy:redact-vitest-and-ssr-parity-v2",
 		config(userConfig: { readonly test?: unknown }) {
 			const ssrMainFields = ["module", "jsnext:main", "jsnext", "main"]
 			return {

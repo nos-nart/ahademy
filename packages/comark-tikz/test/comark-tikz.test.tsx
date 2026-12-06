@@ -515,7 +515,10 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		const view = render(<ChemfigSvgCanvas layout={layout} ariaLabel="Benzene resonance" />)
 		const svg = view.container.querySelector('[data-slot="chem-2d-svg"]')
 		expect(svg?.querySelectorAll('[data-chem-scheme-arrow]')).toHaveLength(1)
-		expect(svg?.querySelector('[data-chem-scheme-arrow="double"]')).toBeTruthy()
+		const doubleArrowLine = svg?.querySelector('[data-chem-scheme-arrow="double"] line')
+		expect(doubleArrowLine).toBeTruthy()
+		expect(doubleArrowLine?.getAttribute("marker-end")).toMatch(/^url\(#chem-scheme-arrow-/)
+		expect(doubleArrowLine?.getAttribute("marker-start")).toMatch(/^url\(#chem-scheme-arrow-/)
 		expect(svg?.querySelector('[data-chem-ring-circle="true"]')).toBeTruthy()
 		expect(svg?.querySelector('[data-chem-atom="O"]')).toBeNull()
 		expect(svg?.textContent).toContain("or")
@@ -582,5 +585,48 @@ describe("@ahademy/comark-tikz standalone package", () => {
 				}
 			}
 		}
+	})
+
+	it("renders equilibrium scheme arrows as unclipped symmetric half-harpoons with explicit marker viewBox", () => {
+		const esterification = [
+			"\\schemestart",
+			"\\chemfig{CH_3-C(=[1]O)-[7]OH}",
+			"\\+ \\chemfig{C_2H_5OH}",
+			"\\arrow{<=>[$H^+$]}",
+			"\\chemfig{CH_3-C(=[1]O)-[7]OC_2H_5}",
+			"\\+ \\chemfig{H_2O}",
+			"\\schemestop"
+		].join("\n")
+
+		const layout = layoutChemfig(esterification)
+		const arr = layout.schemeArrows?.[0]
+		expect(arr).toBeDefined()
+		expect(arr?.kind).toBe("equilibrium")
+
+		const view = render(<ChemfigSvgCanvas layout={layout} ariaLabel="Esterification equilibrium" />)
+		const svg = view.container.querySelector('[data-slot="chem-2d-svg"]')
+		const marker = svg?.querySelector("defs marker")
+		expect(marker?.getAttribute("viewBox")).toBe("0 0 10 10")
+		expect(marker?.getAttribute("markerUnits")).toBe("userSpaceOnUse")
+		expect(marker?.getAttribute("markerWidth")).toBe("9")
+		expect(marker?.getAttribute("markerHeight")).toBe("9")
+		expect(marker?.getAttribute("marker-width")).toBeNull()
+		expect(marker?.getAttribute("marker-units")).toBeNull()
+
+		const eqGroup = svg?.querySelector('[data-chem-scheme-arrow="equilibrium"]')
+		expect(eqGroup).toBeTruthy()
+		const lines = eqGroup?.querySelectorAll("line") ?? []
+		const polygons = eqGroup?.querySelectorAll("polygon") ?? []
+		expect(lines).toHaveLength(2)
+		expect(polygons).toHaveLength(2)
+		for (const line of lines) {
+			expect(line.getAttribute("marker-end")).toBeNull()
+			expect(line.getAttribute("marker-start")).toBeNull()
+		}
+		const topTipX = Number(polygons[0]?.getAttribute("points")?.split(" ")[0]?.split(",")[0])
+		const bottomTipX = Number(polygons[1]?.getAttribute("points")?.split(" ")[0]?.split(",")[0])
+		expect(topTipX).toBe(Math.max(arr!.x1, arr!.x2))
+		expect(bottomTipX).toBe(Math.min(arr!.x1, arr!.x2))
+		expect(eqGroup?.textContent).toContain("H⁺")
 	})
 })
