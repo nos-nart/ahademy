@@ -1191,16 +1191,11 @@ const expandForeachListItems = (
 	return expanded
 }
 
-const expandAndParseForeach = (
+export const expandForeachStatements = (
 	cleaned: string,
 	lineNum: number,
-	ctx: Tikz2DParseContext,
-	depth: number
-): void => {
-	if (depth > 4) {
-		ctx.errors.push({ line: lineNum, message: "Nested \\foreach depth limit exceeded" })
-		return
-	}
+	macros: ReadonlyMap<string, number>
+): { readonly ok: true; readonly statements: ReadonlyArray<string> } | { readonly ok: false; readonly error: string } => {
 	const optRes = consumeBracketOptions(cleaned, "\\foreach".length)
 	const countMatch = /\bcount\s*=\s*\\([A-Za-z][A-Za-z0-9]*)/.exec(optRes.opts)
 	const countVar = countMatch?.[1]
@@ -1208,8 +1203,7 @@ const expandAndParseForeach = (
 	const afterOpts = cleaned.slice(optRes.nextPos)
 	const inMatch = /\bin\b/.exec(afterOpts)
 	if (inMatch === null) {
-		ctx.errors.push({ line: lineNum, message: `Invalid \\foreach syntax: ${cleaned}` })
-		return
+		return { ok: false, error: `Invalid \\foreach syntax: ${cleaned}` }
 	}
 	const varsRaw = afterOpts.slice(0, inMatch.index).trim()
 	const varNames = varsRaw
@@ -1217,15 +1211,13 @@ const expandAndParseForeach = (
 		.map((part) => part.trim().replace(/^\\/, ""))
 		.filter((name) => /^[A-Za-z][A-Za-z0-9]*$/.test(name))
 	if (varNames.length === 0) {
-		ctx.errors.push({ line: lineNum, message: `Invalid \\foreach loop variable: ${cleaned}` })
-		return
+		return { ok: false, error: `Invalid \\foreach loop variable: ${cleaned}` }
 	}
 
 	let pos = skipWhitespace(cleaned, optRes.nextPos + inMatch.index + inMatch[0].length)
 	const listBlock = cleaned[pos] === "{" ? extractBalancedBlock(cleaned, pos, "{", "}") : null
 	if (listBlock === null) {
-		ctx.errors.push({ line: lineNum, message: `Invalid \\foreach list: ${cleaned}` })
-		return
+		return { ok: false, error: `Invalid \\foreach list: ${cleaned}` }
 	}
 	pos = skipWhitespace(cleaned, listBlock.endIdx)
 
@@ -1233,26 +1225,24 @@ const expandAndParseForeach = (
 	if (cleaned[pos] === "{") {
 		const bodyBlock = extractBalancedBlock(cleaned, pos, "{", "}")
 		if (bodyBlock === null) {
-			ctx.errors.push({ line: lineNum, message: `Unclosed \\foreach body: ${cleaned}` })
-			return
+			return { ok: false, error: `Unclosed \\foreach body: ${cleaned}` }
 		}
 		bodyRaw = bodyBlock.content.trim()
 	} else {
 		bodyRaw = cleaned.slice(pos).trim()
 	}
 	if (bodyRaw.length === 0) {
-		ctx.errors.push({ line: lineNum, message: `Empty \\foreach body: ${cleaned}` })
-		return
+		return { ok: false, error: `Empty \\foreach body: ${cleaned}` }
 	}
 
-	const expandedItems = expandForeachListItems(listBlock.content, ctx.macros)
+	const expandedItems = expandForeachListItems(listBlock.content, macros)
 	if (expandedItems === null) {
-		ctx.errors.push({ line: lineNum, message: `Invalid \\foreach range: ${cleaned}` })
-		return
+		return { ok: false, error: `Invalid \\foreach range (line ${lineNum}): ${cleaned}` }
 	}
 
 	const allVarNames = countVar !== undefined ? [...varNames, countVar] : varNames
 	const varPattern = new RegExp(`\\\\(${allVarNames.join("|")})(?![A-Za-z0-9])`, "g")
+	const statements: Array<string> = []
 
 	for (let itemIdx = 0; itemIdx < expandedItems.length; itemIdx += 1) {
 		const rawItem = expandedItems[itemIdx]!
@@ -1271,8 +1261,29 @@ const expandAndParseForeach = (
 			(full, name: string) => replacements.get(name) ?? full
 		)
 		for (const stmt of splitGeometryInputStatements(substituted.split(/\r?\n/))) {
-			parseTikzStatement(stmt.cleaned, lineNum, ctx, depth + 1)
+			statements.push(stmt.cleaned)
 		}
+	}
+	return { ok: true, statements }
+}
+
+const expandAndParseForeach = (
+	cleaned: string,
+	lineNum: number,
+	ctx: Tikz2DParseContext,
+	depth: number
+): void => {
+	if (depth > 4) {
+		ctx.errors.push({ line: lineNum, message: "Nested \\foreach depth limit exceeded" })
+		return
+	}
+	const expanded = expandForeachStatements(cleaned, lineNum, ctx.macros)
+	if (!expanded.ok) {
+		ctx.errors.push({ line: lineNum, message: expanded.error })
+		return
+	}
+	for (const stmtCleaned of expanded.statements) {
+		parseTikzStatement(stmtCleaned, lineNum, ctx, depth + 1)
 	}
 }
 

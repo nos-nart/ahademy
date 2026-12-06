@@ -60,6 +60,7 @@ const TIKZ_BOILERPLATE_PREFIXES = [
 	"\\usepackage",
 	"\\usetikzlibrary",
 	"\\tikzset",
+	"\\ctikzset",
 	"\\tikzstyle",
 	"\\colorlet",
 	"\\definecolor",
@@ -67,6 +68,8 @@ const TIKZ_BOILERPLATE_PREFIXES = [
 	"\\end{document}",
 	"\\begin{tikzpicture}",
 	"\\end{tikzpicture}",
+	"\\begin{circuitikz}",
+	"\\end{circuitikz}",
 	"\\begin{scope}",
 	"\\end{scope}",
 	"\\clip",
@@ -82,6 +85,7 @@ const TIKZ_LINE_ONLY_PREFIXES = [
 	"\\tikzstyle",
 	"\\colorlet",
 	"\\definecolor",
+	"\\ctikzset",
 	"\\tkz"
 ] as const
 
@@ -701,7 +705,7 @@ const pushExpandedStatement = (
 		if (afterHeader === null) break
 		current = afterHeader
 	}
-	current = current.replace(/\s*\\end\{(?:tikzpicture|scope|document)\}\s*$/g, "").trim()
+	current = current.replace(/\s*\\end\{(?:tikzpicture|circuitikz|scope|document)\}\s*$/g, "").trim()
 	if (current.length > 0 && !isTikzBoilerplateStatement(current)) {
 		statements.push({ lineNum, cleaned: current })
 	}
@@ -727,7 +731,7 @@ export function splitGeometryInputStatements(rawLines: ReadonlyArray<string>): A
 		const trimmedStart = chunk.trim()
 		if (trimmedStart.length === 0) return
 
-		if (/^\\(?:begin|end)\{(?:tikzpicture|scope|document)\}/.test(trimmedStart)) {
+		if (/^\\(?:begin|end)\{(?:tikzpicture|circuitikz|scope|document)\}/.test(trimmedStart)) {
 			const tail = consumeEnvironmentHeader(trimmedStart)
 			if (tail !== null) {
 				if (tail.length === 0) {

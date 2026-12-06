@@ -8,6 +8,7 @@ import type {
 import { type ReactNode, useId } from "react"
 import { Badge } from "../components/badge"
 import { toSvgSafeId } from "../lib/utils"
+import { CircuitSvgCanvas } from "./circuit-svg-renderer"
 
 export type LatexInlineRenderer = (
 	formula: string,
@@ -669,6 +670,12 @@ export function PhysicsDiagramCard({
 					</span>
 				)}
 			</div>
+			{spec.circuitDipoles !== undefined && spec.circuitDipoles.length > 0 ? (
+				<CircuitSvgCanvas
+					spec={spec}
+					ariaLabel={spec.title ?? copy.physicsAriaFallback}
+				/>
+			) : (
 			<svg viewBox="0 0 340 200" className="h-44 w-full" role="img" aria-label={spec.title ?? copy.physicsAriaFallback}>
 				<defs>
 					<marker id={forceArrowId} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
@@ -727,6 +734,7 @@ export function PhysicsDiagramCard({
 					)
 				})}
 			</svg>
+			)}
 			{spec.notes !== undefined && (
 				<p className="mt-1 text-xs text-muted-foreground">{spec.notes}</p>
 			)}

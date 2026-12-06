@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect"
+import { isCircuitikzCode, parseCircuitikzToPhysicsDiagram } from "./circuitikz-parser"
 import { InvalidStemBlockError } from "./errors"
 import { parseGeometryDsl } from "./geometry-dsl"
 
@@ -531,7 +532,65 @@ export const PhysicsDiagramBlockSpec = Schema.Struct({
 			})
 		)
 	),
-	notes: Schema.optional(Schema.String)
+	notes: Schema.optional(Schema.String),
+	circuitStyle: Schema.optional(Schema.Literals(["european", "american"])),
+	circuitViewBox: Schema.optional(
+		Schema.Struct({
+			minX: Schema.Finite,
+			minY: Schema.Finite,
+			width: Schema.Finite,
+			height: Schema.Finite
+		})
+	),
+	circuitDipoles: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				id: Schema.NonEmptyString,
+				kind: Schema.Literals([
+					"wire",
+					"resistor",
+					"variable_resistor",
+					"capacitor",
+					"inductor",
+					"battery",
+					"voltage_source",
+					"ac_source",
+					"current_source",
+					"ammeter",
+					"voltmeter",
+					"switch_open",
+					"switch_closed",
+					"lamp",
+					"diode",
+					"led",
+					"fuse"
+				]),
+				fromX: Schema.Finite,
+				fromY: Schema.Finite,
+				toX: Schema.Finite,
+				toY: Schema.Finite,
+				label: Schema.optional(Schema.String),
+				currentLabel: Schema.optional(Schema.String),
+				voltageLabel: Schema.optional(Schema.String),
+				invert: Schema.optional(Schema.Boolean),
+				style: Schema.optional(Schema.Literals(["european", "american"])),
+				startPole: Schema.optional(Schema.Literals(["solid", "open"])),
+				endPole: Schema.optional(Schema.Literals(["solid", "open"]))
+			})
+		)
+	),
+	circuitNodes: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				id: Schema.NonEmptyString,
+				kind: Schema.Literals(["ground", "vcc", "junction", "open_terminal", "label"]),
+				x: Schema.Finite,
+				y: Schema.Finite,
+				label: Schema.optional(Schema.String),
+				labelPos: Schema.optional(Schema.String)
+			})
+		)
+	)
 })
 export type PhysicsDiagramBlockSpec = typeof PhysicsDiagramBlockSpec.Type
 
@@ -1366,6 +1425,13 @@ const normalizeStemBlockPayload = (language: string, rawParsed: unknown): unknow
 		case "chem-2d": {
 			if (
 				(typeof record.smiles !== "string" || record.smiles.trim().length === 0) &&
+				typeof record.chemfig === "string" &&
+				record.chemfig.trim().length > 0
+			) {
+				record.smiles = record.chemfig.trim()
+			}
+			if (
+				(typeof record.smiles !== "string" || record.smiles.trim().length === 0) &&
 				typeof record.formula === "string" &&
 				record.formula.trim().length > 0
 			) {
@@ -1755,6 +1821,8 @@ const normalizeStemBlockPayload = (language: string, rawParsed: unknown): unknow
 	return record
 }
 
+const CHEMFIG_TEX_BLOCK_REGEX = /\\(?:chemfig|schemestart|chemname|setchemfig|definesubmol)\b/
+
 export const decodeStemBlockFence = (
 	language: string,
 	rawJson: string
@@ -1777,6 +1845,21 @@ export const decodeStemBlockFence = (
 				})
 			}
 			return parsed.spec
+		}
+
+		if (language === "physics-diagram" && !trimmed.startsWith("{") && isCircuitikzCode(trimmed)) {
+			const parsed = parseCircuitikzToPhysicsDiagram(rawJson)
+			if (!parsed.ok) {
+				return yield* new InvalidStemBlockError({
+					language,
+					reason: parsed.error
+				})
+			}
+			return parsed.spec
+		}
+
+		if (language === "chem-2d" && !trimmed.startsWith("{") && CHEMFIG_TEX_BLOCK_REGEX.test(trimmed)) {
+			return { _tag: "chem-2d", smiles: trimmed }
 		}
 
 		const rawParsed = yield* Schema.decodeUnknownEffect(UnknownJsonFromString)(trimmed).pipe(
