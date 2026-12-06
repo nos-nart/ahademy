@@ -520,4 +520,67 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(svg?.querySelector('[data-chem-atom="O"]')).toBeNull()
 		expect(svg?.textContent).toContain("or")
 	})
+
+	it("renders all 13 TeXeR chemfig library examples including leading [6] Fischer glucose and 3-column Lewis tabular", () => {
+		const glucoseOpt =
+			"\\chemfig{[6]CHO-C(-[4]H)(-[0]OH)-C(-[4]HO)(-[0]H)-C(-[4]H)(-[0]OH)-C(-[4]H)(-[0]OH)-CH_2OH}"
+		const glucoseLayout = layoutChemfig(glucoseOpt)
+		expect(glucoseLayout.atoms).toHaveLength(14)
+		expect(glucoseLayout.bonds).toHaveLength(13)
+		const [, , gW, gH] = glucoseLayout.viewBox.split(" ").map(Number)
+		expect(gH!).toBeGreaterThan(gW!)
+
+		const lewisTable = [
+			"\\begin{tabular}{c@{\\qquad}c@{\\qquad}c}",
+			"  \\chemfig{H-[:-37.75]\\charge{225=\\:,315=\\:}{O}-[:37.75]H} &",
+			"  \\chemfig{\\charge{90=\\:}{N}(-[:-90]H)(-[:-150]H)-[:-30]H} &",
+			"  \\chemfig{\\charge{90=\\:,270=\\:}{O}=C=\\charge{90=\\:,270=\\:}{O}} \\\\[4pt]",
+			"  water & ammonia & carbon dioxide",
+			"\\end{tabular}"
+		].join("\n")
+		const lewisLayout = layoutChemfig(lewisTable)
+		expect(lewisLayout.atoms.some((a) => a.displayLabel.includes("tabular"))).toBe(false)
+		const lonePairs = lewisLayout.annotations?.filter((a) => a.text === "∶") ?? []
+		expect(lonePairs).toHaveLength(7)
+		expect(lonePairs.every((a) => a.rotateDeg !== undefined)).toBe(true)
+		expect(lewisLayout.annotations?.map((a) => a.text)).toEqual(
+			expect.arrayContaining(["water", "ammonia", "carbon dioxide"])
+		)
+
+		const lewisView = render(<ChemfigSvgCanvas layout={lewisLayout} ariaLabel="Lewis structures" />)
+		expect(lewisView.container.querySelectorAll('[data-slot="chem-2d-svg"] text[transform*="rotate("]')).toHaveLength(7)
+
+		const allTexerExamples = [
+			"\\chemfig{*6(-=-=-=)}",
+			"\\chemfig{H_3C-CH_2-OH}",
+			"\\chemfig{CH_3-C(=[:90]O)-[:330]OH}",
+			"\\chemfig{H_2N-C(-[2]H)(-[6]CH_3)-C(=[1]O)-[7]OH}",
+			glucoseOpt,
+			"\\chemfig{*6(=-=(-COOH)-(-O-[::-60]C(=[::-60]O)-[::60]CH_3)=-)}",
+			"\\chemfig{*6((=O)-N(-CH_3)-(=O)-N(-CH_3)-*5(-N=-N(-CH_3)-)=-)}",
+			"\\schemestart\n\\chemfig{A} \\+ \\chemfig{B}\n\\arrow{->[catalyst][heat]}\n\\chemfig{C}\n\\schemestop",
+			"\\schemestart\n\\chemfig{CH_3-C(=[1]O)-[7]OH}\n\\+ \\chemfig{C_2H_5OH}\n\\arrow{<=>[H$^+$]}[,0.7]\n\\chemfig{CH_3-C(=[1]O)-[7]OC_2H_5}\n\\+ \\chemfig{H_2O}\n\\schemestop",
+			lewisTable,
+			"\\schemestart\n\\chemfig{*6(=-=-=-)}\n\\arrow{<->}\n\\chemfig{*6(-=-=-=)}\n\\arrow(@c2--){0}[,0.4]\\quad\\text{or}\\quad\n\\chemfig{**6(------)}\n\\schemestop",
+			"\\chemfig{CHO-[6](-[4]H)(-[0]OH)-[6](-[4]HO)(-[0]H)-[6](-[4]H)(-[0]OH)-[6](-[4]H)(-[0]OH)-[6]CH_2OH}",
+			[
+				"\\begin{tabular}{c}",
+				"  \\chemfig{H_2N-CH_2-C(=[1]O)-[7]OH} \\quad $+$ \\quad \\chemfig{H_2N-CH_2-C(=[1]O)-[7]OH} \\\\[2pt]",
+				"  \\tikz\\draw[->, thick] (0,0) -- (0,-0.8); \\\\[2pt]",
+				"  \\chemfig{H_2N-CH_2-C(=[1]O)-[7,,,,draw=orange!85!black, line width=1.4pt]N(-[6]H)-CH_2-C(=[1]O)-[7]OH} \\quad $+$ \\quad \\chemfig{H_2O}",
+				"\\end{tabular}"
+			].join("\n")
+		]
+		for (const src of allTexerExamples) {
+			expect(isChemfigCode(src)).toBe(true)
+			const layout = layoutChemfig(src)
+			expect(layout.atoms.length).toBeGreaterThan(0)
+			for (let i = 0; i < layout.atoms.length; i += 1) {
+				for (let j = i + 1; j < layout.atoms.length; j += 1) {
+					const dist = Math.hypot(layout.atoms[i]!.x - layout.atoms[j]!.x, layout.atoms[i]!.y - layout.atoms[j]!.y)
+					expect(dist).toBeGreaterThanOrEqual(20)
+				}
+			}
+		}
+	})
 })

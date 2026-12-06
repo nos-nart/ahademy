@@ -327,6 +327,7 @@ export interface Chem2DLayout {
 				readonly text: string
 				readonly fontSize?: number | undefined
 				readonly tone?: "default" | "muted" | undefined
+				readonly rotateDeg?: number | undefined
 		  }>
 		| undefined
 	readonly schemeArrows?:

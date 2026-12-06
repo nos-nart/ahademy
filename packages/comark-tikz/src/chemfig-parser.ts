@@ -35,6 +35,7 @@ interface ParsedAnnotation {
 	readonly text: string
 	readonly fontSize?: number | undefined
 	readonly tone?: "default" | "muted" | undefined
+	readonly rotateDeg?: number | undefined
 }
 
 interface ParsedRingCircle {
@@ -408,13 +409,17 @@ const readChemfigAtomGroup = (
 							rawChargeVal = trimmedEntry.slice(colonIdx + 1)
 						}
 						const degNum = Number((head.split(":")[0] ?? "").replace(/[^\d.+-]/g, ""))
+						const resolvedDeg = Number.isFinite(degNum) ? degNum : 45
 						const chargeText = formatChargeGlyphText(rawChargeVal)
 						if (chargeText.length > 0) {
-							const rad = ((Number.isFinite(degNum) ? degNum : 45) * Math.PI) / 180
+							const rad = (resolvedDeg * Math.PI) / 180
 							state.annotations.push({
 								x: round2(anchorX + Math.cos(rad) * 14),
 								y: round2(anchorY - Math.sin(rad) * 14),
-								text: chargeText
+								text: chargeText,
+								...(chargeText === "∶"
+									? { rotateDeg: round2(-resolvedDeg), fontSize: 13, tone: "default" as const }
+									: {})
 							})
 						}
 					}
@@ -440,11 +445,15 @@ const readChemfigAtomGroup = (
 				for (const tok of angleTokens) {
 					const step = Number(tok)
 					if (Number.isFinite(step)) {
-						const rad = (step * 45 * Math.PI) / 180
+						const deg = step * 45
+						const rad = (deg * Math.PI) / 180
 						state.annotations.push({
-							x: round2(anchorX + Math.cos(rad) * 12),
-							y: round2(anchorY - Math.sin(rad) * 12),
-							text: "∶"
+							x: round2(anchorX + Math.cos(rad) * 13),
+							y: round2(anchorY - Math.sin(rad) * 13),
+							text: "∶",
+							rotateDeg: round2(-deg),
+							fontSize: 13,
+							tone: "default"
 						})
 					}
 				}
@@ -818,7 +827,8 @@ function parseChemfigSequence(
 	allowRootRingStart: boolean,
 	state: MoleculeParseState,
 	depth = 0,
-	preferInitialAngleForFirstBond = false
+	preferInitialAngleForFirstBond = false,
+	defaultBareAngleDeg = 0
 ): void {
 	if (depth >= MAX_PARSE_DEPTH || state.atoms.length >= MAX_CHEMFIG_ATOMS) return
 	const cursor: ChainCursor = { atomIdx: startAtomIdx, angleDeg: initialAngleDeg }
@@ -833,7 +843,16 @@ function parseChemfigSequence(
 		if (src[pos] === "(") {
 			const brBlk = extractBalancedBlock(src, pos, "(", ")")
 			if (brBlk !== null) {
-				parseChemfigSequence(brBlk.content, cursor.atomIdx, cursor.angleDeg, false, state, depth + 1, false)
+				parseChemfigSequence(
+					brBlk.content,
+					cursor.atomIdx,
+					cursor.angleDeg,
+					false,
+					state,
+					depth + 1,
+					false,
+					defaultBareAngleDeg
+				)
 				pos = brBlk.endIdx
 				continue
 			}
@@ -854,7 +873,10 @@ function parseChemfigSequence(
 		if (bond !== null) {
 			pos += bond.length
 			while (pos < src.length && /\s/.test(src[pos]!)) pos += 1
-			const bareBondDefault = isFirstBondInSequence && preferInitialAngleForFirstBond ? initialAngleDeg : 0
+			const bareBondDefault =
+				isFirstBondInSequence && preferInitialAngleForFirstBond
+					? initialAngleDeg
+					: defaultBareAngleDeg
 			let bondAngleDeg = bareBondDefault
 			let bondLenPx = BASE_BOND_LEN
 			let bondStrokeColor: string | undefined
@@ -946,6 +968,16 @@ const parseSingleChemfigMolecule = (
 		if (!changed) break
 	}
 
+	let seqBody = expanded.trimStart()
+	let globalDefaultAngleDeg = 0
+	if (seqBody.startsWith("[")) {
+		const leadOpt = extractBalancedBlock(seqBody, 0, "[", "]")
+		if (leadOpt !== null) {
+			globalDefaultAngleDeg = parseBondBracketSpec(leadOpt.content, 0).angleDeg
+			seqBody = seqBody.slice(leadOpt.endIdx).trimStart()
+		}
+	}
+
 	const state: MoleculeParseState = {
 		atoms: [{ symbol: "C", displayLabel: "", showLabel: false, charge: 0, x: 0, y: 0 }],
 		bonds: [],
@@ -954,7 +986,16 @@ const parseSingleChemfigMolecule = (
 		hooks: new Map()
 	}
 
-	parseChemfigSequence(expanded, 0, 0, true, state, 0, false)
+	parseChemfigSequence(
+		seqBody,
+		0,
+		globalDefaultAngleDeg,
+		true,
+		state,
+		0,
+		globalDefaultAngleDeg !== 0,
+		globalDefaultAngleDeg
+	)
 
 	let minX = Number.POSITIVE_INFINITY
 	let maxX = Number.NEGATIVE_INFINITY
@@ -1458,7 +1499,7 @@ const layoutSchemeRow = (
 			allRingCircles.push({ cx: round2(rc.cx + dx), cy: round2(rc.cy + dy), r: rc.r })
 		}
 		for (const ann of mol.annotations) {
-			allAnnotations.push({ x: round2(ann.x + dx), y: round2(ann.y + dy), text: ann.text })
+			allAnnotations.push({ ...ann, x: round2(ann.x + dx), y: round2(ann.y + dy) })
 		}
 		if (tok.name !== undefined && tok.name.length > 0) {
 			allAnnotations.push({
@@ -1555,21 +1596,200 @@ const layoutSchemeSequence = (
 	}
 }
 
+const extractTabularBody = (src: string): string | null => {
+	const m = /\\begin\{tabular\}/.exec(src)
+	if (m === null) return null
+	let pos = skipWhitespace(src, m.index + m[0].length)
+	if (src[pos] === "[") {
+		const optBlk = extractBalancedBlock(src, pos, "[", "]")
+		if (optBlk === null) return null
+		pos = skipWhitespace(src, optBlk.endIdx)
+	}
+	if (src[pos] !== "{") return null
+	const colSpecBlk = extractBalancedBlock(src, pos, "{", "}")
+	if (colSpecBlk === null) return null
+	const endIdx = src.indexOf("\\end{tabular}", colSpecBlk.endIdx)
+	if (endIdx < 0) return null
+	return src.slice(colSpecBlk.endIdx, endIdx)
+}
+
+const makeCaptionSchemeRow = (rawCell: string): LaidOutSchemeRow => {
+	const text = formatChemfigLabelText(rawCell)
+	if (text.length === 0) {
+		return {
+			atoms: [],
+			bonds: [],
+			ringCircles: [],
+			annotations: [],
+			schemeArrows: [],
+			schemePlusSigns: [],
+			width: 0,
+			minY: 0,
+			maxY: 0
+		}
+	}
+	const width = Math.max(24, round2(text.length * 7.5))
+	return {
+		atoms: [],
+		bonds: [],
+		ringCircles: [],
+		annotations: [
+			{
+				x: round2(width / 2),
+				y: 0,
+				text,
+				fontSize: 13,
+				tone: "default"
+			}
+		],
+		schemeArrows: [],
+		schemePlusSigns: [],
+		width,
+		minY: -11,
+		maxY: 11
+	}
+}
+
+const pushLaidOutRow = (
+	row: LaidOutSchemeRow,
+	offsetX: number,
+	offsetY: number,
+	out: {
+		atoms: Array<Chem2DAtomPoint>
+		bonds: Array<Chem2DBondSegment>
+		ringCircles: Array<ParsedRingCircle>
+		annotations: Array<ParsedAnnotation>
+		schemeArrows: Array<NonNullable<Chem2DLayout["schemeArrows"]>[number]>
+		schemePlusSigns: Array<NonNullable<Chem2DLayout["schemePlusSigns"]>[number]>
+	}
+): void => {
+	for (const a of row.atoms) {
+		out.atoms.push({ ...a, x: round2(a.x + offsetX), y: round2(a.y + offsetY) })
+	}
+	for (const b of row.bonds) {
+		out.bonds.push({
+			...b,
+			x1: round2(b.x1 + offsetX),
+			y1: round2(b.y1 + offsetY),
+			x2: round2(b.x2 + offsetX),
+			y2: round2(b.y2 + offsetY)
+		})
+	}
+	for (const rc of row.ringCircles) {
+		out.ringCircles.push({ cx: round2(rc.cx + offsetX), cy: round2(rc.cy + offsetY), r: rc.r })
+	}
+	for (const ann of row.annotations) {
+		out.annotations.push({ ...ann, x: round2(ann.x + offsetX), y: round2(ann.y + offsetY) })
+	}
+	for (const arr of row.schemeArrows) {
+		out.schemeArrows.push({
+			...arr,
+			x1: round2(arr.x1 + offsetX),
+			x2: round2(arr.x2 + offsetX),
+			y: round2(arr.y + offsetY),
+			...(arr.y2 !== undefined ? { y2: round2(arr.y2 + offsetY) } : {})
+		})
+	}
+	for (const plus of row.schemePlusSigns) {
+		out.schemePlusSigns.push({ x: round2(plus.x + offsetX), y: round2(plus.y + offsetY) })
+	}
+}
+
 const layoutTabularChemScheme = (
 	tabularBody: string,
 	rawInput: string,
 	submols: ReadonlyMap<string, string>
 ): Chem2DLayout => {
+	const rawRows = tabularBody.split(/\\\\(?:\s*\[[^\]]*\])?/)
+	const splitRows = rawRows
+		.map((r) => r.trim())
+		.filter((r) => r.length > 0)
+		.map((r) => splitTopLevelByChar(r, "&"))
+
+	const isMultiColumn = splitRows.some((cells) => cells.length > 1)
+	const padX = 28
+	const padY = 20
+	const rowGap = 12
+	const accum = {
+		atoms: [] as Array<Chem2DAtomPoint>,
+		bonds: [] as Array<Chem2DBondSegment>,
+		ringCircles: [] as Array<ParsedRingCircle>,
+		annotations: [] as Array<ParsedAnnotation>,
+		schemeArrows: [] as Array<NonNullable<Chem2DLayout["schemeArrows"]>[number]>,
+		schemePlusSigns: [] as Array<NonNullable<Chem2DLayout["schemePlusSigns"]>[number]>
+	}
+
+	if (isMultiColumn) {
+		const numCols = splitRows.reduce((maxC, r) => Math.max(maxC, r.length), 1)
+		const grid: Array<Array<LaidOutSchemeRow>> = splitRows.map((cells) =>
+			cells.map((cell) => {
+				const trimmedCell = cell.trim()
+				if (/\\(?:chemfig|chemname|arrow|\+)|\$\\(?:rightarrow|leftrightarrow|rightleftharpoons)\$|\$\+\$/.test(trimmedCell)) {
+					return layoutSchemeRow(trimmedCell, submols)
+				}
+				return makeCaptionSchemeRow(trimmedCell)
+			})
+		)
+		const colWidths: Array<number> = Array.from({ length: numCols }, (_, c) =>
+			grid.reduce((maxW, rowCells) => Math.max(maxW, rowCells[c]?.width ?? 0), 24)
+		)
+		const colGap = 36
+		const gridWidth = colWidths.reduce((s, w) => s + w, 0) + colGap * Math.max(0, numCols - 1)
+		const totalW = Math.max(240, round2(padX * 2 + gridWidth))
+		const startX = round2((totalW - gridWidth) / 2)
+		const colLeftX: Array<number> = []
+		let accX = startX
+		for (let c = 0; c < numCols; c += 1) {
+			colLeftX.push(round2(accX))
+			accX += colWidths[c]! + colGap
+		}
+
+		let cursorY = padY
+		for (let rIdx = 0; rIdx < grid.length; rIdx += 1) {
+			const rowCells = grid[rIdx]!
+			let rowMinY = 0
+			let rowMaxY = 0
+			for (const cell of rowCells) {
+				rowMinY = Math.min(rowMinY, cell.minY)
+				rowMaxY = Math.max(rowMaxY, cell.maxY)
+			}
+			const rowH = Math.max(22, round2(rowMaxY - rowMinY))
+			const offsetY = round2(cursorY - rowMinY)
+			for (let c = 0; c < rowCells.length; c += 1) {
+				const cell = rowCells[c]!
+				const offsetX = round2(colLeftX[c]! + (colWidths[c]! - cell.width) / 2)
+				pushLaidOutRow(cell, offsetX, offsetY, accum)
+			}
+			cursorY += rowH + (rIdx + 1 < grid.length ? rowGap : 0)
+		}
+
+		const totalH = Math.max(110, round2(cursorY + padY))
+		return {
+			resolved: {
+				inputRaw: rawInput,
+				resolvedSmiles: rawInput.trim(),
+				displayFormula: "",
+				inputKind: "chemfig"
+			},
+			atoms: accum.atoms,
+			bonds: accum.bonds,
+			viewBox: `0 0 ${totalW} ${totalH}`,
+			...(accum.ringCircles.length > 0 ? { ringCircles: accum.ringCircles } : {}),
+			...(accum.annotations.length > 0 ? { annotations: accum.annotations } : {}),
+			...(accum.schemeArrows.length > 0 ? { schemeArrows: accum.schemeArrows } : {}),
+			...(accum.schemePlusSigns.length > 0 ? { schemePlusSigns: accum.schemePlusSigns } : {}),
+			isSkeletal: true
+		}
+	}
+
 	type VerticalArrowRow = { readonly kind: "vertical_arrow"; readonly arrowKind: "forward" | "backward" }
 	type ParsedTabularEntry =
 		| VerticalArrowRow
 		| { readonly kind: "row"; readonly row: LaidOutSchemeRow }
 
-	const rawRows = tabularBody.split(/\\\\(?:\s*\[[^\]]*\])?/)
 	const entries: Array<ParsedTabularEntry> = []
-
-	for (const rawRow of rawRows) {
-		const trimmed = rawRow.trim()
+	for (const rawCells of splitRows) {
+		const trimmed = (rawCells[0] ?? "").trim()
 		if (trimmed.length === 0) continue
 
 		const tikzMatch = TIKZ_ARROW_ROW_REGEX.exec(trimmed)
@@ -1594,7 +1814,12 @@ const layoutTabularChemScheme = (
 		}
 
 		const row = layoutSchemeRow(trimmed, submols)
-		if (row.atoms.length > 0 || row.schemeArrows.length > 0 || row.schemePlusSigns.length > 0) {
+		if (
+			row.atoms.length > 0 ||
+			row.schemeArrows.length > 0 ||
+			row.schemePlusSigns.length > 0 ||
+			row.annotations.length > 0
+		) {
 			entries.push({ kind: "row", row })
 		}
 	}
@@ -1607,24 +1832,14 @@ const layoutTabularChemScheme = (
 		(acc, entry) => (entry.kind === "row" ? Math.max(acc, entry.row.width) : acc),
 		0
 	)
-	const padX = 28
-	const padY = 20
-	const rowGap = 12
 	const totalW = Math.max(240, round2(maxRowW + padX * 2))
-
-	const allAtoms: Array<Chem2DAtomPoint> = []
-	const allBonds: Array<Chem2DBondSegment> = []
-	const allRingCircles: Array<ParsedRingCircle> = []
-	const allAnnotations: Array<ParsedAnnotation> = []
-	const schemeArrows: Array<NonNullable<Chem2DLayout["schemeArrows"]>[number]> = []
-	const schemePlusSigns: Array<NonNullable<Chem2DLayout["schemePlusSigns"]>[number]> = []
 
 	let cursorY = padY
 	for (let i = 0; i < entries.length; i += 1) {
 		const entry = entries[i]!
 		if (entry.kind === "vertical_arrow") {
 			const cx = round2(totalW / 2)
-			schemeArrows.push({
+			accum.schemeArrows.push({
 				x1: cx,
 				x2: cx,
 				y: round2(cursorY + 2),
@@ -1639,38 +1854,7 @@ const layoutTabularChemScheme = (
 		const offsetX = round2((totalW - row.width) / 2)
 		const offsetY = round2(cursorY - row.minY)
 		const rowH = Math.max(36, round2(row.maxY - row.minY))
-
-		for (const a of row.atoms) {
-			allAtoms.push({ ...a, x: round2(a.x + offsetX), y: round2(a.y + offsetY) })
-		}
-		for (const b of row.bonds) {
-			allBonds.push({
-				...b,
-				x1: round2(b.x1 + offsetX),
-				y1: round2(b.y1 + offsetY),
-				x2: round2(b.x2 + offsetX),
-				y2: round2(b.y2 + offsetY)
-			})
-		}
-		for (const rc of row.ringCircles) {
-			allRingCircles.push({ cx: round2(rc.cx + offsetX), cy: round2(rc.cy + offsetY), r: rc.r })
-		}
-		for (const ann of row.annotations) {
-			allAnnotations.push({ ...ann, x: round2(ann.x + offsetX), y: round2(ann.y + offsetY) })
-		}
-		for (const arr of row.schemeArrows) {
-			schemeArrows.push({
-				...arr,
-				x1: round2(arr.x1 + offsetX),
-				x2: round2(arr.x2 + offsetX),
-				y: round2(arr.y + offsetY),
-				...(arr.y2 !== undefined ? { y2: round2(arr.y2 + offsetY) } : {})
-			})
-		}
-		for (const plus of row.schemePlusSigns) {
-			schemePlusSigns.push({ x: round2(plus.x + offsetX), y: round2(plus.y + offsetY) })
-		}
-
+		pushLaidOutRow(row, offsetX, offsetY, accum)
 		cursorY += rowH + (i + 1 < entries.length ? rowGap : 0)
 	}
 
@@ -1682,13 +1866,13 @@ const layoutTabularChemScheme = (
 			displayFormula: "",
 			inputKind: "chemfig"
 		},
-		atoms: allAtoms,
-		bonds: allBonds,
+		atoms: accum.atoms,
+		bonds: accum.bonds,
 		viewBox: `0 0 ${totalW} ${totalH}`,
-		...(allRingCircles.length > 0 ? { ringCircles: allRingCircles } : {}),
-		...(allAnnotations.length > 0 ? { annotations: allAnnotations } : {}),
-		...(schemeArrows.length > 0 ? { schemeArrows } : {}),
-		...(schemePlusSigns.length > 0 ? { schemePlusSigns } : {}),
+		...(accum.ringCircles.length > 0 ? { ringCircles: accum.ringCircles } : {}),
+		...(accum.annotations.length > 0 ? { annotations: accum.annotations } : {}),
+		...(accum.schemeArrows.length > 0 ? { schemeArrows: accum.schemeArrows } : {}),
+		...(accum.schemePlusSigns.length > 0 ? { schemePlusSigns: accum.schemePlusSigns } : {}),
 		isSkeletal: true
 	}
 }
@@ -1701,10 +1885,9 @@ export function layoutChemfig(rawInput: string): Chem2DLayout {
 		return layoutSchemeSequence(schemeMatch[1] ?? "", rawInput, submols)
 	}
 
-	const tabularMatch =
-		/\\begin\{tabular\}\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}([\s\S]*?)\\end\{tabular\}/.exec(cleaned)
-	if (tabularMatch !== null) {
-		return layoutTabularChemScheme(tabularMatch[1] ?? "", rawInput, submols)
+	const tabularBody = extractTabularBody(cleaned)
+	if (tabularBody !== null) {
+		return layoutTabularChemScheme(tabularBody, rawInput, submols)
 	}
 
 	const chemfigMatches = cleaned.match(/\\chemfig\b/g)
@@ -1761,9 +1944,9 @@ export function layoutChemfig(rawInput: string): Chem2DLayout {
 		...(mol.annotations.length > 0
 			? {
 					annotations: mol.annotations.map((ann) => ({
+						...ann,
 						x: round2(ann.x + dx),
-						y: round2(ann.y + dy),
-						text: ann.text
+						y: round2(ann.y + dy)
 					}))
 				}
 			: {}),

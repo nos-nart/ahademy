@@ -371,6 +371,11 @@ export function ChemfigSvgCanvas({
 					y={ann.y}
 					textAnchor="middle"
 					dominantBaseline="central"
+					transform={
+						ann.rotateDeg !== undefined && ann.rotateDeg !== 0
+							? `rotate(${ann.rotateDeg}, ${ann.x}, ${ann.y})`
+							: undefined
+					}
 					fontSize={ann.fontSize ?? 10.5}
 					fontWeight={ann.tone === "default" ? 500 : 600}
 					fontFamily={
