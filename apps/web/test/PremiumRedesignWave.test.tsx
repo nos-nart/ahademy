@@ -208,6 +208,18 @@ describe("Premium 4-screen redesign behavior (Home, Applications, Article Reader
 			firstReactionBtn?.querySelector('[data-slot="application-reaction-count"]')
 				?.textContent
 		).toBe("1")
+		const thanksNode = view.container.querySelector(
+			'[data-slot="application-reaction-thanks"]'
+		)
+		expect(thanksNode).toBeTruthy()
+		expect(thanksNode?.closest('[aria-live="polite"]')).toBeTruthy()
+		const handoffBand = view.container.querySelector(
+			'[data-slot="application-practice-handoff"]'
+		)
+		expect(handoffBand).toBeTruthy()
+		expect(
+			handoffBand?.querySelector('[data-slot="application-to-lesson-btn"]')
+		).toBeTruthy()
 	})
 
 	it("supports Undo when marking a mistake repaired and offers actionable empty CTAs + focus rings on /progress", () => {

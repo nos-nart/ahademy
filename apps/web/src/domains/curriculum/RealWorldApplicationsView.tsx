@@ -1332,14 +1332,14 @@ function AdminApplicationPostEditor({
 
 function ApplicationArticleReactionsBar({
 	locale,
-	conceptId,
+	pack,
 	index,
 	reactionState,
 	onToggleReaction,
 	onOpenConceptLesson
 }: {
 	readonly locale: AhademyLocale
-	readonly conceptId: ConceptId
+	readonly pack: ConceptPack
 	readonly index: number
 	readonly reactionState: ApplicationArticleReactionState
 	readonly onToggleReaction: (
@@ -1352,20 +1352,36 @@ function ApplicationArticleReactionsBar({
 	) => void
 }) {
 	const { t } = useI18n()
+	const hasUserReacted = REACTION_CATALOG.some(
+		(item) => reactionState.userReacted[item.kind]
+	)
 
 	return (
-		<div
+		<footer
 			data-slot="application-reactions-bar"
-			className="flex min-w-0 flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-end sm:justify-between"
+			className="space-y-5 border-t border-border/70 pt-6"
 		>
-			<div className="min-w-0 space-y-2.5">
-				<p className="text-xs font-medium text-muted-foreground">
-					{t.applications.reactionPrompt}
-				</p>
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+				<div className="space-y-0.5">
+					<p className="text-sm font-medium text-foreground">
+						{t.applications.reactionPrompt}
+					</p>
+					<div aria-live="polite" className="min-h-0">
+						{hasUserReacted ? (
+							<p
+								data-slot="application-reaction-thanks"
+								className="text-xs font-medium text-accent-ink"
+							>
+								{t.applications.reactionThanks}
+							</p>
+						) : null}
+					</div>
+				</div>
+
 				<div
 					role="group"
 					aria-label={t.applications.reactionPrompt}
-					className="flex flex-wrap items-center gap-2"
+					className="flex flex-wrap items-center gap-1.5"
 				>
 					{REACTION_CATALOG.map((reaction) => {
 						const isActive = reactionState.userReacted[reaction.kind]
@@ -1375,12 +1391,16 @@ function ApplicationArticleReactionsBar({
 								key={reaction.kind}
 								type="button"
 								size="sm"
+								variant="outline"
 								data-slot="application-reaction-btn"
 								data-reaction={reaction.kind}
 								aria-pressed={isActive}
-								variant={isActive ? "default" : "secondary"}
-								onClick={() => onToggleReaction(conceptId, reaction.kind)}
-								className="gap-1.5 text-xs tabular-nums"
+								onClick={() => onToggleReaction(pack.conceptId, reaction.kind)}
+								className={
+									isActive
+										? "gap-1.5 rounded-full border-primary-border bg-primary/15 px-3 text-xs font-semibold tabular-nums text-accent-ink hover:not-disabled:bg-primary/20 hover:not-disabled:text-accent-ink"
+										: "gap-1.5 rounded-full border-border/85 bg-background px-3 text-xs font-medium tabular-nums text-muted-foreground hover:not-disabled:border-primary-border/60 hover:not-disabled:bg-muted/45 hover:not-disabled:text-foreground"
+								}
 							>
 								<ReactionIcon kind={reaction.kind} />
 								<span>
@@ -1389,7 +1409,7 @@ function ApplicationArticleReactionsBar({
 								{count > 0 ? (
 									<span
 										data-slot="application-reaction-count"
-										className="font-semibold tabular-nums"
+										className="ml-0.5 font-semibold tabular-nums"
 									>
 										{count}
 									</span>
@@ -1400,16 +1420,41 @@ function ApplicationArticleReactionsBar({
 				</div>
 			</div>
 
-			<Button
-				type="button"
-				size="sm"
-				data-slot="application-to-lesson-btn"
-				onClick={() => onOpenConceptLesson(index, conceptId)}
-				className="self-start sm:self-end"
+			<div
+				data-slot="application-practice-handoff"
+				className="flex flex-col gap-4 rounded border border-border/80 bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5"
 			>
-				{t.applications.practiceTopicFull}
-			</Button>
-		</div>
+				<div className="min-w-0 space-y-1">
+					<div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+						<span className="inline-flex items-center gap-1.5 font-semibold text-accent-ink">
+							<SubjectIcon subject={pack.subject} size="xs" />
+							<span>{formatSubjectLabel(pack.subject, locale)}</span>
+						</span>
+						<span aria-hidden="true">·</span>
+						<span>{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}</span>
+						<span aria-hidden="true">·</span>
+						<span>{t.applications.practiceBandEyebrow}</span>
+					</div>
+					<p className="font-serif text-lg font-bold leading-snug text-foreground">
+						{pack.title}
+					</p>
+					<p className="text-xs leading-relaxed text-muted-foreground">
+						{t.applications.practiceBandDescription}
+					</p>
+				</div>
+
+				<div className="shrink-0">
+					<Button
+						type="button"
+						size="md"
+						data-slot="application-to-lesson-btn"
+						onClick={() => onOpenConceptLesson(index, pack.conceptId)}
+					>
+						{t.applications.practiceTopicFull}
+					</Button>
+				</div>
+			</div>
+		</footer>
 	)
 }
 
@@ -1598,7 +1643,7 @@ function ApplicationFullArticleView({
 
 					<ApplicationArticleReactionsBar
 						locale={locale}
-						conceptId={pack.conceptId}
+						pack={pack}
 						index={index}
 						reactionState={reactionState}
 						onToggleReaction={onToggleReaction}

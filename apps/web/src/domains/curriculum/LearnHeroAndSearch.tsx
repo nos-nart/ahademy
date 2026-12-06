@@ -201,12 +201,18 @@ function LearnHeroIllustration({ alt }: { readonly alt: string }) {
 			<img
 				src="/illustrations/home-stem-hero.webp"
 				alt={alt}
+				width={1600}
+				height={896}
+				decoding="async"
 				data-slot="learn-hero-illustration-img"
 				className="h-full w-full object-cover object-right opacity-95 transition-opacity duration-300 dark:opacity-0"
 			/>
 			<img
 				src="/illustrations/home-stem-hero-dark.webp"
 				alt=""
+				width={1600}
+				height={896}
+				decoding="async"
 				data-slot="learn-hero-illustration-dark-img"
 				className="absolute inset-0 h-full w-full object-cover object-right opacity-0 transition-opacity duration-300 dark:opacity-95"
 			/>
