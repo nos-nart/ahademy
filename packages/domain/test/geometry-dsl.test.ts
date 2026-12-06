@@ -463,4 +463,68 @@ describe("geometry DSL, TikZ interop, and deterministic local generator", () => 
 			expect(topoTikz.indexOf("(C)")).toBeLessThan(idxH)
 		}
 	})
+
+	it("parses TikZ triangles with incenter, \\foreach dot loops, and node directional offsets", () => {
+		const incenterTikz = [
+			"\\begin{tikzpicture}[thick]",
+			"  % I = (aA + bB + cC) / (a + b + c) = (1.8959, 1.2051) and r = area / s = 1.2051; D, E, F are the feet of the perpendiculars from I",
+			"  \\coordinate[label=below left:$A$] (A) at (0,0);",
+			"  \\coordinate[label=below right:$B$] (B) at (5,0);",
+			"  \\coordinate[label=above:$C$] (C) at (1.5,3.2);",
+			"  \\coordinate (I) at (1.8959,1.2051);",
+			"  \\coordinate[label=above right:$D$] (D) at (2.7091,2.0946);",
+			"  \\coordinate[label=above left:$E$] (E) at (0.8047,1.7166);",
+			"  \\coordinate[label=below:$F$] (F) at (1.8959,0);",
+			"  \\draw[orange!85!black, thin] (A) -- (I) (B) -- (I) (C) -- (I);",
+			"  \\draw[blue!70!black] (I) circle (1.2051);",
+			"  \\draw (A) -- (B) -- (C) -- cycle;",
+			"  \\draw[gray, thin] (I) -- (D) (I) -- (E) (I) -- node[right, pos=0.55, black] {$r$} (F);",
+			"  \\pic[draw, thin, angle radius=1.8mm] {right angle=I--F--B};",
+			"  \\pic[draw, thin, angle radius=1.8mm] {right angle=I--D--C};",
+			"  \\pic[draw, thin, angle radius=1.8mm] {right angle=I--E--A};",
+			"  \\fill (I) circle (1.8pt) node[left=3pt, yshift=3pt] {$I$};",
+			"  \\foreach \\p in {A, B, C, D, E, F} \\fill (\\p) circle (1.5pt);",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		const parsed = parseGeometryDsl(incenterTikz, "math-geometry")
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok && parsed.spec._tag === "math-geometry") {
+			expect(parsed.spec.points.map((p) => p.id)).toEqual(["A", "B", "C", "I", "D", "E", "F"])
+			const ptI = parsed.spec.points.find((p) => p.id === "I")
+			expect(ptI?.label).toBe("I")
+			expect(ptI?.labelPos).toBe("left")
+			expect(ptI?.showDot).toBe(true)
+			for (const id of ["A", "B", "C", "D", "E", "F"]) {
+				expect(parsed.spec.points.find((p) => p.id === id)?.showDot).toBe(true)
+			}
+			expect(parsed.spec.circles).toHaveLength(1)
+			expect(parsed.spec.angles).toHaveLength(3)
+			expect(parsed.spec.angles?.every((a) => a.kind === "right")).toBe(true)
+			expect(parsed.spec.segments.find((s) => s.from === "I" && s.to === "F")?.label).toBe("r")
+		}
+
+		// Tuple variables, numeric step range, block body, and \node[label=...] {}
+		const foreachVariants = [
+			"\\begin{tikzpicture}",
+			"  \\foreach \\x/\\y/\\name in {0/0/A, 4/0/B, 2/3/C} {",
+			"    \\coordinate[label=below:$\\name$] (\\name) at (\\x,\\y);",
+			"  }",
+			"  \\foreach \\k in {0, 120, ..., 240} \\coordinate (V\\k) at (\\k:1);",
+			"  \\node[circle, fill, label=below:$P$] (P) at (1,1) {};",
+			"  \\draw (A) -- (B) -- (C) -- cycle;",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		const variantsParsed = parseGeometryDsl(foreachVariants, "math-geometry")
+		expect(variantsParsed.ok).toBe(true)
+		if (variantsParsed.ok && variantsParsed.spec._tag === "math-geometry") {
+			for (const id of ["A", "B", "C", "V0", "V120", "V240", "P"]) {
+				expect(variantsParsed.spec.points.some((p) => p.id === id)).toBe(true)
+			}
+			const ptP = variantsParsed.spec.points.find((p) => p.id === "P")
+			expect(ptP?.label).toBe("P")
+			expect(ptP?.labelPos).toBe("bottom")
+		}
+	})
 })

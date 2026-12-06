@@ -11,6 +11,7 @@ import {
 	parseTikzPosFromOptions,
 	type PolygonFillKind,
 	skipWhitespace,
+	splitGeometryInputStatements,
 	splitTopLevelByChar,
 	splitTopLevelCsv,
 	stripOuterMathDelimiters,
@@ -1112,9 +1113,11 @@ const parseTopNodeStmt = (cleaned: string, lineNum: number, ctx: Tikz2DParseCont
 		const atBlock = cleaned[pos] === "(" ? extractBalancedBlock(cleaned, pos, "(", ")") : null
 		if (atBlock !== null) {
 			pos = skipWhitespace(cleaned, atBlock.endIdx)
+			const optLabel = parseTikzLabelOption(optRes.opts)
 			const labelBlock = cleaned[pos] === "{" ? extractBalancedBlock(cleaned, pos, "{", "}") : null
-			const rawLabel = labelBlock !== null ? stripOuterMathDelimiters(labelBlock.content) : ""
-			const labelPos = parseTikzPosFromOptions(optRes.opts)
+			const bracedLabel = labelBlock !== null ? stripOuterMathDelimiters(labelBlock.content) : ""
+			const rawLabel = bracedLabel.length > 0 ? bracedLabel : optLabel.label ?? ""
+			const labelPos = parseTikzPosFromOptions(optRes.opts) ?? optLabel.labelPos
 			const resolved = resolveTikzCoordInner(atBlock.content, false, null, ctx)
 			if (resolved !== null) {
 				ctx.sawTikzCoords = true
@@ -1141,13 +1144,151 @@ const parseTopNodeStmt = (cleaned: string, lineNum: number, ctx: Tikz2DParseCont
 	ctx.errors.push({ line: lineNum, message: `Invalid \\node specification: ${cleaned}` })
 }
 
+const MAX_FOREACH_ITEMS = 128
+
+const expandForeachListItems = (
+	rawList: string,
+	macros: ReadonlyMap<string, number>
+): Array<string> | null => {
+	const tokens = splitTopLevelCsv(rawList)
+	const expanded: Array<string> = []
+	const pushVal = (v: number): boolean => {
+		if (expanded.length >= MAX_FOREACH_ITEMS) return false
+		expanded.push(Number(v.toFixed(6)).toString())
+		return true
+	}
+
+	let idx = 0
+	while (idx < tokens.length) {
+		if (tokens[idx + 2] === "..." && idx + 3 < tokens.length) {
+			const a = evaluateTikzScalarExpr(tokens[idx]!, macros)
+			const b = evaluateTikzScalarExpr(tokens[idx + 1]!, macros)
+			const z = evaluateTikzScalarExpr(tokens[idx + 3]!, macros)
+			if (a === null || b === null || z === null || Math.abs(b - a) < 1e-9) return null
+			const step = b - a
+			for (let val = a; step > 0 ? val <= z + 1e-6 : val >= z - 1e-6; val += step) {
+				if (!pushVal(val)) return null
+			}
+			idx += 4
+			continue
+		}
+		if (tokens[idx + 1] === "..." && idx + 2 < tokens.length) {
+			const a = evaluateTikzScalarExpr(tokens[idx]!, macros)
+			const z = evaluateTikzScalarExpr(tokens[idx + 2]!, macros)
+			if (a === null || z === null) return null
+			const step = z >= a ? 1 : -1
+			for (let val = a; step > 0 ? val <= z + 1e-6 : val >= z - 1e-6; val += step) {
+				if (!pushVal(val)) return null
+			}
+			idx += 3
+			continue
+		}
+		if (expanded.length >= MAX_FOREACH_ITEMS) return null
+		expanded.push(tokens[idx]!)
+		idx += 1
+	}
+
+	return expanded
+}
+
+const expandAndParseForeach = (
+	cleaned: string,
+	lineNum: number,
+	ctx: Tikz2DParseContext,
+	depth: number
+): void => {
+	if (depth > 4) {
+		ctx.errors.push({ line: lineNum, message: "Nested \\foreach depth limit exceeded" })
+		return
+	}
+	const optRes = consumeBracketOptions(cleaned, "\\foreach".length)
+	const countMatch = /\bcount\s*=\s*\\([A-Za-z][A-Za-z0-9]*)/.exec(optRes.opts)
+	const countVar = countMatch?.[1]
+
+	const afterOpts = cleaned.slice(optRes.nextPos)
+	const inMatch = /\bin\b/.exec(afterOpts)
+	if (inMatch === null) {
+		ctx.errors.push({ line: lineNum, message: `Invalid \\foreach syntax: ${cleaned}` })
+		return
+	}
+	const varsRaw = afterOpts.slice(0, inMatch.index).trim()
+	const varNames = varsRaw
+		.split("/")
+		.map((part) => part.trim().replace(/^\\/, ""))
+		.filter((name) => /^[A-Za-z][A-Za-z0-9]*$/.test(name))
+	if (varNames.length === 0) {
+		ctx.errors.push({ line: lineNum, message: `Invalid \\foreach loop variable: ${cleaned}` })
+		return
+	}
+
+	let pos = skipWhitespace(cleaned, optRes.nextPos + inMatch.index + inMatch[0].length)
+	const listBlock = cleaned[pos] === "{" ? extractBalancedBlock(cleaned, pos, "{", "}") : null
+	if (listBlock === null) {
+		ctx.errors.push({ line: lineNum, message: `Invalid \\foreach list: ${cleaned}` })
+		return
+	}
+	pos = skipWhitespace(cleaned, listBlock.endIdx)
+
+	let bodyRaw = ""
+	if (cleaned[pos] === "{") {
+		const bodyBlock = extractBalancedBlock(cleaned, pos, "{", "}")
+		if (bodyBlock === null) {
+			ctx.errors.push({ line: lineNum, message: `Unclosed \\foreach body: ${cleaned}` })
+			return
+		}
+		bodyRaw = bodyBlock.content.trim()
+	} else {
+		bodyRaw = cleaned.slice(pos).trim()
+	}
+	if (bodyRaw.length === 0) {
+		ctx.errors.push({ line: lineNum, message: `Empty \\foreach body: ${cleaned}` })
+		return
+	}
+
+	const expandedItems = expandForeachListItems(listBlock.content, ctx.macros)
+	if (expandedItems === null) {
+		ctx.errors.push({ line: lineNum, message: `Invalid \\foreach range: ${cleaned}` })
+		return
+	}
+
+	const allVarNames = countVar !== undefined ? [...varNames, countVar] : varNames
+	const varPattern = new RegExp(`\\\\(${allVarNames.join("|")})(?![A-Za-z0-9])`, "g")
+
+	for (let itemIdx = 0; itemIdx < expandedItems.length; itemIdx += 1) {
+		const rawItem = expandedItems[itemIdx]!
+		const tupleParts = varNames.length > 1 ? splitTopLevelByChar(rawItem, "/") : [rawItem]
+		const replacements = new Map<string, string>()
+		for (let vIdx = 0; vIdx < varNames.length; vIdx += 1) {
+			const val = (tupleParts[vIdx] ?? tupleParts[tupleParts.length - 1] ?? "").trim()
+			replacements.set(varNames[vIdx]!, val)
+		}
+		if (countVar !== undefined) {
+			replacements.set(countVar, String(itemIdx + 1))
+		}
+
+		const substituted = bodyRaw.replace(
+			varPattern,
+			(full, name: string) => replacements.get(name) ?? full
+		)
+		for (const stmt of splitGeometryInputStatements(substituted.split(/\r?\n/))) {
+			parseTikzStatement(stmt.cleaned, lineNum, ctx, depth + 1)
+		}
+	}
+}
+
 /** Parses one TikZ or tkz-euclide statement into the active 2D builder context. */
 export function parseTikzStatement(
 	cleaned: string,
 	lineNum: number,
-	ctx: Tikz2DParseContext
+	ctx: Tikz2DParseContext,
+	depth = 0
 ): void {
 	if (isTikzBoilerplateStatement(cleaned)) return
+
+	if (/^\\foreach(?:\s|\[|\\)/.test(cleaned)) {
+		expandAndParseForeach(cleaned, lineNum, ctx, depth)
+		return
+	}
 
 	const macroHeadMatch =
 		/^\\(?:pgfmathsetmacro|def)\s*(?:\{\\([A-Za-z][A-Za-z0-9]*)\}|\\([A-Za-z][A-Za-z0-9]*))\s*/.exec(

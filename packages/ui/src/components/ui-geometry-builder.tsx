@@ -32,6 +32,7 @@ import {
 	solveMathGeometry2DPoints
 } from "@ahademy/domain"
 import {
+	AlertCircle,
 	ArrowDownToLine,
 	Check,
 	Circle as CircleIcon,
@@ -794,6 +795,7 @@ function GeometryBuilderDialogContent({
 	const [isAiGenerating, setIsAiGenerating] = React.useState<boolean>(false)
 	const [aiError, setAiError] = React.useState<string | null>(null)
 	const [copiedTikz, setCopiedTikz] = React.useState<boolean>(false)
+	const [copiedCode, setCopiedCode] = React.useState<boolean>(false)
 	const [snapPreview2D, setSnapPreview2D] = React.useState<Geometry2DSnapCandidate | null>(null)
 	const [hoverCoord2D, setHoverCoord2D] = React.useState<{
 		readonly x: number
@@ -811,6 +813,8 @@ function GeometryBuilderDialogContent({
 	const svg3DRef = React.useRef<SVGSVGElement | null>(null)
 	const prevInitialSpecRef = React.useRef<GeometryBlockSpec | undefined>(initialSpec)
 	const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+	const copyCodeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+	const codeGutterRef = React.useRef<HTMLDivElement | null>(null)
 	const isMountedRef = React.useRef<boolean>(true)
 	const draft2DRef = React.useRef<MathGeometryBlockSpec>(draft2D)
 	const draft3DRef = React.useRef<Math3DBlockSpec>(draft3D)
@@ -867,6 +871,9 @@ function GeometryBuilderDialogContent({
 			isMountedRef.current = false
 			if (copyTimerRef.current !== null) {
 				clearTimeout(copyTimerRef.current)
+			}
+			if (copyCodeTimerRef.current !== null) {
+				clearTimeout(copyCodeTimerRef.current)
 			}
 		}
 	}, [])
@@ -1133,6 +1140,22 @@ function GeometryBuilderDialogContent({
 				setCopiedTikz(false)
 			}
 		}, 1800)
+	}
+
+	const handleCopyCode = () => {
+		const clipboard = globalThis.navigator?.clipboard
+		if (clipboard !== undefined) {
+			void Promise.resolve(clipboard.writeText(dslText)).catch(() => undefined)
+		}
+		setCopiedCode(true)
+		if (copyCodeTimerRef.current !== null) {
+			clearTimeout(copyCodeTimerRef.current)
+		}
+		copyCodeTimerRef.current = setTimeout(() => {
+			if (isMountedRef.current) {
+				setCopiedCode(false)
+			}
+		}, 1600)
 	}
 
 	const applyGeneratedSpec = (nextSpec: GeometryBlockSpec) => {
@@ -2209,6 +2232,9 @@ function GeometryBuilderDialogContent({
 		(draft3D.heights ?? []).length > 0 ||
 		(draft3D.crossSection ?? []).length >= 3
 
+	const codeLineCount = Math.max(1, dslText.split(/\r?\n/).length)
+	const errorLineSet = new Set(dslErrors.map((err) => err.line))
+
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Content
@@ -2477,7 +2503,10 @@ function GeometryBuilderDialogContent({
 				<div className="mt-3 flex flex-col gap-3 md:flex-row">
 					<div
 						data-slot="geometry-left-pane"
-						className="relative flex h-64 w-full shrink-0 flex-col overflow-hidden rounded border border-border bg-muted/20 md:h-auto md:w-72"
+						className={cn(
+							"relative flex h-72 w-full shrink-0 flex-col overflow-hidden rounded border border-border bg-muted/20 transition-[width] duration-200 ease-out md:h-auto",
+							leftTab === "dsl" ? "md:w-[340px] lg:w-[380px]" : "md:w-72"
+						)}
 					>
 						<div className="flex min-h-0 flex-1 flex-col md:absolute md:inset-0">
 							<Tabs
@@ -2983,56 +3012,134 @@ function GeometryBuilderDialogContent({
 									</div>
 								</ScrollArea>
 							) : (
-								<div className="flex min-h-0 flex-1 flex-col gap-1.5 p-2">
-									<ButtonGroup aria-label={copy.tabDsl} className="w-full shrink-0">
-										<Button
-											type="button"
-											size="xs"
-											data-slot="geometry-code-format-dsl"
-											variant={codeFormat === "dsl" ? "default" : "secondary"}
-											aria-pressed={codeFormat === "dsl"}
-											onClick={() => handleCodeFormatChange("dsl")}
-											className="flex-1"
+								<div className="flex min-h-0 flex-1 flex-col bg-background">
+									<div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-muted/30 px-2.5 py-1.5">
+										<ButtonGroup aria-label={copy.tabDsl}>
+											<Button
+												type="button"
+												size="xs"
+												variant="outline"
+												data-slot="geometry-code-format-dsl"
+												aria-pressed={codeFormat === "dsl"}
+												onClick={() => handleCodeFormatChange("dsl")}
+												className={cn(
+													"min-h-7 h-7 px-2.5 py-0.5 text-[11px] font-medium",
+													codeFormat === "dsl" &&
+														"z-10 border-primary-border bg-primary font-semibold text-primary-foreground hover:not-disabled:bg-primary hover:not-disabled:text-primary-foreground hover:not-disabled:gradient-hover-primary"
+												)}
+											>
+												DSL
+											</Button>
+											<Button
+												type="button"
+												size="xs"
+												variant="outline"
+												data-slot="geometry-code-format-tikz"
+												aria-pressed={codeFormat === "tikz"}
+												onClick={() => handleCodeFormatChange("tikz")}
+												className={cn(
+													"min-h-7 h-7 px-2.5 py-0.5 text-[11px] font-medium",
+													codeFormat === "tikz" &&
+														"z-10 border-primary-border bg-primary font-semibold text-primary-foreground hover:not-disabled:bg-primary hover:not-disabled:text-primary-foreground hover:not-disabled:gradient-hover-primary"
+												)}
+											>
+												TikZ
+											</Button>
+										</ButtonGroup>
+
+										<div className="flex items-center gap-1.5">
+											<span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+												{codeLineCount}L
+											</span>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												data-slot="geometry-code-copy-btn"
+												aria-label={copiedCode ? copy.copiedTikzLabel : copy.copyTikzLabel}
+												onClick={handleCopyCode}
+												className="size-6 text-muted-foreground hover:text-foreground"
+											>
+												{copiedCode ? (
+													<Check className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+												) : (
+													<Copy className="size-3" aria-hidden="true" />
+												)}
+											</Button>
+										</div>
+									</div>
+
+									<div className="relative flex min-h-0 flex-1 overflow-hidden bg-background focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary-border/40">
+										<div
+											ref={codeGutterRef}
+											aria-hidden="true"
+											data-slot="geometry-code-gutter"
+											className="w-8 shrink-0 select-none overflow-hidden border-r border-border/50 bg-muted/25 py-2.5 text-right font-mono text-[11px] leading-[1.6] tabular-nums text-muted-foreground/65"
 										>
-											DSL
-										</Button>
-										<Button
-											type="button"
-											size="xs"
-											data-slot="geometry-code-format-tikz"
-											variant={codeFormat === "tikz" ? "default" : "secondary"}
-											aria-pressed={codeFormat === "tikz"}
-											onClick={() => handleCodeFormatChange("tikz")}
-											className="flex-1"
-										>
-											TikZ
-										</Button>
-									</ButtonGroup>
-									<Textarea
-										data-slot="geometry-dsl-textarea"
-										aria-label={copy.tabDsl}
-										variant="outline"
-										readOnly={activeMode === "math-3d" && codeFormat === "tikz"}
-										placeholder={copy.dslPlaceholder}
-										value={dslText}
-										onChange={handleDslTextChange}
-										spellCheck={false}
-										className="min-h-0 flex-1 resize-none font-mono text-xs leading-relaxed"
-									/>
+											{globalThis.Array.from({ length: codeLineCount }, (_, idx) => {
+												const lineNumber = idx + 1
+												const isErrorLine = errorLineSet.has(lineNumber)
+												return (
+													<div
+														key={lineNumber}
+														data-error-line={isErrorLine ? "true" : undefined}
+														className={cn(
+															"pr-1.5",
+															isErrorLine && "bg-destructive/15 font-semibold text-destructive"
+														)}
+													>
+														{lineNumber}
+													</div>
+												)
+											})}
+										</div>
+
+										<Textarea
+											data-slot="geometry-dsl-textarea"
+											aria-label={copy.tabDsl}
+											variant="outline"
+											readOnly={activeMode === "math-3d" && codeFormat === "tikz"}
+											wrap="off"
+											placeholder={copy.dslPlaceholder}
+											value={dslText}
+											onChange={handleDslTextChange}
+											onScroll={(event) => {
+												if (codeGutterRef.current !== null) {
+													codeGutterRef.current.scrollTop = event.currentTarget.scrollTop
+												}
+											}}
+											spellCheck={false}
+											className="min-h-0 flex-1 resize-none overflow-x-auto whitespace-pre rounded-none border-0 bg-transparent px-2.5 py-2.5 font-mono text-[11.5px] leading-[1.6] text-foreground hover:not-disabled:border-0 focus:border-0 focus-visible:ring-0 read-only:bg-muted/15 read-only:text-muted-foreground"
+										/>
+									</div>
+
 									{dslErrors.length === 0 ? (
 										<div
 											data-slot="geometry-dsl-status"
-											className="flex items-center gap-1 text-[11px] font-medium text-success-border"
+											className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-muted/20 px-2.5 py-1.5 text-[11px]"
 										>
-											<Check className="size-3" aria-hidden="true" />
-											<span>{copy.dslValidStatus}</span>
+											<span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+												<Check className="size-3" aria-hidden="true" />
+												<span>{copy.dslValidStatus}</span>
+											</span>
+											{activeMode === "math-3d" && codeFormat === "tikz" ? (
+												<Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+													3D → TikZ
+												</Badge>
+											) : null}
 										</div>
 									) : (
 										<div
 											data-slot="geometry-dsl-error"
-											className="text-[11px] font-medium text-destructive"
+											className="flex max-h-24 shrink-0 items-start gap-2 overflow-y-auto border-t border-destructive/25 bg-destructive/8 px-2.5 py-2 text-[11px] leading-snug text-destructive"
 										>
-											{copy.dslErrorPrefix} {dslErrors[0]?.line ?? 1}: {dslErrors[0]?.message}
+											<AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+											<div className="min-w-0 break-words">
+												<span className="font-semibold">
+													{copy.dslErrorPrefix} {dslErrors[0]?.line ?? 1}:
+												</span>{" "}
+												{dslErrors[0]?.message}
+											</div>
 										</div>
 									)}
 								</div>

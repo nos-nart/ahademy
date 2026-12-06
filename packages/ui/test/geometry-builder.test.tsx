@@ -920,4 +920,76 @@ describe("GeometryBuilderDialog", () => {
 			screen.getByRole("img", { name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria3d })
 		).toBeTruthy()
 	})
+
+	it("renders incenter TikZ with \\foreach, line-number gutter, error line highlight, and flat format switch", () => {
+		render(
+			<GeometryBuilderDialog
+				open
+				initialSpec={makeMathGeometryPreset("right_triangle")}
+				onOpenChange={vi.fn()}
+				onApply={vi.fn()}
+			/>
+		)
+
+		fireEvent.click(screen.getByRole("tab", { name: DEFAULT_GEOMETRY_BUILDER_COPY.tabDsl }))
+
+		const dslBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="geometry-code-format-dsl"]'
+		)!
+		const tikzBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="geometry-code-format-tikz"]'
+		)!
+		const dslTextarea = document.querySelector<HTMLTextAreaElement>(
+			'[data-slot="geometry-dsl-textarea"]'
+		)!
+
+		expect(dslBtn.getAttribute("data-variant")).toBe("outline")
+		expect(tikzBtn.getAttribute("data-variant")).toBe("outline")
+
+		const incenterSnippet = [
+			"\\begin{tikzpicture}[thick]",
+			"  % incenter & incircle",
+			"  \\coordinate[label=below left:$A$] (A) at (0,0);",
+			"  \\coordinate[label=below right:$B$] (B) at (5,0);",
+			"  \\coordinate[label=above:$C$] (C) at (1.5,3.2);",
+			"  \\coordinate (I) at (1.8959,1.2051);",
+			"  \\coordinate[label=above right:$D$] (D) at (2.7091,2.0946);",
+			"  \\coordinate[label=above left:$E$] (E) at (0.8047,1.7166);",
+			"  \\coordinate[label=below:$F$] (F) at (1.8959,0);",
+			"  \\draw[orange!85!black, thin] (A) -- (I) (B) -- (I) (C) -- (I);",
+			"  \\draw[blue!70!black] (I) circle (1.2051);",
+			"  \\draw (A) -- (B) -- (C) -- cycle;",
+			"  \\draw[gray, thin] (I) -- (D) (I) -- (E) (I) -- node[right, pos=0.55, black] {$r$} (F);",
+			"  \\pic[draw, thin, angle radius=1.8mm] {right angle=I--F--B};",
+			"  \\pic[draw, thin, angle radius=1.8mm] {right angle=I--D--C};",
+			"  \\pic[draw, thin, angle radius=1.8mm] {right angle=I--E--A};",
+			"  \\fill (I) circle (1.8pt) node[left=3pt, yshift=3pt] {$I$};",
+			"  \\foreach \\p in {A, B, C, D, E, F} \\fill (\\p) circle (1.5pt);",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		fireEvent.change(dslTextarea, { target: { value: incenterSnippet } })
+		expect(tikzBtn.getAttribute("aria-pressed")).toBe("true")
+		expect(document.querySelector('[data-slot="geometry-dsl-error"]')).toBeNull()
+
+		const gutter = document.querySelector('[data-slot="geometry-code-gutter"]')
+		expect(gutter?.children.length).toBe(19)
+
+		const canvas2d = screen.getByRole("img", {
+			name: DEFAULT_GEOMETRY_BUILDER_COPY.canvasAria2d
+		})
+		expect(canvas2d.textContent).toContain("I")
+		expect(canvas2d.textContent).toContain("r")
+		expect(canvas2d.textContent).toContain("D")
+		expect(canvas2d.textContent).toContain("E")
+		expect(canvas2d.textContent).toContain("F")
+
+		fireEvent.change(dslTextarea, {
+			target: { value: "\\coordinate (A) at (0,0);\n\\unknowncmd foo;" }
+		})
+		expect(document.querySelector('[data-slot="geometry-dsl-error"]')?.textContent).toContain("2:")
+		expect(
+			document.querySelector('[data-slot="geometry-code-gutter"] [data-error-line="true"]')?.textContent
+		).toBe("2")
+	})
 })

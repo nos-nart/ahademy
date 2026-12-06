@@ -60,6 +60,9 @@ const TIKZ_BOILERPLATE_PREFIXES = [
 	"\\usepackage",
 	"\\usetikzlibrary",
 	"\\tikzset",
+	"\\tikzstyle",
+	"\\colorlet",
+	"\\definecolor",
 	"\\begin{document}",
 	"\\end{document}",
 	"\\begin{tikzpicture}",
@@ -71,10 +74,19 @@ const TIKZ_BOILERPLATE_PREFIXES = [
 	"\\tkzClip"
 ] as const
 
-const TIKZ_LINE_ONLY_PREFIXES = ["\\pgfmathsetmacro", "\\pgfmathparse", "\\def", "\\let", "\\tkz"] as const
+const TIKZ_LINE_ONLY_PREFIXES = [
+	"\\pgfmathsetmacro",
+	"\\pgfmathparse",
+	"\\def",
+	"\\let",
+	"\\tikzstyle",
+	"\\colorlet",
+	"\\definecolor",
+	"\\tkz"
+] as const
 
 const TIKZ_CODE_HEAD_PATTERN =
-	/^\\(?:begin\{tikzpicture\}|documentclass|usetikzlibrary|tikzset|pgfmathsetmacro|coordinate|draw|filldraw|fill|path|pic|node|tkz)/
+	/^\\(?:begin\{tikzpicture\}|documentclass|usetikzlibrary|tikzset|tikzstyle|pgfmathsetmacro|foreach|coordinate|draw|filldraw|fill|path|pic|node|tkz)/
 
 const NON_FILL_COLOR_TOKENS = new Set([
 	"draw",
@@ -258,7 +270,9 @@ export const isTikzBoilerplateStatement = (cleaned: string): boolean =>
 
 export const parseTikzPosFromOptions = (opts: string): MathGeometryLabelPos | undefined => {
 	for (const rawTok of splitTopLevelCsv(opts)) {
-		const normalized = rawTok.toLowerCase().replace(/\s+/g, " ").trim()
+		const eqIdx = rawTok.indexOf("=")
+		const candidate = eqIdx > 0 ? rawTok.slice(0, eqIdx) : rawTok
+		const normalized = candidate.toLowerCase().replace(/\s+/g, " ").trim()
 		if (normalized in TIKZ_POS_TO_LABEL_POS) {
 			return TIKZ_POS_TO_LABEL_POS[normalized]
 		}
@@ -292,7 +306,12 @@ const parseLabelBodyWithPos = (
 	let posPart = ""
 	let textPart = working
 	if (colonIdx > 0) {
-		const candidatePos = working.slice(0, colonIdx).toLowerCase().replace(/\s+/g, " ").trim()
+		const rawPos = working.slice(0, colonIdx)
+		const eqIdx = rawPos.indexOf("=")
+		const candidatePos = (eqIdx > 0 ? rawPos.slice(0, eqIdx) : rawPos)
+			.toLowerCase()
+			.replace(/\s+/g, " ")
+			.trim()
 		if (candidatePos in TIKZ_POS_TO_LABEL_POS) {
 			posPart = candidatePos
 			textPart = unwrapOuterBraces(working.slice(colonIdx + 1))
@@ -439,6 +458,10 @@ const applyTikzFn = (fn: string, arg1: number, arg2: number | null): number | nu
 			return arg2 !== null ? Math.max(arg1, arg2) : arg1
 		case "pow":
 			return arg2 !== null && Number.isFinite(arg1 ** arg2) ? arg1 ** arg2 : null
+		case "atan2":
+			return arg2 !== null ? (Math.atan2(arg1, arg2) * 180) / Math.PI : null
+		case "veclen":
+			return arg2 !== null ? Math.hypot(arg1, arg2) : null
 		default:
 			return null
 	}
@@ -632,6 +655,21 @@ const hasBalancedDelimiters = (input: string): boolean => {
 	return isTopLevel(state)
 }
 
+const isBracedForeachComplete = (trimmed: string): boolean => {
+	if (!/^\\foreach(?:\s|\[|\\)/.test(trimmed)) return false
+	const optRes = consumeBracketOptions(trimmed, "\\foreach".length)
+	const inMatch = /\bin\b\s*/.exec(trimmed.slice(optRes.nextPos))
+	if (inMatch === null) return false
+	let pos = skipWhitespace(trimmed, optRes.nextPos + inMatch.index + inMatch[0].length)
+	if (trimmed[pos] !== "{") return false
+	const listBlock = extractBalancedBlock(trimmed, pos, "{", "}")
+	if (listBlock === null) return false
+	pos = skipWhitespace(trimmed, listBlock.endIdx)
+	if (trimmed[pos] !== "{") return false
+	const bodyBlock = extractBalancedBlock(trimmed, pos, "{", "}")
+	return bodyBlock !== null && skipWhitespace(trimmed, bodyBlock.endIdx) === trimmed.length
+}
+
 const isDirectiveCompleteWithoutSemicolon = (pending: string): boolean => {
 	const trimmed = pending.trim()
 	if (!hasBalancedDelimiters(trimmed)) return false
@@ -645,6 +683,9 @@ const isDirectiveCompleteWithoutSemicolon = (pending: string): boolean => {
 	}
 	if (/^\\(?:begin|end)\{[^}]+\}/.test(trimmed)) {
 		return consumeEnvironmentHeader(trimmed) !== null
+	}
+	if (isBracedForeachComplete(trimmed)) {
+		return true
 	}
 	return TIKZ_LINE_ONLY_PREFIXES.some((prefix) => trimmed.startsWith(prefix))
 }
