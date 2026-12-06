@@ -352,6 +352,7 @@ export interface ProjectedTikz3DSegment {
 	readonly x2: number
 	readonly y2: number
 	readonly depth: number
+	readonly drawOrder?: number | undefined
 	readonly dashed: boolean
 	readonly strokeColor?: string | undefined
 	readonly strokeWidth?: number | undefined
@@ -362,6 +363,7 @@ export interface ProjectedTikz3DPolygon {
 	readonly id: string
 	readonly pointsStr: string
 	readonly depth: number
+	readonly drawOrder?: number | undefined
 	readonly fillColor?: string | undefined
 	readonly fillOpacity?: number | undefined
 	readonly strokeColor?: string | undefined
@@ -373,6 +375,7 @@ export interface ProjectedTikz3DArc {
 	readonly id: string
 	readonly pathD: string
 	readonly depth: number
+	readonly drawOrder?: number | undefined
 	readonly dashed: boolean
 	readonly strokeColor?: string | undefined
 	readonly strokeWidth?: number | undefined
@@ -397,8 +400,11 @@ export interface ProjectedTikz3DLabel {
 	readonly x: number
 	readonly y: number
 	readonly text: string
+	readonly rawText?: string | undefined
 	readonly anchor: "start" | "middle" | "end"
 	readonly color?: string | undefined
+	readonly rotateDeg?: number | undefined
+	readonly fontSize?: number | undefined
 }
 
 export interface ProjectedTikz3DPlot {

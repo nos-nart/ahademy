@@ -641,4 +641,76 @@ describe("@ahademy/comark-tikz standalone package", () => {
 		expect(bottomTipX).toBe(Math.min(arr!.x1, arr!.x2))
 		expect(eqGroup?.textContent).toContain("H⁺")
 	})
+
+	it("renders 3D plane with ++ relative coords, upright normal vector, midpoint sloped label, painter order, and bold math", () => {
+		const plane3d = [
+			"\\tdplotsetmaincoords{65}{120}",
+			"\\begin{tikzpicture}[tdplot_main_coords, scale=1.5, >={Stealth}, every node/.style={font=\\small}]",
+			"  \\coordinate (P0) at (0,0,1);",
+			"  \\fill[blue!12, draw=blue!50!black] (-1.2,1.2,1) -- ++(1.8,1.8,-1.8) -- ++(2.4,-2.4,0) -- ++(-1.8,-1.8,1.8) -- cycle;",
+			"  \\draw[->] (0,0,0) -- (2.4,0,0) node[anchor=north east] {$x$};",
+			"  \\draw[->] (0,0,0) -- (0,2.4,0) node[anchor=north west] {$y$};",
+			"  \\draw[->] (0,0,0) -- (0,0,2.6) node[anchor=south] {$z$};",
+			"  \\draw[->, thick, orange!85!black] (P0) -- node[below, sloped, font=\\footnotesize] {$\\mathbf{r} - \\mathbf{r}_0$} (1.2,0,0.4) node[below] {$P$};",
+			"  \\draw[->, very thick, red!70!black] (P0) -- ++(0.5,0.5,1) node[above] {$\\mathbf{n}$};",
+			"  \\fill (P0) circle (1.3pt) node[left] {$P_0$};",
+			"  \\node[anchor=west] at (0,2.2,2.2) {$\\mathbf{n} \\cdot (\\mathbf{r} - \\mathbf{r}_0) = 0$};",
+			"\\end{tikzpicture}"
+		].join("\n")
+
+		expect(isTikz3DPlotCode(plane3d)).toBe(true)
+		const parsed = parseTikz3DPlot(plane3d)
+		expect(parsed.ok).toBe(true)
+		if (!parsed.ok) return
+
+		const { spec } = parsed
+		// 1 polygon (no duplicate border segments) + 5 segments (3 axes + orange + red)
+		expect(spec.polygons).toHaveLength(1)
+		expect(spec.segments).toHaveLength(5)
+
+		// Plane must be a parallelogram: opposite edge vectors match
+		const polyPts = spec.polygons[0]!.pointsStr.split(" ").map((pair) => {
+			const [x, y] = pair.split(",").map(Number)
+			return { x: x!, y: y! }
+		})
+		expect(polyPts).toHaveLength(4)
+		expect(polyPts[1]!.x - polyPts[0]!.x).toBeCloseTo(polyPts[2]!.x - polyPts[3]!.x, 0)
+		expect(polyPts[1]!.y - polyPts[0]!.y).toBeCloseTo(polyPts[2]!.y - polyPts[3]!.y, 0)
+
+		// Red normal vector points UP in SVG (y2 < y1)
+		const orangeSeg = spec.segments.find((s) => s.strokeWidth === 1.65)
+		const redSeg = spec.segments.find((s) => s.strokeWidth === 2)
+		expect(orangeSeg).toBeDefined()
+		expect(redSeg).toBeDefined()
+		expect(redSeg!.y2).toBeLessThan(redSeg!.y1)
+
+		// Sloped midpoint label sits away from P, inherits orange color, and uses footnotesize
+		const rVecLbl = spec.labels.find((l) => l.text.includes("r - r₀"))
+		const pLbl = spec.labels.find((l) => l.text === "P")
+		const nLbl = spec.labels.find((l) => l.text === "n")
+		const eqLbl = spec.labels.find((l) => l.text.includes("= 0"))
+		expect(rVecLbl).toBeDefined()
+		expect(pLbl).toBeDefined()
+		expect(nLbl).toBeDefined()
+		expect(eqLbl).toBeDefined()
+		expect(Math.hypot(rVecLbl!.x - pLbl!.x, rVecLbl!.y - pLbl!.y)).toBeGreaterThan(15)
+		expect(rVecLbl!.rotateDeg).toBeDefined()
+		expect(rVecLbl!.color).toBe(orangeSeg!.strokeColor)
+		expect(rVecLbl!.fontSize).toBe(10.5)
+		expect(nLbl!.color).toBe(redSeg!.strokeColor)
+		expect(nLbl!.y).toBeLessThan(redSeg!.y2)
+
+		// Expanded viewBox accommodates anchor=west equation
+		const [vbX, , vbW] = spec.viewBox.split(" ").map(Number)
+		expect(vbX! + vbW!).toBeGreaterThan(eqLbl!.x + 40)
+
+		const view = render(<Tikz3DPlotSvg spec={spec} ariaLabel="Plane equation 3D" />)
+		const svg = view.container.querySelector('[data-slot="tikz-3dplot-svg"]')
+		expect(svg).toBeTruthy()
+		// Painter order: polygon rendered before axis/vector lines
+		const shapes = Array.from(svg?.querySelectorAll("polygon, line") ?? [])
+		expect(shapes[0]?.tagName.toLowerCase()).toBe("polygon")
+		expect(svg?.querySelectorAll('tspan[font-weight="700"]').length).toBeGreaterThanOrEqual(4)
+		expect(svg?.querySelector('text[transform*="rotate("]')).toBeTruthy()
+	})
 })

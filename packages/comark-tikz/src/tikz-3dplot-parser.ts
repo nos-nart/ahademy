@@ -34,6 +34,7 @@ interface Point3D {
 interface RawSegment3D {
 	readonly p1: Point3D
 	readonly p2: Point3D
+	readonly drawOrder: number
 	readonly dashed: boolean
 	readonly strokeColor?: string | undefined
 	readonly strokeWidth?: number | undefined
@@ -42,6 +43,7 @@ interface RawSegment3D {
 
 interface RawPolygon3D {
 	readonly points: ReadonlyArray<Point3D>
+	readonly drawOrder: number
 	readonly fillColor?: string | undefined
 	readonly fillOpacity?: number | undefined
 	readonly strokeColor?: string | undefined
@@ -51,6 +53,7 @@ interface RawPolygon3D {
 
 interface RawArc3D {
 	readonly points: ReadonlyArray<Point3D>
+	readonly drawOrder: number
 	readonly dashed: boolean
 	readonly strokeColor?: string | undefined
 	readonly strokeWidth?: number | undefined
@@ -68,13 +71,18 @@ interface RawDot3D {
 interface RawLabel3D {
 	readonly point: Point3D
 	readonly text: string
+	readonly rawText?: string | undefined
 	readonly opts: string
+	readonly parentColor?: string | undefined
+	readonly slopedFrom?: Point3D | undefined
+	readonly slopedTo?: Point3D | undefined
 }
 
 interface Tikz3DParseContext {
 	thetaDeg: number
 	phiDeg: number
 	rotatedPhiDeg: number | null
+	nextDrawOrder: number
 	readonly coords: Map<string, Point3D>
 	readonly macros: Map<string, number>
 	readonly segments: Array<RawSegment3D>
@@ -189,6 +197,31 @@ const interpolatePoint3D = (a: Point3D, b: Point3D, t: number): Point3D => ({
 	z: a.z + (b.z - a.z) * t
 })
 
+const resolveEdgeNodePosT = (nodeOpts: string): number => {
+	const posMatch = /\bpos\s*=\s*([\d.]+)/.exec(nodeOpts)
+	if (posMatch !== null) {
+		const n = Number(posMatch[1])
+		if (Number.isFinite(n)) return n
+	}
+	if (/\bvery near start\b/.test(nodeOpts)) return 0.125
+	if (/\bnear start\b/.test(nodeOpts)) return 0.25
+	if (/\bat start\b/.test(nodeOpts)) return 0
+	if (/\bvery near end\b/.test(nodeOpts)) return 0.875
+	if (/\bnear end\b/.test(nodeOpts)) return 0.75
+	if (/\bat end\b/.test(nodeOpts)) return 1
+	if (/\bmidway\b/.test(nodeOpts)) return 0.5
+	return 0.5
+}
+
+const resolveFontSizeFromOpts = (opts: string): number => {
+	if (/\\tiny\b/.test(opts)) return 9.5
+	if (/\\scriptsize\b/.test(opts)) return 10
+	if (/\\footnotesize\b/.test(opts)) return 10.5
+	if (/\\small\b/.test(opts)) return 11.5
+	if (/\\large\b/.test(opts)) return 14
+	return 12.5
+}
+
 const parseDrawPath3D = (
 	cmdKind: "draw" | "fill" | "filldraw" | "path",
 	opts: string,
@@ -207,24 +240,47 @@ const parseDrawPath3D = (
 	if (body.endsWith(";")) body = body.slice(0, -1).trim()
 	if (body.length === 0) return
 
-	// Parse chains separated at top level: `(A) -- (B) node[...] {...} (C) -- (D);` or circle `(P) circle (r)`
+	// Parse chains separated at top level: `(A) -- ++(dx,dy,dz) node[...] {...} (C);` or `(P) circle (r)`
 	let pos = 0
 	let prevPoint: Point3D | null = null
+	let lastTargetPoint: Point3D | null = null
 	let subpathStart: Point3D | null = null
 	let pendingConnector: "--" | null = null
-	let pendingLabel: { readonly text: string; readonly opts: string; readonly posT: number } | null = null
+	const pendingLabels: Array<{
+		readonly rawText: string
+		readonly text: string
+		readonly opts: string
+		readonly posT: number
+		readonly sloped: boolean
+	}> = []
 	const subpathVerts: Array<Point3D> = []
+	const subpathSegments: Array<Omit<RawSegment3D, "drawOrder">> = []
 
 	const flushPolygon = () => {
 		if (hasFill && subpathVerts.length >= 3) {
 			ctx.polygons.push({
 				points: [...subpathVerts],
+				drawOrder: ctx.nextDrawOrder++,
 				...(fillColor !== undefined ? { fillColor } : {}),
 				...(fillOpacity !== undefined ? { fillOpacity } : {}),
-				...(hasDraw ? { strokeColor: strokeColor ?? "currentColor", strokeWidth, dashed } : {})
+				...(hasDraw
+					? {
+							strokeColor: strokeColor ?? "currentColor",
+							strokeWidth: strokeWidth ?? 1.0,
+							dashed
+						}
+					: {})
 			})
+		} else {
+			for (const seg of subpathSegments) {
+				ctx.segments.push({
+					...seg,
+					drawOrder: ctx.nextDrawOrder++
+				})
+			}
 		}
 		subpathVerts.length = 0
+		subpathSegments.length = 0
 	}
 
 	while (pos < body.length) {
@@ -239,8 +295,8 @@ const parseDrawPath3D = (
 
 		if (body.startsWith("cycle", pos) && !/[A-Za-z]/.test(body[pos + 5] ?? "")) {
 			pos += 5
-			if (prevPoint !== null && subpathStart !== null && hasDraw) {
-				ctx.segments.push({
+			if (prevPoint !== null && subpathStart !== null && hasDraw && !hasFill) {
+				subpathSegments.push({
 					p1: prevPoint,
 					p2: subpathStart,
 					dashed,
@@ -251,8 +307,10 @@ const parseDrawPath3D = (
 			}
 			flushPolygon()
 			prevPoint = null
+			lastTargetPoint = null
 			subpathStart = null
 			pendingConnector = null
+			pendingLabels.length = 0
 			continue
 		}
 
@@ -274,16 +332,22 @@ const parseDrawPath3D = (
 				const txtB = extractBalancedBlock(body, scan, "{", "}")
 				if (txtB !== null) {
 					const labelText = formatSvgLatexLabel(stripOuterMathDelimiters(txtB.content))
-					const posMatch = /\bpos\s*=\s*([\d.]+)/.exec(nodeOpts)
-					const posT = posMatch
-						? Number(posMatch[1])
-						: /\bmidway\b/.test(nodeOpts)
-							? 0.5
-							: 1
 					if (pendingConnector !== null) {
-						pendingLabel = { text: labelText, opts: nodeOpts, posT }
-					} else if (prevPoint !== null && labelText.length > 0) {
-						ctx.labels.push({ point: prevPoint, text: labelText, opts: nodeOpts })
+						pendingLabels.push({
+							rawText: txtB.content,
+							text: labelText,
+							opts: nodeOpts,
+							posT: resolveEdgeNodePosT(nodeOpts),
+							sloped: /\bsloped\b/i.test(nodeOpts)
+						})
+					} else if (lastTargetPoint !== null && labelText.length > 0) {
+						ctx.labels.push({
+							point: lastTargetPoint,
+							rawText: txtB.content,
+							text: labelText,
+							opts: nodeOpts,
+							...(hasDraw && strokeColor !== undefined ? { parentColor: strokeColor } : {})
+						})
 					}
 					pos = txtB.endIdx
 					continue
@@ -297,9 +361,9 @@ const parseDrawPath3D = (
 				const radB = extractBalancedBlock(body, scan, "(", ")")
 				if (radB !== null) {
 					const radiusNum = parseFloat(radB.content)
-					if (prevPoint !== null && hasFill) {
+					if (lastTargetPoint !== null && hasFill) {
 						ctx.dots.push({
-							point: prevPoint,
+							point: lastTargetPoint,
 							r: Number.isFinite(radiusNum) ? Math.min(5, Math.max(2, radiusNum)) : 2.6,
 							fillColor: fillColor ?? strokeColor
 						})
@@ -310,20 +374,46 @@ const parseDrawPath3D = (
 			}
 		}
 
-		if (body[pos] === "(") {
-			const pBlock = extractBalancedBlock(body, pos, "(", ")")
+		let relMode: "none" | "relative-advance" | "relative-stay" = "none"
+		let coordPos = pos
+		if (body.startsWith("++", pos)) {
+			const afterPlus = skipWhitespace(body, pos + 2)
+			if (body[afterPlus] === "(") {
+				relMode = "relative-advance"
+				coordPos = afterPlus
+			}
+		} else if (body[pos] === "+") {
+			const afterPlus = skipWhitespace(body, pos + 1)
+			if (body[afterPlus] === "(") {
+				relMode = "relative-stay"
+				coordPos = afterPlus
+			}
+		}
+
+		if (body[coordPos] === "(") {
+			const pBlock = extractBalancedBlock(body, coordPos, "(", ")")
 			if (pBlock !== null) {
-				const pt = resolvePointToken3D(pBlock.content, ctx)
+				const rawPt = resolvePointToken3D(pBlock.content, ctx)
 				pos = pBlock.endIdx
-				if (pt === null) {
+				if (rawPt === null) {
 					ctx.errors.push(`Unresolved 3D point (${pBlock.content})`)
 					prevPoint = null
+					lastTargetPoint = null
 					pendingConnector = null
+					pendingLabels.length = 0
 					continue
 				}
+				const pt: Point3D =
+					(relMode === "relative-advance" || relMode === "relative-stay") && prevPoint !== null
+						? {
+								x: prevPoint.x + rawPt.x,
+								y: prevPoint.y + rawPt.y,
+								z: prevPoint.z + rawPt.z
+							}
+						: rawPt
 				if (pendingConnector === "--" && prevPoint !== null) {
 					if (hasDraw) {
-						ctx.segments.push({
+						subpathSegments.push({
 							p1: prevPoint,
 							p2: pt,
 							dashed,
@@ -332,21 +422,29 @@ const parseDrawPath3D = (
 							arrow
 						})
 					}
-					if (pendingLabel !== null && pendingLabel.text.length > 0) {
-						ctx.labels.push({
-							point: interpolatePoint3D(prevPoint, pt, pendingLabel.posT),
-							text: pendingLabel.text,
-							opts: pendingLabel.opts
-						})
-						pendingLabel = null
+					for (const pl of pendingLabels) {
+						if (pl.text.length > 0) {
+							ctx.labels.push({
+								point: interpolatePoint3D(prevPoint, pt, pl.posT),
+								rawText: pl.rawText,
+								text: pl.text,
+								opts: pl.opts,
+								...(strokeColor !== undefined ? { parentColor: strokeColor } : {}),
+								...(pl.sloped ? { slopedFrom: prevPoint, slopedTo: pt } : {})
+							})
+						}
 					}
+					pendingLabels.length = 0
 					subpathVerts.push(pt)
 				} else {
 					flushPolygon()
 					subpathStart = pt
 					subpathVerts.push(pt)
 				}
-				prevPoint = pt
+				lastTargetPoint = pt
+				if (relMode !== "relative-stay" || prevPoint === null) {
+					prevPoint = pt
+				}
 				pendingConnector = null
 				continue
 			}
@@ -492,6 +590,7 @@ const parse3DStatement = (
 			const { arrow, strokeColor, strokeWidth } = parseTikzDrawOptions("draw", opts)
 			ctx.arcs.push({
 				points: pts,
+				drawOrder: ctx.nextDrawOrder++,
 				dashed: isDashedStyleOption(opts),
 				strokeColor,
 				strokeWidth,
@@ -535,9 +634,10 @@ const parse3DStatement = (
 		const atMatch = /\bat\s*\(([^)]+)\)\s*\{([\s\S]*)\}\s*;?$/.exec(tail)
 		if (atMatch !== null) {
 			const pt = resolvePointToken3D(atMatch[1]!, ctx)
-			const lbl = formatSvgLatexLabel(stripOuterMathDelimiters(atMatch[2]!.trim()))
+			const rawTxt = atMatch[2]!.trim()
+			const lbl = formatSvgLatexLabel(stripOuterMathDelimiters(rawTxt))
 			if (pt !== null && lbl.length > 0) {
-				ctx.labels.push({ point: pt, text: lbl, opts: optRes.opts })
+				ctx.labels.push({ point: pt, rawText: rawTxt, text: lbl, opts: optRes.opts })
 			}
 		}
 	}
@@ -551,6 +651,7 @@ export function parseTikz3DPlot(
 		thetaDeg: 70,
 		phiDeg: 110,
 		rotatedPhiDeg: null,
+		nextDrawOrder: 0,
 		coords: new Map(),
 		macros: new Map(),
 		segments: [],
@@ -633,6 +734,7 @@ export function parseTikz3DPlot(
 				x2: b.x,
 				y2: b.y,
 				depth: (a.depth + b.depth) / 2,
+				drawOrder: s.drawOrder,
 				dashed: s.dashed,
 				...(s.strokeColor !== undefined ? { strokeColor: s.strokeColor } : {}),
 				...(s.strokeWidth !== undefined ? { strokeWidth: s.strokeWidth } : {}),
@@ -649,6 +751,7 @@ export function parseTikz3DPlot(
 				id: `p3d_${idx}`,
 				pointsStr: proj.map((pt) => `${pt.x},${pt.y}`).join(" "),
 				depth: avgDepth,
+				drawOrder: poly.drawOrder,
 				...(poly.fillColor !== undefined ? { fillColor: poly.fillColor } : {}),
 				...(poly.fillOpacity !== undefined ? { fillOpacity: poly.fillOpacity } : {}),
 				...(poly.strokeColor !== undefined ? { strokeColor: poly.strokeColor } : {}),
@@ -669,6 +772,7 @@ export function parseTikz3DPlot(
 				id: `a3d_${idx}`,
 				pathD,
 				depth: avgDepth,
+				drawOrder: arc.drawOrder,
 				dashed: arc.dashed,
 				...(arc.strokeColor !== undefined ? { strokeColor: arc.strokeColor } : {}),
 				...(arc.strokeWidth !== undefined ? { strokeWidth: arc.strokeWidth } : {}),
@@ -701,26 +805,77 @@ export function parseTikz3DPlot(
 
 	const labels: Array<ProjectedTikz3DLabel> = ctx.labels.map((l, idx) => {
 		const p = toSvg(l.point)
-		const offset = resolveAnchorAndOffset(l.opts, 0, -7)
 		const { strokeColor } = parseTikzDrawOptions("path", l.opts)
+		const color = strokeColor ?? l.parentColor
+		const fontSize = resolveFontSizeFromOpts(l.opts)
+
+		let x: number
+		let y: number
+		let anchor: "start" | "middle" | "end"
+		let rotateDeg: number | undefined
+
+		if (l.slopedFrom !== undefined && l.slopedTo !== undefined) {
+			const a = toSvg(l.slopedFrom)
+			const b = toSvg(l.slopedTo)
+			let deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+			if (deg > 90) deg -= 180
+			if (deg <= -90) deg += 180
+			const pos = parseTikzPosFromOptions(l.opts) ?? parseTikzLabelOption(l.opts).labelPos
+			const localDy = pos === "bottom" ? 12 : pos === "top" ? -7 : 0
+			const rad = (deg * Math.PI) / 180
+			x = round1(p.x - Math.sin(rad) * localDy)
+			y = round1(p.y + Math.cos(rad) * localDy)
+			anchor = "middle"
+			rotateDeg = round1(deg)
+		} else {
+			const offset = resolveAnchorAndOffset(l.opts, 0, -7)
+			x = round1(p.x + offset.dx)
+			y = round1(p.y + offset.dy)
+			anchor = offset.anchor
+		}
+
 		return {
 			id: `l3d_${idx}`,
-			x: round1(p.x + offset.dx),
-			y: round1(p.y + offset.dy),
+			x,
+			y,
 			text: l.text,
-			anchor: offset.anchor,
-			...(strokeColor !== undefined ? { color: strokeColor } : {})
+			...(l.rawText !== undefined ? { rawText: l.rawText } : {}),
+			anchor,
+			fontSize,
+			...(rotateDeg !== undefined ? { rotateDeg } : {}),
+			...(color !== undefined ? { color } : {})
 		}
 	})
+
+	let vbMinX = 0
+	let vbMinY = 0
+	let vbMaxX = width
+	let vbMaxY = height
+	for (const lbl of labels) {
+		const fs = lbl.fontSize ?? 12.5
+		const estW = Math.max(12, lbl.text.length * fs * 0.62)
+		const minXLabel =
+			lbl.anchor === "start" ? lbl.x : lbl.anchor === "end" ? lbl.x - estW : lbl.x - estW / 2
+		const maxXLabel =
+			lbl.anchor === "start" ? lbl.x + estW : lbl.anchor === "end" ? lbl.x : lbl.x + estW / 2
+		vbMinX = Math.min(vbMinX, minXLabel - 14)
+		vbMaxX = Math.max(vbMaxX, maxXLabel + 14)
+		vbMinY = Math.min(vbMinY, lbl.y - fs - 10)
+		vbMaxY = Math.max(vbMaxY, lbl.y + 14)
+	}
+	const finalMinX = round1(vbMinX)
+	const finalMinY = round1(vbMinY)
+	const finalW = round1(vbMaxX - vbMinX)
+	const finalH = round1(vbMaxY - vbMinY)
 
 	return {
 		ok: true,
 		spec: {
 			thetaDeg: ctx.thetaDeg,
 			phiDeg: ctx.phiDeg,
-			viewBox: `0 0 ${width} ${height}`,
-			width,
-			height,
+			viewBox: `${finalMinX} ${finalMinY} ${finalW} ${finalH}`,
+			width: finalW,
+			height: finalH,
 			segments,
 			polygons,
 			arcs,
