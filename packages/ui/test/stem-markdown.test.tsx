@@ -11,6 +11,7 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { Effect } from "effect"
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test"
+import { isCursorInsideMultilineStemBlock } from "../src/stem/stem-block-cursor"
 import {
 	analyzeEditorCursorContext,
 	analyzeMathSpanAt,
@@ -3135,6 +3136,88 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			const expectedShift = (100 / 308) * 8
 			expect(nextXMin).toBeCloseTo(-4 - expectedShift, 1)
 			expect(nextXMax).toBeCloseTo(4 - expectedShift, 1)
+		} finally {
+			rendered.unmount()
+		}
+	})
+
+	it("detects multiline STEM fences and display-math blocks via isCursorInsideMultilineStemBlock", () => {
+		const openGeom = "```math-geometry\npoint A 90 220"
+		expect(isCursorInsideMultilineStemBlock(openGeom, "```math-geometry".length)).toBe(true)
+		expect(isCursorInsideMultilineStemBlock(openGeom, openGeom.length)).toBe(true)
+
+		const closedWithTrailing = "```math-geometry\npoint A 90 220\n```\nExplain this"
+		const closingFenceEnd = "```math-geometry\npoint A 90 220\n```".length
+		expect(isCursorInsideMultilineStemBlock(closedWithTrailing, closingFenceEnd)).toBe(true)
+		expect(isCursorInsideMultilineStemBlock(closedWithTrailing, closedWithTrailing.length)).toBe(
+			false
+		)
+
+		const tildeBlock = "~~~stem\na = 1"
+		expect(isCursorInsideMultilineStemBlock(tildeBlock, tildeBlock.length)).toBe(true)
+
+		const displayMath = "$$\n\\frac{1}{2}\n$$"
+		expect(isCursorInsideMultilineStemBlock(displayMath, 5)).toBe(true)
+		expect(isCursorInsideMultilineStemBlock(displayMath, displayMath.length)).toBe(true)
+		expect(isCursorInsideMultilineStemBlock("Solve $x^2 + 1 = 0$", 18)).toBe(false)
+	})
+
+	it("prevents submitOnEnter inside fenced geometry blocks while allowing Mod-Enter, and supports embedded mode without block gutter or outer border", async () => {
+		const onSubmit = vi.fn()
+		const fencedDoc = "```math-geometry\npoint A 90 220\n```"
+		const rendered = render(
+			<StemMarkdownEditor
+				docId="embedded-composer-test"
+				variant="composer"
+				embedded
+				submitOnEnter
+				value={fencedDoc}
+				onChange={() => {}}
+				onSubmit={onSubmit}
+			/>
+		)
+		try {
+			await waitFor(() => {
+				expect(rendered.container.querySelector(".cm-editor")).not.toBeNull()
+			})
+
+			const root = rendered.container.querySelector<HTMLElement>(
+				'[data-slot="stem-markdown-editor"]'
+			)
+			expect(root?.getAttribute("data-embedded")).toBe("true")
+			expect(root?.className).not.toContain("border-border")
+			expect(rendered.container.querySelector('[data-slot="stem-block-add-btn"]')).toBeNull()
+
+			const editorSurface = rendered.container.querySelector<HTMLElement>(".cm-editor")
+			expect(editorSurface?.classList.contains("cm-stem-block-gutter-enabled")).toBe(false)
+
+			const contentDom = rendered.container.querySelector<HTMLElement>(".cm-content")!
+			const view = EditorView.findFromDOM(contentDom)!
+			expect(view).not.toBeNull()
+
+			// Inside fenced block: Enter inserts newline instead of submitting
+			view.dispatch({
+				selection: { anchor: "```math-geometry\npoint A 90 220".length }
+			})
+			fireEvent.keyDown(contentDom, { key: "Enter" })
+			expect(onSubmit).not.toHaveBeenCalled()
+
+			// On closing fence line: Enter still does not submit
+			view.dispatch({ selection: { anchor: fencedDoc.length } })
+			fireEvent.keyDown(contentDom, { key: "Enter" })
+			expect(onSubmit).not.toHaveBeenCalled()
+
+			// Mod-Enter always submits even inside fenced block
+			fireEvent.keyDown(contentDom, { key: "Enter", ctrlKey: true })
+			expect(onSubmit).toHaveBeenCalledTimes(1)
+
+			// On plain prose outside fence, submitOnEnter still submits on Enter
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: "Plain question" },
+				selection: { anchor: "Plain question".length }
+			})
+			fireEvent.keyDown(contentDom, { key: "Enter" })
+			expect(onSubmit).toHaveBeenCalledTimes(2)
 		} finally {
 			rendered.unmount()
 		}

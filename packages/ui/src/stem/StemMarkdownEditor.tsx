@@ -97,6 +97,7 @@ import {
 	StemRadicalSvg
 } from "./stem-math-preview-glyph"
 import { stemEditorTheme, stemHighlightStyle } from "./stem-editor-theme"
+import { isCursorInsideMultilineStemBlock } from "./stem-block-cursor"
 import {
 	applyMatrixTransform,
 	applyStemContextTransform,
@@ -173,6 +174,7 @@ export interface StemMarkdownEditorProps {
 	readonly locale?: StemLocale | undefined
 	readonly readOnly?: boolean | undefined
 	readonly variant?: StemEditorVariant | undefined
+	readonly embedded?: boolean | undefined
 	readonly enableSlashBlocks?: boolean | undefined
 	readonly enableSplitPreview?: boolean | undefined
 	readonly defaultSplitPreview?: boolean | undefined
@@ -839,6 +841,11 @@ function buildGuardedStemKeymap(params: {
 					return true
 				}
 				if (params.submitOnEnterRef.current) {
+					const docText = target.state.doc.toString()
+					const cursorOffset = target.state.selection.main.head
+					if (isCursorInsideMultilineStemBlock(docText, cursorOffset)) {
+						return false
+					}
 					params.onSubmitRef.current?.()
 					return true
 				}
@@ -899,6 +906,7 @@ function createStemEditorState(params: {
 	readonly resolvedAriaLabel: string
 	readonly readOnly: boolean
 	readonly variant: StemEditorVariant
+	readonly embedded: boolean
 	readonly autocompleteKeyControllerRef: RefObject<AutocompleteKeyController>
 	readonly pendingInputGuardRef: { current: PendingInputGuard | null }
 	readonly suppressChangeRef: RefObject<boolean>
@@ -980,7 +988,7 @@ function createStemEditorState(params: {
 					params.variant === "inline"
 						? "cm-stem-inline-variant"
 						: params.variant === "composer"
-							? params.readOnly
+							? params.readOnly || params.embedded
 								? "cm-stem-composer-variant"
 								: "cm-stem-composer-variant cm-stem-block-gutter-enabled"
 							: params.readOnly
@@ -1112,6 +1120,7 @@ function useStemEditorController({
 	resolvedAriaLabel,
 	readOnly,
 	variant,
+	embedded,
 	resolvedEnableSlashBlocks,
 	mentionItems,
 	onMentionSelect,
@@ -1134,6 +1143,7 @@ function useStemEditorController({
 	readonly resolvedAriaLabel: string
 	readonly readOnly: boolean
 	readonly variant: StemEditorVariant
+	readonly embedded: boolean
 	readonly resolvedEnableSlashBlocks: boolean
 	readonly mentionItems?: ReadonlyArray<StemEditorMentionItem> | undefined
 	readonly onMentionSelect?: ((item: StemEditorMentionItem) => void) | undefined
@@ -1445,6 +1455,7 @@ function useStemEditorController({
 			resolvedAriaLabel,
 			readOnly,
 			variant,
+			embedded,
 			autocompleteKeyControllerRef,
 			pendingInputGuardRef,
 			suppressChangeRef,
@@ -1535,7 +1546,7 @@ function useStemEditorController({
 			setPastedLinkOffer(null)
 			setCursorBlockIndex(0)
 		}
-	}, [docId, readOnly, setIsFormulaPaletteOpen])
+	}, [docId, readOnly, variant, embedded, setIsFormulaPaletteOpen])
 
 	useLayoutEffect(() => {
 		const view = viewRef.current
@@ -1610,17 +1621,22 @@ const StemEditorPreviewPane = memo(function StemEditorPreviewPane({
 	deferredPreviewValue,
 	previewMode,
 	locale,
+	embedded,
 	copy
 }: {
 	readonly deferredPreviewValue: string
 	readonly previewMode: "stem" | "comark"
 	readonly locale: StemLocale
+	readonly embedded: boolean
 	readonly copy: EditorLocaleCopy
 }) {
 	return (
 		<div
 			data-slot="stem-editor-live-preview"
-			className="min-h-0 flex-1 overflow-auto bg-background px-4 py-3 text-sm"
+			className={cn(
+				"min-h-0 flex-1 overflow-auto text-sm",
+				embedded ? "max-h-72 bg-transparent px-3.5 py-2.5" : "bg-background px-4 py-3"
+			)}
 		>
 			{deferredPreviewValue.trim().length === 0 ? (
 				<p className="text-xs text-muted-foreground">{copy.previewEmptyLabel}</p>
@@ -1838,6 +1854,7 @@ const StemLiveFormulaBar = memo(function StemLiveFormulaBar({
 
 const StemEditorToolbar = memo(function StemEditorToolbar({
 	variant,
+	embedded,
 	locale,
 	copy,
 	geometryButtonLabel,
@@ -1859,6 +1876,7 @@ const StemEditorToolbar = memo(function StemEditorToolbar({
 	onTogglePalette
 }: {
 	readonly variant: StemEditorVariant
+	readonly embedded: boolean
 	readonly locale: StemLocale
 	readonly copy: EditorLocaleCopy
 	readonly geometryButtonLabel: string
@@ -1883,8 +1901,13 @@ const StemEditorToolbar = memo(function StemEditorToolbar({
 		<div
 			data-slot="stem-markdown-editor-toolbar"
 			className={cn(
-				"flex min-h-10 shrink-0 items-stretch border-border/70 bg-muted/25 px-2 py-0",
-				variant === "document" ? "border-y" : "border-b"
+				"flex shrink-0 items-stretch",
+				embedded
+					? "min-h-9 rounded-t-sm border-b border-border/60 bg-muted/20 px-3 py-0"
+					: cn(
+							"min-h-10 border-border/70 bg-muted/25 px-2 py-0",
+							variant === "document" ? "border-y" : "border-b"
+						)
 			)}
 		>
 			<UiToolbar.Root
@@ -2646,6 +2669,7 @@ export function StemMarkdownEditor({
 	locale = "vi",
 	readOnly = false,
 	variant = "document",
+	embedded = false,
 	enableSlashBlocks,
 	enableSplitPreview = false,
 	defaultSplitPreview = false,
@@ -2666,7 +2690,7 @@ export function StemMarkdownEditor({
 	const copy = EDITOR_COPY[locale]
 	const resolvedGeometryCopy = geometryCopy ?? DEFAULT_GEOMETRY_BUILDER_COPY
 	const resolvedBlockCopy = useMemo(() => resolveStemEditorBlockCopy(blockCopy), [blockCopy])
-	const isBlockGutterEnabled = !readOnly && (variant === "document" || variant === "composer")
+	const isBlockGutterEnabled = !readOnly && !embedded && (variant === "document" || variant === "composer")
 	const categoryLabels = STEM_MATH_CATEGORY_LABELS[locale]
 	const resolvedPlaceholder = resolveEditorPlaceholder(placeholder, variant, copy)
 	const resolvedAriaLabel = ariaLabel ?? copy.editorAriaLabel
@@ -2703,6 +2727,7 @@ export function StemMarkdownEditor({
 		resolvedAriaLabel,
 		readOnly,
 		variant,
+		embedded,
 		resolvedEnableSlashBlocks,
 		mentionItems,
 		onMentionSelect,
@@ -2900,15 +2925,18 @@ export function StemMarkdownEditor({
 			data-slot="stem-markdown-editor"
 			data-doc-id={docId}
 			data-variant={variant}
+			data-embedded={embedded ? "true" : undefined}
 			className={cn(
-				"relative flex min-h-0 flex-1 flex-col bg-background",
-				variant !== "document" && "rounded border border-border",
+				"relative flex min-h-0 flex-1 flex-col",
+				embedded ? "bg-transparent" : "bg-background",
+				variant !== "document" && !embedded && "rounded border border-border",
 				className
 			)}
 		>
 			{!readOnly && variant !== "inline" ? (
 				<StemEditorToolbar
 					variant={variant}
+					embedded={embedded}
 					locale={locale}
 					copy={copy}
 					geometryButtonLabel={resolvedGeometryCopy.toolbarButtonLabel}
@@ -3007,6 +3035,7 @@ export function StemMarkdownEditor({
 						deferredPreviewValue={deferredPreviewValue}
 						previewMode={previewMode}
 						locale={locale}
+						embedded={embedded}
 						copy={copy}
 					/>
 				}

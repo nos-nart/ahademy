@@ -704,6 +704,7 @@ export * from "./stem/math-3d-projector"
 export * from "./stem/chem-2d-layout"
 export * from "./stem/StemMarkdownRenderer"
 export * from "./stem/ComarkMarkdownRenderer"
+export { isCursorInsideMultilineStemBlock } from "./stem/stem-block-cursor"
 export type {
 	StemEditorMentionItem,
 	StemEditorVariant,

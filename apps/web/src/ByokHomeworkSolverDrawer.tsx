@@ -88,6 +88,7 @@ import {
 	hasRenderableMath,
 	Input,
 	InputGroup,
+	isCursorInsideMultilineStemBlock,
 	Popover,
 	ResizableHandle,
 	ResizablePanel,
@@ -101,7 +102,7 @@ import {
 	UiDrawer,
 	UiEditorTriggerListbox
 } from "@ahademy/ui"
-import { useAtomSet } from "@effect/atom-react"
+import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useMachineResult } from "@typeonce/effect-machine-react"
 import { Effect, Layer, Stream } from "effect"
 import { HttpClient } from "effect/http"
@@ -182,6 +183,12 @@ import {
 	runAppEffect
 } from "./shared/atom-runtime"
 import { subscribeByokStorageCleared } from "./shared/byok-storage"
+import {
+	desktopSnapshotsAtom,
+	desktopSnapshotsSyncAtom,
+	refreshDesktopSnapshotsInRegistry
+} from "./shared/desktop-atoms"
+import { isDesktopRuntime } from "./shared/desktop-bridge"
 
 export interface TutorThreadRunState {
 	readonly phase: "idle" | "generating_breakdown" | "streaming_followup"
@@ -2554,7 +2561,19 @@ function ComposerInputArea({
 			onTriggerSend(chosen)
 			return
 		}
-		if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+		if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+			suppressNextLineBreakRef.current = true
+			e.preventDefault()
+			if (!isSendingFollowUp) {
+				onTriggerSend()
+			}
+			return
+		}
+		if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
+			const cursorOffset = e.currentTarget.selectionStart ?? followUpDraft.length
+			if (isCursorInsideMultilineStemBlock(followUpDraft, cursorOffset)) {
+				return
+			}
 			suppressNextLineBreakRef.current = true
 			e.preventDefault()
 			if (!isSendingFollowUp) {
@@ -2603,25 +2622,24 @@ function ComposerInputArea({
 				</div>
 			)}
 			{richStemEditorOpen ? (
-				<div className="px-2 pt-2 pb-1">
-					<LazyStemMarkdownEditor
-						docId={`byok-followup-${composerUid}`}
-						dataSlot="byok-followup-rich-editor"
-						variant="composer"
-						deferUntilFocus={false}
-						locale={locale}
-						submitOnEnter
-						ariaLabel={byokMessages.followupTitle}
-						placeholder={byokMessages.followupPlaceholder}
-						value={followUpDraft}
-						onChange={onFollowUpDraftChange}
-						onSubmit={() => {
-							if (!isSendingFollowUp) {
-								onTriggerSend()
-							}
-						}}
-					/>
-				</div>
+				<LazyStemMarkdownEditor
+					docId={`byok-followup-${composerUid}`}
+					dataSlot="byok-followup-rich-editor"
+					variant="composer"
+					embedded
+					surfaceClassName="max-h-72 overflow-y-auto"
+					deferUntilFocus={false}
+					locale={locale}
+					ariaLabel={byokMessages.followupTitle}
+					placeholder={byokMessages.followupPlaceholder}
+					value={followUpDraft}
+					onChange={onFollowUpDraftChange}
+					onSubmit={() => {
+						if (!isSendingFollowUp) {
+							onTriggerSend()
+						}
+					}}
+				/>
 			) : (
 				<>
 					<textarea
@@ -2852,7 +2870,11 @@ function ComposerControlsBar(props: {
 	return (
 		<div
 			data-slot="composer-controls-bar"
-			className="flex items-center justify-between gap-2 px-3 pt-1 pb-2.5"
+			className={
+				localState.richStemEditorOpen
+					? "flex items-center justify-between gap-2 border-t border-border/50 px-3 pt-2 pb-2.5"
+					: "flex items-center justify-between gap-2 px-3 pt-1 pb-2.5"
+			}
 		>
 			<div className="flex min-w-0 items-center gap-1.5">
 				{!localState.richStemEditorOpen ? (
@@ -2873,12 +2895,16 @@ function ComposerControlsBar(props: {
 				<Button
 					type="button"
 					size="xs"
-					variant={localState.richStemEditorOpen ? "default" : "ghost"}
+					variant={localState.richStemEditorOpen ? "outline" : "ghost"}
 					data-slot="composer-rich-stem-toggle"
 					aria-pressed={localState.richStemEditorOpen}
 					aria-label={MESSAGES[locale].editor.insertMathAria}
 					title={MESSAGES[locale].editor.insertMathAria}
-					className="h-9 min-w-9 sm:h-8 px-2 font-mono text-[11px]"
+					className={
+						localState.richStemEditorOpen
+							? "h-9 min-w-9 sm:h-8 px-2 font-mono text-[11px] border-primary-border/70 bg-primary/10 text-foreground"
+							: "h-9 min-w-9 sm:h-8 px-2 font-mono text-[11px]"
+					}
 					onClick={() =>
 						setLocalState((prev) => ({
 							...prev,
@@ -3188,7 +3214,10 @@ function ByokFollowUpChatComposer(props: ByokFollowUpChatComposerProps) {
 				data-slot="byok-followup-history-hint"
 				className="px-1 text-right text-[11px] text-muted-foreground"
 			>
-				{byokMessages.followupHistoryHint} · {workspaceCopy.composerSkillHint}
+				{localState.richStemEditorOpen
+					? byokMessages.followupRichEditorHint
+					: byokMessages.followupHistoryHint}{" "}
+				· {workspaceCopy.composerSkillHint}
 			</p>
 		</div>
 	)
@@ -9270,6 +9299,11 @@ function ByokFollowUpSection({
 	)
 }
 
+function DesktopSnapshotsMount() {
+	useAtomMount(desktopSnapshotsSyncAtom)
+	return null
+}
+
 function ByokProviderDialogSection({
 	providerState,
 	lifecycle,
@@ -9288,8 +9322,16 @@ function ByokProviderDialogSection({
 	readonly handlers: ByokDrawerHandlers
 }) {
 	const { uiSessionState, setUiSessionState } = lifecycle
+	const atomRegistry = useAhademyAtomRegistry()
+	const desktopSnapshots = useAtomValue(desktopSnapshotsAtom)
 	return (
-		<TutorProviderSettingsDialog
+		<>
+			{isDesktopRuntime() && uiSessionState.providerSettingsDialogOpen && (
+				<DesktopSnapshotsMount />
+			)}
+			<TutorProviderSettingsDialog
+			isDesktopRuntime={isDesktopRuntime()}
+			desktopSnapshots={desktopSnapshots}
 			open={uiSessionState.providerSettingsDialogOpen}
 			onOpenChange={(nextOpen) => {
 				if (!nextOpen) {
@@ -9391,8 +9433,12 @@ function ByokProviderDialogSection({
 			}}
 			onRefreshAll={() => {
 				void handlers.handleRefreshAllProviders()
+				if (isDesktopRuntime()) {
+					void refreshDesktopSnapshotsInRegistry(atomRegistry)
+				}
 			}}
 		/>
+		</>
 	)
 }
 

@@ -723,4 +723,122 @@ describe("ByokHomeworkSolverDrawer DOM regressions", () => {
 			registry.dispose()
 		}
 	})
+
+	it("keeps Enter for newlines inside geometry fences, submits with Ctrl+Enter, and embeds the LaTeX editor without double border or block gutter", async () => {
+		const backing = new Map<string, string>([
+			[BYOK_GEMINI_KEY_STORAGE_KEY, "AIza-manual-test-key"],
+			[BYOK_REMEMBER_KEY_STORAGE_KEY, "1"]
+		])
+		const storageLayer = Layer.succeed(StorageService, {
+			getItem: (key) => Effect.sync(() => backing.get(key) ?? null),
+			setItem: (key, value) =>
+				Effect.sync(() => {
+					backing.set(key, value)
+				}),
+			removeItem: (key) =>
+				Effect.sync(() => {
+					backing.delete(key)
+				})
+		})
+		const configLayer = makeProviderConfigServiceLive(
+			createInMemoryByokSessionStorageAdapter()
+		).pipe(Layer.provideMerge(storageLayer))
+		const machineAtom = createProviderConfigMachineAtom(configLayer)
+		const registry = AtomRegistry.make()
+		const unmountMachine = registry.mount(machineAtom.result)
+		let fetchCalls = 0
+		const mockHttpClient = makeFetchHttpClient(() => {
+			fetchCalls += 1
+			return Promise.resolve(
+				new Response(
+					`data: ${JSON.stringify({
+						candidates: [
+							{
+								content: { role: "model", parts: [{ text: "OK" }] },
+								finishReason: "STOP"
+							}
+						]
+					})}\n\n`,
+					{
+						status: 200,
+						headers: { "content-type": "text/event-stream" }
+					}
+				)
+			)
+		})
+		try {
+			await waitForAtomValue(
+				registry,
+				machineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					ProviderConfigRoot.matches(res.value, "Ready")
+			)
+			const view = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<AhademyI18nProvider initialLocale="vi">
+						<ByokHomeworkSolverDrawer
+							mode="page"
+							httpClient={mockHttpClient}
+							providerConfigMachine={machineAtom}
+						/>
+					</AhademyI18nProvider>
+				</AhademyAtomRegistryProvider>
+			)
+
+			const textarea = view.container.querySelector<HTMLTextAreaElement>(
+				'[data-slot="byok-followup-input"]'
+			)!
+			const fencedGeom = "```math-geometry\npoint A 90 220"
+			fireEvent.change(textarea, {
+				target: { value: fencedGeom, selectionStart: fencedGeom.length }
+			})
+			fireEvent.keyDown(textarea, { key: "Enter" })
+			expect(fetchCalls).toBe(0)
+			expect(textarea.value).toBe(fencedGeom)
+
+			// Ctrl+Enter sends even when cursor is inside the geometry fence
+			fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true })
+			await waitFor(() => {
+				expect(fetchCalls).toBe(1)
+			})
+
+			// Toggle LaTeX rich editor -> seamless embedded surface, no block gutter, updated hint
+			const latexToggle = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="composer-rich-stem-toggle"]'
+			)!
+			fireEvent.click(latexToggle)
+
+			const embeddedRoot = await waitFor(
+				() => {
+					const el = view.container.querySelector<HTMLElement>(
+						'[data-slot="stem-markdown-editor"][data-embedded="true"]'
+					)
+					expect(el).not.toBeNull()
+					expect(el?.querySelector(".cm-content")).not.toBeNull()
+					return el!
+				},
+				{ timeout: 4000 }
+			)
+			expect(embeddedRoot.className).not.toContain("border-border")
+			expect(embeddedRoot.querySelector('[data-slot="stem-block-add-btn"]')).toBeNull()
+			expect(
+				view.container.querySelector('[data-slot="byok-followup-history-hint"]')?.textContent
+			).toContain(MESSAGES.vi.byok.followupRichEditorHint)
+
+			// Pressing Enter in rich LaTeX mode inserts a newline instead of submitting
+			const cmContent = embeddedRoot.querySelector<HTMLElement>(".cm-content")!
+			const closedThenPrompt = "```math-geometry\npoint A 90 220\n```\nGiải giúp em"
+			fireEvent.input(cmContent, { target: { textContent: closedThenPrompt } })
+			const countBeforeEnter = fetchCalls
+			fireEvent.keyDown(cmContent, { key: "Enter" })
+			expect(fetchCalls).toBe(countBeforeEnter)
+
+			view.unmount()
+		} finally {
+			cleanup()
+			unmountMachine()
+			registry.dispose()
+		}
+	})
 })

@@ -4,9 +4,10 @@ import type { StemMarkdownEditorProps } from "@ahademy/ui/editor"
 import { useAtom } from "@effect/atom-react"
 import { Option, Schema } from "effect"
 import { Atom } from "effect/reactivity"
-import { lazy, memo, Suspense, useCallback, useMemo, useRef } from "react"
+import { memo, Suspense, useCallback, useMemo, useRef } from "react"
 import { useI18n } from "../i18n"
 import { generateGeometryFromPrompt } from "./geometry-ai"
+import { lazyWithRetry } from "./lazy-with-retry"
 import { callAhademyRpc } from "./rpc-client"
 import { useIsHydratedClient } from "./use-is-hydrated-client"
 
@@ -21,7 +22,7 @@ export async function unfurlLinkPreviewViaRpc(url: string): Promise<LinkPreviewM
 	return Option.isSome(decoded) ? decoded.value : null
 }
 
-const AsyncStemMarkdownEditor = lazy(() =>
+const AsyncStemMarkdownEditor = lazyWithRetry("StemMarkdownEditor", () =>
 	import("@ahademy/ui/editor").then((mod) => ({
 		default: mod.StemMarkdownEditor
 	}))
@@ -42,6 +43,7 @@ function EditorFallbackInput({
 	ariaLabel,
 	readOnly,
 	variant = "document",
+	embedded = false,
 	fallbackRows = 3,
 	className,
 	onActivate
@@ -64,6 +66,25 @@ function EditorFallbackInput({
 		)
 	}
 	if (variant === "composer") {
+		if (embedded) {
+			return (
+				<textarea
+					aria-label={ariaLabel}
+					placeholder={placeholder}
+					readOnly={readOnly}
+					rows={fallbackRows}
+					value={value}
+					onFocus={onActivate}
+					onPointerDown={onActivate}
+					onChange={(event) => onChange(event.currentTarget.value)}
+					onBlur={onBlur}
+					className={
+						className ??
+						"block max-h-72 min-h-[96px] w-full resize-none bg-transparent px-3.5 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+					}
+				/>
+			)
+		}
 		return (
 			<Textarea
 				variant="outline"
