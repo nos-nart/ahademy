@@ -44,6 +44,7 @@
 		"@codemirror/language": "catalog:",
 		"@codemirror/state": "catalog:",
 		"@codemirror/view": "catalog:",
+		"@comark/plugin-katex": "catalog:",
 		"@comark/react": "catalog:",
 		"@effect/atom-react": "catalog:",
 		"@lezer/highlight": "catalog:",

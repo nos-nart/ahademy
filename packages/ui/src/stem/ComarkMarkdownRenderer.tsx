@@ -10,15 +10,15 @@ import { MarkdownDocument } from "@comark/react"
 import {
 	createMarkdownParser,
 	defineComarkPlugin,
-	type MarkdownDocument as ComarkDocument,
-	parseFrontmatter
+	type MarkdownDocument as ComarkDocument
 } from "comark"
+import { parseFrontmatter } from "comark/plugins/frontmatter"
 import alert from "comark/plugins/alert"
 import attributes from "comark/plugins/attributes"
 import components from "comark/plugins/components"
 import html from "comark/plugins/html"
 import linkify from "comark/plugins/linkify"
-import math from "comark/plugins/math"
+import math from "@comark/plugin-katex"
 import taskList from "comark/plugins/task-list"
 import toc, { type Toc, type TocLink } from "comark/plugins/toc"
 import { Clock } from "lucide-react"

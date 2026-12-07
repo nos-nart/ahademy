@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/Node-%3E%3D26.12.1-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Vite+](https://img.shields.io/badge/Vite%2B-vp-646CFF?logo=vite&logoColor=white)](https://viteplus.dev/)
-[![Built with Effect](https://img.shields.io/badge/Effect-4.1.2-000000)](https://effect.website/)
+[![Built with Effect](https://img.shields.io/badge/Effect-4.2.0-000000)](https://effect.website/)
 [![React 19](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)](https://react.dev/)
 
 </div>

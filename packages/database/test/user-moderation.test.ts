@@ -82,10 +82,12 @@ describe("user moderation PostgreSQL persistence helpers", () => {
 						poolStats: Effect.succeed({
 							idle: 0,
 							used: 1,
+							acquiring: 0,
 							pending: 0,
 							min: 1,
 							max: 1
 						}),
+						queryTextValues: () => Effect.die(new Error("not used")),
 						get safe(): PgClient.PgClient {
 							return pgClientRef
 						},

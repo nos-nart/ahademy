@@ -2,7 +2,7 @@
 
 ## Effect v4 Conventions
 
-- Effect is pinned to `4.1.2` (use `Effect.result` / `Effect.match` / `Effect.catch`, not removed v3 `Effect.either` / `Effect.orElse`).
+- Effect is pinned to `4.2.0` (use `Effect.result` / `Effect.match` / `Effect.catch`, not removed v3 `Effect.either` / `Effect.orElse`).
 - Import HTTP modules (`HttpClient`, `HttpClientRequest`, `HttpClientResponse`, `FetchHttpClient`) from `"effect/http"`, RPC modules from `"effect/rpc"`, reactivity atoms from `"effect/reactivity"`, and AI chat/tools from `"@tanstack/ai"` + `"@tanstack/ai-effect"`.
 - Define cross-package domain errors with `Schema.TaggedError<Self>()("Tag", { ... })` in `packages/domain/src/errors.ts`.
 

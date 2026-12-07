@@ -69,7 +69,7 @@ export default defineConfig({
 						{
 							name: "vendor-comark",
 							priority: 40,
-							test: /node_modules\/comark\//
+							test: /node_modules\/(comark|@comark\/plugin-katex)\//
 						},
 						{
 							name: "domain-vietnam-schools",

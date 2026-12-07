@@ -659,10 +659,13 @@ describe("ScheduleRepository", () => {
 								poolStats: Effect.succeed({
 									idle: 0,
 									used: 1,
+									acquiring: 0,
 									pending: 0,
 									min: 1,
 									max: 1
 								}),
+								queryTextValues: () =>
+									Effect.die(new Error("queryTextValues not implemented in mock")),
 								get safe(): PgClient.PgClient {
 									return pgClientRef
 								},
