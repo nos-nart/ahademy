@@ -112,6 +112,16 @@ export function saveStoredExamAttemptSummariesForUser(
 export const EMPTY_PROGRESS_VIEW_DATA: StudentLearningLoopState =
 	createEmptyLearningLoopState(UserId.makeUnsafe("guest"))
 
+let bootScrubbedSignedInUserId: string | null = null
+
+export function getBootScrubbedSignedInUserId(): string | null {
+	return bootScrubbedSignedInUserId
+}
+
+export function clearBootScrubbedSignedInUserId(): void {
+	bootScrubbedSignedInUserId = null
+}
+
 const decodeStudentLearningLoopJson = Schema.decodeUnknownOption(
 	Schema.fromJsonString(StudentLearningLoopState)
 )
@@ -131,6 +141,7 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 		}
 		const stored = decoded.value
 		if (String(stored.summary.userId) !== "guest") {
+			bootScrubbedSignedInUserId = String(stored.summary.userId)
 			storageServiceImplementation.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
 			return EMPTY_PROGRESS_VIEW_DATA
 		}
@@ -141,6 +152,7 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 			}
 		}
 		if (String(stored.profile.userId) !== "guest") {
+			bootScrubbedSignedInUserId = String(stored.profile.userId)
 			storageServiceImplementation.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
 			return EMPTY_PROGRESS_VIEW_DATA
 		}

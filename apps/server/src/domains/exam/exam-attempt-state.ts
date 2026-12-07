@@ -1,3 +1,4 @@
+import type { AuthUserActor } from "@ahademy/auth"
 import type { CurriculumIndexRepositoryService } from "@ahademy/database"
 import type {
 	ConceptId,
@@ -20,6 +21,7 @@ export const conceptMasteryKey = (
 
 export interface ExamProgressMemoryState {
 	readonly examsById: Map<ExamId, MockExam>
+	readonly sharedUsersMap?: Map<UserId, AuthUserActor> | undefined
 	readonly indexRepo?: CurriculumIndexRepositoryService | undefined
 	readonly r2Reader?: R2ContentPackReader | undefined
 	readonly attemptsById: Map<ExamAttemptId, ExamAttemptRecord>
@@ -43,6 +45,7 @@ export const createExamProgressMemoryState = (
 	}
 	return {
 		examsById,
+		sharedUsersMap: seed.sharedUsersMap,
 		indexRepo: seed.indexRepo,
 		r2Reader: seed.r2Reader,
 		attemptsById: new Map<ExamAttemptId, ExamAttemptRecord>(),

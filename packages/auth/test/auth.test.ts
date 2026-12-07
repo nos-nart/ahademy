@@ -8,6 +8,8 @@ import {
 	AuthService,
 	AuthServiceLive,
 	createAhademyAuthPlugins,
+	isAuthPathAllowedWhileBanned,
+	makeAuth,
 	makeAuthOptions,
 	normalizeOrigin,
 	parseTrustedOrigins,
@@ -280,21 +282,19 @@ describe("@ahademy/auth", () => {
 			expect(options.appName).toBe("Ahademy")
 			expect(options.emailAndPassword).toEqual({
 				enabled: true,
-				minPasswordLength: 8
+				minPasswordLength: 8,
+				revokeSessionsOnPasswordReset: true
 			})
 			expect(options.session).toEqual({
 				expiresIn: 60 * 60 * 24 * 30,
 				updateAge: 60 * 60 * 24,
 				cookieCache: {
-					enabled: true,
-					maxAge: 300,
-					strategy: "jwe"
+					enabled: false
 				}
 			})
 			expect(options.account).toEqual({
 				accountLinking: {
-					enabled: true,
-					trustedProviders: ["google", "facebook"]
+					enabled: true
 				}
 			})
 			expect(options.rateLimit).toEqual({
@@ -612,5 +612,46 @@ describe("@ahademy/auth", () => {
 			)
 		)
 		expect(Option.isNone(invalidBaseSession)).toBe(true)
+	})
+
+	it("preserves revokeSessionsOnPasswordReset with sendMail, excludes banned paths properly, and defines before hook", async () => {
+		const optionsWithMail = makeAuthOptions({
+			BETTER_AUTH_URL: "https://api.ahademy.vn",
+			BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
+			CORS_ORIGIN: "https://ahademy.vn",
+			NODE_ENV: "production",
+			sendMail: async () => {}
+		})
+		expect(optionsWithMail.emailAndPassword).toMatchObject({
+			enabled: true,
+			minPasswordLength: 8,
+			revokeSessionsOnPasswordReset: true
+		})
+		expect(optionsWithMail.session?.cookieCache).toEqual({
+			enabled: false
+		})
+		expect(optionsWithMail.account?.accountLinking).toEqual({
+			enabled: true
+		})
+		expect(optionsWithMail.hooks?.before).toBeInstanceOf(Function)
+
+		expect(isAuthPathAllowedWhileBanned("/sign-out")).toBe(true)
+		expect(isAuthPathAllowedWhileBanned("/api/auth/sign-out")).toBe(true)
+		expect(isAuthPathAllowedWhileBanned("/get-session")).toBe(true)
+		expect(isAuthPathAllowedWhileBanned("/sign-in/email")).toBe(true)
+		expect(isAuthPathAllowedWhileBanned("/reset-password")).toBe(true)
+		expect(isAuthPathAllowedWhileBanned("/update-user")).toBe(false)
+		expect(isAuthPathAllowedWhileBanned("/api/auth/update-user")).toBe(false)
+		expect(isAuthPathAllowedWhileBanned("/change-email")).toBe(false)
+		expect(isAuthPathAllowedWhileBanned("/delete-user")).toBe(false)
+		expect(isAuthPathAllowedWhileBanned("/link-social")).toBe(false)
+
+		const statelessAuth = makeAuth({
+			BETTER_AUTH_URL: "http://localhost:3000",
+			BETTER_AUTH_SECRET: "dev-secret-at-least-32-characters-long-123",
+			CORS_ORIGIN: "http://localhost:5173",
+			NODE_ENV: "test"
+		})
+		expect(statelessAuth.options.hooks?.before).toBeInstanceOf(Function)
 	})
 })

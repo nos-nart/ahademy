@@ -1,3 +1,4 @@
+import type { AuthUserActor } from "@ahademy/auth"
 import type { CurriculumIndexRepositoryService } from "@ahademy/database"
 import {
 	type EducationStage,
@@ -79,6 +80,7 @@ export class ExamStore extends Context.Service<
 export interface ExamSeedState {
 	readonly exams?: ReadonlyArray<MockExam> | undefined
 	readonly sharedExamsMap?: Map<ExamId, MockExam> | undefined
+	readonly sharedUsersMap?: Map<UserId, AuthUserActor> | undefined
 	readonly indexRepo?: CurriculumIndexRepositoryService | undefined
 	readonly r2Reader?: R2ContentPackReader | undefined
 }

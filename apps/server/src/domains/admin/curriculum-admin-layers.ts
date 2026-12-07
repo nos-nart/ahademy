@@ -1,7 +1,7 @@
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
 	CurriculumIndexRepository,
-	type DatabaseClient,
+	DatabaseClient,
 	DrizzleCurriculumIndexRepositoryLive,
 	makeInMemoryCurriculumIndexRepository,
 	r2KeyForConceptPack
@@ -81,10 +81,12 @@ export const makeDrizzleAndR2CurriculumAdminLayers = (
 ): Layer.Layer<AdminStore | CurriculumStore, never, DatabaseClient> =>
 	Layer.unwrap(
 		Effect.gen(function* () {
+			const db = yield* DatabaseClient
 			const indexRepo = yield* CurriculumIndexRepository
 			const r2Reader = yield* R2PackStorage
 			return makeSharedCurriculumAndAdminStoreLayers({
 				...seed,
+				db,
 				indexRepo,
 				r2Reader
 			})

@@ -6,6 +6,7 @@ import {
 	extractBalancedBlock,
 	isDashedStyleOption,
 	isTikzBoilerplateStatement,
+	MAX_TIKZ_INPUT_CHARS,
 	parseTikzDrawOptions,
 	parseTikzLabelOption,
 	parseTikzPosFromOptions,
@@ -83,6 +84,7 @@ interface Tikz3DParseContext {
 	phiDeg: number
 	rotatedPhiDeg: number | null
 	nextDrawOrder: number
+	foreachRemaining: number
 	readonly coords: Map<string, Point3D>
 	readonly macros: Map<string, number>
 	readonly segments: Array<RawSegment3D>
@@ -438,21 +440,21 @@ const parseDrawPath3D = (
 		if (body.startsWith("node", pos) && !/[A-Za-z]/.test(body[pos + 4] ?? "")) {
 			let scan = skipWhitespace(body, pos + 4)
 			let nodeOpts = ""
-			if (body[scan] === "[") {
-				const optB = extractBalancedBlock(body, scan, "[", "]")
-				if (optB !== null) {
-					nodeOpts = optB.content
-					scan = skipWhitespace(body, optB.endIdx)
-				}
-			}
-			if (body[scan] === "(") {
-				const parenB = extractBalancedBlock(body, scan, "(", ")")
-				if (parenB !== null) scan = skipWhitespace(body, parenB.endIdx)
-			}
-			if (body[scan] === "{") {
-				const txtB = extractBalancedBlock(body, scan, "{", "}")
-				if (txtB !== null) {
-					const { text: labelText, rawText } = formatMultilineLabel3D(txtB.content)
+		if (body[scan] === "[") {
+			const optB = extractBalancedBlock(body, scan, "[", "]")
+			if (optB === null) break
+			nodeOpts = optB.content
+			scan = skipWhitespace(body, optB.endIdx)
+		}
+		if (body[scan] === "(") {
+			const parenB = extractBalancedBlock(body, scan, "(", ")")
+			if (parenB === null) break
+			scan = skipWhitespace(body, parenB.endIdx)
+		}
+		if (body[scan] === "{") {
+			const txtB = extractBalancedBlock(body, scan, "{", "}")
+			if (txtB === null) break
+			const { text: labelText, rawText } = formatMultilineLabel3D(txtB.content)
 					if (pendingConnector !== null) {
 						pendingLabels.push({
 							rawText,
@@ -470,10 +472,9 @@ const parseDrawPath3D = (
 							...(hasDraw && strokeColor !== undefined ? { parentColor: strokeColor } : {})
 						})
 					}
-					pos = txtB.endIdx
-					continue
-				}
-			}
+			pos = txtB.endIdx
+			continue
+		}
 		}
 
 		if (body.startsWith("arc", pos) && !/[A-Za-z]/.test(body[pos + 3] ?? "")) {
@@ -617,8 +618,8 @@ const parseDrawPath3D = (
 
 		if (body[coordPos] === "(") {
 			const pBlock = extractBalancedBlock(body, coordPos, "(", ")")
-			if (pBlock !== null) {
-				const rawPt = resolvePointToken3D(pBlock.content, ctx)
+			if (pBlock === null) break
+			const rawPt = resolvePointToken3D(pBlock.content, ctx)
 				pos = pBlock.endIdx
 				if (rawPt === null) {
 					ctx.errors.push(`Unresolved 3D point (${pBlock.content})`)
@@ -672,7 +673,6 @@ const parseDrawPath3D = (
 				}
 				pendingConnector = null
 				continue
-			}
 		}
 
 		pos += 1
@@ -691,11 +691,16 @@ const parse3DStatement = (
 	if (isTikzBoilerplateStatement(cleaned)) return
 
 	if (/^\\foreach(?:\s|\[|\\)/.test(cleaned)) {
-		const expanded = expandForeachStatements(cleaned, lineNum, ctx.macros)
+		if (ctx.foreachRemaining <= 0) {
+			ctx.errors.push(`Line ${lineNum}: \\foreach total expansion limit exceeded`)
+			return
+		}
+		const expanded = expandForeachStatements(cleaned, lineNum, ctx.macros, ctx.foreachRemaining)
 		if (!expanded.ok) {
 			ctx.errors.push(`Line ${lineNum}: ${expanded.error}`)
 			return
 		}
+		ctx.foreachRemaining -= expanded.statements.length
 		for (const stmt of expanded.statements) {
 			parse3DStatement(stmt, lineNum, ctx, depth + 1)
 		}
@@ -871,11 +876,15 @@ const parse3DStatement = (
 export function parseTikz3DPlot(
 	raw: string
 ): { readonly ok: true; readonly spec: ProjectedTikz3DPlot } | { readonly ok: false; readonly error: string } {
+	if (raw.length > MAX_TIKZ_INPUT_CHARS) {
+		return { ok: false, error: "3D TikZ source exceeds maximum length" }
+	}
 	const ctx: Tikz3DParseContext = {
 		thetaDeg: 70,
 		phiDeg: 110,
 		rotatedPhiDeg: null,
 		nextDrawOrder: 0,
+		foreachRemaining: 512,
 		coords: new Map(),
 		macros: new Map(),
 		segments: [],

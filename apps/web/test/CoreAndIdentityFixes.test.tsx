@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
 import {
 	createDefaultUserAcademicProfile,
+	createEmptyLearningLoopState,
 	IsoDateString,
+	StudentLearningLoopState,
 	UserId
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
-import { Effect, Result } from "effect"
+import { Effect, Result, Schema } from "effect"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { AhademyAppShell } from "../src/AhademyAppShell"
 import {
 	hydrateAuthenticatedSessionInAtoms,
+	hydrateAuthenticatedSessionOnceFromServer,
 	pendingAvatarPreviewAtom,
 	removeUserAvatarOptimistically,
 	saveAcademicProfileOptimistically,
@@ -24,7 +27,9 @@ import {
 import { UserSettingsScreen } from "../src/domains/identity/UserSettingsScreen"
 import { DressedAvatar } from "../src/domains/progress/AvatarDressingAndBadges"
 import {
+	clearBootScrubbedSignedInUserId,
 	EMPTY_PROGRESS_VIEW_DATA,
+	loadStudentProgressFromStorage,
 	STUDENT_PROGRESS_STORAGE_KEY,
 	studentProgressAtom
 } from "../src/domains/progress/atoms"
@@ -34,6 +39,7 @@ import { AuthApiError } from "../src/shared/auth-client"
 import { prepareAvatarUploadEffect } from "../src/shared/file-import"
 import { InlineMathQuickPicker } from "../src/shared/InlineMathQuickPicker"
 import { LazyStemMarkdownEditor } from "../src/shared/LazyStemMarkdownEditor"
+import { getProviderKeyStorageKey } from "../src/shared/byok-storage"
 
 const jsonResp = (jsonText: string, status = 200): Response =>
 	new Response(jsonText, {
@@ -905,5 +911,63 @@ describe("Web core & identity regressions", () => {
 			expect(errBanner?.textContent).toContain("temporarily unavailable")
 		})
 		settingsView.unmount()
+	})
+
+	it("tracks boot-scrubbed signed-in userId to wipe BYOK storage on expired session or cross-user switch while preserving it on same-user reload", async () => {
+		const encodeLoopState = Schema.encodeSync(
+			Schema.fromJsonString(StudentLearningLoopState)
+		)
+		const openAiKey = getProviderKeyStorageKey("openai")
+		const userA = UserId.makeUnsafe("user-boot-scrub-a")
+		const seedBootScrubbedUserA = () => {
+			clearBootScrubbedSignedInUserId()
+			window.localStorage.setItem(
+				STUDENT_PROGRESS_STORAGE_KEY,
+				encodeLoopState(createEmptyLearningLoopState(userA))
+			)
+			window.sessionStorage.setItem(openAiKey, "sk-secret-user-a")
+			window.localStorage.setItem(openAiKey, "sk-secret-user-a-remembered")
+			const bootLoaded = loadStudentProgressFromStorage()
+			expect(String(bootLoaded.summary.userId)).toBe("guest")
+			expect(
+				window.localStorage.getItem(STUDENT_PROGRESS_STORAGE_KEY)
+			).toBeNull()
+		}
+
+		// 1. Expired session -> Option.none() from server wipes User A BYOK keys
+		seedBootScrubbedUserA()
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResp("null"))
+		const expiredRegistry = AtomRegistry.make()
+		await hydrateAuthenticatedSessionOnceFromServer(expiredRegistry)
+		expect(window.sessionStorage.getItem(openAiKey)).toBeNull()
+		expect(window.localStorage.getItem(openAiKey)).toBeNull()
+
+		// 2. Same-tab switch to User B -> wipes User A BYOK keys
+		seedBootScrubbedUserA()
+		const switchRegistry = AtomRegistry.make()
+		hydrateAuthenticatedSessionInAtoms(switchRegistry, {
+			id: "user-boot-scrub-b",
+			email: "userb@ahademy.vn",
+			name: "Student B",
+			role: "user",
+			banned: false
+		})
+		expect(window.sessionStorage.getItem(openAiKey)).toBeNull()
+		expect(window.localStorage.getItem(openAiKey)).toBeNull()
+
+		// 3. Same-user reload (User A) -> preserves User A BYOK keys
+		seedBootScrubbedUserA()
+		const reloadRegistry = AtomRegistry.make()
+		hydrateAuthenticatedSessionInAtoms(reloadRegistry, {
+			id: "user-boot-scrub-a",
+			email: "usera@ahademy.vn",
+			name: "Student A",
+			role: "user",
+			banned: false
+		})
+		expect(window.sessionStorage.getItem(openAiKey)).toBe("sk-secret-user-a")
+		expect(window.localStorage.getItem(openAiKey)).toBe(
+			"sk-secret-user-a-remembered"
+		)
 	})
 })

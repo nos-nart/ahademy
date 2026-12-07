@@ -3,12 +3,42 @@ import { paraglideVitePlugin } from "@inlang/paraglide-js"
 import { varlockVitePlugin } from "@varlock/vite-integration"
 import { defineConfig, type Plugin, lazyPlugins } from "vite-plus"
 
+const MAX_DEV_REQUEST_BODY_BYTES = 10 * 1024 * 1024
+
+class DevPayloadTooLargeError extends Error {
+	constructor() {
+		super("Payload too large")
+	}
+}
+
+const hasHostSpoofPrefix = (rawUrl: string): boolean => {
+	const authoritySep = rawUrl.search(/[?#]/)
+	const pathPart = authoritySep >= 0 ? rawUrl.slice(0, authoritySep) : rawUrl
+	return rawUrl.startsWith("//") || rawUrl.startsWith("/\\") || pathPart.includes("\\")
+}
+
 const readRequestBody = (req: IncomingMessage): Promise<Buffer> =>
 	new Promise((resolve, reject) => {
 		const chunks: Array<Buffer> = []
-		req.on("data", (chunk: Buffer) => chunks.push(chunk))
-		req.on("end", () => resolve(Buffer.concat(chunks)))
-		req.on("error", reject)
+		let totalBytes = 0
+		let rejected = false
+		req.on("data", (chunk: Buffer) => {
+			if (rejected) return
+			totalBytes += chunk.byteLength
+			if (totalBytes > MAX_DEV_REQUEST_BODY_BYTES) {
+				rejected = true
+				req.destroy()
+				reject(new DevPayloadTooLargeError())
+				return
+			}
+			chunks.push(chunk)
+		})
+		req.on("end", () => {
+			if (!rejected) resolve(Buffer.concat(chunks))
+		})
+		req.on("error", (err) => {
+			if (!rejected) reject(err)
+		})
 	})
 
 const toWebRequest = async (req: IncomingMessage): Promise<Request> => {
@@ -60,6 +90,12 @@ const ahademyWorkerDevPlugin = (): Plugin => ({
 	name: "ahademy-worker-dev",
 	configureServer(server) {
 		server.middlewares.use(async (req, res, next) => {
+			if (hasHostSpoofPrefix(req.url ?? "/")) {
+				res.statusCode = 400
+				res.setHeader("content-type", "application/json; charset=utf-8")
+				res.end('{"error":"Invalid request URL"}')
+				return
+			}
 			try {
 				const mod = (await server.ssrLoadModule("/src/worker.ts")) as {
 					readonly default: {
@@ -70,6 +106,12 @@ const ahademyWorkerDevPlugin = (): Plugin => ({
 				const webResponse = await mod.default.fetch(webRequest)
 				await sendWebResponse(res, webResponse)
 			} catch (error) {
+				if (error instanceof DevPayloadTooLargeError) {
+					res.statusCode = 413
+					res.setHeader("content-type", "application/json; charset=utf-8")
+					res.end('{"error":"Payload too large"}')
+					return
+				}
 				next(error)
 			}
 		})
@@ -91,7 +133,7 @@ export default defineConfig({
 		ahademyWorkerDevPlugin()
 	]) ?? [],
 	server: {
-		host: "0.0.0.0",
+		host: process.env.AHADEMY_DEV_HOST ?? "127.0.0.1",
 		port: 3000,
 		cors: false
 	}

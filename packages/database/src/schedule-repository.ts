@@ -472,7 +472,7 @@ const upsertOverrideInTx = (
 			}
 			return yield* Effect.die(
 				new Error(
-					`Schedule override ${override.overrideId} belongs to another user.`
+					"Schedule override ID conflict."
 				)
 			)
 		}
@@ -603,7 +603,7 @@ export const makeDrizzleScheduleRepository = (
 							if (existing !== undefined && existing.userId !== userId) {
 								return yield* Effect.die(
 									new Error(
-										`Schedule entry ${entry.entryId} belongs to another user.`
+										"Schedule entry ID conflict."
 									)
 								)
 							}
@@ -630,7 +630,7 @@ export const makeDrizzleScheduleRepository = (
 							if (saved === undefined) {
 								return yield* Effect.die(
 									new Error(
-										`Schedule entry ${entry.entryId} belongs to another user.`
+										"Schedule entry ID conflict."
 									)
 								)
 							}
@@ -723,7 +723,7 @@ export const makeDrizzleScheduleRepository = (
 						) {
 							return Effect.die(
 								new Error(
-									`Schedule override ${override.overrideId} belongs to another user.`
+									"Schedule override ID conflict."
 								)
 							)
 						}
@@ -1022,7 +1022,7 @@ export const makeDrizzleScheduleRepository = (
 							if (conflictEntry !== undefined) {
 								return yield* Effect.die(
 									new Error(
-										`Schedule entry ${conflictEntry.entryId} belongs to another user.`
+										"Schedule entry ID conflict."
 									)
 								)
 							}
@@ -1048,7 +1048,7 @@ export const makeDrizzleScheduleRepository = (
 							if (conflictOverride !== undefined) {
 								return yield* Effect.die(
 									new Error(
-										`Schedule override ${conflictOverride.overrideId} belongs to another user.`
+										"Schedule override ID conflict."
 									)
 								)
 							}
@@ -1160,7 +1160,7 @@ export const makeInMemoryScheduleRepository = (seed?: {
 			const existing = entriesById.get(entry.entryId)
 			if (existing !== undefined && existing.userId !== userId) {
 				return yield* Effect.die(
-					new Error(`Schedule entry ${entry.entryId} belongs to another user.`)
+					new Error("Schedule entry ID conflict.")
 				)
 			}
 			if (entry._tag === "OneOffEntry") {
@@ -1179,7 +1179,7 @@ export const makeInMemoryScheduleRepository = (seed?: {
 			if (existingById !== undefined && existingById.userId !== userId) {
 				return yield* Effect.die(
 					new Error(
-						`Schedule override ${override.overrideId} belongs to another user.`
+						"Schedule override ID conflict."
 					)
 				)
 			}
@@ -1372,7 +1372,7 @@ export const makeInMemoryScheduleRepository = (seed?: {
 				if (conflict !== undefined && conflict.userId !== userId) {
 					return yield* Effect.die(
 						new Error(
-							`Schedule entry ${entry.entryId} belongs to another user.`
+							"Schedule entry ID conflict."
 						)
 					)
 				}
@@ -1382,7 +1382,7 @@ export const makeInMemoryScheduleRepository = (seed?: {
 				if (conflict !== undefined && conflict.userId !== userId) {
 					return yield* Effect.die(
 						new Error(
-							`Schedule override ${override.overrideId} belongs to another user.`
+							"Schedule override ID conflict."
 						)
 					)
 				}

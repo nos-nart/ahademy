@@ -546,4 +546,93 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 				)
 			}).pipe(Effect.provide(makeInMemoryCommunityStoreLayer()))
 	)
+
+	it.effect(
+		"filters threads and lesson feedback from banned authors even before explicit thread hiding",
+		() =>
+			Effect.gen(function*() {
+				const sharedUsersMap = new Map<
+					UserId,
+					{
+						readonly id: UserId
+						readonly email: string
+						readonly role: "user" | "admin"
+						readonly banned: boolean
+					}
+				>()
+				const sharedThreadsMap = new Map<ThreadId, ForumThread>()
+				const adminId = UserId.make("admin-comm-filter-1")
+				const bannedUserId = UserId.make("student-comm-banned-1")
+				const cleanUserId = UserId.make("student-comm-clean-1")
+				const conceptId = ConceptId.makeUnsafe("phys-10-banned-filter")
+
+				const layer = Layer.merge(
+					makeInMemoryCommunityStoreLayer({
+						sharedUsersMap,
+						sharedThreadsMap
+					}),
+					makeInMemoryAdminStoreLayer({
+						users: [
+							{
+								id: adminId,
+								email: "admin@ahademy.vn",
+								role: "admin",
+								banned: false
+							}
+						],
+						sharedUsersMap,
+						sharedThreadsMap
+					})
+				)
+
+				const result = yield* Effect.gen(function*() {
+					const community = yield* CommunityStore
+					const admin = yield* AdminStore
+					const thread = yield* community.createThread({
+						authorId: bannedUserId,
+						category: "general",
+						title: "Chủ đề chưa ẩn của user sắp bị khóa",
+						bodyMarkdown: "Nội dung bài viết.",
+						createdAtEpochMs: 1_700_000_000_000
+					})
+					yield* community.submitLessonFeedback({
+						conceptId,
+						userId: bannedUserId,
+						isHelpful: true,
+						commentMarkdown: "Nhận xét từ tài khoản vi phạm."
+					})
+					yield* community.submitLessonFeedback({
+						conceptId,
+						userId: cleanUserId,
+						isHelpful: false,
+						commentMarkdown: "Cần thêm ví dụ minh họa."
+					})
+
+					// Ban without hideUserContributions so thread.isHidden stays false
+					yield* admin.banUserAccount({
+						actorUserId: adminId,
+						targetUserId: bannedUserId,
+						banReason: "Vi phạm quy định",
+						hideUserContributions: false
+					})
+
+					const threadsAfterBan = yield* community.listThreads()
+					const feedbackAfterBan =
+						yield* community.getLessonFeedbackSummary(conceptId)
+					return { thread, threadsAfterBan, feedbackAfterBan }
+				}).pipe(Effect.provide(layer))
+
+				expect(
+					result.threadsAfterBan.some(
+						(item) => item.thread.threadId === result.thread.threadId
+					)
+				).toBe(false)
+				expect(result.feedbackAfterBan.helpfulCount).toBe(0)
+				expect(result.feedbackAfterBan.unhelpfulCount).toBe(1)
+				expect(result.feedbackAfterBan.recentComments).toHaveLength(1)
+				expect(result.feedbackAfterBan.recentComments[0]?.userId).toBe(
+					cleanUserId
+				)
+			})
+	)
 })

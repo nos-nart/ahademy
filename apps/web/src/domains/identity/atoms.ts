@@ -56,7 +56,9 @@ import {
 	examAnswerProposalsAtom
 } from "../exam/atoms"
 import {
+	clearBootScrubbedSignedInUserId,
 	EMPTY_PROGRESS_VIEW_DATA,
+	getBootScrubbedSignedInUserId,
 	loadStoredExamAttemptSummariesForUser,
 	studentProgressAtom,
 	studioCustomFlashcardsAtom,
@@ -177,6 +179,7 @@ const setPendingAvatarPreview = (
 export function wipeUserScopedSessionState(
 	registry: AtomRegistry.AtomRegistry
 ): void {
+	clearBootScrubbedSignedInUserId()
 	bumpAllProfileSliceSeqs(registry)
 	clearPendingAvatarPreview(registry)
 	clearByokBrowserStorage()
@@ -492,10 +495,13 @@ const wipeIfSwitchingSignedInUser = (
 		() => EMPTY_PROGRESS_VIEW_DATA
 	)
 	const prevActiveUserId = existingProgress.profile?.userId
+	const bootUserId = getBootScrubbedSignedInUserId()
+	clearBootScrubbedSignedInUserId()
 	if (
-		prevActiveUserId !== undefined &&
-		String(prevActiveUserId) !== "guest" &&
-		String(prevActiveUserId) !== String(nextUserId)
+		(prevActiveUserId !== undefined &&
+			String(prevActiveUserId) !== "guest" &&
+			String(prevActiveUserId) !== String(nextUserId)) ||
+		(bootUserId !== null && bootUserId !== String(nextUserId))
 	) {
 		wipeUserScopedSessionState(registry)
 	}
@@ -1049,7 +1055,11 @@ export function hydrateAuthenticatedSessionOnceFromServer(
 					registry.get(studentProgressAtom),
 					() => EMPTY_PROGRESS_VIEW_DATA
 				)
-				if (currentProgress.profile?.authStatus === "authenticated") {
+				const bootUserId = getBootScrubbedSignedInUserId()
+				if (
+					currentProgress.profile?.authStatus === "authenticated" ||
+					bootUserId !== null
+				) {
 					signOutUserInAtoms(registry)
 				}
 			})

@@ -290,8 +290,9 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 			})
 	)
 
-	it("disables Vite built-in dev server CORS middleware so worker CORS headers handle preflight requests", () => {
+	it("disables Vite built-in dev server CORS middleware and defaults dev server host to loopback 127.0.0.1", () => {
 		expect(serverViteConfig.server?.cors).toBe(false)
+		expect(serverViteConfig.server?.host).toBe("127.0.0.1")
 	})
 
 	it("defaults Cloudflare Worker runtime env to production and fails closed on missing or development BETTER_AUTH_SECRET", () => {
@@ -597,4 +598,19 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 			"https://app.ahademy.vn/dashboard?tab=stats#top"
 		)
 	})
+
+	it.effect("rejects host-spoofed URLs on default worker.fetch before paraglideMiddleware", () =>
+		Effect.gen(function* () {
+			const res = yield* Effect.promise(() =>
+				workerDefault.fetch(
+					new Request("http://localhost:3000//evil.example/rpc", {
+						headers: { Origin: "http://localhost:3001" }
+					})
+				)
+			)
+			expect(res.status).toBe(400)
+			expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:3001")
+			expect(yield* Effect.promise(() => res.text())).toContain("Invalid request URL")
+		})
+	)
 })

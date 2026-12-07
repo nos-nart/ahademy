@@ -1,5 +1,6 @@
 import {
 	extractBalancedBlock,
+	MAX_TIKZ_INPUT_CHARS,
 	resolveTikzColorSpec,
 	skipWhitespace,
 	splitTopLevelByChar
@@ -380,10 +381,9 @@ const readChemfigAtomGroup = (
 		// TikZ node anchor @{name}
 		if (ch === "@" && src[pos + 1] === "{") {
 			const anchorBlk = extractBalancedBlock(src, pos + 1, "{", "}")
-			if (anchorBlk !== null) {
-				pos = anchorBlk.endIdx
-				continue
-			}
+			if (anchorBlk === null) break
+			pos = anchorBlk.endIdx
+			continue
 		}
 
 		if (src.startsWith("\\charge", pos) && !/[A-Za-z]/.test(src[pos + 7] ?? "")) {
@@ -510,11 +510,10 @@ const readChemfigAtomGroup = (
 
 		if (ch === "{") {
 			const blk = extractBalancedBlock(src, pos, "{", "}")
-			if (blk !== null) {
-				labelParts += src.slice(pos, blk.endIdx)
-				pos = blk.endIdx
-				continue
-			}
+			if (blk === null) break
+			labelParts += src.slice(pos, blk.endIdx)
+			pos = blk.endIdx
+			continue
 		}
 
 		labelParts += ch
@@ -709,13 +708,12 @@ const parseRingBlock = (
 
 		if (ringSrc[rPos] === "(") {
 			const brBlk = extractBalancedBlock(ringSrc, rPos, "(", ")")
-			if (brBlk !== null) {
-				const vPt = state.atoms[prevAtomIdx]!
-				const outwardDeg = (Math.atan2(-(vPt.y - ringCy), vPt.x - ringCx) * 180) / Math.PI
-				parseChemfigSequence(brBlk.content, prevAtomIdx, outwardDeg, false, state, depth + 1, true)
-				rPos = brBlk.endIdx
-				continue
-			}
+			if (brBlk === null) break
+			const vPt = state.atoms[prevAtomIdx]!
+			const outwardDeg = (Math.atan2(-(vPt.y - ringCy), vPt.x - ringCx) * 180) / Math.PI
+			parseChemfigSequence(brBlk.content, prevAtomIdx, outwardDeg, false, state, depth + 1, true)
+			rPos = brBlk.endIdx
+			continue
 		}
 
 		if (ringSrc[rPos] === "*") {
@@ -847,20 +845,19 @@ function parseChemfigSequence(
 
 		if (src[pos] === "(") {
 			const brBlk = extractBalancedBlock(src, pos, "(", ")")
-			if (brBlk !== null) {
-				parseChemfigSequence(
-					brBlk.content,
-					cursor.atomIdx,
-					cursor.angleDeg,
-					false,
-					state,
-					depth + 1,
-					false,
-					defaultBareAngleDeg
-				)
-				pos = brBlk.endIdx
-				continue
-			}
+			if (brBlk === null) break
+			parseChemfigSequence(
+				brBlk.content,
+				cursor.atomIdx,
+				cursor.angleDeg,
+				false,
+				state,
+				depth + 1,
+				false,
+				defaultBareAngleDeg
+			)
+			pos = brBlk.endIdx
+			continue
 		}
 
 		if (src[pos] === "*") {
@@ -1896,6 +1893,20 @@ const layoutTabularChemScheme = (
 
 /** Parses TeX `\chemfig`, `\chemname`, or `\schemestart...\schemestop` into an SVG `Chem2DLayout`. */
 export function layoutChemfig(rawInput: string): Chem2DLayout {
+	if (rawInput.length > MAX_TIKZ_INPUT_CHARS) {
+		return {
+			resolved: {
+				inputRaw: rawInput.slice(0, 256),
+				resolvedSmiles: "",
+				displayFormula: "",
+				inputKind: "chemfig"
+			},
+			atoms: [],
+			bonds: [],
+			viewBox: "0 0 160 110",
+			isSkeletal: true
+		}
+	}
 	const { cleaned, submols } = stripCommentsAndPreamble(rawInput)
 	const schemeMatch = /\\schemestart\b([\s\S]*?)\\schemestop\b/.exec(cleaned)
 	if (schemeMatch !== null) {

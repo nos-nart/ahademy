@@ -697,6 +697,10 @@ const applyTikzFn = (fn: string, arg1: number, arg2: number | null): number | nu
 	}
 }
 
+export const MAX_TIKZ_INPUT_CHARS = 65_536
+export const MAX_TIKZ_STATEMENTS = 2048
+const MAX_EXPR_DEPTH = 64
+
 /** Evaluates a TikZ scalar expression (supporting units, macros, trig in degrees, and sqrt) without eval. */
 export function evaluateTikzScalarExpr(
 	rawExpr: string,
@@ -706,6 +710,7 @@ export function evaluateTikzScalarExpr(
 	if (src.length === 0) return null
 	src = src.replace(/\\pi\b/g, "pi")
 	let pos = 0
+	let depth = 0
 
 	const peek = (): string | undefined => src[pos]
 
@@ -722,17 +727,26 @@ export function evaluateTikzScalarExpr(
 	}
 
 	const parseExpr = (): number | null => {
+		if (depth >= MAX_EXPR_DEPTH) return null
+		depth += 1
 		let left = parseTerm()
-		if (left === null) return null
+		if (left === null) {
+			depth -= 1
+			return null
+		}
 		while (pos < src.length) {
 			pos = skipWhitespace(src, pos)
 			const op = peek()
 			if (op !== "+" && op !== "-") break
 			pos += 1
 			const right = parseTerm()
-			if (right === null) return null
+			if (right === null) {
+				depth -= 1
+				return null
+			}
 			left = op === "+" ? left + right : left - right
 		}
+		depth -= 1
 		return Number.isFinite(left) ? left : null
 	}
 
@@ -757,18 +771,23 @@ export function evaluateTikzScalarExpr(
 	}
 
 	const parseUnary = (): number | null => {
-		pos = skipWhitespace(src, pos)
-		const op = peek()
-		if (op === "+") {
-			pos += 1
-			return parseUnary()
+		let sign = 1
+		while (pos < src.length) {
+			pos = skipWhitespace(src, pos)
+			const op = peek()
+			if (op === "+") {
+				pos += 1
+				continue
+			}
+			if (op === "-") {
+				sign = -sign
+				pos += 1
+				continue
+			}
+			break
 		}
-		if (op === "-") {
-			pos += 1
-			const inner = parseUnary()
-			return inner !== null ? -inner : null
-		}
-		return parsePower()
+		const val = parsePower()
+		return val !== null ? sign * val : null
 	}
 
 	const parsePower = (): number | null => {
@@ -786,8 +805,13 @@ export function evaluateTikzScalarExpr(
 	}
 
 	const parsePrimary = (): number | null => {
+		if (depth >= MAX_EXPR_DEPTH) return null
+		depth += 1
 		pos = skipWhitespace(src, pos)
-		if (pos >= src.length) return null
+		if (pos >= src.length) {
+			depth -= 1
+			return null
+		}
 		const ch = peek()!
 
 		if (ch === "(" || ch === "{") {
@@ -795,6 +819,7 @@ export function evaluateTikzScalarExpr(
 			pos += 1
 			const inner = parseExpr()
 			pos = skipWhitespace(src, pos)
+			depth -= 1
 			if (inner === null || peek() !== closeCh) return null
 			pos += 1
 			return inner * parseUnitFactor()
@@ -802,23 +827,31 @@ export function evaluateTikzScalarExpr(
 
 		if (ch === "\\") {
 			const macroMatch = /^\\([A-Za-z][A-Za-z0-9]*)/.exec(src.slice(pos))
-			if (macroMatch === null) return null
+			if (macroMatch === null) {
+				depth -= 1
+				return null
+			}
 			const name = macroMatch[1]!
 			pos += macroMatch[0].length
 			const lower = name.toLowerCase()
 			if (lower === "sqrt" || lower === "sin" || lower === "cos" || lower === "tan" || lower === "abs") {
 				pos = skipWhitespace(src, pos)
 				const open = peek()
-				if (open !== "{" && open !== "(") return null
+				if (open !== "{" && open !== "(") {
+					depth -= 1
+					return null
+				}
 				const close = open === "{" ? "}" : ")"
 				pos += 1
 				const argVal = parseExpr()
 				pos = skipWhitespace(src, pos)
+				depth -= 1
 				if (argVal === null || peek() !== close) return null
 				pos += 1
 				const fnResult = applyTikzFn(lower, argVal, null)
 				return fnResult !== null ? fnResult * parseUnitFactor() : null
 			}
+			depth -= 1
 			const val = macros.get(name)
 			return val !== undefined ? val * parseUnitFactor() : null
 		}
@@ -829,29 +862,39 @@ export function evaluateTikzScalarExpr(
 			pos += identMatch[0].length
 			pos = skipWhitespace(src, pos)
 			if (ident === "pi") {
+				depth -= 1
 				return Math.PI * parseUnitFactor()
 			}
 			if (peek() !== "(") {
+				depth -= 1
 				const macroVal = macros.get(identMatch[1]!)
 				return macroVal !== undefined ? macroVal * parseUnitFactor() : null
 			}
 			pos += 1
 			const arg1 = parseExpr()
-			if (arg1 === null) return null
+			if (arg1 === null) {
+				depth -= 1
+				return null
+			}
 			pos = skipWhitespace(src, pos)
 			let arg2: number | null = null
 			if (peek() === ",") {
 				pos += 1
 				arg2 = parseExpr()
-				if (arg2 === null) return null
+				if (arg2 === null) {
+					depth -= 1
+					return null
+				}
 				pos = skipWhitespace(src, pos)
 			}
+			depth -= 1
 			if (peek() !== ")") return null
 			pos += 1
 			const result = applyTikzFn(ident, arg1, arg2)
 			return result !== null ? result * parseUnitFactor() : null
 		}
 
+		depth -= 1
 		const numMatch = /^(?:\d+(?:\.\d*)?|\.\d+)/.exec(src.slice(pos))
 		if (numMatch !== null) {
 			pos += numMatch[0].length
@@ -956,50 +999,60 @@ export function splitGeometryInputStatements(rawLines: ReadonlyArray<string>): A
 		state.inQuote = false
 	}
 
-	const feedChunkIntoStatements = (chunk: string, chunkLineNum: number) => {
-		const trimmedStart = chunk.trim()
-		if (trimmedStart.length === 0) return
+	const feedChunkIntoStatements = (initialChunk: string, chunkLineNum: number) => {
+		let chunk = initialChunk
+		while (chunk.length > 0 && statements.length < MAX_TIKZ_STATEMENTS) {
+			const trimmedStart = chunk.trim()
+			if (trimmedStart.length === 0) return
 
-		if (/^\\(?:begin|end)\{(?:tikzpicture|circuitikz|scope|document)\}/.test(trimmedStart)) {
-			const tail = consumeEnvironmentHeader(trimmedStart)
-			if (tail !== null) {
-				if (tail.length === 0) {
+			if (/^\\(?:begin|end)\{(?:tikzpicture|circuitikz|scope|document)\}/.test(trimmedStart)) {
+				const tail = consumeEnvironmentHeader(trimmedStart)
+				if (tail !== null) {
 					resetAccumulator()
-					return
+					if (tail.length === 0) return
+					chunk = tail
+					continue
 				}
-				resetAccumulator()
-				feedChunkIntoStatements(tail, chunkLineNum)
-				return
 			}
-		}
 
-		for (let i = 0; i < chunk.length; i += 1) {
-			const ch = chunk[i]!
-			const prev = i > 0 ? chunk[i - 1] ?? "" : ""
-			if (advanceDelimiterState(state, ch, prev)) {
+			let splitAt = -1
+			for (let i = 0; i < chunk.length; i += 1) {
+				const ch = chunk[i]!
+				const prev = i > 0 ? chunk[i - 1] ?? "" : ""
+				if (advanceDelimiterState(state, ch, prev)) {
+					pending += ch
+					continue
+				}
+				if (ch === ";" && isTopLevel(state)) {
+					pushExpandedStatement(statements, pendingStartLine, `${pending};`)
+					resetAccumulator()
+					splitAt = i
+					break
+				}
 				pending += ch
+			}
+
+			if (splitAt >= 0) {
+				const remaining = chunk.slice(splitAt + 1).trim()
+				if (remaining.length === 0) return
+				pendingStartLine = chunkLineNum
+				chunk = remaining
 				continue
 			}
-			if (ch === ";" && isTopLevel(state)) {
-				pushExpandedStatement(statements, pendingStartLine, `${pending};`)
-				resetAccumulator()
-				const remaining = chunk.slice(i + 1).trim()
-				if (remaining.length > 0) {
-					pendingStartLine = chunkLineNum
-					feedChunkIntoStatements(remaining, chunkLineNum)
-				}
-				return
-			}
-			pending += ch
-		}
 
-		if (isDirectiveCompleteWithoutSemicolon(pending)) {
-			pushExpandedStatement(statements, pendingStartLine, pending)
-			resetAccumulator()
+			if (isDirectiveCompleteWithoutSemicolon(pending)) {
+				pushExpandedStatement(statements, pendingStartLine, pending)
+				resetAccumulator()
+			}
+			return
 		}
 	}
 
-	for (let lineIdx = 0; lineIdx < rawLines.length; lineIdx += 1) {
+	for (
+		let lineIdx = 0;
+		lineIdx < rawLines.length && statements.length < MAX_TIKZ_STATEMENTS;
+		lineIdx += 1
+	) {
 		const lineNum = lineIdx + 1
 		const rawLine = rawLines[lineIdx] ?? ""
 		const rawCleaned = stripLineComment(rawLine, seenTikzCommand || pending.length > 0)

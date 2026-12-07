@@ -4,6 +4,8 @@ import {
 	AuthPgDatabase,
 	type AuthUserActor,
 	DEVELOPMENT_FALLBACK_AUTH_SECRET,
+	isActorCurrentlyBanned,
+	isAuthPathAllowedWhileBanned,
 	MailService,
 	type MailTransportConfig,
 	makeAuth,
@@ -86,6 +88,7 @@ export interface AhademyRpcPersistenceOptions {
 	readonly databaseClient?: AhademyDrizzleDatabase | undefined
 	readonly r2Bucket?: R2BucketLike | undefined
 	readonly linkPreviewFetchImpl?: typeof fetch | undefined
+	readonly sharedUsersMap?: Map<UserId, AuthUserActor> | undefined
 }
 
 export interface AhademyWorkerOptions extends AhademyRpcPersistenceOptions {
@@ -126,6 +129,76 @@ export const HealthHttpRouteLayer = HttpRouter.add(
 	})
 )
 
+const mergeActorWithBanOverlay = (
+	actor: AuthUserActor,
+	tracked: AuthUserActor | undefined
+): AuthUserActor => {
+	if (tracked === undefined) {
+		return actor
+	}
+	const upstreamActiveBan = isActorCurrentlyBanned(actor)
+	const trackedActiveBan = isActorCurrentlyBanned(tracked)
+
+	if (upstreamActiveBan) {
+		if (!trackedActiveBan) {
+			return actor
+		}
+		const upstreamPermanent = actor.banExpires == null
+		const trackedPermanent = tracked.banExpires == null
+		const { banReason: _actorBanReason, banExpires: _actorBanExpires, ...restActor } = actor
+		const nextBanReason = tracked.banReason ?? actor.banReason
+		if (upstreamPermanent || trackedPermanent) {
+			return {
+				...restActor,
+				banned: true,
+				...(nextBanReason !== undefined ? { banReason: nextBanReason } : {})
+			}
+		}
+		const actorExpiryMs =
+			actor.banExpires instanceof Date ? actor.banExpires.getTime() : 0
+		const trackedExpiryMs =
+			tracked.banExpires instanceof Date ? tracked.banExpires.getTime() : 0
+		const nextBanExpires =
+			trackedExpiryMs >= actorExpiryMs ? tracked.banExpires : actor.banExpires
+		return {
+			...restActor,
+			banned: true,
+			...(nextBanReason !== undefined ? { banReason: nextBanReason } : {}),
+			...(nextBanExpires !== undefined ? { banExpires: nextBanExpires } : {})
+		}
+	}
+
+	if (trackedActiveBan) {
+		const { banReason: _actorBanReason, banExpires: _actorBanExpires, ...restActor } = actor
+		const nextBanReason = tracked.banReason ?? actor.banReason
+		return {
+			...restActor,
+			banned: true,
+			...(nextBanReason !== undefined ? { banReason: nextBanReason } : {}),
+			...(tracked.banExpires !== undefined ? { banExpires: tracked.banExpires } : {})
+		}
+	}
+
+	if (tracked.banned === false) {
+		const { banReason: _actorBanReason, banExpires: _actorBanExpires, ...restActor } = actor
+		return {
+			...restActor,
+			banned: false
+		}
+	}
+
+	return actor
+}
+
+const hasSessionCredentialHeaders = (headers: Headers): boolean => {
+	const cookieHeader = headers.get("cookie")
+	const authHeader = headers.get("authorization")
+	return (
+		(cookieHeader !== null && cookieHeader.trim().length > 0) ||
+		(authHeader !== null && authHeader.trim().length > 0)
+	)
+}
+
 export const makeDefaultRpcHandlersLayer = (
 	sessionAuthLayer: Layer.Layer<RpcSessionAuth> = DEFAULT_UNAUTHENTICATED_SESSION_AUTH_LAYER,
 	persistence?: AhademyRpcPersistenceOptions | undefined
@@ -133,7 +206,7 @@ export const makeDefaultRpcHandlersLayer = (
 	Layer.unwrap(
 		Effect.sync(() => {
 			const sharedExamsMap = new Map<ExamId, MockExam>()
-			const sharedUsersMap = new Map<UserId, AuthUserActor>()
+			const sharedUsersMap = persistence?.sharedUsersMap ?? new Map<UserId, AuthUserActor>()
 			const sharedThreadsMap = new Map<ThreadId, ForumThread>()
 			const sharedAnalogiesMap = new Map<CommunityAnalogyId, CommunityAnalogyRecord>()
 			const databaseClientLayer =
@@ -149,6 +222,7 @@ export const makeDefaultRpcHandlersLayer = (
 							sharedAnalogiesMap
 						}).pipe(Layer.provide(databaseClientLayer))
 					: makeSharedCurriculumAndAdminStoreLayers({
+							db: persistence?.databaseClient,
 							sharedExamsMap,
 							sharedUsersMap,
 							sharedThreadsMap,
@@ -162,40 +236,9 @@ export const makeDefaultRpcHandlersLayer = (
 						resolveSessionActor: (headers) =>
 							upstream.resolveSessionActor(headers).pipe(
 								Effect.map(
-									Option.map((actor) => {
-										const tracked = sharedUsersMap.get(actor.id)
-										if (tracked === undefined) {
-											return actor
-										}
-										if (tracked.banned === true) {
-											const {
-												banReason: _actorBanReason,
-												banExpires: _actorBanExpires,
-												...restActor
-											} = actor
-											const nextBanReason = tracked.banReason ?? actor.banReason
-											return {
-												...restActor,
-												banned: true,
-												...(nextBanReason !== undefined ? { banReason: nextBanReason } : {}),
-												...(tracked.banExpires !== undefined
-													? { banExpires: tracked.banExpires }
-													: {})
-											}
-										}
-										if (tracked.banned === false) {
-											const {
-												banReason: _actorBanReason,
-												banExpires: _actorBanExpires,
-												...restActor
-											} = actor
-											return {
-												...restActor,
-												banned: false
-											}
-										}
-										return actor
-									})
+									Option.map((actor) =>
+										mergeActorWithBanOverlay(actor, sharedUsersMap.get(actor.id))
+									)
 								)
 							)
 					})
@@ -209,10 +252,12 @@ export const makeDefaultRpcHandlersLayer = (
 			const examAndProgressStoreLayer =
 				databaseClientLayer !== undefined && persistence?.r2Bucket !== undefined
 					? makeDrizzleAndR2ExamAndProgressLayer(persistence.r2Bucket, {
-							sharedExamsMap
+							sharedExamsMap,
+							sharedUsersMap
 						}).pipe(Layer.provide(databaseClientLayer))
 					: makeInMemoryExamAndProgressLayer({
-							sharedExamsMap
+							sharedExamsMap,
+							sharedUsersMap
 						})
 			const examAndProgressDepsLayer = Layer.merge(
 				examAndProgressStoreLayer,
@@ -637,12 +682,19 @@ export const makeAhademyWorkerHandler = (
 	const rewriteAuthRedirectResponse = (response: Response): Response =>
 		rewriteAuthRedirectResponseForOrigins(response, betterAuthOrigin, webOrigin)
 
+	const sharedUsersMap = new Map<UserId, AuthUserActor>()
+
 	const resolveActor =
 		options.resolveSessionActor ??
 		((headers: Headers) =>
 			resolveAuthSessionFromHeaders(auth, headers, effectiveAuthConfig.BETTER_AUTH_URL).pipe(
 				Effect.map(Option.map((record) => record.user))
 			))
+
+	const resolveEffectiveActor = (headers: Headers): Effect.Effect<Option.Option<AuthUserActor>> =>
+		resolveActor(headers).pipe(
+			Effect.map(Option.map((actor) => mergeActorWithBanOverlay(actor, sharedUsersMap.get(actor.id))))
+		)
 
 	const effectiveAvatarBucket =
 		options.r2Bucket ??
@@ -652,7 +704,7 @@ export const makeAhademyWorkerHandler = (
 	const defaultUpdateUserImage = makeBetterAuthUpdateUserImage(auth, betterAuthOrigin)
 	const customUpdateSessionUserImage = options.updateSessionUserImage
 	const avatarAuthBridge: AvatarAuthBridge = {
-		resolveSessionActor: resolveActor,
+		resolveSessionActor: resolveEffectiveActor,
 		updateUserImage:
 			customUpdateSessionUserImage !== undefined
 				? (actor, headers, nextImage) => customUpdateSessionUserImage(actor, headers, nextImage)
@@ -664,7 +716,8 @@ export const makeAhademyWorkerHandler = (
 			makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveActor), {
 				databaseClient: options.databaseClient,
 				r2Bucket: options.r2Bucket,
-				linkPreviewFetchImpl: options.linkPreviewFetchImpl
+				linkPreviewFetchImpl: options.linkPreviewFetchImpl,
+				sharedUsersMap
 			})
 		),
 		{
@@ -738,6 +791,23 @@ export const makeAhademyWorkerHandler = (
 			}
 
 			if (isApiAuthPath(url.pathname)) {
+				if (
+					!isAuthPathAllowedWhileBanned(url.pathname) &&
+					hasSessionCredentialHeaders(normalizedRequest.headers)
+				) {
+					const actorOpt = await Effect.runPromise(
+						resolveEffectiveActor(normalizedRequest.headers)
+					)
+					if (Option.isSome(actorOpt) && isActorCurrentlyBanned(actorOpt.value)) {
+						return attachCorsHeaders(
+							jsonTextResponse(
+								encodeAuthRouteErrorJson({ error: "User account is banned" }),
+								403
+							),
+							matchedOrigin
+						)
+					}
+				}
 				const authResponse = await auth.handler(normalizedRequest)
 				return attachCorsHeaders(rewriteAuthRedirectResponse(authResponse), matchedOrigin)
 			}
@@ -863,14 +933,11 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 		)
 	}
 
+	const sharedUsersMap = new Map<UserId, AuthUserActor>()
+
 	const resolveSessionActor = (headers: Headers): Effect.Effect<Option.Option<AuthUserActor>> =>
 		Effect.gen(function* () {
-			const cookieHeader = headers.get("cookie")
-			const authHeader = headers.get("authorization")
-			if (
-				(cookieHeader === null || cookieHeader.trim().length === 0) &&
-				(authHeader === null || authHeader.trim().length === 0)
-			) {
+			if (!hasSessionCredentialHeaders(headers)) {
 				return Option.none<AuthUserActor>()
 			}
 			const [publicUrl, databaseUrl, secret] = yield* Effect.all([
@@ -900,7 +967,8 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 				makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveSessionActor), {
 					databaseClient: options.databaseClient,
 					r2Bucket: options.r2Bucket,
-					linkPreviewFetchImpl: options.linkPreviewFetchImpl
+					linkPreviewFetchImpl: options.linkPreviewFetchImpl,
+					sharedUsersMap
 				})
 			)
 		).pipe(Effect.provideService(Scope.Scope, routerScope))
@@ -977,7 +1045,14 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 								run({
 									resolveSessionActor: (headers) =>
 										resolveAuthSessionFromHeaders(auth, headers, authConfig.BETTER_AUTH_URL).pipe(
-											Effect.map(Option.map((record) => record.user))
+											Effect.map(
+												Option.map((record) =>
+													mergeActorWithBanOverlay(
+														record.user,
+														sharedUsersMap.get(record.user.id)
+													)
+												)
+											)
 										),
 									updateUserImage: makeBetterAuthUpdateUserImage(auth, publicOrigin)
 								})
@@ -992,8 +1067,39 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 			if (isApiAuthPath(parsedUrl.pathname)) {
 				const webRequest = yield* toWebRequestFromServerRequest(serverRequest, parsedUrl.toString())
 				const databaseUrl = yield* options.getDatabaseUrl
-				const authResponse = yield* withEdgeRequestAuth(databaseUrl, authConfig, sendMail, (auth) =>
-					Effect.promise(() => auth.handler(webRequest))
+				const checkBannedAndHandle = (
+					auth: ReturnType<typeof makeAuth>
+				): Effect.Effect<Response> =>
+					Effect.gen(function* () {
+						if (
+							!isAuthPathAllowedWhileBanned(parsedUrl.pathname) &&
+							hasSessionCredentialHeaders(webRequest.headers)
+						) {
+							const sessionOpt = yield* resolveAuthSessionFromHeaders(
+								auth,
+								webRequest.headers,
+								authConfig.BETTER_AUTH_URL
+							)
+							if (Option.isSome(sessionOpt)) {
+								const effectiveActor = mergeActorWithBanOverlay(
+									sessionOpt.value.user,
+									sharedUsersMap.get(sessionOpt.value.user.id)
+								)
+								if (isActorCurrentlyBanned(effectiveActor)) {
+									return jsonTextResponse(
+										encodeAuthRouteErrorJson({ error: "User account is banned" }),
+										403
+									)
+								}
+							}
+						}
+						return yield* Effect.promise(() => auth.handler(webRequest))
+					})
+				const authResponse = yield* withEdgeRequestAuth(
+					databaseUrl,
+					authConfig,
+					sendMail,
+					checkBannedAndHandle
 				)
 
 				const webOrigin = new URL(resolveWebOrigin(authConfig)).origin
@@ -1305,6 +1411,18 @@ const resolveActiveDefaultWorkerState = (
 export default {
 	async fetch(req: Request, env?: AhademyWorkerEnv): Promise<Response> {
 		const resolved = resolveWorkerOptionsFromEnv(env)
+		if (hasHostSpoofPrefix(req.url)) {
+			const trustedOrigins = new Set(
+				parseTrustedOrigins(resolved.authConfig.CORS_ORIGIN, resolved.authConfig.WEB_ORIGIN)
+			)
+			const rawOrigin = req.headers.get("origin")?.trim()
+			const matchedOrigin =
+				rawOrigin !== undefined && trustedOrigins.has(rawOrigin) ? rawOrigin : undefined
+			return attachCorsHeaders(
+				jsonTextResponse(encodeAuthRouteErrorJson({ error: "Invalid request URL" }), 400),
+				matchedOrigin
+			)
+		}
 		const hyperdriveUrl = normalizeOptionalNonEmptyString(env?.HYPERDRIVE?.connectionString)
 		const r2BucketBinding = env?.R2_BUCKET
 		const configKey = [

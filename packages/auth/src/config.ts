@@ -12,6 +12,7 @@ import {
 	type BetterAuthPlugin
 } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api"
 import { admin } from "better-auth/plugins/admin"
 import { magicLink } from "better-auth/plugins/magic-link"
 import { emailHarmony } from "better-auth-harmony"
@@ -502,6 +503,38 @@ export const createAhademyAuthPlugins = (
 
 export { isActorCurrentlyBanned }
 
+const BANNED_USER_ALLOWED_EXACT_PATHS = new Set([
+	"/sign-out",
+	"/get-session",
+	"/providers",
+	"/ok",
+	"/error",
+	"/request-password-reset",
+	"/forget-password"
+])
+
+const BANNED_USER_ALLOWED_PREFIXES = [
+	"/sign-in/",
+	"/sign-up/",
+	"/callback/",
+	"/magic-link/",
+	"/verify-email",
+	"/reset-password",
+	"/dev/"
+] as const
+
+export const isAuthPathAllowedWhileBanned = (rawPath: string): boolean => {
+	const withoutPrefix = rawPath.startsWith("/api/auth")
+		? rawPath.slice("/api/auth".length) || "/"
+		: rawPath
+	if (BANNED_USER_ALLOWED_EXACT_PATHS.has(withoutPrefix)) {
+		return true
+	}
+	return BANNED_USER_ALLOWED_PREFIXES.some((prefix) =>
+		withoutPrefix.startsWith(prefix)
+	)
+}
+
 export const requireAdminActor = (
 	actor: AuthUserActor | undefined
 ): Effect.Effect<AuthUserActor, ForbiddenAdminError | UserBannedError> =>
@@ -531,6 +564,11 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 	const isProduction = config.NODE_ENV === "production"
 	const webOrigin = resolveWebOrigin(config)
 	const socialProviders = resolveSocialProviders(config)
+	const emailAndPasswordBase = {
+		enabled: true,
+		minPasswordLength: 8,
+		revokeSessionsOnPasswordReset: true
+	}
 
 	const options: BetterAuthOptions = {
 		appName: "Ahademy",
@@ -539,24 +577,18 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 		trustedOrigins: [
 			...parseTrustedOrigins(config.CORS_ORIGIN, config.WEB_ORIGIN)
 		],
-		emailAndPassword: {
-			enabled: true,
-			minPasswordLength: 8
-		},
+		emailAndPassword: emailAndPasswordBase,
 		plugins: createAhademyAuthPlugins(config),
 		session: {
 			expiresIn: 60 * 60 * 24 * 30,
 			updateAge: 60 * 60 * 24,
 			cookieCache: {
-				enabled: isProduction,
-				maxAge: 300,
-				strategy: "jwe"
+				enabled: false
 			}
 		},
 		account: {
 			accountLinking: {
-				enabled: true,
-				trustedProviders: ["google", "facebook"]
+				enabled: true
 			}
 		},
 		rateLimit: {
@@ -587,7 +619,24 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 				...AHADEMY_USER_ADDITIONAL_FIELDS
 			}
 		},
-		databaseHooks: {}
+		databaseHooks: {},
+		hooks: {
+			before: createAuthMiddleware(async (ctx) => {
+				if (isAuthPathAllowedWhileBanned(ctx.path)) {
+					return
+				}
+				const session = await getSessionFromCtx<{
+					readonly banned?: boolean | null | undefined
+					readonly banExpires?: string | Date | null | undefined
+				}>(ctx)
+				if (session?.user !== undefined && isActorCurrentlyBanned(session.user)) {
+					throw APIError.fromStatus("FORBIDDEN", {
+						message: "User account is banned",
+						code: "USER_BANNED"
+					})
+				}
+			})
+		}
 	}
 
 	if (config.drizzleDb !== undefined) {
@@ -603,8 +652,7 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 	if (config.sendMail !== undefined) {
 		const sendMail = config.sendMail
 		options.emailAndPassword = {
-			enabled: true,
-			minPasswordLength: 8,
+			...emailAndPasswordBase,
 			sendResetPassword: async ({ user, url }) => {
 				const resetUrl = resolveAuthActionUrl(
 					url,

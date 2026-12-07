@@ -1,5 +1,8 @@
 import { type AuthUserActor } from "@ahademy/auth"
-import type { CurriculumIndexRepositoryService } from "@ahademy/database"
+import type {
+	AhademyDrizzleDatabase,
+	CurriculumIndexRepositoryService
+} from "@ahademy/database"
 import {
 	AdminRpcs,
 	type BanUserResult,
@@ -55,6 +58,7 @@ export interface AdminSeedState {
 		| undefined
 	readonly indexRepo?: CurriculumIndexRepositoryService | undefined
 	readonly r2Reader?: R2ContentPackReader | undefined
+	readonly db?: AhademyDrizzleDatabase | undefined
 }
 
 export class AdminStore extends Context.Service<

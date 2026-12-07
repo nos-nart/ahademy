@@ -3,6 +3,7 @@ import {
 	consumeBracketOptions,
 	evaluateTikzScalarExpr,
 	extractBalancedBlock,
+	MAX_TIKZ_INPUT_CHARS,
 	parseTikzLabelOption,
 	parseTikzPosFromOptions,
 	resolveTikzColorSpec,
@@ -335,6 +336,7 @@ interface CircuitParseContext {
 	readonly dipoles: Array<RawDipole>
 	readonly nodes: Array<RawNode>
 	readonly errors: Array<string>
+	foreachRemaining: number
 }
 
 const splitTopLevelTwoChar = (input: string, op: "|-" | "-|"): [string, string] | null => {
@@ -509,6 +511,9 @@ const resolveCircuitCoord = (
 }
 
 const MUX_UNIT = 0.42
+const MAX_MUXDEMUX_DIM = 40
+const MAX_MUXDEMUX_PINS_PER_SIDE = 32
+const MAX_CIRCUIT_FOREACH_EXPANSIONS = 512
 
 const isMultiTerminalKind = (kind: CircuitNodeKind): boolean =>
 	kind === "npn" ||
@@ -548,6 +553,9 @@ const parseMuxDemuxSpecAndRegisterAnchors = (
 		index: number,
 		patch: Partial<CircuitMuxDemuxPinEntry>
 	): void => {
+		if (!Number.isInteger(index) || index < 1 || index > MAX_MUXDEMUX_PINS_PER_SIDE) {
+			return
+		}
 		const key = `${side}:${index}`
 		const existing = pinMap.get(key)
 		pinMap.set(key, {
@@ -571,13 +579,13 @@ const parseMuxDemuxSpecAndRegisterAnchors = (
 				const subKey = entry.slice(0, subEq).trim().toLowerCase()
 				const num = evaluateTikzScalarExpr(entry.slice(subEq + 1).trim(), ctx.macros)
 				if (num === null) continue
-				if (subKey === "lh") lhDefs = Math.max(1, num)
-				else if (subKey === "rh") rhDefs = Math.max(1, num)
-				else if (subKey === "w") widthDefs = Math.max(1, num)
-				else if (subKey === "nl") nl = Math.max(0, Math.round(num))
-				else if (subKey === "nr") nr = Math.max(0, Math.round(num))
-				else if (subKey === "nt") nt = Math.max(0, Math.round(num))
-				else if (subKey === "nb") nb = Math.max(0, Math.round(num))
+				if (subKey === "lh") lhDefs = Math.min(MAX_MUXDEMUX_DIM, Math.max(1, num))
+				else if (subKey === "rh") rhDefs = Math.min(MAX_MUXDEMUX_DIM, Math.max(1, num))
+				else if (subKey === "w") widthDefs = Math.min(MAX_MUXDEMUX_DIM, Math.max(1, num))
+				else if (subKey === "nl") nl = Math.min(MAX_MUXDEMUX_PINS_PER_SIDE, Math.max(0, Math.round(num)))
+				else if (subKey === "nr") nr = Math.min(MAX_MUXDEMUX_PINS_PER_SIDE, Math.max(0, Math.round(num)))
+				else if (subKey === "nt") nt = Math.min(MAX_MUXDEMUX_PINS_PER_SIDE, Math.max(0, Math.round(num)))
+				else if (subKey === "nb") nb = Math.min(MAX_MUXDEMUX_PINS_PER_SIDE, Math.max(0, Math.round(num)))
 			}
 			continue
 		}
@@ -966,10 +974,9 @@ const parseCircuitDrawPath = (
 
 		if (body[pos] === "[") {
 			const optBlk = extractBalancedBlock(body, pos, "[", "]")
-			if (optBlk !== null) {
-				pos = optBlk.endIdx
-				continue
-			}
+			if (optBlk === null) break
+			pos = optBlk.endIdx
+			continue
 		}
 
 		if (body.startsWith("--", pos)) {
@@ -1092,8 +1099,7 @@ const parseCircuitDrawPath = (
 			const openIdx = isRelDouble ? pos + 2 : isRelSingle ? pos + 1 : pos
 			const coordBlock = extractBalancedBlock(body, openIdx, "(", ")")
 			if (coordBlock === null) {
-				pos += 1
-				continue
+				break
 			}
 			pos = coordBlock.endIdx
 			const resolved = resolveCircuitCoord(
@@ -1134,11 +1140,16 @@ const parseCircuitStatement = (
 			ctx.errors.push(`Line ${lineNum}: Nested \\foreach depth limit exceeded`)
 			return
 		}
-		const expanded = expandForeachStatements(cleaned, lineNum, ctx.macros)
+		if (ctx.foreachRemaining <= 0) {
+			ctx.errors.push(`Line ${lineNum}: \\foreach total expansion limit exceeded`)
+			return
+		}
+		const expanded = expandForeachStatements(cleaned, lineNum, ctx.macros, ctx.foreachRemaining)
 		if (!expanded.ok) {
 			ctx.errors.push(expanded.error)
 			return
 		}
+		ctx.foreachRemaining -= expanded.statements.length
 		for (const stmt of expanded.statements) {
 			parseCircuitStatement(stmt, lineNum, ctx, depth + 1)
 		}
@@ -1251,13 +1262,17 @@ export function parseCircuitikzToPhysicsDiagram(
 ):
 	| { readonly ok: true; readonly spec: PhysicsDiagramBlockSpec }
 	| { readonly ok: false; readonly error: string } {
+	if (raw.length > MAX_TIKZ_INPUT_CHARS) {
+		return { ok: false, error: "CircuiTikZ source exceeds maximum length" }
+	}
 	const circuitStyle = resolveCircuitStyle(raw)
 	const ctx: CircuitParseContext = {
 		coords: new Map(),
 		macros: new Map(),
 		dipoles: [],
 		nodes: [],
-		errors: []
+		errors: [],
+		foreachRemaining: MAX_CIRCUIT_FOREACH_EXPANSIONS
 	}
 
 	const statements = splitGeometryInputStatements(raw.split(/\r?\n/))

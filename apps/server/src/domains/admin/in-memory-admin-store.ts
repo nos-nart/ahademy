@@ -4,7 +4,14 @@ import {
 	requireAdminActor
 } from "@ahademy/auth"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
-import { r2KeyForConceptPack, r2KeyForExamPack } from "@ahademy/database"
+import {
+	persistTeacherVerificationRequestInDb,
+	persistTeacherVerificationReviewInDb,
+	persistUserBanInDb,
+	persistUserUnbanInDb,
+	r2KeyForConceptPack,
+	r2KeyForExamPack
+} from "@ahademy/database"
 import {
 	type CommunityPostRecord,
 	type ConceptId,
@@ -294,6 +301,7 @@ export const makeInMemoryAdminStoreLayer = (
 			),
 			banUserAccount: Effect.fn("AdminStore.banUserAccount")(function*(input) {
 				yield* verifyAdmin(input.actorUserId)
+				const nowMs = yield* Clock.currentTimeMillis
 				const target = usersById.get(input.targetUserId)
 				const { banExpires: _omittedBanExpires, ...restTarget } = target ?? {}
 				const banExpiresInSeconds = input.banExpiresInSeconds
@@ -303,7 +311,6 @@ export const makeInMemoryAdminStoreLayer = (
 					Number.isFinite(banExpiresInSeconds) &&
 					banExpiresInSeconds > 0
 				) {
-					const nowMs = yield* Clock.currentTimeMillis
 					banExpires = new Date(nowMs + banExpiresInSeconds * 1000)
 				}
 				usersById.set(input.targetUserId, {
@@ -315,6 +322,14 @@ export const makeInMemoryAdminStoreLayer = (
 					banReason: input.banReason,
 					...(banExpires !== undefined ? { banExpires } : {})
 				})
+				if (seed.db !== undefined) {
+					yield* persistUserBanInDb(seed.db, {
+						userId: input.targetUserId,
+						banReason: input.banReason,
+						banExpires: banExpires ?? null,
+						updatedAt: new Date(nowMs)
+					})
+				}
 				const hiddenThreadIds = new Set<ThreadId>()
 				if (input.hideUserContributions) {
 					for (const [id, post] of postsById.entries()) {
@@ -356,6 +371,7 @@ export const makeInMemoryAdminStoreLayer = (
 				input
 			) {
 				yield* verifyAdmin(input.actorUserId)
+				const nowMs = yield* Clock.currentTimeMillis
 				const target = usersById.get(input.targetUserId)
 				const {
 					banReason: _omittedBanReason,
@@ -369,6 +385,12 @@ export const makeInMemoryAdminStoreLayer = (
 					role: target?.role ?? "user",
 					banned: false
 				})
+				if (seed.db !== undefined) {
+					yield* persistUserUnbanInDb(seed.db, {
+						userId: input.targetUserId,
+						updatedAt: new Date(nowMs)
+					})
+				}
 				return {
 					userId: input.targetUserId,
 					banned: false,
@@ -397,6 +419,13 @@ export const makeInMemoryAdminStoreLayer = (
 					submittedAtEpochMs: input.submittedAtEpochMs
 				}
 				teacherRequestsByUserId.set(input.userId, record)
+				if (seed.db !== undefined) {
+					yield* persistTeacherVerificationRequestInDb(seed.db, {
+						userId: input.userId,
+						credentialNote: input.credentialNote,
+						updatedAt: new Date(input.submittedAtEpochMs)
+					})
+				}
 				return record
 			}),
 			reviewTeacherVerification: Effect.fn(
@@ -424,6 +453,14 @@ export const makeInMemoryAdminStoreLayer = (
 						? { ...baseRecord, reviewNote: input.reviewNote }
 						: baseRecord
 				teacherRequestsByUserId.set(input.targetUserId, updated)
+				if (seed.db !== undefined) {
+					yield* persistTeacherVerificationReviewInDb(seed.db, {
+						userId: input.targetUserId,
+						decision: input.decision,
+						reviewedByAdminId: input.actorUserId,
+						reviewedAt: new Date(input.reviewedAtEpochMs)
+					})
+				}
 				return updated
 			}),
 			listTeacherVerificationRequests: Effect.fn(

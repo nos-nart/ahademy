@@ -79,12 +79,40 @@ export const makeInMemoryCommunityStoreLayer = (
 			}
 		})
 
+		const buildVisibleLessonFeedbackSummary = (
+			conceptId: ConceptId,
+			items: ReadonlyArray<LessonFeedbackRecord>
+		): LessonFeedbackSummary => {
+			const visibleItems = items.filter((r) => !isAuthorBanned(r.userId))
+			const bannedHelpfulCount = items.filter(
+				(r) => r.isHelpful && isAuthorBanned(r.userId)
+			).length
+			const adjustedCount = Math.max(
+				0,
+				(lessonHelpfulCounts.get(conceptId) ?? 0) - bannedHelpfulCount
+			)
+			const helpfulCount = Math.max(
+				adjustedCount,
+				visibleItems.filter((r) => r.isHelpful).length
+			)
+			const unhelpfulCount = visibleItems.filter((r) => !r.isHelpful).length
+			return {
+				conceptId,
+				helpfulCount,
+				unhelpfulCount,
+				recentComments: visibleItems
+					.filter((r) => r.commentMarkdown !== undefined)
+					.slice(0, 10)
+			}
+		}
+
 		return CommunityStore.of({
 			listThreads: Effect.fn("CommunityStore.listThreads")(function*(filter) {
 				return yield* Effect.sync(() => {
 					const visibleThreads = Array.from(threadsById.values()).filter(
 						(t) => {
 							if (t.isHidden) return false
+							if (isAuthorBanned(t.authorId)) return false
 							if (
 								filter?.category !== undefined &&
 								t.category !== filter.category
@@ -410,19 +438,7 @@ export const makeInMemoryCommunityStoreLayer = (
 						)
 						voteCompositeKeys.delete(lessonVoteKey)
 					}
-					const helpfulCount = Math.max(
-						lessonHelpfulCounts.get(input.conceptId) ?? 0,
-						updated.filter((r) => r.isHelpful).length
-					)
-					const unhelpfulCount = updated.filter((r) => !r.isHelpful).length
-					return {
-						conceptId: input.conceptId,
-						helpfulCount,
-						unhelpfulCount,
-						recentComments: updated
-							.filter((r) => r.commentMarkdown !== undefined)
-							.slice(0, 10)
-					} satisfies LessonFeedbackSummary
+					return buildVisibleLessonFeedbackSummary(input.conceptId, updated)
 				}
 			),
 			getLessonFeedbackSummary: Effect.fn(
@@ -430,19 +446,7 @@ export const makeInMemoryCommunityStoreLayer = (
 			)(function*(conceptId) {
 				return yield* Effect.sync(() => {
 					const items = lessonFeedbackByConcept.get(conceptId) ?? []
-					const helpfulCount = Math.max(
-						lessonHelpfulCounts.get(conceptId) ?? 0,
-						items.filter((r) => r.isHelpful).length
-					)
-					const unhelpfulCount = items.filter((r) => !r.isHelpful).length
-					return {
-						conceptId,
-						helpfulCount,
-						unhelpfulCount,
-						recentComments: items
-							.filter((r) => r.commentMarkdown !== undefined)
-							.slice(0, 10)
-					} satisfies LessonFeedbackSummary
+					return buildVisibleLessonFeedbackSummary(conceptId, items)
 				})
 			})
 		})

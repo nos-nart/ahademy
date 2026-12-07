@@ -1196,4 +1196,246 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 			})
 	)
+
+	it.effect(
+		"enforces active upstream bans across UnbanUserAccount, /api/profile/avatar, mutating /api/auth/* routes, and leaderboards while still allowing /api/auth/sign-out",
+		() =>
+			Effect.gen(function* () {
+				const studentId = UserId.make("student-upstream-banned-1")
+				const rpcBannedId = UserId.make("student-rpc-banned-2")
+				const cleanStudentId = UserId.make("student-clean-3")
+				const adminId = UserId.make("admin-strict-overlay-1")
+				const upstreamBannedActor: AuthUserActor = {
+					id: studentId,
+					email: "upstream-banned@ahademy.vn",
+					role: "user",
+					banned: true,
+					banReason: "Khóa từ PostgreSQL"
+				}
+				const rpcBannedActor: AuthUserActor = {
+					id: rpcBannedId,
+					email: "rpc-banned@ahademy.vn",
+					role: "user",
+					banned: false
+				}
+				const cleanActor: AuthUserActor = {
+					id: cleanStudentId,
+					email: "clean@ahademy.vn",
+					role: "user",
+					banned: false
+				}
+				const adminActor: AuthUserActor = {
+					id: adminId,
+					email: "admin-strict@ahademy.vn",
+					role: "admin",
+					banned: false
+				}
+
+				const worker = makeAhademyWorkerHandler({
+					resolveSessionActor: (headers) => {
+						const cookie = headers.get("cookie") ?? ""
+						if (cookie.includes("session=admin")) {
+							return Effect.succeed(Option.some(adminActor))
+						}
+						if (cookie.includes("session=upstream-banned")) {
+							return Effect.succeed(Option.some(upstreamBannedActor))
+						}
+						if (cookie.includes("session=rpc-banned")) {
+							return Effect.succeed(Option.some(rpcBannedActor))
+						}
+						if (cookie.includes("session=clean")) {
+							return Effect.succeed(Option.some(cleanActor))
+						}
+						return Effect.succeed(Option.none())
+					}
+				})
+
+				yield* Effect.gen(function* () {
+					// 1. Even if an isolate-local UnbanUserAccount runs, active upstream ban stays enforced
+					yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"unban-upstream-attempt",
+								"UnbanUserAccount",
+								{
+									actorUserId: adminId,
+									targetUserId: studentId
+								},
+								"session=admin"
+							)
+						)
+					)
+					const stillBannedRpc = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"upstream-still-banned",
+								"GetStudentSchedule",
+								{ userId: studentId },
+								"session=upstream-banned"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => stillBannedRpc.text())).toContain(
+						"UserBannedError"
+					)
+
+					// 2. Clean user & to-be-banned user submit an official exam
+					const examId = ExamId.make("strict-lb-exam-1")
+					const upsertRes = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"upsert-exam-lb",
+								"UpsertMockExam",
+								{
+									actorUserId: adminId,
+									exam: {
+										examId,
+										title: "Đề kiểm tra lọc bảng xếp hạng",
+										stage: "high_school",
+										gradeOrTrack: "12",
+										subject: "math",
+										durationSeconds: 900,
+										hasOfficialAnswerKey: true,
+										version: 1,
+										questions: [
+											{
+												_tag: "MultipleChoiceQuestion",
+												questionId: QuestionId.make("q-lb-1"),
+												promptMarkdown: "$1+1=?$",
+												options: ["1", "2", "3", "4"],
+												correctOptionIndex: 1,
+												explanationMarkdown: "2"
+											}
+										]
+									}
+								},
+								"session=admin"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => upsertRes.text())).toContain(examId)
+
+					for (const [tagPrefix, sessionCookie, uid] of [
+						["clean", "session=clean", cleanStudentId],
+						["banned", "session=rpc-banned", rpcBannedId]
+					] as const) {
+						const startRes = yield* Effect.promise(() =>
+							worker.fetch(
+								makeRpcRequest(
+									`${tagPrefix}-start`,
+									"StartExamAttempt",
+									{
+										userId: uid,
+										examId,
+										startedAtEpochMs: 1_700_000_000_000
+									},
+									sessionCookie
+								)
+							)
+						)
+						const startText = yield* Effect.promise(() => startRes.text())
+						const match = /"attemptId":"([^"]+)"/.exec(startText)
+						expect(match?.[1]).toBeDefined()
+						const attemptId = match?.[1] ?? ""
+						const submitRes = yield* Effect.promise(() =>
+							worker.fetch(
+								makeRpcRequest(
+									`${tagPrefix}-submit`,
+									"SubmitExamAttempt",
+									{
+										attemptId,
+										submittedAtEpochMs: Date.now(),
+										answers: [
+											{
+												_tag: "MultipleChoiceAnswer",
+												questionId: QuestionId.make("q-lb-1"),
+												selectedOptionIndex: 1
+											}
+										]
+									},
+									sessionCookie
+								)
+							)
+						)
+						expect(yield* Effect.promise(() => submitRes.text())).toContain(
+							'"_tag":"Success"'
+						)
+					}
+
+					// Ban rpcBannedId via RPC
+					const banRes = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"ban-rpc-user",
+								"BanUserAccount",
+								{
+									actorUserId: adminId,
+									targetUserId: rpcBannedId,
+									banReason: "Gian lận",
+									hideUserContributions: true
+								},
+								"session=admin"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => banRes.text())).toContain('"banned":true')
+
+					// Leaderboard should exclude rpcBannedId and keep cleanStudentId
+					const lbRes = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest("get-lb-after-ban", "GetLeaderboard", { examId })
+						)
+					)
+					const lbText = yield* Effect.promise(() => lbRes.text())
+					expect(lbText).toContain(cleanStudentId)
+					expect(lbText).not.toContain(rpcBannedId)
+
+					// 3. RPC-banned user cannot hit /api/profile/avatar (403)
+					const avatarRes = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request("http://localhost:3000/api/profile/avatar", {
+								method: "DELETE",
+								headers: {
+									origin: "http://localhost:3001",
+									cookie: "session=rpc-banned"
+								}
+							})
+						)
+					)
+					expect(avatarRes.status).toBe(403)
+
+					// 4. RPC-banned user cannot mutate account via /api/auth/update-user (403)
+					const authUpdateRes = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request("http://localhost:3000/api/auth/update-user", {
+								method: "POST",
+								headers: {
+									"content-type": "application/json",
+									origin: "http://localhost:3001",
+									cookie: "session=rpc-banned"
+								},
+								body: JSON.stringify({ name: "Hacker" })
+							})
+						)
+					)
+					expect(authUpdateRes.status).toBe(403)
+
+					// 5. Banned user CAN still call /api/auth/sign-out (not blocked with 403 by ban guard)
+					const signOutRes = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request("http://localhost:3000/api/auth/sign-out", {
+								method: "POST",
+								headers: {
+									"content-type": "application/json",
+									origin: "http://localhost:3001",
+									cookie: "session=rpc-banned"
+								},
+								body: "{}"
+							})
+						)
+					)
+					expect(signOutRes.status).not.toBe(403)
+				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
+			})
+	)
 })

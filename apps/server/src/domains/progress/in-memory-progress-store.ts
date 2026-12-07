@@ -1,3 +1,4 @@
+import { isActorCurrentlyBanned } from "@ahademy/auth"
 import type { ConceptId, UserId } from "@ahademy/domain"
 import { Effect } from "effect"
 import {
@@ -101,6 +102,10 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 						attempt.submittedAtEpochMs === undefined ||
 						attempt.scoreSummary === undefined
 					) {
+						continue
+					}
+					const trackedUser = state.sharedUsersMap?.get(attempt.userId)
+					if (trackedUser !== undefined && isActorCurrentlyBanned(trackedUser)) {
 						continue
 					}
 					const durationSecondsUsed = Math.max(

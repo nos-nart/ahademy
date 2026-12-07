@@ -9,6 +9,7 @@ import {
 	extractBalancedBlock,
 	isDashedStyleOption,
 	isTikzBoilerplateStatement,
+	MAX_TIKZ_INPUT_CHARS,
 	parseTikzDrawOptions,
 	parseTikzLabelOption,
 	parseTikzPicLabel,
@@ -53,6 +54,7 @@ export interface Tikz2DParseContext {
 	pendingTkzConstraint: MathGeometryPointConstraint | null
 	sawTikzCoords: boolean
 	anonCounter: number
+	foreachRemaining?: number | undefined
 	showGrid?: boolean | undefined
 	gridBounds?: Tikz2DGridBounds | undefined
 	readonly upsertPoint2D: (pt: MathGeometryPoint) => void
@@ -884,8 +886,7 @@ const parseDrawPath = (
 			const openIdx = isRelDouble ? pos + 2 : isRelSingle ? pos + 1 : pos
 			const coordBlock = extractBalancedBlock(body, openIdx, "(", ")")
 			if (coordBlock === null) {
-				pos += 1
-				continue
+				break
 			}
 			pos = coordBlock.endIdx
 			const resolved = resolveTikzCoordInner(
@@ -1290,6 +1291,7 @@ const parseTopNodeStmt = (cleaned: string, lineNum: number, ctx: Tikz2DParseCont
 }
 
 const MAX_FOREACH_ITEMS = 128
+const MAX_TOTAL_FOREACH_EXPANSIONS = 512
 
 const expandForeachListItems = (
 	rawList: string,
@@ -1339,7 +1341,8 @@ const expandForeachListItems = (
 export const expandForeachStatements = (
 	cleaned: string,
 	lineNum: number,
-	macros: ReadonlyMap<string, number>
+	macros: ReadonlyMap<string, number>,
+	maxStatements = MAX_TOTAL_FOREACH_EXPANSIONS
 ): { readonly ok: true; readonly statements: ReadonlyArray<string> } | { readonly ok: false; readonly error: string } => {
 	const optRes = consumeBracketOptions(cleaned, "\\foreach".length)
 	const countMatch = /\bcount\s*=\s*\\([A-Za-z][A-Za-z0-9]*)/.exec(optRes.opts)
@@ -1407,6 +1410,12 @@ export const expandForeachStatements = (
 		)
 		for (const stmt of splitGeometryInputStatements(substituted.split(/\r?\n/))) {
 			statements.push(stmt.cleaned)
+			if (statements.length > maxStatements) {
+				return {
+					ok: false,
+					error: `\\foreach total expansion limit exceeded (line ${lineNum})`
+				}
+			}
 		}
 	}
 	return { ok: true, statements }
@@ -1422,11 +1431,17 @@ const expandAndParseForeach = (
 		ctx.errors.push({ line: lineNum, message: "Nested \\foreach depth limit exceeded" })
 		return
 	}
-	const expanded = expandForeachStatements(cleaned, lineNum, ctx.macros)
+	const remainingBudget = ctx.foreachRemaining ?? MAX_TOTAL_FOREACH_EXPANSIONS
+	if (remainingBudget <= 0) {
+		ctx.errors.push({ line: lineNum, message: "\\foreach total expansion limit exceeded" })
+		return
+	}
+	const expanded = expandForeachStatements(cleaned, lineNum, ctx.macros, remainingBudget)
 	if (!expanded.ok) {
 		ctx.errors.push({ line: lineNum, message: expanded.error })
 		return
 	}
+	ctx.foreachRemaining = remainingBudget - expanded.statements.length
 	for (const stmtCleaned of expanded.statements) {
 		parseTikzStatement(stmtCleaned, lineNum, ctx, depth + 1)
 	}
@@ -1612,6 +1627,16 @@ export function parseTikz2D(raw: string):
 			readonly error: string
 			readonly errors: ReadonlyArray<TikzParserError>
 	  } {
+	if (raw.length > MAX_TIKZ_INPUT_CHARS) {
+		const sizeErr: ReadonlyArray<TikzParserError> = [
+			{ line: 1, message: "Diagram source exceeds maximum length" }
+		]
+		return {
+			ok: false,
+			errors: sizeErr,
+			error: "Line 1: Diagram source exceeds maximum length"
+		}
+	}
 	const points2D: Array<MathGeometryPoint> = []
 	const segments2D: Array<MathGeometrySegment> = []
 	const polygons2D: Array<MathGeometryPolygon> = []
@@ -1631,6 +1656,7 @@ export function parseTikz2D(raw: string):
 		pendingTkzConstraint: null,
 		sawTikzCoords: false,
 		anonCounter: 0,
+		foreachRemaining: MAX_TOTAL_FOREACH_EXPANSIONS,
 		upsertPoint2D: (pt) => {
 			const existingIdx = points2D.findIndex((p) => p.id === pt.id)
 			if (existingIdx >= 0) points2D[existingIdx] = pt

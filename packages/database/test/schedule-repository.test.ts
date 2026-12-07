@@ -532,6 +532,11 @@ describe("ScheduleRepository", () => {
 					})
 				)
 				expect(Exit.isFailure(replaceConflictExit)).toBe(true)
+				if (Exit.isFailure(replaceConflictExit)) {
+					const conflictText = Cause.pretty(replaceConflictExit.cause)
+					expect(conflictText).toContain("Schedule entry ID conflict.")
+					expect(conflictText).not.toContain("another user")
+				}
 				expect(
 					(yield* repo.getStudentSchedule(userA)).entries.map((e) => e.entryId)
 				).toEqual([oneOff.entryId, recurring.entryId])
@@ -543,6 +548,11 @@ describe("ScheduleRepository", () => {
 					)
 				)
 				expect(Exit.isFailure(upsertConflictExit)).toBe(true)
+				if (Exit.isFailure(upsertConflictExit)) {
+					const conflictText = Cause.pretty(upsertConflictExit.cause)
+					expect(conflictText).toContain("Schedule entry ID conflict.")
+					expect(conflictText).not.toContain("another user")
+				}
 				expect(
 					(yield* repo.getStudentSchedule(userB)).entries[0]?.title
 				).toBe(foreignEntry.title)
