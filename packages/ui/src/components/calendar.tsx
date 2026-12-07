@@ -5,6 +5,7 @@ import { Field as FieldPrimitive } from "@base-ui/react/field";
 import {
 	DayPicker,
 	getDefaultClassNames,
+	useDayPicker,
 	type CustomComponents,
 	type DayButton,
 	type DropdownOption,
@@ -84,10 +85,10 @@ function createSelectChangeEvent(nextValue: string): React.ChangeEvent<HTMLSelec
 }
 
 function CalendarDropdown(props: DropdownProps) {
+	const { classNames } = useDayPicker();
 	const {
 		options,
 		className,
-		classNames,
 		value,
 		onChange,
 		disabled,

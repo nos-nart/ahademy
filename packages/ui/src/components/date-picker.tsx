@@ -440,6 +440,9 @@ export function DateRangePicker(props: DateRangePickerProps) {
 							selected={selectedRange}
 							onSelect={handleSelect}
 							numberOfMonths={numberOfMonths}
+							{...(selectedRange?.from !== undefined
+								? { defaultMonth: selectedRange.from }
+								: {})}
 							{...buildCalendarCaptionBounds(captionLayout, startMonth, endMonth)}
 							autoFocus
 						/>

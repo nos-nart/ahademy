@@ -131,11 +131,19 @@ export function transformRedactSvgAttributesSource(
 
 function redactVitestAndSsrParityPlugin() {
 	return {
-		// Suffix -v2 busts stale .vitest-cache entries from earlier @tanstack/redact/dist/core/attributes.js transforms.
-		name: "ahademy:redact-vitest-and-ssr-parity-v2",
+		// Suffix -v4 busts stale .vitest-cache entries and forces lucide-react ESM resolution ahead of vitest-resolver.
+		name: "ahademy:redact-vitest-and-ssr-parity-v4",
 		config(userConfig: { readonly test?: unknown }) {
 			const ssrMainFields = ["module", "jsnext:main", "jsnext", "main"]
 			return {
+				resolve: {
+					alias: [
+						{
+							find: /^lucide-react(\/icons)?$/,
+							replacement: "lucide-react/dist/esm/lucide-react.mjs"
+						}
+					]
+				},
 				...(userConfig.test !== undefined
 					? {
 							environments: {
