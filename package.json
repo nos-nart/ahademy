@@ -28,11 +28,11 @@
 	},
 	"devDependencies": {
 		"@effect/tsgo": "catalog:",
-		"@oxlint/plugins": "1.94.0",
+		"@oxlint/plugins": "1.96.0",
 		"@typeonce/oxlint-plugin-effect-machine": "catalog:",
 		"@types/node": "catalog:",
-		"knip": "^6.48.0",
-		"oxlint": "1.94.0",
+		"knip": "^6.52.0",
+		"oxlint": "1.96.0",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:"
 	},

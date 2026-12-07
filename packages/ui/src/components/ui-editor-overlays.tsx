@@ -849,17 +849,26 @@ function UiEditorTriggerListboxSurface<T>({
 
 	const activeItem = items[activeIndex]
 	const activeKey = activeItem !== undefined ? getItemKey(activeItem) : null
+	const [triggeredSelection, setTriggeredSelection] = React.useState<{
+		readonly activeKey: string | null
+		readonly selectedKey: string | null
+	}>({ activeKey, selectedKey: activeKey })
+	const effectiveValue =
+		triggeredSelection.activeKey === activeKey
+			? triggeredSelection.selectedKey
+			: activeKey
 
 	const listboxOptions: SingleListboxOptions = {
 		multiple: false,
 		activation: "manual",
 		virtualFocus: true,
 		keepInView: false,
-		value: activeKey,
+		value: effectiveValue,
 		onValueChange: (nextVal, details) => {
 			if (nextVal === null) {
 				return
 			}
+			setTriggeredSelection({ activeKey, selectedKey: nextVal })
 			if (selectedOnMouseDownRef.current && details.reason === "item-press") {
 				return
 			}
@@ -1480,7 +1489,7 @@ export function UiMathPalette({
 		multiple: false,
 		activation: "manual",
 		keepInView: false,
-		value: null,
+		defaultValue: null,
 		onValueChange: (nextVal) => {
 			if (nextVal === null) {
 				return
