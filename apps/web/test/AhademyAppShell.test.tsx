@@ -88,7 +88,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(html).toContain("Thi thử THPT")
 		expect(html).toContain("Tiến độ")
 		expect(html).toContain("Cộng đồng")
-		expect(html).not.toContain("Quản trị đề thi")
+		expect(html).not.toContain("Quản trị")
 		expect(html).not.toContain('data-slot="open-admin-lesson-builder-btn"')
 		expect(html).toContain('data-slot="header-login-button"')
 		expect(html).toContain("Đăng nhập")
@@ -123,7 +123,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(headerMatch?.[0]).toContain("Gia sư AI")
 		expect(headerMatch?.[0]).not.toContain("Trợ lý AI (BYOK)")
 		expect(headerMatch?.[0]).toContain('data-slot="user-avatar-trigger"')
-		expect(headerMatch?.[0]).not.toContain("Quản trị đề thi")
+		expect(headerMatch?.[0]).not.toContain("Quản trị")
 		expect(headerMatch?.[0]).not.toContain('data-slot="button-group"')
 
 		const adminHeaderHtml = renderToStaticMarkup(
@@ -132,7 +132,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 				adminGuardActor={{ role: "admin" }}
 			/>
 		)
-		expect(adminHeaderHtml).toContain("Quản trị đề thi")
+		expect(adminHeaderHtml).toContain("Quản trị")
 		expect(adminHeaderHtml).toContain(
 			'data-slot="open-admin-lesson-builder-btn"'
 		)

@@ -908,7 +908,9 @@ describe("Web core & identity regressions", () => {
 			const errBanner = settingsView.container.querySelector(
 				'[data-slot="academic-profile-error-banner"]'
 			)
-			expect(errBanner?.textContent).toContain("temporarily unavailable")
+			expect(errBanner?.textContent).toContain(
+				"Could not save your profile photo right now"
+			)
 		})
 		settingsView.unmount()
 	})

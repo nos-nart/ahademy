@@ -105,7 +105,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(html).toContain("Ống chân không Newton")
 		expect(html).toContain("Hữu ích (4)")
 		expect(html).toContain("Hữu ích (7)")
-		expect(html).toContain("Bảng xếp hạng Người giải thích hay nhất")
+		expect(html).toContain("Top thành viên giải đáp hay nhất")
 		expect(html).toContain("u-mentor-1")
 
 		const modalHtml = renderToStaticMarkup(
@@ -175,8 +175,8 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 			/>
 		)
 
-		expect(html).toContain("Gia sư AI Suy luận ngược (BYOK)")
-		expect(html).toContain("Google AI Studio Gemini API Key")
+		expect(html).toContain("Gia sư AI Suy luận ngược")
+		expect(html).toContain("API Key Google AI Studio Gemini")
 		expect(html).toContain('data-slot="tutor-provider-settings-dialog"')
 		expect(html).toContain("Chuyển động ném ngang")
 		expect(html).toContain("L — Tầm bay xa L tính bằng công thức nào?")
@@ -443,7 +443,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(html).toContain('data-turn-id="turn-u-1" data-active="false"')
 		expect(html).toContain('data-turn-id="turn-u-2" data-active="true"')
 		expect(html).toContain('data-slot="byok-followup-minimap-preview"')
-		expect(html).toContain("Lượt hỏi #2")
+		expect(html).toContain("Câu hỏi #2")
 		expect(html).toContain('data-slot="byok-followup-timeline"')
 		expect(html).toContain('data-followup-turn-id="turn-u-1"')
 		expect(html).toContain('data-followup-turn-id="turn-u-2"')

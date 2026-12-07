@@ -736,6 +736,7 @@ export interface I18nMessages {
 		readonly followupMinimapAwaitingReply: string
 		readonly followupRewindButton: string
 		readonly followupHistoryHint: string
+		readonly followupRichEditorHint: string
 		readonly freeKeyGuideToggle: string
 		readonly freeKeyGuideHide: string
 		readonly freeKeyGuideStep1: string
@@ -809,8 +810,17 @@ export interface I18nMessages {
 		readonly providerStatusMissingKey: string
 		readonly providerStatusLocal: string
 		readonly providerStatusError: string
+		readonly providerStatusNotInstalled: string
+		readonly providerStatusUnauthenticated: string
 		readonly providerFreeBadge: string
 		readonly providerLocalBadge: string
+		readonly providerCliBadge: string
+		readonly providerCliModelsHeading: string
+		readonly providerCliOpenDocsAction: string
+		readonly providerCliNoModels: string
+		readonly providerDesktopCheckUpdatesAction: string
+		readonly providerOpenCodeNotInstalledHint: string
+		readonly providerDesktopLocalNoCorsNote: string
 		readonly providerConnectionSectionHeading: string
 		readonly providerModelsHeading: string
 		readonly providerSearchModelsPlaceholder: string
@@ -1566,6 +1576,18 @@ export interface I18nMessages {
 		readonly zoomResetLabel: string
 		readonly zoomFitLabel: string
 	}
+	readonly desktop: {
+		readonly badgeLabel: string
+		readonly updateAvailableTitleFormat: (version: string) => string
+		readonly updateDownloadingTitleFormat: (version: string, percent: number) => string
+		readonly updateReadyTitleFormat: (version: string) => string
+		readonly updateErrorTitleFormat: (message: string) => string
+		readonly updateDownloadAction: string
+		readonly updateRestartAction: string
+		readonly updateRetryAction: string
+		readonly updateDismissAction: string
+		readonly updateCheckAction: string
+	}
 }
 
 export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => {
@@ -2261,6 +2283,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			followupMinimapAwaitingReply: m.byok_followup_minimap_awaiting_reply({}, opt),
 			followupRewindButton: m.byok_followup_rewind_button({}, opt),
 			followupHistoryHint: m.byok_followup_history_hint({}, opt),
+			followupRichEditorHint: m.byok_followup_rich_editor_hint({}, opt),
 			freeKeyGuideToggle: m.byok_free_key_guide_toggle({}, opt),
 			freeKeyGuideHide: m.byok_free_key_guide_hide({}, opt),
 			freeKeyGuideStep1: m.byok_free_key_guide_step1({}, opt),
@@ -2336,8 +2359,30 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			providerStatusMissingKey: m.tutor_workspace_provider_status_missing_key({}, opt),
 			providerStatusLocal: m.tutor_workspace_provider_status_local({}, opt),
 			providerStatusError: m.tutor_workspace_provider_status_error({}, opt),
+			providerStatusNotInstalled: m.tutor_workspace_provider_status_not_installed(
+				{},
+				opt
+			),
+			providerStatusUnauthenticated:
+				m.tutor_workspace_provider_status_unauthenticated({}, opt),
 			providerFreeBadge: m.tutor_workspace_provider_free_badge({}, opt),
 			providerLocalBadge: m.tutor_workspace_provider_local_badge({}, opt),
+			providerCliBadge: m.tutor_workspace_provider_cli_badge({}, opt),
+			providerCliModelsHeading: m.tutor_workspace_provider_cli_models_heading(
+				{},
+				opt
+			),
+			providerCliOpenDocsAction: m.tutor_workspace_provider_cli_open_docs({}, opt),
+			providerCliNoModels: m.tutor_workspace_provider_cli_no_models({}, opt),
+			providerDesktopCheckUpdatesAction: m.desktop_update_check_action({}, opt),
+			providerOpenCodeNotInstalledHint: m.tutor_workspace_provider_opencode_not_installed_hint(
+				{},
+				opt
+			),
+			providerDesktopLocalNoCorsNote: m.tutor_workspace_provider_desktop_local_no_cors_note(
+				{},
+				opt
+			),
 			providerConnectionSectionHeading: m.tutor_workspace_provider_connection_section_heading(
 				{},
 				opt
@@ -3188,6 +3233,22 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			zoomOutLabel: m.geometry_builder_zoom_out_label({}, opt),
 			zoomResetLabel: m.geometry_builder_zoom_reset_label({}, opt),
 			zoomFitLabel: m.geometry_builder_zoom_fit_label({}, opt)
+		},
+		desktop: {
+			badgeLabel: m.desktop_badge_label({}, opt),
+			updateAvailableTitleFormat: (version) =>
+				m.desktop_update_available_title({ version }, opt),
+			updateDownloadingTitleFormat: (version, percent) =>
+				m.desktop_update_downloading_title({ version, percent }, opt),
+			updateReadyTitleFormat: (version) =>
+				m.desktop_update_ready_title({ version }, opt),
+			updateErrorTitleFormat: (message) =>
+				m.desktop_update_error_title({ message }, opt),
+			updateDownloadAction: m.desktop_update_download_action({}, opt),
+			updateRestartAction: m.desktop_update_restart_action({}, opt),
+			updateRetryAction: m.desktop_update_retry_action({}, opt),
+			updateDismissAction: m.desktop_update_dismiss_action({}, opt),
+			updateCheckAction: m.desktop_update_check_action({}, opt)
 		}
 	}
 }

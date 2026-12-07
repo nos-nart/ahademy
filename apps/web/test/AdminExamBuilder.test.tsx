@@ -185,15 +185,15 @@ describe("AdminExamBuilder .docx ingestion, publish action, and seamless paper s
 
 				const localizedVi = MESSAGES.vi.examParse.formatError(error)
 				const localizedEn = MESSAGES.en.examParse.formatError(error)
-				expect(localizedVi).toContain("không phải định dạng PDF hợp lệ")
-				expect(localizedEn).toContain("not a valid PDF document")
+				expect(localizedVi).toContain("không đúng định dạng PDF")
+				expect(localizedEn).toContain("not a valid PDF")
 
 				const html = renderToStaticMarkup(
 					<AdminExamBuilder exam={null} initialImportError={localizedVi} />
 				)
 				expect(html).toContain('data-slot="exam-import-error"')
 				expect(html).toContain('role="alert"')
-				expect(html).toContain("không phải định dạng PDF hợp lệ")
+				expect(html).toContain("không đúng định dạng PDF")
 				expect(html).toContain('data-slot="admin-exam-empty"')
 				expect(html).not.toContain('data-slot="docx-import-summary"')
 				expect(html).not.toContain('data-slot="exam-paper-sheet"')
