@@ -35,6 +35,7 @@ import {
 	type AuthApiError,
 	type AuthSessionUser
 } from "../../shared/auth-client"
+import { getDesktopBridge } from "../../shared/desktop-bridge"
 import { clearByokBrowserStorage } from "../../shared/byok-storage"
 import {
 	type PreparedAvatarUpload,
@@ -183,6 +184,7 @@ export function wipeUserScopedSessionState(
 	bumpAllProfileSliceSeqs(registry)
 	clearPendingAvatarPreview(registry)
 	clearByokBrowserStorage()
+	void getDesktopBridge()?.secrets.clearAll()
 	clearUserScopedStorageManifest()
 	resetConceptCatalogInAtoms(registry)
 	resetRecentFormulaIds()

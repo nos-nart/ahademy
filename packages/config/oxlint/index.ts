@@ -583,7 +583,12 @@ export const AHADEMY_OXLINT_RULES = {
 
 export const AHADEMY_OXLINT_OVERRIDES = [
 	{
-		files: ["apps/server/src/**/*.ts"],
+		files: [
+			"apps/server/src/**/*.ts",
+			"apps/local-daemon/src/**/*.ts",
+			"apps/desktop/src/**/*.ts",
+			"packages/local-runtime/src/**/*.ts"
+		],
 		rules: {
 			"automation/no-try-catch": "error",
 			"automation/no-global-json": "error",

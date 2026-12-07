@@ -1,6 +1,7 @@
 import {
 	type AhademyRpcTag,
 	isBrowserFetchAvailable,
+	isDesktopCustomSchemeProtocol,
 	isLoopbackHostname,
 	makeFetchHttpClient
 } from "@ahademy/domain"
@@ -163,10 +164,22 @@ const getBrowserHostname = (): string | undefined => {
 	return typeof hostname === "string" && hostname.trim().length > 0 ? hostname : undefined
 }
 
-const normalizeBaseUrlForHost = (rawUrl: string, currentHostname?: string | undefined): string => {
+const getBrowserProtocol = (): string | undefined => {
+	const protocol = globalThis.window?.location?.protocol
+	return typeof protocol === "string" && protocol.trim().length > 0 ? protocol : undefined
+}
+
+const normalizeBaseUrlForHost = (
+	rawUrl: string,
+	currentHostname?: string | undefined,
+	currentProtocol?: string | undefined
+): string => {
 	const trimmed = rawUrl.trim().replace(/\/+$/, "")
 	if (trimmed.length === 0) {
 		return ""
+	}
+	if (isDesktopCustomSchemeProtocol(currentProtocol)) {
+		return trimmed
 	}
 	// When the SPA is hosted on a non-local domain (for example, a single
 	// Cloudflare Worker serving both static assets and API routes), ignore any
@@ -184,10 +197,12 @@ const normalizeBaseUrlForHost = (rawUrl: string, currentHostname?: string | unde
 
 export const getDefaultRpcServerBaseUrl = (
 	envServerUrl?: string | undefined,
-	currentHostname?: string | undefined
+	currentHostname?: string | undefined,
+	currentProtocol?: string | undefined
 ): string => {
+	const resolvedProtocol = currentProtocol ?? getBrowserProtocol()
 	if (envServerUrl !== undefined) {
-		return normalizeBaseUrlForHost(envServerUrl, currentHostname)
+		return normalizeBaseUrlForHost(envServerUrl, currentHostname, resolvedProtocol)
 	}
 	const isVitest =
 		Boolean((import.meta as { readonly env?: Record<string, unknown> }).env?.["VITEST"]) ||
@@ -195,12 +210,12 @@ export const getDefaultRpcServerBaseUrl = (
 	if (isVitest) {
 		const runtimeOverride = globalThis.process?.env?.[RUNTIME_SERVER_URL_KEY]
 		return typeof runtimeOverride === "string"
-			? normalizeBaseUrlForHost(runtimeOverride, currentHostname)
+			? normalizeBaseUrlForHost(runtimeOverride, currentHostname, resolvedProtocol)
 			: ""
 	}
 	const raw = import.meta.env?.VITE_SERVER_URL
 	return typeof raw === "string"
-		? normalizeBaseUrlForHost(raw, currentHostname ?? getBrowserHostname())
+		? normalizeBaseUrlForHost(raw, currentHostname ?? getBrowserHostname(), resolvedProtocol)
 		: ""
 }
 

@@ -171,6 +171,19 @@ const createMockProviderConfigHarness = (
 		setEnabledProviders: (enabled) =>
 			runWrite({ _tag: "SetEnabledProviders", enabled }, () => {
 				backing.enabledProviders = { ...enabled }
+			}),
+		clearAllSecrets: () =>
+			runWrite({ _tag: "ClearAllSecrets" }, () => {
+				backing.apiKeys = {
+					gemini: "",
+					openai: "",
+					anthropic: "",
+					openrouter: "",
+					ollama: "",
+					lmstudio: ""
+				}
+				backing.rememberKeyOnDevice = false
+				backing.tutorThreadStore = null
 			})
 	}
 
@@ -864,6 +877,55 @@ describe("ProviderConfigMachine", () => {
 			expect(harness.backing.enabledProviders.openai).toBe(false)
 			expect(harness.backing.enabledProviders.lmstudio).toBe(false)
 			expect(harness.backing.enabledProviders.openrouter).toBe(true)
+		} finally {
+			unmount()
+			registry.dispose()
+		}
+	})
+
+	it("persists ClearAllSecrets through ProviderConfigService and clears in-memory keys and threads", async () => {
+		const harness = createMockProviderConfigHarness({
+			initial: {
+				apiKeys: {
+					gemini: "gem-secret",
+					openai: "oa-secret"
+				},
+				rememberKeyOnDevice: true,
+				tutorThreadStore: createSampleTutorStore("item-1")
+			}
+		})
+		const registry = AtomRegistry.make()
+		const machineAtom = AtomMachine.bind(Atom.runtime(harness.layer)).make(
+			ProviderConfigMachine
+		)
+		const unmount = registry.mount(machineAtom.result)
+		try {
+			await waitForAtomValue(
+				registry,
+				machineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) && res.value.state.path === "Ready"
+			)
+
+			registry.set(machineAtom.send, ProviderConfigEvents.ClearAllSecrets())
+
+			const afterClear = await waitForAtomValue(
+				registry,
+				machineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					res.value.state.path === "Ready" &&
+					res.value.value.apiKeys.gemini === "" &&
+					res.value.value.apiKeys.openai === ""
+			)
+			expect(AsyncResult.isSuccess(afterClear)).toBe(true)
+			if (AsyncResult.isSuccess(afterClear)) {
+				expect(afterClear.value.value.rememberKeyOnDevice).toBe(false)
+				expect(afterClear.value.value.tutorThreadStoreEncoded).toBeNull()
+			}
+			expect(harness.backing.apiKeys.gemini).toBe("")
+			expect(harness.backing.apiKeys.openai).toBe("")
+			expect(harness.backing.tutorThreadStore).toBeNull()
 		} finally {
 			unmount()
 			registry.dispose()

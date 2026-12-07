@@ -4,6 +4,9 @@
 .varlock/
 .wrangler/
 dist/
+dist-electron/
+apps/desktop/release/
+apps/desktop/build-resources/
 node_modules/
 project.inlang/cache/
 src/paraglide/

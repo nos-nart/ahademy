@@ -36,6 +36,7 @@ export interface ProviderConfigService {
 	readonly setEnabledProviders: (
 		enabled: Readonly<Record<ByokProviderKind, boolean>>
 	) => Effect.Effect<void>
+	readonly clearAllSecrets: () => Effect.Effect<void>
 }
 
 export const ProviderConfigService = Context.Service<ProviderConfigService>(

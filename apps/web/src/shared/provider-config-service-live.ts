@@ -3,6 +3,7 @@ import {
 	BYOK_PROVIDER_IDS,
 	type ByokProviderKind,
 	decodePersistedTutorThreadStore,
+	type DesktopBridge,
 	ProviderConfigService,
 	readCustomByokModelEntries,
 	StorageService,
@@ -15,6 +16,7 @@ import {
 	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
 	BYOK_REMEMBER_KEY_STORAGE_KEY,
 	type ByokSessionStorageAdapter,
+	clearByokBrowserStorage,
 	decodeEnabledByokProviders,
 	encodeEnabledByokProviders,
 	getByokStorageResetGeneration,
@@ -23,16 +25,58 @@ import {
 	getProviderKeyStorageKey
 } from "./byok-storage"
 
+export interface PersistedByokSecretStore {
+	readonly getItem: (key: string) => Effect.Effect<string | null>
+	readonly setItem: (key: string, value: string) => Effect.Effect<void>
+	readonly removeItem: (key: string) => Effect.Effect<void>
+	readonly clearAll?: () => Effect.Effect<void>
+}
+
+export const makeDesktopPersistedSecretStore = (
+	bridge: DesktopBridge
+): PersistedByokSecretStore => ({
+	getItem: (key) =>
+		Effect.tryPromise(() => bridge.secrets.get(key)).pipe(
+			Effect.match({
+				onFailure: () => null,
+				onSuccess: (value) => value
+			})
+		),
+	setItem: (key, value) =>
+		Effect.tryPromise(() => bridge.secrets.set(key, value)).pipe(
+			Effect.match({
+				onFailure: () => undefined,
+				onSuccess: () => undefined
+			})
+		),
+	removeItem: (key) =>
+		Effect.tryPromise(() => bridge.secrets.delete(key)).pipe(
+			Effect.match({
+				onFailure: () => undefined,
+				onSuccess: () => undefined
+			})
+		),
+	clearAll: () =>
+		Effect.tryPromise(() => bridge.secrets.clearAll()).pipe(
+			Effect.match({
+				onFailure: () => undefined,
+				onSuccess: () => undefined
+			})
+		)
+})
+
 const isSameResetGeneration = (expectedGeneration: number): boolean =>
 	getByokStorageResetGeneration() === expectedGeneration
 
 export const makeProviderConfigServiceLive = (
-	sessionStore: ByokSessionStorageAdapter = browserByokSessionStorageAdapter
+	sessionStore: ByokSessionStorageAdapter = browserByokSessionStorageAdapter,
+	persistedSecrets?: PersistedByokSecretStore
 ): Layer.Layer<ProviderConfigService, never, StorageService> =>
 	Layer.effect(
 		ProviderConfigService,
 		Effect.gen(function*() {
 			const storage = yield* StorageService
+			const secretStore: PersistedByokSecretStore = persistedSecrets ?? storage
 
 			return ProviderConfigService.of({
 				getApiKey: (provider: ByokProviderKind) =>
@@ -42,7 +86,7 @@ export const makeProviderConfigServiceLive = (
 						if (sessionValue.trim().length > 0) {
 							return sessionValue
 						}
-						return (yield* storage.getItem(storageKey)) ?? ""
+						return (yield* secretStore.getItem(storageKey)) ?? ""
 					}),
 
 				setApiKey: (
@@ -59,27 +103,25 @@ export const makeProviderConfigServiceLive = (
 						}
 						if (trimmed.length === 0) {
 							sessionStore.removeItem(storageKey)
-							yield* storage.removeItem(storageKey)
-							return
-						}
-						if (remember) {
-							sessionStore.setItem(storageKey, trimmed)
-							if (isSameResetGeneration(gen)) {
-								yield* storage.setItem(storageKey, trimmed)
-							}
+							yield* secretStore.removeItem(storageKey)
 							return
 						}
 						sessionStore.setItem(storageKey, trimmed)
-						if (isSameResetGeneration(gen)) {
-							yield* storage.removeItem(storageKey)
+						if (!isSameResetGeneration(gen)) {
+							return
 						}
+						if (remember) {
+							yield* secretStore.setItem(storageKey, trimmed)
+							return
+						}
+						yield* secretStore.removeItem(storageKey)
 					}),
 
 				clearApiKey: (provider: ByokProviderKind) =>
 					Effect.gen(function*() {
 						const storageKey = getProviderKeyStorageKey(provider)
 						sessionStore.removeItem(storageKey)
-						yield* storage.removeItem(storageKey)
+						yield* secretStore.removeItem(storageKey)
 					}),
 
 				getRememberKeyOnDevice: (provider: ByokProviderKind) =>
@@ -93,7 +135,9 @@ export const makeProviderConfigServiceLive = (
 							return false
 						}
 						const persistedKey =
-							(yield* storage.getItem(getProviderKeyStorageKey(provider))) ?? ""
+							(yield* secretStore.getItem(
+								getProviderKeyStorageKey(provider)
+							)) ?? ""
 						return persistedKey.trim().length > 0
 					}),
 
@@ -114,7 +158,7 @@ export const makeProviderConfigServiceLive = (
 							const storageKey = getProviderKeyStorageKey(provider)
 							if (!remember) {
 								const existingLocal = (
-									(yield* storage.getItem(storageKey)) ?? ""
+									(yield* secretStore.getItem(storageKey)) ?? ""
 								).trim()
 								if (!isSameResetGeneration(gen)) {
 									return
@@ -122,11 +166,11 @@ export const makeProviderConfigServiceLive = (
 								if (existingLocal.length > 0) {
 									sessionStore.setItem(storageKey, existingLocal)
 								}
-								yield* storage.removeItem(storageKey)
+								yield* secretStore.removeItem(storageKey)
 							} else {
 								const existingSession = sessionStore.getItem(storageKey).trim()
 								if (existingSession.length > 0 && isSameResetGeneration(gen)) {
-									yield* storage.setItem(storageKey, existingSession)
+									yield* secretStore.setItem(storageKey, existingSession)
 								}
 							}
 						}
@@ -242,6 +286,28 @@ export const makeProviderConfigServiceLive = (
 							return
 						}
 						yield* storage.setItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY, encoded)
+					}),
+
+				clearAllSecrets: () =>
+					Effect.gen(function* () {
+						clearByokBrowserStorage()
+						for (const provider of BYOK_PROVIDER_IDS) {
+							sessionStore.removeItem(getProviderKeyStorageKey(provider))
+						}
+						if (secretStore.clearAll !== undefined) {
+							yield* secretStore.clearAll()
+						} else {
+							yield* Effect.forEach(BYOK_PROVIDER_IDS, (provider) =>
+								secretStore.removeItem(getProviderKeyStorageKey(provider))
+							)
+						}
+						if (persistedSecrets !== undefined) {
+							yield* Effect.forEach(BYOK_PROVIDER_IDS, (provider) =>
+								storage.removeItem(getProviderKeyStorageKey(provider))
+							)
+						}
+						yield* storage.removeItem(BYOK_REMEMBER_KEY_STORAGE_KEY)
+						yield* storage.removeItem(TUTOR_THREADS_STORAGE_KEY)
 					})
 			})
 		})

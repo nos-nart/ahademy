@@ -5,7 +5,11 @@
 	"scripts": {
 		"dev": "vp run --parallel --filter @ahademy/server --filter @ahademy/web dev",
 		"dev:web": "vp run --filter @ahademy/web dev",
+		"dev:desktop": "pnpm --filter @ahademy/desktop dev",
 		"dev:server": "vp run --filter @ahademy/server dev",
+		"build:desktop": "pnpm --filter @ahademy/web build && pnpm --filter @ahademy/local-daemon build && pnpm --filter @ahademy/desktop build",
+		"package:desktop:mac": "pnpm --filter @ahademy/desktop package:mac",
+		"package:desktop:win": "pnpm --filter @ahademy/desktop package:win",
 		"db:push": "vp run --filter @ahademy/database db:push",
 		"db:studio": "pnpm --filter @ahademy/database run db:studio",
 		"db:promote-admin": "pnpm --filter @ahademy/database run db:promote-admin",

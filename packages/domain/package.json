@@ -88,6 +88,18 @@
 			"types": "./src/ai/provider-config-service.ts",
 			"import": "./src/ai/provider-config-service.ts"
 		},
+		"./ai/provider-runtime-service": {
+			"types": "./src/ai/provider-runtime-service.ts",
+			"import": "./src/ai/provider-runtime-service.ts"
+		},
+		"./desktop": {
+			"types": "./src/desktop/contracts.ts",
+			"import": "./src/desktop/contracts.ts"
+		},
+		"./desktop/channels": {
+			"types": "./src/desktop/channels.ts",
+			"import": "./src/desktop/channels.ts"
+		},
 		"./http-client": {
 			"types": "./src/http-client.ts",
 			"import": "./src/http-client.ts"

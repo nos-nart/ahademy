@@ -18,6 +18,9 @@ const SHARED_IGNORE_PATTERNS = [
 	".superpowers/**",
 	".windsurf/**",
 	"**/dist/**",
+	"**/dist-electron/**",
+	"**/apps/desktop/release/**",
+	"**/apps/desktop/build-resources/**",
 	"**/paraglide/**",
 	"tools/oxlint/anti-slop/**"
 ]
@@ -77,6 +80,9 @@ export default defineConfig({
 			{
 				files: [
 					"apps/server/src/**/*.ts",
+					"apps/local-daemon/src/**/*.ts",
+					"apps/desktop/src/**/*.ts",
+					"packages/local-runtime/src/**/*.ts",
 					"infra/ahademy/src/**/*.ts",
 					"packages/auth/src/**/*.ts",
 					"packages/content-cli/src/**/*.ts"
@@ -88,6 +94,37 @@ export default defineConfig({
 					"anti-slop/no-unknown-returns": "error",
 					"anti-slop/no-unsafe-dictionary-type": "error",
 					"anti-slop/require-safety-comment-for-type-assertion": "error"
+				}
+			},
+			{
+				files: [
+					"apps/desktop/src/boot.ts",
+					"apps/desktop/src/preload.ts"
+				],
+				rules: {
+					"automation/no-try-catch": "off",
+					"automation/no-ambient-nondeterminism": "off"
+				}
+			},
+			{
+				files: [
+					"packages/local-runtime/src/**/*.ts",
+					"apps/local-daemon/src/**/*.ts",
+					"apps/desktop/src/**/*.ts"
+				],
+				rules: {
+					"eslint/no-restricted-imports": [
+						"error",
+						{
+							paths: [
+								{
+									name: "@ahademy/domain",
+									message:
+										"Import subpath exports (@ahademy/domain/desktop, @ahademy/domain/errors) in Node/desktop packages to prevent bundling browser/curriculum code."
+								}
+							]
+						}
+					]
 				}
 			}
 		],

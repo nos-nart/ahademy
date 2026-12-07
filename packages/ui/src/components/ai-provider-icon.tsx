@@ -7,7 +7,8 @@ export type AiProviderIconKind =
 	| "anthropic"
 	| "openrouter"
 	| "ollama"
-	| "lmstudio";
+	| "lmstudio"
+	| "opencode";
 
 export interface AiProviderIconProps extends Omit<SVGProps<SVGSVGElement>, "children"> {
 	readonly provider: AiProviderIconKind;
@@ -128,6 +129,26 @@ export function AiProviderIcon({ provider, className, ...props }: AiProviderIcon
 					{LMSTUDIO_PATHS.map((d) => (
 						<path key={d} d={d} fillRule="evenodd" clipRule="evenodd" />
 					))}
+				</svg>
+			);
+		case "opencode":
+			return (
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="2"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+					aria-hidden="true"
+					data-slot="ai-provider-icon"
+					data-provider="opencode"
+					className={cn("size-4 shrink-0 text-foreground", className)}
+					{...props}
+				>
+					<path d="M5 7h14v10H5z" />
+					<path d="M9 11l2 2-2 2" />
+					<path d="M13 15h3" />
 				</svg>
 			);
 	}

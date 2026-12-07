@@ -1399,14 +1399,15 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		).toEqual({ type: "focus", index: 2 })
 	})
 
-	it("renders real brand SVG marks for all 6 AI providers with aria-hidden and unique paths", () => {
+	it("renders real brand SVG marks for all 7 AI providers with aria-hidden and unique paths", () => {
 		const providers: ReadonlyArray<AiProviderIconKind> = [
 			"gemini",
 			"openai",
 			"anthropic",
 			"openrouter",
 			"ollama",
-			"lmstudio"
+			"lmstudio",
+			"opencode"
 		]
 		const renderedPaths = new Set<string>()
 		for (const provider of providers) {
@@ -1421,7 +1422,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			}
 			renderedPaths.add(html)
 		}
-		expect(renderedPaths.size).toBe(6)
+		expect(renderedPaths.size).toBe(7)
 	})
 
 	it("renders distinct multi-color SVG icons for all 7 STEM subjects plus general with aria-hidden and size presets", () => {

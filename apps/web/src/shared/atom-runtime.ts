@@ -1,5 +1,6 @@
 import {
 	BrowserHttpClientLive,
+	BrowserProviderRuntimeLive,
 	ByokProviderServiceLive,
 	ProviderConfigMachine,
 	type ProviderConfigService,
@@ -11,14 +12,50 @@ import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { type Effect, Layer, ManagedRuntime } from "effect"
 import { Atom } from "effect/reactivity"
 import { SchedulePersistenceServiceLive } from "../domains/schedule/schedule-persistence-live"
-import { ProviderConfigServiceLive } from "./provider-config-service-live"
+import { getDesktopBridge } from "./desktop-bridge"
+import {
+	makeDesktopByokProviderServiceLive,
+	makeDesktopProviderRuntimeLive
+} from "./desktop-provider-runtime-live"
+import {
+	makeDesktopPersistedSecretStore,
+	makeProviderConfigServiceLive,
+	ProviderConfigServiceLive
+} from "./provider-config-service-live"
 import { StorageServiceLive } from "./storage-service-live"
 
-export const AppLayer = Layer.mergeAll(
-	ProviderConfigServiceLive,
-	ByokProviderServiceLive,
-	SchedulePersistenceServiceLive
-).pipe(Layer.provideMerge(Layer.mergeAll(BrowserHttpClientLive, StorageServiceLive)))
+export function resolveRuntimeAppLayer() {
+	const desktopBridge = getDesktopBridge()
+	const basePlatformLayer = Layer.mergeAll(
+		BrowserHttpClientLive,
+		StorageServiceLive
+	)
+	if (desktopBridge !== undefined) {
+		const desktopByokLayer = makeDesktopByokProviderServiceLive(desktopBridge)
+		const desktopRuntimeLayer = makeDesktopProviderRuntimeLive(desktopBridge).pipe(
+			Layer.provideMerge(desktopByokLayer)
+		)
+		return Layer.mergeAll(
+			makeProviderConfigServiceLive(
+				undefined,
+				makeDesktopPersistedSecretStore(desktopBridge)
+			),
+			desktopRuntimeLayer,
+			SchedulePersistenceServiceLive
+		).pipe(Layer.provideMerge(basePlatformLayer))
+	}
+
+	const browserRuntimeLayer = BrowserProviderRuntimeLive.pipe(
+		Layer.provideMerge(ByokProviderServiceLive)
+	)
+	return Layer.mergeAll(
+		ProviderConfigServiceLive,
+		browserRuntimeLayer,
+		SchedulePersistenceServiceLive
+	).pipe(Layer.provideMerge(basePlatformLayer))
+}
+
+export const AppLayer = resolveRuntimeAppLayer()
 
 export type AppLayerServices = Layer.Success<typeof AppLayer>
 

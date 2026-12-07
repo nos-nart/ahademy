@@ -5,7 +5,9 @@ import {
 	type ByokProviderProbeResult,
 	type CustomByokModelEntry,
 	isByokLocalProvider,
-	maskByokApiKey
+	maskByokApiKey,
+	type RuntimeProviderId,
+	type RuntimeProviderSnapshot
 } from "@ahademy/domain"
 import {
 	AiProviderIcon,
@@ -18,6 +20,9 @@ import {
 	StatusDot,
 	Switch
 } from "@ahademy/ui"
+import { useAtom } from "@effect/atom-react"
+import { Atom } from "effect/reactivity"
+import { useMemo } from "react"
 import {
 	AlertCircle,
 	Check,
@@ -31,6 +36,7 @@ import {
 	X
 } from "lucide-react"
 import type { I18nMessages } from "../../i18n"
+import { getDesktopBridge } from "../../shared/desktop-bridge"
 import {
 	formatByokProviderFailureMessage,
 	formatConnectionProbeBadge
@@ -348,30 +354,198 @@ function ProviderMasterRow({
 	)
 }
 
+const resolveCliStatusDisplay = (
+	snapshot: RuntimeProviderSnapshot,
+	workspaceCopy: I18nMessages["tutorWorkspace"]
+): {
+	readonly dotStatus: "online" | "offline" | "busy"
+	readonly label: string
+} => {
+	const dotStatus =
+		snapshot.status === "ready"
+			? "online"
+			: snapshot.status === "not_installed"
+				? "offline"
+				: "busy"
+	const statusText =
+		snapshot.status === "ready"
+			? workspaceCopy.providerStatusReady
+			: snapshot.status === "not_installed"
+				? workspaceCopy.providerStatusNotInstalled
+				: snapshot.status === "unauthenticated"
+					? workspaceCopy.providerStatusUnauthenticated
+					: workspaceCopy.providerStatusError
+	return {
+		dotStatus,
+		label:
+			snapshot.version !== undefined
+				? `${statusText} · v${snapshot.version}`
+				: statusText
+	}
+}
+
+function DesktopCliDetailPane({
+	snapshot,
+	isRefreshingAll,
+	hasCheckedAny,
+	workspaceCopy,
+	onRefreshAll
+}: {
+	readonly snapshot: RuntimeProviderSnapshot
+	readonly isRefreshingAll: boolean
+	readonly hasCheckedAny: boolean
+	readonly workspaceCopy: I18nMessages["tutorWorkspace"]
+	readonly onRefreshAll: () => void
+}) {
+	const statusDisplay = resolveCliStatusDisplay(snapshot, workspaceCopy)
+	return (
+		<div
+			data-slot="provider-dialog-cli-detail"
+			data-provider={snapshot.id}
+			className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
+		>
+			<div className="shrink-0 border-b border-border/80 bg-card/70 px-5 py-3.5">
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<div className="flex min-w-0 items-center gap-3">
+						<div className="flex size-9 shrink-0 items-center justify-center rounded-sm border-2 border-border bg-muted/40">
+							<AiProviderIcon provider={snapshot.id} className="size-5" />
+						</div>
+						<div className="min-w-0 space-y-0.5">
+							<div className="flex flex-wrap items-center gap-2">
+								<h3 className="truncate text-sm font-bold text-foreground">
+									{snapshot.label}
+								</h3>
+								<Badge variant="info">{workspaceCopy.providerCliBadge}</Badge>
+							</div>
+							<div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+								<StatusDot size="sm" status={statusDisplay.dotStatus} />
+								<span>{statusDisplay.label}</span>
+							</div>
+						</div>
+					</div>
+					<Button
+						type="button"
+						size="sm"
+						variant="secondary"
+						disabled={isRefreshingAll}
+						onClick={onRefreshAll}
+					>
+						<RefreshCw
+							className={isRefreshingAll ? "size-3.5 animate-spin" : "size-3.5"}
+							aria-hidden="true"
+						/>
+						<span>
+							{resolveRefreshButtonLabel(
+								isRefreshingAll,
+								hasCheckedAny,
+								workspaceCopy
+							)}
+						</span>
+					</Button>
+				</div>
+			</div>
+
+			<div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+				{snapshot.status === "not_installed" ? (
+					<div className="space-y-3 rounded-sm border border-border bg-muted/35 p-3.5">
+						<p className="text-xs leading-relaxed text-muted-foreground">
+							{workspaceCopy.providerOpenCodeNotInstalledHint}
+						</p>
+						<Button
+							type="button"
+							size="sm"
+							variant="secondary"
+							onClick={() => {
+								void getDesktopBridge()?.shell.openExternal("https://opencode.ai")
+							}}
+						>
+							<ExternalLink className="size-3.5" aria-hidden="true" />
+							<span>{workspaceCopy.providerCliOpenDocsAction}</span>
+						</Button>
+					</div>
+				) : (
+					snapshot.detail !== undefined &&
+					snapshot.detail.trim().length > 0 && (
+						<p className="rounded-sm border border-border bg-muted/35 px-3 py-2 text-xs text-muted-foreground">
+							{snapshot.detail}
+						</p>
+					)
+				)}
+
+				<section className="space-y-2.5">
+					<h4 className="text-xs font-bold text-foreground">
+						{workspaceCopy.providerCliModelsHeading}
+					</h4>
+					{snapshot.models.length === 0 ? (
+						<p className="rounded-sm border border-border/80 bg-muted/25 px-3 py-2.5 text-xs text-muted-foreground">
+							{workspaceCopy.providerCliNoModels}
+						</p>
+					) : (
+						<div className="divide-y divide-border/70 rounded-sm border border-border bg-card">
+							{snapshot.models.map((model) => (
+								<div
+									key={model.slug}
+									data-slot="provider-dialog-cli-model-row"
+									className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+								>
+									<div className="min-w-0 space-y-0.5">
+										<p className="truncate text-xs font-semibold text-foreground">
+											{model.label}
+										</p>
+										<p className="truncate font-mono text-xs text-muted-foreground">
+											{model.slug}
+										</p>
+									</div>
+									{model.isFree && (
+										<Badge variant="success">
+											{workspaceCopy.providerFreeBadge}
+										</Badge>
+									)}
+								</div>
+							))}
+						</div>
+					)}
+				</section>
+			</div>
+		</div>
+	)
+}
+
 function ProviderSettingsMasterList({
 	selectedProvider,
+	selectedCliId,
+	isDesktopRuntime,
 	enabledProviders,
 	enabledCount,
 	apiKeyByProvider,
 	connectionProbeByProvider,
+	desktopSnapshots,
 	workspaceCopy,
 	onSelectProviderTab,
+	onSelectCliProvider,
 	onToggleProviderEnabled
 }: {
 	readonly selectedProvider: ByokProviderKind
+	readonly selectedCliId: RuntimeProviderId | null
+	readonly isDesktopRuntime?: boolean | undefined
 	readonly enabledProviders: Readonly<Record<ByokProviderKind, boolean>>
 	readonly enabledCount: number
 	readonly apiKeyByProvider: Readonly<Record<ByokProviderKind, string>>
 	readonly connectionProbeByProvider: Partial<
 		Readonly<Record<ByokProviderKind, ByokProviderProbeResult>>
 	>
+	readonly desktopSnapshots?: ReadonlyArray<RuntimeProviderSnapshot> | undefined
 	readonly workspaceCopy: I18nMessages["tutorWorkspace"]
 	readonly onSelectProviderTab: (provider: ByokProviderKind) => void
+	readonly onSelectCliProvider: (provider: RuntimeProviderId) => void
 	readonly onToggleProviderEnabled: (
 		provider: ByokProviderKind,
 		enabled: boolean
 	) => void
 }) {
+	const cliSnapshots =
+		desktopSnapshots?.filter((snapshot) => snapshot.transport === "local_cli") ??
+		[]
 	return (
 		<div className="flex shrink-0 flex-col border-b border-border bg-muted/25 sm:w-72 sm:border-r sm:border-b-0">
 			<div
@@ -382,7 +556,7 @@ function ProviderSettingsMasterList({
 					<ProviderMasterRow
 						key={provId}
 						provId={provId}
-						isSelected={provId === selectedProvider}
+						isSelected={selectedCliId === null && provId === selectedProvider}
 						isEnabled={enabledProviders[provId]}
 						disableSwitch={enabledProviders[provId] && enabledCount <= 1}
 						hasKey={apiKeyByProvider[provId].trim().length > 0}
@@ -392,8 +566,77 @@ function ProviderSettingsMasterList({
 						onToggleProviderEnabled={onToggleProviderEnabled}
 					/>
 				))}
+
+				{cliSnapshots.length > 0 && (
+					<div
+						data-slot="provider-dialog-cli-section"
+						className="mt-2 space-y-1 border-t border-border/70 pt-2"
+					>
+						{cliSnapshots.map((snapshot) => {
+							const freeCount = snapshot.models.filter((m) => m.isFree).length
+							const cliStatus = resolveCliStatusDisplay(snapshot, workspaceCopy)
+							const isCliSelected = selectedCliId === snapshot.id
+							return (
+								<div
+									key={snapshot.id}
+									data-slot="provider-dialog-cli-row"
+									data-provider={snapshot.id}
+									className={`rounded border-2 px-2.5 py-2 transition-[color,background-color,border-color] duration-150 ${
+										isCliSelected
+											? "border-primary-border bg-card text-foreground"
+											: "border-transparent hover:bg-accent/65"
+									}`}
+								>
+									<button
+										type="button"
+										aria-pressed={isCliSelected}
+										onClick={() => onSelectCliProvider(snapshot.id)}
+										className="flex w-full min-w-0 items-center gap-2.5 text-left focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-primary-border"
+									>
+										<span className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-border bg-background">
+											<AiProviderIcon
+												provider={snapshot.id}
+												className="size-4"
+											/>
+										</span>
+										<span className="min-w-0 flex-1 space-y-0.5">
+											<span className="flex flex-wrap items-center gap-1.5">
+												<span className="truncate text-xs font-bold text-foreground">
+													{snapshot.label}
+												</span>
+												<Badge
+													variant="info"
+													className="shrink-0 px-1.5 py-0 text-xs leading-4"
+												>
+													{workspaceCopy.providerCliBadge}
+												</Badge>
+											</span>
+											<span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+												<StatusDot size="sm" status={cliStatus.dotStatus} />
+												<span className="truncate">{cliStatus.label}</span>
+												{freeCount > 0 && (
+													<Badge
+														variant="success"
+														className="shrink-0 px-1.5 py-0 text-xs leading-4"
+													>
+														{freeCount} {workspaceCopy.providerFreeBadge}
+													</Badge>
+												)}
+											</span>
+										</span>
+									</button>
+									{snapshot.status === "not_installed" && (
+										<p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+											{workspaceCopy.providerOpenCodeNotInstalledHint}
+										</p>
+									)}
+								</div>
+							)
+						})}
+					</div>
+				)}
 			</div>
-			<div className="hidden shrink-0 items-center justify-between gap-2 border-t border-border/80 bg-muted/35 px-3.5 py-2.5 text-[11px] text-muted-foreground sm:flex">
+			<div className="hidden shrink-0 items-center justify-between gap-2 border-t border-border/80 bg-muted/35 px-3.5 py-2.5 text-xs text-muted-foreground sm:flex">
 				<span className="inline-flex min-w-0 items-center gap-1.5 truncate">
 					<ShieldCheck
 						className="size-3.5 shrink-0 text-accent-ink"
@@ -401,9 +644,23 @@ function ProviderSettingsMasterList({
 					/>
 					<span className="truncate">{workspaceCopy.providerDialogTitle}</span>
 				</span>
-				<span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-foreground">
-					{enabledCount}/{BYOK_PROVIDER_IDS.length}
-				</span>
+				{isDesktopRuntime === true && getDesktopBridge() !== undefined ? (
+					<Button
+						type="button"
+						size="xs"
+						variant="ghost"
+						data-slot="desktop-check-updates-button"
+						onClick={() => {
+							void getDesktopBridge()?.updates.checkForUpdates()
+						}}
+					>
+						{workspaceCopy.providerDesktopCheckUpdatesAction}
+					</Button>
+				) : (
+					<span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-foreground">
+						{enabledCount}/{BYOK_PROVIDER_IDS.length}
+					</span>
+				)}
 			</div>
 		</div>
 	)
@@ -643,6 +900,7 @@ function OpenRouterFreeKeyGuide({
 function ProviderConnectionSection({
 	selectedProvider,
 	selectedIsLocal,
+	isDesktopRuntime,
 	selectedLocalBaseUrl,
 	defaultBaseUrl,
 	keyPlaceholder,
@@ -658,6 +916,7 @@ function ProviderConnectionSection({
 }: {
 	readonly selectedProvider: ByokProviderKind
 	readonly selectedIsLocal: boolean
+	readonly isDesktopRuntime?: boolean | undefined
 	readonly selectedLocalBaseUrl: string
 	readonly defaultBaseUrl: string
 	readonly keyPlaceholder: string
@@ -726,13 +985,22 @@ function ProviderConnectionSection({
 						<p className="text-xs leading-relaxed text-muted-foreground">
 							{byokMessages.localBaseUrlHint}
 						</p>
-						{selectedProvider === "ollama" && (
+						{isDesktopRuntime === true ? (
 							<p
-								data-slot="byok-ollama-cors-hint"
-								className="rounded-sm border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] text-foreground"
+								data-slot="byok-desktop-local-no-cors-note"
+								className="rounded-sm border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground"
 							>
-								{byokMessages.ollamaCorsCommandHint}
+								{workspaceCopy.providerDesktopLocalNoCorsNote}
 							</p>
+						) : (
+							selectedProvider === "ollama" && (
+								<p
+									data-slot="byok-ollama-cors-hint"
+									className="rounded-sm border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] text-foreground"
+								>
+									{byokMessages.ollamaCorsCommandHint}
+								</p>
+							)
 						)}
 					</div>
 
@@ -1031,6 +1299,8 @@ export interface TutorProviderSettingsDialogProps {
 	) => void
 	readonly onTestConnection: (provider: ByokProviderKind) => void
 	readonly onRefreshAll: () => void
+	readonly isDesktopRuntime?: boolean | undefined
+	readonly desktopSnapshots?: ReadonlyArray<RuntimeProviderSnapshot> | undefined
 }
 
 export function TutorProviderSettingsDialog({
@@ -1069,8 +1339,22 @@ export function TutorProviderSettingsDialog({
 	onToggleRememberKeyOnDevice,
 	onSelectActiveModel,
 	onTestConnection,
-	onRefreshAll
+	onRefreshAll,
+	isDesktopRuntime,
+	desktopSnapshots
 }: TutorProviderSettingsDialogProps) {
+	const selectedCliIdAtom = useMemo(
+		() => Atom.make<RuntimeProviderId | null>(null),
+		[]
+	)
+	const [selectedCliId, setSelectedCliId] = useAtom(selectedCliIdAtom)
+	const selectedCliSnapshot =
+		selectedCliId !== null
+			? desktopSnapshots?.find(
+					(snapshot) =>
+						snapshot.id === selectedCliId && snapshot.transport === "local_cli"
+				)
+			: undefined
 	const enabledCount = BYOK_PROVIDER_IDS.filter(
 		(provId) => enabledProviders[provId]
 	).length
@@ -1130,16 +1414,34 @@ export function TutorProviderSettingsDialog({
 				<div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
 					<ProviderSettingsMasterList
 						selectedProvider={selectedProvider}
+						selectedCliId={selectedCliSnapshot?.id ?? null}
+						isDesktopRuntime={isDesktopRuntime}
 						enabledProviders={enabledProviders}
 						enabledCount={enabledCount}
 						apiKeyByProvider={apiKeyByProvider}
 						connectionProbeByProvider={connectionProbeByProvider}
+						desktopSnapshots={desktopSnapshots}
 						workspaceCopy={workspaceCopy}
-						onSelectProviderTab={onSelectProviderTab}
+						onSelectProviderTab={(nextProvider) => {
+							setSelectedCliId(null)
+							onSelectProviderTab(nextProvider)
+						}}
+						onSelectCliProvider={(cliProviderId) => {
+							setSelectedCliId(cliProviderId)
+						}}
 						onToggleProviderEnabled={onToggleProviderEnabled}
 					/>
 
-					<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+					{selectedCliSnapshot !== undefined ? (
+						<DesktopCliDetailPane
+							snapshot={selectedCliSnapshot}
+							isRefreshingAll={isRefreshingAll}
+							hasCheckedAny={hasCheckedAny}
+							workspaceCopy={workspaceCopy}
+							onRefreshAll={onRefreshAll}
+						/>
+					) : (
+						<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
 						<ProviderDetailHeader
 							selectedProvider={selectedProvider}
 							selectedLabel={selectedCatalog.label}
@@ -1159,6 +1461,7 @@ export function TutorProviderSettingsDialog({
 							<ProviderConnectionSection
 								selectedProvider={selectedProvider}
 								selectedIsLocal={selectedIsLocal}
+								isDesktopRuntime={isDesktopRuntime}
 								selectedLocalBaseUrl={localBaseUrlByProvider[selectedProvider]}
 								defaultBaseUrl={selectedCatalog.defaultBaseUrl}
 								keyPlaceholder={selectedCatalog.keyPlaceholder}
@@ -1190,6 +1493,7 @@ export function TutorProviderSettingsDialog({
 							/>
 						</div>
 					</div>
+					)}
 				</div>
 			</Dialog.Content>
 		</Dialog.Root>

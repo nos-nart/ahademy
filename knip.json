@@ -13,6 +13,21 @@
 			"entry": ["src/styles.css!"],
 			"ignoreDependencies": ["@tanstack/redact"]
 		},
+		"apps/local-daemon": {
+			"entry": ["src/bin.ts!"]
+		},
+		"apps/desktop": {
+			"entry": [
+				"src/boot.ts!",
+				"src/main.ts!",
+				"src/preload.ts!",
+				"scripts/*.{mjs,ts}!"
+			],
+			"ignoreDependencies": ["@effect/platform-node", "electron-builder"]
+		},
+		"packages/local-runtime": {
+			"entry": ["src/*.ts"]
+		},
 		"infra/ahademy": {
 			"entry": ["alchemy.run.ts!", "src/worker.ts!"],
 			"ignoreDependencies": ["@ahademy/database"]

@@ -1,0 +1,284 @@
+import {
+	createSseDataLineParser,
+	DaemonChatChunkSchema,
+	type DaemonChatMessage,
+	DaemonChatStreamRequestSchema,
+	type DesktopBridge,
+	type RuntimeProviderId
+} from "@ahademy/domain"
+import { EventType, type StreamChunk, type TextOptions } from "@tanstack/ai"
+import {
+	BaseTextAdapter,
+	type StructuredOutputOptions,
+	type StructuredOutputResult
+} from "@tanstack/ai/adapters"
+import { Effect, Schema, Stream } from "effect"
+import { HttpBody, type HttpClient, HttpClientRequest } from "effect/http"
+
+const ChatChunkJsonSchema = Schema.fromJsonString(DaemonChatChunkSchema)
+const StreamRequestJsonSchema = Schema.fromJsonString(DaemonChatStreamRequestSchema)
+
+const extractMessageText = (content: unknown): string => {
+	if (typeof content === "string") {
+		return content
+	}
+	if (!Array.isArray(content)) {
+		return ""
+	}
+	const parts: Array<string> = []
+	for (const part of content) {
+		if (
+			part !== null &&
+			typeof part === "object" &&
+			"type" in part &&
+			part.type === "text" &&
+			"content" in part &&
+			typeof part.content === "string"
+		) {
+			parts.push(part.content)
+		}
+	}
+	return parts.join("\n")
+}
+
+const stripMarkdownFence = (raw: string): string => {
+	const trimmed = raw.trim()
+	const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
+	return fenced?.[1]?.trim() ?? trimmed
+}
+
+export class DesktopLocalTextAdapter<
+	TModel extends string = string
+> extends BaseTextAdapter<
+	TModel,
+	Record<string, unknown>,
+	readonly ["text", "image"],
+	{
+		text: unknown
+		image: unknown
+		audio: unknown
+		video: unknown
+		document: unknown
+	}
+> {
+	readonly name: RuntimeProviderId
+	override readonly provider: RuntimeProviderId
+	override readonly inputModalities = ["text", "image"] as const
+	private readonly bridge: DesktopBridge
+	private readonly httpClient: HttpClient.HttpClient
+	private readonly localBaseUrl: string | undefined
+
+	constructor(options: {
+		readonly provider: RuntimeProviderId
+		readonly model: TModel
+		readonly bridge: DesktopBridge
+		readonly httpClient: HttpClient.HttpClient
+		readonly baseUrl?: string | undefined
+	}) {
+		super({}, options.model)
+		this.name = options.provider
+		this.provider = options.provider
+		this.bridge = options.bridge
+		this.httpClient = options.httpClient
+		this.localBaseUrl = options.baseUrl
+	}
+
+	async *chatStream(
+		options: TextOptions<Record<string, unknown>>
+	): AsyncIterable<StreamChunk> {
+		const runId = options.runId ?? this.generateId()
+		const threadId = options.threadId ?? runId
+		const messageId = `${runId}-msg`
+		yield {
+			type: EventType.RUN_STARTED,
+			runId,
+			threadId,
+			timestamp: Date.now()
+		}
+
+		let startedMessage = false
+		let finished = false
+		const handlePayloads = (
+			payloads: ReadonlyArray<string>
+		): Array<StreamChunk> => {
+			const emitted: Array<StreamChunk> = []
+			for (const raw of payloads) {
+				const parsed = Schema.decodeUnknownOption(ChatChunkJsonSchema)(raw)
+				if (parsed._tag === "None") {
+					continue
+				}
+				const chunk = parsed.value
+				if (chunk._tag === "TextDelta") {
+					if (!startedMessage) {
+						startedMessage = true
+						emitted.push({
+							type: EventType.TEXT_MESSAGE_START,
+							messageId,
+							role: "assistant",
+							timestamp: Date.now()
+						})
+					}
+					emitted.push({
+						type: EventType.TEXT_MESSAGE_CONTENT,
+						messageId,
+						delta: chunk.delta,
+						timestamp: Date.now()
+					})
+				} else if (chunk._tag === "Error") {
+					throw new Error(chunk.message)
+				} else if (chunk._tag === "Done") {
+					if (startedMessage) {
+						emitted.push({
+							type: EventType.TEXT_MESSAGE_END,
+							messageId,
+							timestamp: Date.now()
+						})
+						startedMessage = false
+					}
+					finished = true
+					emitted.push({
+						type: EventType.RUN_FINISHED,
+						runId,
+						threadId,
+						timestamp: Date.now(),
+						finishReason:
+							chunk.finishReason === "length" ||
+							chunk.finishReason === "tool_calls" ||
+							chunk.finishReason === "content_filter"
+								? chunk.finishReason
+								: "stop"
+					})
+				}
+			}
+			return emitted
+		}
+
+		try {
+			const bootstrap = await this.bridge.getDaemonBootstrap()
+			const messages: Array<DaemonChatMessage> = []
+			if (options.systemPrompts !== undefined) {
+				for (const sys of options.systemPrompts) {
+					const sysText = typeof sys === "string" ? sys : sys.content
+					if (sysText.trim().length > 0) {
+						messages.push({ role: "system", content: sysText })
+					}
+				}
+			}
+			for (const msg of options.messages) {
+				const role = msg.role === "assistant" ? "assistant" : "user"
+				const content = extractMessageText(msg.content)
+				if (content.length > 0) {
+					messages.push({ role, content })
+				}
+			}
+
+			const payloadBody = Schema.encodeSync(StreamRequestJsonSchema)({
+				provider: this.provider,
+				model: this.model,
+				messages,
+				...(this.localBaseUrl !== undefined && this.localBaseUrl.trim().length > 0
+					? { baseUrl: this.localBaseUrl.trim() }
+					: {})
+			})
+
+			const req = HttpClientRequest.post(
+				`${bootstrap.httpBaseUrl}/v1/chat/stream`,
+				{
+					headers: {
+						"content-type": "application/json",
+						accept: "text/event-stream",
+						authorization: `Bearer ${bootstrap.token}`
+					},
+					body: HttpBody.raw(payloadBody, { contentType: "application/json" })
+				}
+			)
+
+			const abortSignal = options.request?.signal
+			const runSignalOption =
+				abortSignal !== undefined && abortSignal !== null
+					? { signal: abortSignal }
+					: undefined
+			const response = await Effect.runPromise(
+				this.httpClient.execute(req),
+				runSignalOption
+			)
+
+			if (response.status < 200 || response.status >= 300) {
+				const errBody = await Effect.runPromise(
+					response.text.pipe(
+						Effect.match({
+							onFailure: () => "",
+							onSuccess: (text) => text
+						})
+					)
+				)
+				throw new Error(
+					`Local daemon returned HTTP ${response.status}: ${errBody.slice(0, 200)}`
+				)
+			}
+
+			const sseParser = createSseDataLineParser()
+			const decoder = new TextDecoder()
+
+			for await (const bytes of Stream.toAsyncIterable(response.stream)) {
+				if (abortSignal?.aborted) {
+					break
+				}
+				const decodedText = decoder.decode(bytes, { stream: true })
+				for (const out of handlePayloads(sseParser.push(decodedText))) {
+					yield out
+				}
+			}
+
+			const trailingPayloads = sseParser.push(decoder.decode())
+			for (const out of handlePayloads([...trailingPayloads, ...sseParser.flush()])) {
+				yield out
+			}
+
+			if (!finished) {
+				if (startedMessage) {
+					yield {
+						type: EventType.TEXT_MESSAGE_END,
+						messageId,
+						timestamp: Date.now()
+					}
+				}
+				yield {
+					type: EventType.RUN_FINISHED,
+					runId,
+					threadId,
+					timestamp: Date.now(),
+					finishReason: "stop"
+				}
+			}
+		} catch (cause) {
+			const message = cause instanceof Error ? cause.message : String(cause)
+			yield {
+				type: EventType.RUN_ERROR,
+				timestamp: Date.now(),
+				message,
+				code: "LOCAL_DAEMON_ERROR",
+				error: { message, code: "LOCAL_DAEMON_ERROR" }
+			}
+		}
+	}
+
+	async structuredOutput(
+		options: StructuredOutputOptions<Record<string, unknown>>
+	): Promise<StructuredOutputResult<unknown>> {
+		let accumulated = ""
+		for await (const chunk of this.chatStream(options.chatOptions)) {
+			if (chunk.type === EventType.TEXT_MESSAGE_CONTENT) {
+				accumulated += chunk.delta
+			} else if (chunk.type === EventType.RUN_ERROR) {
+				throw new Error(chunk.message)
+			}
+		}
+		const cleaned = stripMarkdownFence(accumulated)
+		const parsed: unknown = JSON.parse(cleaned)
+		return {
+			data: parsed,
+			rawText: cleaned
+		}
+	}
+}

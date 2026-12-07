@@ -103,6 +103,7 @@ import {
 	useI18n
 } from "./i18n"
 import { getTodayLocalIsoDate } from "./shared/calendar-locale"
+import { DesktopUpdateBanner } from "./shared/DesktopUpdateBanner"
 import {
 	registerUserSessionResetHook,
 	storageServiceImplementation
@@ -2998,6 +2999,8 @@ function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
 				onSelectTab={onSelectTab}
 				onOpenConceptLesson={onOpenConceptLesson}
 			/>
+
+			<DesktopUpdateBanner />
 
 			<main
 				id="ahademy-main-content"

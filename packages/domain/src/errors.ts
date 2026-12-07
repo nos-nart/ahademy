@@ -201,3 +201,12 @@ export class LinkPreviewFetchError extends Schema.TaggedError<LinkPreviewFetchEr
 		message: Schema.String
 	}
 ) {}
+
+export class ProviderRuntimeError extends Schema.TaggedError<ProviderRuntimeError>()(
+	"ProviderRuntimeError",
+	{
+		provider: Schema.String,
+		reason: Schema.String,
+		message: Schema.String
+	}
+) {}

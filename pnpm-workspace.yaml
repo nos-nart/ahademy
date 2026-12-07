@@ -5,6 +5,8 @@ packages:
 
 allowBuilds:
   workerd: false
+  electron: false
+  electron-winstaller: false
 catalog:
   '@base-ui/react': ^1.9.0
   '@cloudflare/workers-types': ^5.20261125.1
@@ -16,6 +18,7 @@ catalog:
   '@codemirror/view': ^6.43.15
   '@comark/react': ^0.9.0
   '@effect/atom-react': 4.1.2
+  '@effect/platform-node': 4.1.2
   '@effect/sql-pg': 4.1.2
   '@effect/tsgo': ^0.67.4
   '@effect/vitest': 4.1.2

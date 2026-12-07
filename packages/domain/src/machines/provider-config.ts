@@ -118,6 +118,9 @@ export const ProviderConfigWriteOpSchema = Schema.Union([
 	Schema.Struct({
 		_tag: Schema.Literal("SetTutorThreadStore"),
 		encoded: Schema.String
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("ClearAllSecrets")
 	})
 ])
 export type ProviderConfigWriteOp = typeof ProviderConfigWriteOpSchema.Type
@@ -239,6 +242,22 @@ export const applyProviderConfigWriteOp = (
 				enabledProviders: snapshot.enabledProviders,
 				tutorThreadStoreEncoded: op.encoded
 			}
+		case "ClearAllSecrets":
+			return {
+				apiKeys: {
+					gemini: "",
+					openai: "",
+					anthropic: "",
+					openrouter: "",
+					ollama: "",
+					lmstudio: ""
+				},
+				rememberKeyOnDevice: false,
+				customModels: snapshot.customModels,
+				baseUrls: snapshot.baseUrls,
+				enabledProviders: snapshot.enabledProviders,
+				tutorThreadStoreEncoded: null
+			}
 	}
 }
 
@@ -300,6 +319,7 @@ export const ProviderConfigEvents = Machine.events({
 	SetTutorThreadStore: {
 		encoded: Schema.String
 	},
+	ClearAllSecrets: {},
 	RefreshConfig: {}
 })
 
@@ -441,6 +461,9 @@ const persistWriteOpEffect = (
 			case "SetTutorThreadStore":
 				yield* service.setTutorThreadStore(op.encoded)
 				return null
+			case "ClearAllSecrets":
+				yield* service.clearAllSecrets()
+				return null
 		}
 	})
 
@@ -528,6 +551,13 @@ export const ProviderConfigMachine = Machine.make({
 				queueWriteOp(root, {
 					_tag: "SetTutorThreadStore",
 					encoded: event.encoded
+				})
+		},
+		ClearAllSecrets: {
+			update: "root",
+			data: ({ root }) =>
+				queueWriteOp(root, {
+					_tag: "ClearAllSecrets"
 				})
 		}
 	},
@@ -628,6 +658,14 @@ export const ProviderConfigMachine = Machine.make({
 						startWriteOp(root, {
 							_tag: "SetTutorThreadStore",
 							encoded: event.encoded
+						})
+				},
+				ClearAllSecrets: {
+					target: "Persisting",
+					update: "root",
+					data: ({ root }) =>
+						startWriteOp(root, {
+							_tag: "ClearAllSecrets"
 						})
 				},
 				RefreshConfig: {

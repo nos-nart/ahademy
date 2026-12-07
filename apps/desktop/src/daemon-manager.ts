@@ -1,0 +1,270 @@
+import * as NodeChildProcess from "node:child_process"
+import * as NodeFS from "node:fs"
+import {
+	DAEMON_EXIT_CODE_LOCKED,
+	DaemonHealthResponseSchema,
+	DESKTOP_ALLOWED_ORIGINS,
+	type DesktopDaemonBootstrap,
+	type DesktopPlatform
+} from "@ahademy/domain/desktop"
+import { DaemonBootstrapJsonSchema } from "@ahademy/local-runtime/bootstrap-fd"
+import {
+	deriveDaemonBootstrapToken,
+	generateLaunchSecretHex
+} from "@ahademy/local-runtime/bootstrap-token"
+import { findAvailableLoopbackPort } from "@ahademy/local-runtime/net"
+import { terminateProcessGroup } from "@ahademy/local-runtime/process-group"
+import { hydrateLoginShellEnv } from "@ahademy/local-runtime/shell-env"
+import { Clock, Duration, Effect, Schema, Semaphore } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+
+const HealthJsonSchema = Schema.fromJsonString(DaemonHealthResponseSchema)
+
+export interface DaemonSupervisorDecision {
+	readonly shouldRestart: boolean
+	readonly backoffMs: number
+}
+
+export const evaluateDaemonExitPolicy = (input: {
+	readonly stopping: boolean
+	readonly exitCode: number | null
+	readonly consecutiveFailures: number
+}): DaemonSupervisorDecision => {
+	if (input.stopping || input.exitCode === DAEMON_EXIT_CODE_LOCKED) {
+		return { shouldRestart: false, backoffMs: 0 }
+	}
+	const backoffMs = Math.min(10_000, 500 * 2 ** Math.max(0, input.consecutiveFailures))
+	return { shouldRestart: true, backoffMs }
+}
+
+export class DaemonManagerError extends Schema.TaggedError<DaemonManagerError>()(
+	"DaemonManagerError",
+	{
+		reason: Schema.String,
+		message: Schema.String
+	}
+) {}
+
+const resolveDesktopPlatform = (): DesktopPlatform => {
+	if (process.platform === "win32" || process.platform === "linux") {
+		return process.platform
+	}
+	return "darwin"
+}
+
+export interface DesktopDaemonManager {
+	readonly start: () => Effect.Effect<DesktopDaemonBootstrap, DaemonManagerError>
+	readonly stop: () => Effect.Effect<void>
+	readonly getBootstrap: () => Effect.Effect<DesktopDaemonBootstrap, DaemonManagerError>
+	readonly getAuthToken: () => Effect.Effect<string, DaemonManagerError>
+}
+
+const pollDaemonHealth = (
+	httpBaseUrl: string,
+	timeoutMs = 15_000
+): Effect.Effect<string, DaemonManagerError> =>
+	Effect.gen(function* () {
+		const client = yield* HttpClient.HttpClient
+		const startMs = yield* Clock.currentTimeMillis
+		while (true) {
+			const res = yield* Effect.result(
+				client
+					.execute(HttpClientRequest.get(`${httpBaseUrl}/health`))
+					.pipe(
+						Effect.timeout(Duration.millis(800)),
+						Effect.flatMap((response) =>
+							response.status === 200
+								? response.text
+								: Effect.fail(new Error(`HTTP ${response.status}`))
+						),
+						Effect.flatMap((text) =>
+							Schema.decodeUnknownEffect(HealthJsonSchema)(text)
+						)
+					)
+			)
+			if (res._tag === "Success") {
+				return res.success.version
+			}
+			const nowMs = yield* Clock.currentTimeMillis
+			if (nowMs - startMs >= timeoutMs) {
+				return yield* new DaemonManagerError({
+					reason: "health_timeout",
+					message: `Local daemon did not become ready at ${httpBaseUrl}/health within ${timeoutMs}ms.`
+				})
+			}
+			yield* Effect.sleep(Duration.millis(100))
+		}
+	}).pipe(Effect.provide(FetchHttpClient.layer))
+
+export const makeDesktopDaemonManager = (input: {
+	readonly daemonEntryPath: string
+	readonly stateDir: string
+	readonly extraAllowedOrigins?: ReadonlyArray<string> | undefined
+}): DesktopDaemonManager => {
+	const startSemaphore = Semaphore.makeUnsafe(1)
+	let activeChild: NodeChildProcess.ChildProcess | null = null
+	let secretHex = ""
+	let activeBootstrap: DesktopDaemonBootstrap | null = null
+	let stopping = false
+	let consecutiveFailures = 0
+	let restartTimer: NodeJS.Timeout | null = null
+
+	const clearRestartTimer = () => {
+		if (restartTimer !== null) {
+			clearTimeout(restartTimer)
+			restartTimer = null
+		}
+	}
+
+	const spawnAndWaitReady = (): Effect.Effect<
+		DesktopDaemonBootstrap,
+		DaemonManagerError
+	> =>
+		startSemaphore.withPermits(1)(
+			Effect.gen(function* () {
+				if (activeBootstrap !== null && activeChild !== null) {
+					const nowMs = yield* Clock.currentTimeMillis
+					return {
+						...activeBootstrap,
+						token: deriveDaemonBootstrapToken(secretHex, nowMs)
+					}
+				}
+				if (!NodeFS.existsSync(input.daemonEntryPath)) {
+					return yield* new DaemonManagerError({
+						reason: "missing_entry",
+						message: `Local daemon entry not found at ${input.daemonEntryPath}`
+					})
+				}
+				stopping = false
+				clearRestartTimer()
+
+				const envMap = yield* hydrateLoginShellEnv()
+				envMap.set("ELECTRON_RUN_AS_NODE", "1")
+				const port = yield* findAvailableLoopbackPort().pipe(
+					Effect.mapError(
+						(err) =>
+							new DaemonManagerError({
+								reason: "port_unavailable",
+								message: err.message
+							})
+					)
+				)
+				secretHex = generateLaunchSecretHex()
+				const allowedOrigins = [
+					...DESKTOP_ALLOWED_ORIGINS,
+					...(input.extraAllowedOrigins ?? [])
+				]
+				const payloadJson = yield* Schema.encodeEffect(
+					DaemonBootstrapJsonSchema
+				)({
+					port,
+					secretHex,
+					stateDir: input.stateDir,
+					allowedOrigins
+				}).pipe(
+					Effect.mapError(
+						(err) =>
+							new DaemonManagerError({
+								reason: "encode_bootstrap",
+								message: String(err)
+							})
+					)
+				)
+
+				const child = yield* Effect.try({
+					try: () =>
+						NodeChildProcess.spawn(
+							process.execPath,
+							[input.daemonEntryPath, "--bootstrap-fd", "3"],
+							{
+								stdio: ["ignore", "ignore", "ignore", "pipe"],
+								detached: process.platform !== "win32",
+								env: Object.fromEntries(envMap)
+							}
+						),
+					catch: (err) =>
+						new DaemonManagerError({
+							reason: "spawn_failed",
+							message: String(err)
+						})
+				})
+				activeChild = child
+
+				const fd3Stream = child.stdio[3]
+				if (
+					fd3Stream !== null &&
+					fd3Stream !== undefined &&
+					"write" in fd3Stream
+				) {
+					fd3Stream.on("error", () => undefined)
+					fd3Stream.write(`${payloadJson}\n`)
+					fd3Stream.end()
+				}
+
+				const onExit = (code: number | null) => {
+					if (activeChild === child) {
+						activeChild = null
+						activeBootstrap = null
+					}
+					const decision = evaluateDaemonExitPolicy({
+						stopping,
+						exitCode: code,
+						consecutiveFailures
+					})
+					if (!decision.shouldRestart) {
+						return
+					}
+					consecutiveFailures += 1
+					restartTimer = setTimeout(() => {
+						void Effect.runPromise(Effect.result(spawnAndWaitReady()))
+					}, decision.backoffMs)
+				}
+				child.once("exit", onExit)
+
+				const httpBaseUrl = `http://127.0.0.1:${port}`
+				const healthResult = yield* Effect.result(pollDaemonHealth(httpBaseUrl))
+				if (healthResult._tag === "Failure") {
+					child.off("exit", onExit)
+					if (activeChild === child) {
+						activeChild = null
+						activeBootstrap = null
+					}
+					if (child.pid !== undefined) {
+						yield* terminateProcessGroup(child.pid, 2000)
+					}
+					return yield* Effect.fail(healthResult.failure)
+				}
+
+				consecutiveFailures = 0
+				const nowMs = yield* Clock.currentTimeMillis
+				const bootstrap: DesktopDaemonBootstrap = {
+					httpBaseUrl,
+					token: deriveDaemonBootstrapToken(secretHex, nowMs),
+					daemonVersion: healthResult.success,
+					platform: resolveDesktopPlatform()
+				}
+				activeBootstrap = bootstrap
+				return bootstrap
+			})
+		)
+
+	const stop = (): Effect.Effect<void> =>
+		Effect.gen(function* () {
+			stopping = true
+			clearRestartTimer()
+			const child = activeChild
+			activeChild = null
+			activeBootstrap = null
+			if (child !== null && child.pid !== undefined) {
+				yield* terminateProcessGroup(child.pid, 5000)
+			}
+		})
+
+	return {
+		start: spawnAndWaitReady,
+		stop,
+		getBootstrap: spawnAndWaitReady,
+		getAuthToken: () =>
+			Effect.map(spawnAndWaitReady(), (bootstrap) => bootstrap.token)
+	}
+}

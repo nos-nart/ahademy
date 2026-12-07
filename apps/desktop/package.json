@@ -1,0 +1,33 @@
+{
+	"name": "@ahademy/desktop",
+	"productName": "Ahademy",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"main": "dist-electron/boot.cjs",
+	"scripts": {
+		"build": "vp pack && node scripts/verify-preload-bundle.mjs",
+		"dev": "node scripts/dev-desktop.mjs",
+		"ensure:electron": "node scripts/ensure-electron-runtime.mjs",
+		"typecheck": "tsc --noEmit",
+		"test": "vp test run",
+		"package:mac": "node scripts/build-desktop-artifact.ts --mac",
+		"package:win": "node scripts/build-desktop-artifact.ts --win"
+	},
+	"dependencies": {
+		"@ahademy/domain": "workspace:*",
+		"@ahademy/local-runtime": "workspace:*",
+		"@effect/platform-node": "catalog:",
+		"effect": "catalog:",
+		"electron-updater": "6.8.11"
+	},
+	"devDependencies": {
+		"@ahademy/config": "workspace:*",
+		"@types/node": "catalog:",
+		"acorn": "8.19.0",
+		"electron": "45.6.1",
+		"electron-builder": "26.18.0",
+		"typescript": "catalog:",
+		"vite-plus": "catalog:"
+	}
+}
