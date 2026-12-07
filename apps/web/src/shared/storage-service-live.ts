@@ -185,3 +185,33 @@ export const StorageServiceLive = Layer.sync(StorageService, () =>
         removeItem: (key) => Effect.sync(() => storageServiceImplementation.removeItem(key)),
     })
 );
+
+const DYNAMIC_IMPORT_RELOAD_GUARD_PREFIX = "ahademy:dynamic-import-reload:v1:";
+
+export const consumeDynamicImportReloadGuard = (routeKey: string): boolean => {
+    if (typeof window === "undefined" || !("sessionStorage" in window)) {
+        return false;
+    }
+    const key = DYNAMIC_IMPORT_RELOAD_GUARD_PREFIX + routeKey;
+    try {
+        if (window.sessionStorage.getItem(key) === "1") {
+            return false;
+        }
+        window.sessionStorage.setItem(key, "1");
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export const clearDynamicImportReloadGuard = (routeKey: string): void => {
+    if (typeof window === "undefined" || !("sessionStorage" in window)) {
+        return;
+    }
+    const key = DYNAMIC_IMPORT_RELOAD_GUARD_PREFIX + routeKey;
+    try {
+        window.sessionStorage.removeItem(key);
+    } catch {
+        return;
+    }
+};

@@ -1,10 +1,11 @@
 import { Textarea } from "@ahademy/ui"
 import type { JsonCodeEditorProps } from "@ahademy/ui/editor"
-import { lazy, Suspense } from "react"
+import { Suspense } from "react"
 import { useI18n } from "../i18n"
+import { lazyWithRetry } from "./lazy-with-retry"
 import { useIsHydratedClient } from "./use-is-hydrated-client"
 
-const AsyncJsonCodeEditor = lazy(() =>
+const AsyncJsonCodeEditor = lazyWithRetry("JsonCodeEditor", () =>
 	import("@ahademy/ui/editor").then((mod) => ({
 		default: mod.JsonCodeEditor
 	}))

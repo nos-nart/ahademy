@@ -20,6 +20,22 @@ export default defineConfig({
 		varlockVitePlugin(),
 		tailwindcss()
 	]) ?? [],
+	optimizeDeps: {
+		include: [
+			"roughjs",
+			"perfect-freehand",
+			"@ahademy/ui > @codemirror/commands",
+			"@ahademy/ui > @codemirror/lang-json",
+			"@ahademy/ui > @codemirror/lang-markdown",
+			"@ahademy/ui > @codemirror/language",
+			"@ahademy/ui > @codemirror/state",
+			"@ahademy/ui > @codemirror/view",
+			"@ahademy/ui > @lezer/highlight",
+			"@ahademy/ui > @lezer/markdown",
+			"@ahademy/ui > react-day-picker",
+			"@ahademy/ui > react-resizable-panels"
+		]
+	},
 	build: {
 		rolldownOptions: {
 			output: {

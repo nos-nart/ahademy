@@ -40,7 +40,7 @@ import { createMachineContext, useMachineResult } from "@typeonce/effect-machine
 import type { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { X } from "lucide-react"
-import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef } from "react"
+import { Suspense, useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import { MESSAGES } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
 import { MachineAtoms } from "../../../shared/atom-runtime"
@@ -48,6 +48,7 @@ import { readFileTextEffect, runAbortableImportEffect } from "../../../shared/fi
 import { generateGeometryFromPrompt } from "../../../shared/geometry-ai"
 import { InlineMathQuickPicker } from "../../../shared/InlineMathQuickPicker"
 import { insertSnippetAtInputCursor } from "../../../shared/input-cursor"
+import { lazyWithRetry } from "../../../shared/lazy-with-retry"
 import { WhiteboardCanvas } from "./WhiteboardCanvas"
 import {
 	resolveFiniteWhiteboardView,
@@ -61,7 +62,10 @@ const loadWhiteboardGeometryBuilderDialog = () =>
 		default: mod.GeometryBuilderDialog
 	}))
 
-const LazyWhiteboardGeometryBuilderDialog = lazy(loadWhiteboardGeometryBuilderDialog)
+const LazyWhiteboardGeometryBuilderDialog = lazyWithRetry(
+	"GeometryBuilderDialog",
+	loadWhiteboardGeometryBuilderDialog
+)
 
 export type StemWhiteboardMachineAtom = AtomMachine.MachineAtom<
 	Machine.Machine.Snapshot<Machine.Machine.States<typeof StemWhiteboardMachine>>,
