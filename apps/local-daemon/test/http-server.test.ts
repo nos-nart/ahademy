@@ -24,6 +24,7 @@ const startMockOpenAiServer = (port: number) =>
 				res.writeHead(200, { "content-type": "text/event-stream" })
 				res.write('data: {"choices":[{"delta":{"content":"F = "}}]}\n\n')
 				res.write('data: {"choices":[{"delta":{"content":"ma"},"finish_reason":"stop"}]}\n\n')
+				res.write('data: {"choices":[{"delta":{"content":"trailing-after-done"}}]}\n\n')
 				res.write("data: [DONE]\n\n")
 				res.end()
 				return
@@ -148,6 +149,7 @@ describe("local-daemon HTTP/SSE server", () => {
 					expect(sseText).toContain('"delta":"F = "')
 					expect(sseText).toContain('"delta":"ma"')
 					expect(sseText).toContain('"_tag":"Done"')
+					expect(sseText).not.toContain("trailing-after-done")
 				}).pipe(Effect.provide(FetchHttpClient.layer))
 			)
 		} finally {

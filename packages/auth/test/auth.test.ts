@@ -453,6 +453,25 @@ describe("@ahademy/auth", () => {
 		expect(parsedRewrittenAll.searchParams.get("errorCallbackURL")).toBe(
 			"https://app.ahademy.vn/"
 		)
+
+		const sameOriginUnsafeCallback =
+			"https://ahademy.vn/api/auth/magic-link/verify?token=t1&callbackURL=%2F%2Fevil.com&newUserCallbackURL=%2Fapi%2Fauth%2Fsign-out&errorCallbackURL=https%3A%2F%2Fevil.example%2Fboom"
+		const parsedSameOrigin = new URL(
+			resolveAuthActionUrl(
+				sameOriginUnsafeCallback,
+				"https://ahademy.vn",
+				"https://ahademy.vn"
+			)
+		)
+		expect(parsedSameOrigin.searchParams.get("callbackURL")).toBe(
+			"https://ahademy.vn/"
+		)
+		expect(parsedSameOrigin.searchParams.get("newUserCallbackURL")).toBe(
+			"https://ahademy.vn/"
+		)
+		expect(parsedSameOrigin.searchParams.get("errorCallbackURL")).toBe(
+			"https://ahademy.vn/"
+		)
 	})
 
 	it("canonicalizes trailing-slash origins, HTML-escapes email action links, and disables cookieCache on RPC session verification", async () => {

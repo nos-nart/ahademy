@@ -6,9 +6,13 @@ export function getRecentFormulaIds(): ReadonlyArray<string> {
 }
 
 export function recordRecentFormulaId(id: string): ReadonlyArray<string> {
+	const trimmed = id.trim()
+	if (trimmed.length === 0) {
+		return recentFormulaIdsMemory
+	}
 	recentFormulaIdsMemory = [
-		id,
-		...recentFormulaIdsMemory.filter((existing) => existing !== id)
+		trimmed,
+		...recentFormulaIdsMemory.filter((existing) => existing !== trimmed)
 	].slice(0, RECENT_PALETTE_MAX)
 	return recentFormulaIdsMemory
 }

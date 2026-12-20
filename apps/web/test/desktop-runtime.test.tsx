@@ -145,6 +145,7 @@ describe("desktop runtime web integration", () => {
 
 				yield* config.setApiKey("gemini", "sk-desktop-gem", true)
 				expect(yield* config.getApiKey("gemini")).toBe("sk-desktop-gem")
+				expect(yield* config.getRememberKeyOnDevice("gemini")).toBe(true)
 				expect(secrets.size).toBe(1)
 
 				yield* config.clearAllSecrets()

@@ -425,6 +425,15 @@ describe("AuthLoginScreen real AuthApiClient wiring and fail-closed async admin 
 
 		expect(sanitizePostAuthRedirectPath("/en/login")).toBe("/")
 		expect(sanitizePostAuthRedirectPath("/en/login/")).toBe("/")
+		expect(sanitizePostAuthRedirectPath("/LOGIN")).toBe("/")
+		expect(sanitizePostAuthRedirectPath("/EN/login")).toBe("/")
+		expect(sanitizePostAuthRedirectPath("/en/vi/login")).toBe("/")
+		expect(
+			sanitizePostAuthRedirectPath("/onboarding#?redirect=/dashboard")
+		).toBe("/")
+		expect(sanitizePostAuthRedirectPath("/en/onboarding?redirect=%2Fen%2Fexam#sec")).toBe(
+			"/en/exam"
+		)
 		expect(sanitizePostAuthRedirectPath("/en/onboarding?redirect=%2Fen%2Fexam")).toBe(
 			"/en/exam"
 		)

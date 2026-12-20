@@ -5,7 +5,10 @@ import * as NodePath from "node:path"
 import { DAEMON_EXIT_CODE_LOCKED } from "@ahademy/domain/desktop"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vite-plus/test"
-import { evaluateDaemonExitPolicy } from "../src/daemon-manager"
+import {
+	evaluateDaemonExitPolicy,
+	makeDesktopDaemonManager
+} from "../src/daemon-manager"
 import {
 	ExternalUrlSchema,
 	isTrustedDesktopFrameUrl,
@@ -128,5 +131,34 @@ describe("desktop shell modules", () => {
 		expect(isTrustedDesktopFrameUrl("https://evil.example/")).toBe(false)
 		expect(isTrustedDesktopFrameUrl("file:///etc/passwd")).toBe(false)
 		expect(isTrustedDesktopFrameUrl("ahademy://other/")).toBe(false)
+	})
+
+	it("refuses background getBootstrap/getAuthToken daemon respawns after stop()", async () => {
+		const tempDir = NodeFS.mkdtempSync(
+			NodePath.join(NodeOS.tmpdir(), "ahademy-daemon-mgr-test-")
+		)
+		try {
+			const manager = makeDesktopDaemonManager({
+				daemonEntryPath: NodePath.join(tempDir, "nonexistent.mjs"),
+				stateDir: tempDir
+			})
+			await Effect.runPromise(manager.stop())
+			const bootstrapAfterStop = await Effect.runPromise(
+				Effect.result(manager.getBootstrap())
+			)
+			expect(bootstrapAfterStop._tag).toBe("Failure")
+			if (bootstrapAfterStop._tag === "Failure") {
+				expect(bootstrapAfterStop.failure.reason).toBe("stopping")
+			}
+			const tokenAfterStop = await Effect.runPromise(
+				Effect.result(manager.getAuthToken())
+			)
+			expect(tokenAfterStop._tag).toBe("Failure")
+			if (tokenAfterStop._tag === "Failure") {
+				expect(tokenAfterStop.failure.reason).toBe("stopping")
+			}
+		} finally {
+			NodeFS.rmSync(tempDir, { recursive: true, force: true })
+		}
 	})
 })

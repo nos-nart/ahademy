@@ -4821,4 +4821,51 @@ describe("StudentScheduleMachine", () => {
 			).pipe(Effect.provide(harness.layer))
 		)
 	})
+
+	it("rejects SubmitEditorDialog(mode: 'create') when entryId already exists in root.entries", async () => {
+		const harness = createMockSchedulePersistenceHarness()
+		const duplicateId = ScheduleEntryId.makeUnsafe("entry-dup-check")
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function* () {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: duplicateId,
+							recurrenceKind: "OneOffEntry",
+							title: "Buổi 1",
+							category: "study_block",
+							date: "2026-11-23",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: duplicateId,
+							recurrenceKind: "OneOffEntry",
+							title: "Buổi trùng ID",
+							category: "study_block",
+							date: "2026-11-24",
+							startMinute: 540,
+							endMinute: 600
+						})
+					)
+					const afterDup = yield* waitForReady(ref)
+					expect(afterDup.state.value.entries).toHaveLength(1)
+					expect(afterDup.state.value.entries[0]?.title).toBe("Buổi 1")
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+	})
 })

@@ -61,12 +61,19 @@ export interface DesktopDaemonManager {
 
 const pollDaemonHealth = (
 	httpBaseUrl: string,
-	timeoutMs = 15_000
+	timeoutMs = 15_000,
+	isCancelled: () => boolean = () => false
 ): Effect.Effect<string, DaemonManagerError> =>
 	Effect.gen(function* () {
 		const client = yield* HttpClient.HttpClient
 		const startMs = yield* Clock.currentTimeMillis
 		while (true) {
+			if (isCancelled()) {
+				return yield* new DaemonManagerError({
+					reason: "stopping",
+					message: "Desktop daemon health polling cancelled by stop()."
+				})
+			}
 			const res = yield* Effect.result(
 				client
 					.execute(HttpClientRequest.get(`${httpBaseUrl}/health`))
@@ -82,6 +89,12 @@ const pollDaemonHealth = (
 						)
 					)
 			)
+			if (isCancelled()) {
+				return yield* new DaemonManagerError({
+					reason: "stopping",
+					message: "Desktop daemon health polling cancelled by stop()."
+				})
+			}
 			if (res._tag === "Success") {
 				return res.success.version
 			}
@@ -106,6 +119,7 @@ export const makeDesktopDaemonManager = (input: {
 	let secretHex = ""
 	let activeBootstrap: DesktopDaemonBootstrap | null = null
 	let stopping = false
+	let stopEpoch = 0
 	let consecutiveFailures = 0
 	let restartTimer: NodeJS.Timeout | null = null
 
@@ -116,155 +130,246 @@ export const makeDesktopDaemonManager = (input: {
 		}
 	}
 
-	const spawnAndWaitReady = (): Effect.Effect<
-		DesktopDaemonBootstrap,
-		DaemonManagerError
-	> =>
-		startSemaphore.withPermits(1)(
-			Effect.gen(function* () {
-				if (activeBootstrap !== null && activeChild !== null) {
-					const nowMs = yield* Clock.currentTimeMillis
-					return {
-						...activeBootstrap,
-						token: deriveDaemonBootstrapToken(secretHex, nowMs)
-					}
-				}
-				if (!NodeFS.existsSync(input.daemonEntryPath)) {
-					return yield* new DaemonManagerError({
-						reason: "missing_entry",
-						message: `Local daemon entry not found at ${input.daemonEntryPath}`
+	const spawnAndWaitReady = (options: {
+		readonly allowRestartAfterStop: boolean
+	}): Effect.Effect<DesktopDaemonBootstrap, DaemonManagerError> =>
+		Effect.suspend(() => {
+			if (!options.allowRestartAfterStop && stopping) {
+				return Effect.fail(
+					new DaemonManagerError({
+						reason: "stopping",
+						message: "Desktop daemon manager is stopping."
 					})
-				}
-				stopping = false
-				clearRestartTimer()
-
-				const envMap = yield* hydrateLoginShellEnv()
-				envMap.set("ELECTRON_RUN_AS_NODE", "1")
-				const port = yield* findAvailableLoopbackPort().pipe(
-					Effect.mapError(
-						(err) =>
-							new DaemonManagerError({
-								reason: "port_unavailable",
-								message: err.message
-							})
-					)
 				)
-				secretHex = generateLaunchSecretHex()
-				const allowedOrigins = [
-					...DESKTOP_ALLOWED_ORIGINS,
-					...(input.extraAllowedOrigins ?? [])
-				]
-				const payloadJson = yield* Schema.encodeEffect(
-					DaemonBootstrapJsonSchema
-				)({
-					port,
-					secretHex,
-					stateDir: input.stateDir,
-					allowedOrigins
-				}).pipe(
-					Effect.mapError(
-						(err) =>
+			}
+			const requestedAtStopEpoch = stopEpoch
+			return startSemaphore.withPermits(1)(
+				Effect.gen(function* () {
+					if (stopEpoch !== requestedAtStopEpoch) {
+						return yield* new DaemonManagerError({
+							reason: "stopping",
+							message: "Desktop daemon startup cancelled by stop()."
+						})
+					}
+					if (!options.allowRestartAfterStop && stopping) {
+						return yield* new DaemonManagerError({
+							reason: "stopping",
+							message: "Desktop daemon manager is stopping."
+						})
+					}
+					if (activeBootstrap !== null && activeChild !== null) {
+						const nowMs = yield* Clock.currentTimeMillis
+						return {
+							...activeBootstrap,
+							token: deriveDaemonBootstrapToken(secretHex, nowMs)
+						}
+					}
+					if (!NodeFS.existsSync(input.daemonEntryPath)) {
+						return yield* new DaemonManagerError({
+							reason: "missing_entry",
+							message: `Local daemon entry not found at ${input.daemonEntryPath}`
+						})
+					}
+					if (options.allowRestartAfterStop) {
+						stopping = false
+					}
+					const runEpoch = stopEpoch
+					const isCancelled = () => stopping || stopEpoch !== runEpoch
+					clearRestartTimer()
+
+					const envMap = yield* hydrateLoginShellEnv()
+					if (isCancelled()) {
+						return yield* new DaemonManagerError({
+							reason: "stopping",
+							message: "Desktop daemon startup cancelled by stop()."
+						})
+					}
+					envMap.set("ELECTRON_RUN_AS_NODE", "1")
+					const port = yield* findAvailableLoopbackPort().pipe(
+						Effect.mapError(
+							(err) =>
+								new DaemonManagerError({
+									reason: "port_unavailable",
+									message: err.message
+								})
+						)
+					)
+					if (isCancelled()) {
+						return yield* new DaemonManagerError({
+							reason: "stopping",
+							message: "Desktop daemon startup cancelled by stop()."
+						})
+					}
+					secretHex = generateLaunchSecretHex()
+					const allowedOrigins = [
+						...DESKTOP_ALLOWED_ORIGINS,
+						...(input.extraAllowedOrigins ?? [])
+					]
+					const payloadJson = yield* Schema.encodeEffect(
+						DaemonBootstrapJsonSchema
+					)({
+						port,
+						secretHex,
+						stateDir: input.stateDir,
+						allowedOrigins
+					}).pipe(
+						Effect.mapError(
+							(err) =>
+								new DaemonManagerError({
+									reason: "encode_bootstrap",
+									message: String(err)
+								})
+						)
+					)
+					if (isCancelled()) {
+						return yield* new DaemonManagerError({
+							reason: "stopping",
+							message: "Desktop daemon startup cancelled by stop()."
+						})
+					}
+
+					const child = yield* Effect.try({
+						try: () =>
+							NodeChildProcess.spawn(
+								process.execPath,
+								[input.daemonEntryPath, "--bootstrap-fd", "3"],
+								{
+									stdio: ["ignore", "ignore", "ignore", "pipe"],
+									detached: process.platform !== "win32",
+									env: Object.fromEntries(envMap)
+								}
+							),
+						catch: (err) =>
 							new DaemonManagerError({
-								reason: "encode_bootstrap",
+								reason: "spawn_failed",
 								message: String(err)
 							})
-					)
-				)
-
-				const child = yield* Effect.try({
-					try: () =>
-						NodeChildProcess.spawn(
-							process.execPath,
-							[input.daemonEntryPath, "--bootstrap-fd", "3"],
-							{
-								stdio: ["ignore", "ignore", "ignore", "pipe"],
-								detached: process.platform !== "win32",
-								env: Object.fromEntries(envMap)
-							}
-						),
-					catch: (err) =>
-						new DaemonManagerError({
-							reason: "spawn_failed",
-							message: String(err)
-						})
-				})
-				activeChild = child
-
-				const fd3Stream = child.stdio[3]
-				if (
-					fd3Stream !== null &&
-					fd3Stream !== undefined &&
-					"write" in fd3Stream
-				) {
-					fd3Stream.on("error", () => undefined)
-					fd3Stream.write(`${payloadJson}\n`)
-					fd3Stream.end()
-				}
-
-				const onExit = (code: number | null) => {
-					if (activeChild === child) {
-						activeChild = null
-						activeBootstrap = null
-					}
-					const decision = evaluateDaemonExitPolicy({
-						stopping,
-						exitCode: code,
-						consecutiveFailures
 					})
-					if (!decision.shouldRestart) {
-						return
+					child.on("error", () => undefined)
+					if (isCancelled()) {
+						if (child.pid !== undefined) {
+							yield* terminateProcessGroup(child.pid, 2000)
+						}
+						return yield* new DaemonManagerError({
+							reason: "stopping",
+							message: "Desktop daemon startup cancelled by stop()."
+						})
 					}
-					consecutiveFailures += 1
-					restartTimer = setTimeout(() => {
-						void Effect.runPromise(Effect.result(spawnAndWaitReady()))
-					}, decision.backoffMs)
-				}
-				child.once("exit", onExit)
+					activeChild = child
 
-				const httpBaseUrl = `http://127.0.0.1:${port}`
-				const healthResult = yield* Effect.result(pollDaemonHealth(httpBaseUrl))
-				if (healthResult._tag === "Failure") {
-					child.off("exit", onExit)
-					if (activeChild === child) {
+					const fd3Stream = child.stdio[3]
+					if (
+						fd3Stream !== null &&
+						fd3Stream !== undefined &&
+						"write" in fd3Stream
+					) {
+						fd3Stream.on("error", () => undefined)
+						fd3Stream.write(`${payloadJson}\n`)
+						fd3Stream.end()
+					}
+
+					const onExit = (code: number | null) => {
+						if (activeChild !== child) {
+							return
+						}
 						activeChild = null
 						activeBootstrap = null
+						const decision = evaluateDaemonExitPolicy({
+							stopping: isCancelled(),
+							exitCode: code,
+							consecutiveFailures
+						})
+						if (!decision.shouldRestart) {
+							return
+						}
+						consecutiveFailures += 1
+						clearRestartTimer()
+						restartTimer = setTimeout(() => {
+							restartTimer = null
+							if (isCancelled()) {
+								return
+							}
+							void Effect.runPromise(
+								Effect.result(
+									spawnAndWaitReady({ allowRestartAfterStop: false })
+								)
+							)
+						}, decision.backoffMs)
 					}
-					if (child.pid !== undefined) {
-						yield* terminateProcessGroup(child.pid, 2000)
-					}
-					return yield* Effect.fail(healthResult.failure)
-				}
+					child.once("exit", onExit)
 
-				consecutiveFailures = 0
-				const nowMs = yield* Clock.currentTimeMillis
-				const bootstrap: DesktopDaemonBootstrap = {
-					httpBaseUrl,
-					token: deriveDaemonBootstrapToken(secretHex, nowMs),
-					daemonVersion: healthResult.success,
-					platform: resolveDesktopPlatform()
-				}
-				activeBootstrap = bootstrap
-				return bootstrap
-			})
-		)
+					const httpBaseUrl = `http://127.0.0.1:${port}`
+					const healthResult = yield* Effect.result(
+						pollDaemonHealth(httpBaseUrl, 15_000, isCancelled)
+					)
+					if (
+						healthResult._tag === "Failure" ||
+						isCancelled() ||
+						activeChild !== child
+					) {
+						child.off("exit", onExit)
+						if (activeChild === child) {
+							activeChild = null
+							activeBootstrap = null
+						}
+						if (child.pid !== undefined) {
+							yield* terminateProcessGroup(child.pid, 2000)
+						}
+						if (healthResult._tag === "Failure") {
+							return yield* Effect.fail(healthResult.failure)
+						}
+						return yield* new DaemonManagerError({
+							reason: "stopping",
+							message: "Desktop daemon startup cancelled by stop()."
+						})
+					}
+
+					consecutiveFailures = 0
+					const nowMs = yield* Clock.currentTimeMillis
+					const bootstrap: DesktopDaemonBootstrap = {
+						httpBaseUrl,
+						token: deriveDaemonBootstrapToken(secretHex, nowMs),
+						daemonVersion: healthResult.success,
+						platform: resolveDesktopPlatform()
+					}
+					activeBootstrap = bootstrap
+					return bootstrap
+				})
+			)
+		})
 
 	const stop = (): Effect.Effect<void> =>
 		Effect.gen(function* () {
 			stopping = true
+			stopEpoch += 1
 			clearRestartTimer()
-			const child = activeChild
+			const initialChild = activeChild
 			activeChild = null
 			activeBootstrap = null
-			if (child !== null && child.pid !== undefined) {
-				yield* terminateProcessGroup(child.pid, 5000)
+			if (initialChild !== null && initialChild.pid !== undefined) {
+				yield* terminateProcessGroup(initialChild.pid, 5000)
 			}
+			yield* startSemaphore.withPermits(1)(
+				Effect.gen(function* () {
+					clearRestartTimer()
+					const lingeringChild = activeChild
+					activeChild = null
+					activeBootstrap = null
+					if (lingeringChild !== null && lingeringChild.pid !== undefined) {
+						yield* terminateProcessGroup(lingeringChild.pid, 5000)
+					}
+				})
+			)
 		})
 
 	return {
-		start: spawnAndWaitReady,
+		start: () => spawnAndWaitReady({ allowRestartAfterStop: true }),
 		stop,
-		getBootstrap: spawnAndWaitReady,
+		getBootstrap: () => spawnAndWaitReady({ allowRestartAfterStop: false }),
 		getAuthToken: () =>
-			Effect.map(spawnAndWaitReady(), (bootstrap) => bootstrap.token)
+			Effect.map(
+				spawnAndWaitReady({ allowRestartAfterStop: false }),
+				(bootstrap) => bootstrap.token
+			)
 	}
 }

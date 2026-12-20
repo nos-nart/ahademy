@@ -39,6 +39,9 @@ describe("local-runtime", () => {
 		expect(verifyDaemonBootstrapToken(secretHex, prevBucketToken, nowMs)).toBe(true)
 		expect(verifyDaemonBootstrapToken(secretHex, nextBucketToken, nowMs)).toBe(true)
 		expect(verifyDaemonBootstrapToken(secretHex, expiredToken, nowMs)).toBe(false)
+		expect(verifyDaemonBootstrapToken(secretHex, expiredToken, Number.NaN)).toBe(
+			false
+		)
 		expect(verifyDaemonBootstrapToken(secretHex, `${currentToken}tamper`, nowMs)).toBe(false)
 		expect(verifyDaemonBootstrapToken(secretHex, "", nowMs)).toBe(false)
 	})

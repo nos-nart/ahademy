@@ -631,7 +631,7 @@ export function duplicateMarkdownBlock(doc: string, index: number): MarkdownBloc
 
 export function deleteMarkdownBlock(doc: string, index: number): MarkdownBlockEditResult | null {
 	const blocks = parseMarkdownBlocks(doc)
-	if (index < 0 || index >= blocks.length) {
+	if (!Number.isInteger(index) || index < 0 || index >= blocks.length) {
 		return null
 	}
 	if (blocks.length === 1) {

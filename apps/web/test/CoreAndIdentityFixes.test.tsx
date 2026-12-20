@@ -19,6 +19,7 @@ import {
 	saveAcademicProfileOptimistically,
 	saveLearningPreferencesOptimistically,
 	signOutSessionWithServer,
+	signOutUserInAtoms,
 	syncOnboardingProfileToAuthServer,
 	updateUserBirthDateInAtoms,
 	uploadUserAvatarOptimistically,
@@ -971,5 +972,181 @@ describe("Web core & identity regressions", () => {
 		expect(window.localStorage.getItem(openAiKey)).toBe(
 			"sk-secret-user-a-remembered"
 		)
+	})
+
+	it("prevents signOutUserInAtoms session resurrection, handles synchronous FETCH_UNAVAILABLE without TDZ lock, and guards preferences rollback against committed academic saves", async () => {
+		const registry = AtomRegistry.make()
+		hydrateAuthenticatedSessionInAtoms(registry, {
+			id: "user-tla-5",
+			email: "tla5@ahademy.vn",
+			name: "TLA User",
+			role: "user",
+			banned: false,
+			gradeOrTrack: "grade_10",
+			schoolName: "THPT A",
+			focusSubjectsJson: ["math"],
+			onboardingCompleted: true
+		})
+
+		let resolveGetSession: ((res: Response) => void) | undefined
+		const inFlightHydration = hydrateAuthenticatedSessionOnceFromServer(
+			registry,
+			{
+				fetchImpl: () =>
+					new Promise<Response>((resolve) => {
+						resolveGetSession = resolve
+					})
+			}
+		)
+		signOutUserInAtoms(registry)
+		resolveGetSession?.(
+			jsonResp(
+				JSON.stringify({
+					session: {
+						id: "sess-tla-5",
+						userId: "user-tla-5",
+						expiresAt: "2030-01-01T00:00:00.000Z"
+					},
+					user: {
+						id: "user-tla-5",
+						email: "tla5@ahademy.vn",
+						name: "TLA User",
+						role: "user",
+						banned: false
+					}
+				})
+			)
+		)
+		await inFlightHydration
+		const afterSignOut = AsyncResult.getOrElse(
+			registry.get(studentProgressAtom),
+			() => EMPTY_PROGRESS_VIEW_DATA
+		)
+		expect(String(afterSignOut.profile?.userId)).toBe("guest")
+		expect(afterSignOut.profile?.authStatus).toBe("guest")
+
+		const overlapRegistry = AtomRegistry.make()
+		hydrateAuthenticatedSessionInAtoms(overlapRegistry, {
+			id: "user-tla-overlap",
+			email: "overlap@ahademy.vn",
+			name: "Overlap User",
+			role: "user",
+			banned: false,
+			gradeOrTrack: "grade_10",
+			schoolName: "THPT A",
+			focusSubjectsJson: ["math"],
+			onboardingCompleted: true
+		})
+		let resolvePrefsFail: ((res: Response) => void) | undefined
+		const prefsPromise = saveLearningPreferencesOptimistically(
+			overlapRegistry,
+			{
+				gradeOrTrack: "grade_11",
+				focusSubjects: ["physics"]
+			},
+			{
+				fetchImpl: () =>
+					new Promise<Response>((resolve) => {
+						resolvePrefsFail = resolve
+					})
+			}
+		)
+		const academicResult = await saveAcademicProfileOptimistically(
+			overlapRegistry,
+			{
+				displayName: "Overlap User",
+				gradeOrTrack: "grade_12",
+				schoolName: "THPT B",
+				focusSubjects: ["chemistry"]
+			},
+			{
+				fetchImpl: async () => jsonResp(JSON.stringify({ ok: true }), 200)
+			}
+		)
+		expect(academicResult.ok).toBe(true)
+		resolvePrefsFail?.(jsonResp(JSON.stringify({ message: "boom" }), 500))
+		const prefsResult = await prefsPromise
+		expect(prefsResult.ok).toBe(false)
+		const afterOverlap = AsyncResult.getOrElse(
+			overlapRegistry.get(studentProgressAtom),
+			() => EMPTY_PROGRESS_VIEW_DATA
+		)
+		expect(afterOverlap.profile?.gradeOrTrack).toBe("grade_12")
+		expect(afterOverlap.profile?.focusSubjects).toEqual(["chemistry"])
+
+		let resolveAcadSuccess: ((res: Response) => void) | undefined
+		let resolvePrefsFail2: ((res: Response) => void) | undefined
+		const acad2Promise = saveAcademicProfileOptimistically(
+			overlapRegistry,
+			{
+				displayName: "Overlap User",
+				gradeOrTrack: "grade_11",
+				schoolName: "THPT C",
+				focusSubjects: ["biology"]
+			},
+			{
+				fetchImpl: () =>
+					new Promise<Response>((resolve) => {
+						resolveAcadSuccess = resolve
+					})
+			}
+		)
+		const prefs2Promise = saveLearningPreferencesOptimistically(
+			overlapRegistry,
+			{
+				gradeOrTrack: "grade_10",
+				focusSubjects: ["math"]
+			},
+			{
+				fetchImpl: () =>
+					new Promise<Response>((resolve) => {
+						resolvePrefsFail2 = resolve
+					})
+			}
+		)
+		resolvePrefsFail2?.(jsonResp(JSON.stringify({ message: "fail" }), 500))
+		await prefs2Promise
+		resolveAcadSuccess?.(jsonResp(JSON.stringify({ ok: true }), 200))
+		await acad2Promise
+		const afterBurstSettle = AsyncResult.getOrElse(
+			overlapRegistry.get(studentProgressAtom),
+			() => EMPTY_PROGRESS_VIEW_DATA
+		)
+		expect(afterBurstSettle.profile?.gradeOrTrack).toBe("grade_11")
+		expect(afterBurstSettle.profile?.focusSubjects).toEqual(["biology"])
+
+		const syncFailRegistry = AtomRegistry.make()
+		try {
+			vi.stubGlobal("fetch", undefined)
+			await expect(
+				hydrateAuthenticatedSessionOnceFromServer(syncFailRegistry)
+			).resolves.toBeUndefined()
+		} finally {
+			vi.unstubAllGlobals()
+		}
+		await hydrateAuthenticatedSessionOnceFromServer(syncFailRegistry, {
+			fetchImpl: async () =>
+				jsonResp(
+					JSON.stringify({
+						session: {
+							id: "sess-after-sync-fail",
+							userId: "user-after-sync-fail",
+							expiresAt: "2030-01-01T00:00:00.000Z"
+						},
+						user: {
+							id: "user-after-sync-fail",
+							email: "ok@ahademy.vn",
+							name: "Recovered",
+							role: "user",
+							banned: false
+						}
+					})
+				)
+		})
+		const recovered = AsyncResult.getOrElse(
+			syncFailRegistry.get(studentProgressAtom),
+			() => EMPTY_PROGRESS_VIEW_DATA
+		)
+		expect(String(recovered.profile?.userId)).toBe("user-after-sync-fail")
 	})
 })

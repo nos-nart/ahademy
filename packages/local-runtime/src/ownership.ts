@@ -28,24 +28,41 @@ const isSqliteBusyError = (cause: unknown): boolean =>
 const openExclusiveLockDb = (
 	stateDir: string
 ): Effect.Effect<NodeSqlite.DatabaseSync, DaemonLockBusyError | DaemonOwnershipError> =>
-	Effect.try({
-		try: () => {
-			NodeFS.mkdirSync(stateDir, { recursive: true })
-			const dbPath = NodePath.join(stateDir, "daemon-owner.sqlite")
-			const db = new NodeSqlite.DatabaseSync(dbPath)
-			db.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE;")
-			return db
-		},
-		catch: (cause) =>
-			isSqliteBusyError(cause)
-				? new DaemonLockBusyError({
-						stateDir,
-						exitCode: DAEMON_EXIT_CODE_LOCKED
-					})
-				: new DaemonOwnershipError({
-						stateDir,
-						message: `Failed to acquire daemon ownership lock in ${stateDir}: ${String(cause)}`
-					})
+	Effect.gen(function* () {
+		const db = yield* Effect.try({
+			try: () => {
+				NodeFS.mkdirSync(stateDir, { recursive: true })
+				const dbPath = NodePath.join(stateDir, "daemon-owner.sqlite")
+				return new NodeSqlite.DatabaseSync(dbPath)
+			},
+			catch: (cause) =>
+				new DaemonOwnershipError({
+					stateDir,
+					message: `Failed to open daemon ownership lock in ${stateDir}: ${String(cause)}`
+				})
+		})
+		yield* Effect.try({
+			try: () => {
+				db.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE;")
+			},
+			catch: (cause) =>
+				isSqliteBusyError(cause)
+					? new DaemonLockBusyError({
+							stateDir,
+							exitCode: DAEMON_EXIT_CODE_LOCKED
+						})
+					: new DaemonOwnershipError({
+							stateDir,
+							message: `Failed to acquire daemon ownership lock in ${stateDir}: ${String(cause)}`
+						})
+		}).pipe(
+			Effect.tapError(() =>
+				Effect.sync(() => {
+					db.close()
+				})
+			)
+		)
+		return db
 	})
 
 export const acquireDaemonOwnership = (

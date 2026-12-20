@@ -55,6 +55,34 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 		{ readonly examRef: MockExam; readonly updatedAtMs: number }
 	>()
 
+	const storeExamInCacheIfFresher = (
+		exam: MockExam,
+		updatedAtMs: number
+	): MockExam => {
+		const currentCached = state.examsById.get(exam.examId)
+		if (currentCached !== undefined) {
+			if (currentCached.version > exam.version) {
+				return currentCached
+			}
+			if (currentCached.version === exam.version) {
+				const currentMeta = cachedMetaById.get(exam.examId)
+				if (
+					currentMeta !== undefined &&
+					currentMeta.examRef === currentCached &&
+					currentMeta.updatedAtMs > updatedAtMs
+				) {
+					return currentCached
+				}
+			}
+		}
+		state.examsById.set(exam.examId, exam)
+		cachedMetaById.set(exam.examId, {
+			examRef: exam,
+			updatedAtMs
+		})
+		return exam
+	}
+
 	const resolveExamById = (
 		examId: ExamId
 	): Effect.Effect<MockExam, ExamNotFoundError> =>
@@ -79,12 +107,7 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 						.readExamPack(row.examId, row.version)
 						.pipe(Effect.option)
 					if (Option.isSome(loadedOpt)) {
-						state.examsById.set(examId, loadedOpt.value)
-						cachedMetaById.set(examId, {
-							examRef: loadedOpt.value,
-							updatedAtMs: rowUpdatedAtMs
-						})
-						return loadedOpt.value
+						return storeExamInCacheIfFresher(loadedOpt.value, rowUpdatedAtMs)
 					}
 				}
 			}
@@ -124,12 +147,11 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 						(row) =>
 							r2Reader.readExamPack(row.examId, row.version).pipe(
 								Effect.map((exam) => {
-									state.examsById.set(exam.examId, exam)
-									cachedMetaById.set(exam.examId, {
-										examRef: exam,
-										updatedAtMs: row.updatedAt.getTime()
-									})
-									return { _tag: "Loaded" as const, exam }
+									const storedExam = storeExamInCacheIfFresher(
+										exam,
+										row.updatedAt.getTime()
+									)
+									return { _tag: "Loaded" as const, exam: storedExam }
 								}),
 								Effect.orElseSucceed(() => ({
 									_tag: "Fallback" as const,
@@ -324,15 +346,25 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) => {
 			attemptId,
 			userId
 		) {
-			const attempt = state.attemptsById.get(attemptId)
-			if (!attempt || (userId !== undefined && attempt.userId !== userId)) {
+			const initialAttempt = state.attemptsById.get(attemptId)
+			if (
+				!initialAttempt ||
+				(userId !== undefined && initialAttempt.userId !== userId)
+			) {
 				return yield* new ExamAttemptNotFoundError({ attemptId })
 			}
-			const exam = yield* resolveExamById(attempt.examId)
+			const exam = yield* resolveExamById(initialAttempt.examId)
+			const latestAttempt = state.attemptsById.get(attemptId)
+			if (
+				!latestAttempt ||
+				(userId !== undefined && latestAttempt.userId !== userId)
+			) {
+				return yield* new ExamAttemptNotFoundError({ attemptId })
+			}
 			const scoreSummary =
-				attempt.scoreSummary ?? scoreMockExam(exam, attempt.answers)
+				latestAttempt.scoreSummary ?? scoreMockExam(exam, latestAttempt.answers)
 			return {
-				attempt,
+				attempt: latestAttempt,
 				exam,
 				scoreSummary
 			}

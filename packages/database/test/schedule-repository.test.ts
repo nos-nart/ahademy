@@ -424,6 +424,61 @@ describe("ScheduleRepository", () => {
 	)
 
 	it.effect(
+		"syncGuestSchedule sorts overrides deterministically by overrideId to match Drizzle parity regardless of payload order",
+		() =>
+			Effect.gen(function* () {
+				const repoForward = makeInMemoryScheduleRepository()
+				const repoReversed = makeInMemoryScheduleRepository()
+				const parent = makeRecurring("entry-parity-1", 450, 540, 100)
+				const seedOverrides: ReadonlyArray<ScheduleOverride> = [
+					{
+						_tag: "CancelledOccurrence",
+						overrideId: ScheduleOverrideId.makeUnsafe("ov-1"),
+						entryId: parent.entryId,
+						occurrenceDate: "2026-11-23",
+						updatedAtEpochMs: 100
+					},
+					{
+						_tag: "CancelledOccurrence",
+						overrideId: ScheduleOverrideId.makeUnsafe("ov-2"),
+						entryId: parent.entryId,
+						occurrenceDate: "2026-11-24",
+						updatedAtEpochMs: 300
+					}
+				]
+				for (const repo of [repoForward, repoReversed]) {
+					yield* repo.upsertScheduleEntry(userA, parent)
+					for (const ov of seedOverrides) {
+						yield* repo.upsertScheduleOverride(userA, ov)
+					}
+				}
+				const incomingA: ScheduleOverride = {
+					_tag: "CancelledOccurrence",
+					overrideId: ScheduleOverrideId.makeUnsafe("ov-1"),
+					entryId: parent.entryId,
+					occurrenceDate: "2026-11-24",
+					updatedAtEpochMs: 200
+				}
+				const incomingB: ScheduleOverride = {
+					_tag: "CancelledOccurrence",
+					overrideId: ScheduleOverrideId.makeUnsafe("ov-2"),
+					entryId: parent.entryId,
+					occurrenceDate: "2026-11-25",
+					updatedAtEpochMs: 350
+				}
+				const mergedForward = yield* repoForward.syncGuestSchedule(userA, {
+					entries: [parent],
+					overrides: [incomingA, incomingB]
+				})
+				const mergedReversed = yield* repoReversed.syncGuestSchedule(userA, {
+					entries: [parent],
+					overrides: [incomingB, incomingA]
+				})
+				expect(mergedReversed.overrides).toEqual(mergedForward.overrides)
+			})
+	)
+
+	it.effect(
 		"syncGuestSchedule skips foreign-owned overrideId cleanly and upsertScheduleOverride dies on cross-user overrideId collision",
 		() =>
 			Effect.gen(function*() {

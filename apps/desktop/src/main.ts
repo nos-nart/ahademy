@@ -159,6 +159,9 @@ if (!gotSingleInstanceLock) {
 		updater.startSchedule()
 
 		app.on("activate", () => {
+			if (isQuitting) {
+				return
+			}
 			if (mainWindow === null || mainWindow.isDestroyed()) {
 				mainWindow = openMainWindow()
 			}
@@ -169,7 +172,7 @@ if (!gotSingleInstanceLock) {
 				return
 			}
 			if (isQuitting) {
-				app.exit(0)
+				event.preventDefault()
 				return
 			}
 			event.preventDefault()
@@ -178,7 +181,7 @@ if (!gotSingleInstanceLock) {
 			updater.stopSchedule()
 			const forceExitTimer = setTimeout(() => {
 				app.exit(0)
-			}, 5_000)
+			}, 7_000)
 			void Effect.runPromise(Effect.result(daemonManager.stop())).finally(
 				() => {
 					clearTimeout(forceExitTimer)

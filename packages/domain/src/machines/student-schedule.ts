@@ -494,6 +494,13 @@ const isValidSubmitEditorDialog = (
 	) {
 		return false
 	}
+	if (
+		event.mode === "create" &&
+		event.entryId !== undefined &&
+		root.entries.some((entry) => entry.entryId === event.entryId)
+	) {
+		return false
+	}
 	const existing =
 		event.mode === "edit" ? resolveEditTargetEntry(root, event.entryId) : undefined
 	if (event.mode === "edit" && existing === undefined) {

@@ -618,16 +618,6 @@ const handleAvatarUploadRoute = (
 		}
 		const validatedOrigin = originGuardResult.success
 
-		const payloadResult = yield* readUploadedAvatarBytes(
-			context.headers,
-			context.readBodyBytes,
-			context.matchedOrigin
-		)
-		if (Result.isFailure(payloadResult)) {
-			return payloadResult.failure
-		}
-		const rawBytes = payloadResult.success
-
 		return yield* context.withAuthBridge((bridge) =>
 			Effect.gen(function* () {
 				const actorOpt = yield* bridge.resolveSessionActor(context.headers)
@@ -646,6 +636,16 @@ const handleAvatarUploadRoute = (
 						context.matchedOrigin
 					)
 				}
+
+				const payloadResult = yield* readUploadedAvatarBytes(
+					context.headers,
+					context.readBodyBytes,
+					context.matchedOrigin
+				)
+				if (Result.isFailure(payloadResult)) {
+					return payloadResult.failure
+				}
+				const rawBytes = payloadResult.success
 
 				const avatarStorage = context.avatarStorage
 				if (avatarStorage === undefined) {

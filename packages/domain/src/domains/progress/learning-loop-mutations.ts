@@ -188,6 +188,7 @@ export function recordConceptAttemptOutcome(
 			const matchesExercise =
 				event.exerciseId !== undefined &&
 				item.conceptId === event.conceptId &&
+				item.source === event.source &&
 				item.exerciseId === event.exerciseId
 			if (
 				(matchesExactId || matchesExercise) &&

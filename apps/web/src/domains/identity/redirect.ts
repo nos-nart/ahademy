@@ -41,7 +41,7 @@ export function sanitizeInternalRedirectPath(raw: unknown): InternalRedirectPath
 }
 
 const stripLocaleAndTrailingSlash = (pathname: string): string => {
-	const withoutLocale = pathname.replace(/^\/(?:en|vi)(?=\/|$)/, "")
+	const withoutLocale = pathname.replace(/^(?:\/(?:en|vi))+(?=\/|$)/i, "")
 	const normalized = withoutLocale.length === 0 ? "/" : withoutLocale
 	return normalized.length > 1 ? normalized.replace(/\/+$/, "") : normalized
 }
@@ -53,17 +53,22 @@ const stripAuthShellPrefix = (
 	if (depth > 5) {
 		return ROOT_INTERNAL_REDIRECT_PATH
 	}
-	const rawPathname = path.split("?")[0]?.split("#")[0] ?? path
-	const pathnameOnly = stripLocaleAndTrailingSlash(rawPathname)
+	const hashStart = path.indexOf("#")
+	const pathWithoutHash = hashStart === -1 ? path : path.slice(0, hashStart)
+	const queryStart = pathWithoutHash.indexOf("?")
+	const rawPathname =
+		queryStart === -1 ? pathWithoutHash : pathWithoutHash.slice(0, queryStart)
+	const pathnameOnly = stripLocaleAndTrailingSlash(rawPathname).toLowerCase()
 	if (
 		pathnameOnly === "/login" ||
 		pathnameOnly === "/onboarding" ||
 		pathnameOnly === "/api/auth" ||
 		pathnameOnly.startsWith("/api/auth/")
 	) {
-		const queryStart = path.indexOf("?")
 		if (pathnameOnly === "/onboarding" && queryStart !== -1) {
-			const params = new URLSearchParams(path.slice(queryStart + 1))
+			const params = new URLSearchParams(
+				pathWithoutHash.slice(queryStart + 1)
+			)
 			const nested = params.get("redirect")
 			if (nested !== null) {
 				const cleanNested = sanitizeInternalRedirectPath(nested)

@@ -1,3 +1,4 @@
+import type { AuthUserActor } from "@ahademy/auth"
 import {
 	CommunityAnalogyId,
 	ConceptId,
@@ -633,6 +634,94 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 				expect(result.feedbackAfterBan.recentComments[0]?.userId).toBe(
 					cleanUserId
 				)
+			})
+	)
+
+	it.effect(
+		"excludes banned concept_lesson voters from helpful counts and blocks replies on banned authors' threads even when isHidden is false",
+		() =>
+			Effect.gen(function* () {
+				const sharedUsersMap = new Map<UserId, AuthUserActor>()
+				const sharedThreadsMap = new Map<ThreadId, ForumThread>()
+				const adminId = UserId.makeUnsafe("admin-mod-2")
+				const bannedUserId = UserId.makeUnsafe("user-mod-banned-2")
+				const cleanUserId = UserId.makeUnsafe("user-mod-clean-2")
+				const conceptId = ConceptId.makeUnsafe("math-12-mod-vote")
+
+				const layer = Layer.merge(
+					makeInMemoryCommunityStoreLayer({
+						sharedUsersMap,
+						sharedThreadsMap
+					}),
+					makeInMemoryAdminStoreLayer({
+						sharedUsersMap,
+						sharedThreadsMap,
+						users: [
+							{
+								id: adminId,
+								email: "admin2@ahademy.vn",
+								role: "admin",
+								banned: false
+							},
+							{
+								id: bannedUserId,
+								email: "banned2@ahademy.vn",
+								role: "user",
+								banned: false
+							},
+							{
+								id: cleanUserId,
+								email: "clean2@ahademy.vn",
+								role: "user",
+								banned: false
+							}
+						]
+					})
+				)
+
+				const outcome = yield* Effect.gen(function* () {
+					const community = yield* CommunityStore
+					const admin = yield* AdminStore
+					const thread = yield* community.createThread({
+						authorId: bannedUserId,
+						category: "general",
+						title: "Chủ đề của người sắp bị khóa",
+						bodyMarkdown: "Nội dung.",
+						createdAtEpochMs: 1_700_000_000_000
+					})
+					yield* community.castHelpfulVote({
+						voterId: bannedUserId,
+						targetType: "concept_lesson",
+						targetId: conceptId
+					})
+					yield* admin.banUserAccount({
+						actorUserId: adminId,
+						targetUserId: bannedUserId,
+						banReason: "Spam",
+						hideUserContributions: false
+					})
+					const summaryAfterBan =
+						yield* community.getLessonFeedbackSummary(conceptId)
+					const replyExit = yield* Effect.exit(
+						community.replyToThread({
+							threadId: thread.threadId,
+							authorId: cleanUserId,
+							analogyMarkdown: "Trả lời",
+							backwardHintMarkdown: "Gợi ý",
+							createdAtEpochMs: 1_700_000_001_000
+						})
+					)
+					const cleanVote = yield* community.castHelpfulVote({
+						voterId: cleanUserId,
+						targetType: "concept_lesson",
+						targetId: conceptId
+					})
+					return { summaryAfterBan, replyExit, cleanVote }
+				}).pipe(Effect.provide(layer))
+
+				expect(outcome.summaryAfterBan.helpfulCount).toBe(0)
+				expect(outcome.replyExit._tag).toBe("Failure")
+				expect(outcome.cleanVote.updatedHelpfulCount).toBe(1)
 			})
 	)
 })

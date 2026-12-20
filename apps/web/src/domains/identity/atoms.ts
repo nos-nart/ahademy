@@ -109,6 +109,85 @@ const profileSliceSeqByRegistry = new WeakMap<
 	Record<ProfileSyncSlice, number>
 >()
 
+interface ConfirmedProfileBaseline {
+	userId: UserId
+	displayName: string
+	gradeOrTrack: StudentGradeTrack
+	schoolName: string
+	targetSchoolName: string | undefined
+	focusSubjects: ReadonlyArray<Subject>
+	focusedTopicSlugs: ReadonlyArray<string> | undefined
+	preferredDifficulty: UserAcademicProfile["preferredDifficulty"]
+	preferProfileFilterOnHome: boolean | undefined
+	authStatus: UserAcademicProfile["authStatus"]
+	onboardingCompleted: boolean | undefined
+	inFlightCount: number
+	lastCommittedAcademicSeq: number
+	lastCommittedPreferencesSeq: number
+	lastCommittedOverlapSeq: number
+}
+
+const confirmedProfileBaselineByRegistry = new WeakMap<
+	AtomRegistry.AtomRegistry,
+	ConfirmedProfileBaseline
+>()
+
+const profileOverlapSeqByRegistry = new WeakMap<
+	AtomRegistry.AtomRegistry,
+	number
+>()
+
+const bumpProfileOverlapSeq = (registry: AtomRegistry.AtomRegistry): number => {
+	const next = (profileOverlapSeqByRegistry.get(registry) ?? 0) + 1
+	profileOverlapSeqByRegistry.set(registry, next)
+	return next
+}
+
+const snapshotConfirmedBaseline = (
+	profile: UserAcademicProfile
+): ConfirmedProfileBaseline => ({
+	userId: profile.userId,
+	displayName: profile.displayName,
+	gradeOrTrack: profile.gradeOrTrack,
+	schoolName: profile.schoolName,
+	targetSchoolName: profile.targetSchoolName,
+	focusSubjects: [...profile.focusSubjects],
+	focusedTopicSlugs:
+		profile.focusedTopicSlugs !== undefined
+			? [...profile.focusedTopicSlugs]
+			: undefined,
+	preferredDifficulty: profile.preferredDifficulty,
+	preferProfileFilterOnHome: profile.preferProfileFilterOnHome,
+	authStatus: profile.authStatus,
+	onboardingCompleted: profile.onboardingCompleted,
+	inFlightCount: 0,
+	lastCommittedAcademicSeq: 0,
+	lastCommittedPreferencesSeq: 0,
+	lastCommittedOverlapSeq: 0
+})
+
+const acquireConfirmedProfileBaseline = (
+	registry: AtomRegistry.AtomRegistry,
+	prevProfile: UserAcademicProfile
+): ConfirmedProfileBaseline => {
+	const existing = confirmedProfileBaselineByRegistry.get(registry)
+	const baseline =
+		existing !== undefined &&
+		existing.inFlightCount > 0 &&
+		String(existing.userId) === String(prevProfile.userId)
+			? existing
+			: snapshotConfirmedBaseline(prevProfile)
+	baseline.inFlightCount += 1
+	confirmedProfileBaselineByRegistry.set(registry, baseline)
+	return baseline
+}
+
+const releaseConfirmedProfileBaseline = (
+	baseline: ConfirmedProfileBaseline
+): void => {
+	baseline.inFlightCount = Math.max(0, baseline.inFlightCount - 1)
+}
+
 const getProfileSliceSeq = (
 	registry: AtomRegistry.AtomRegistry,
 	slice: ProfileSyncSlice
@@ -181,10 +260,13 @@ export function wipeUserScopedSessionState(
 	registry: AtomRegistry.AtomRegistry
 ): void {
 	clearBootScrubbedSignedInUserId()
+	confirmedProfileBaselineByRegistry.delete(registry)
+	const wipeGeneration = bumpSessionGeneration(registry)
+	hydratedSessionInFlightByRegistry.delete(registry)
 	bumpAllProfileSliceSeqs(registry)
 	clearPendingAvatarPreview(registry)
 	clearByokBrowserStorage()
-	void getDesktopBridge()?.secrets.clearAll()
+	const desktopBridge = getDesktopBridge()
 	clearUserScopedStorageManifest()
 	resetConceptCatalogInAtoms(registry)
 	resetRecentFormulaIds()
@@ -202,6 +284,16 @@ export function wipeUserScopedSessionState(
 		ProviderConfigMachineAtom.send,
 		ProviderConfigEvents.RefreshConfig()
 	)
+	if (desktopBridge !== undefined) {
+		void desktopBridge.secrets.clearAll().finally(() => {
+			if ((sessionGenerationByRegistry.get(registry) ?? 0) === wipeGeneration) {
+				registry.set(
+					ProviderConfigMachineAtom.send,
+					ProviderConfigEvents.RefreshConfig()
+				)
+			}
+		})
+	}
 	registry.set(
 		StudentScheduleMachineAtom.send,
 		StudentScheduleEvents.DetachSignedInUser()
@@ -672,24 +764,11 @@ export async function saveAcademicProfileOptimistically(
 		beforeProgress.profile ??
 		createDefaultUserAcademicProfile(beforeProgress.summary.userId)
 	const userIdAtStart = prevProfile.userId
-	const snapshot = {
-		displayName: prevProfile.displayName,
-		gradeOrTrack: prevProfile.gradeOrTrack,
-		schoolName: prevProfile.schoolName,
-		targetSchoolName: prevProfile.targetSchoolName,
-		focusSubjects: [...prevProfile.focusSubjects],
-		focusedTopicSlugs:
-			prevProfile.focusedTopicSlugs !== undefined
-				? [...prevProfile.focusedTopicSlugs]
-				: undefined,
-		preferredDifficulty: prevProfile.preferredDifficulty,
-		preferProfileFilterOnHome: prevProfile.preferProfileFilterOnHome,
-		authStatus: prevProfile.authStatus,
-		onboardingCompleted: prevProfile.onboardingCompleted
-	}
+	const baseline = acquireConfirmedProfileBaseline(registry, prevProfile)
 	const sessionGenAtStart = sessionGenerationByRegistry.get(registry) ?? 0
 	const academicSeqAtStart = bumpProfileSliceSeq(registry, "academic")
 	const preferencesSeqAtStart = getProfileSliceSeq(registry, "preferences")
+	const overlapSeqAtStart = bumpProfileOverlapSeq(registry)
 
 	updateUserAcademicProfileInAtoms(registry, patch)
 
@@ -712,6 +791,61 @@ export async function saveAcademicProfileOptimistically(
 	}
 
 	const result = await syncOnboardingProfileToAuthServer(syncPayload, options)
+	releaseConfirmedProfileBaseline(baseline)
+	if (
+		result.ok &&
+		(sessionGenerationByRegistry.get(registry) ?? 0) === sessionGenAtStart
+	) {
+		if (academicSeqAtStart >= baseline.lastCommittedAcademicSeq) {
+			baseline.lastCommittedAcademicSeq = academicSeqAtStart
+			baseline.displayName = patch.displayName
+			baseline.schoolName = patch.schoolName
+			if (patch.targetSchoolName !== undefined) {
+				baseline.targetSchoolName = patch.targetSchoolName ?? undefined
+			}
+			baseline.onboardingCompleted = true
+		}
+		if (overlapSeqAtStart >= baseline.lastCommittedOverlapSeq) {
+			baseline.lastCommittedOverlapSeq = overlapSeqAtStart
+			baseline.gradeOrTrack = patch.gradeOrTrack
+			baseline.focusSubjects = [...patch.focusSubjects]
+			if (patch.focusedTopicSlugs !== undefined) {
+				baseline.focusedTopicSlugs = [...patch.focusedTopicSlugs]
+			}
+			if (patch.preferredDifficulty !== undefined) {
+				baseline.preferredDifficulty = patch.preferredDifficulty
+			}
+			if (patch.preferProfileFilterOnHome !== undefined) {
+				baseline.preferProfileFilterOnHome = patch.preferProfileFilterOnHome
+			}
+		}
+		if (baseline.inFlightCount === 0) {
+			updateStudentLearningLoopAtom(registry, (current) => {
+				if (
+					current.profile === undefined ||
+					String(current.profile.userId) !== String(userIdAtStart)
+				) {
+					return current
+				}
+				const { targetSchoolName: _prevTargetSchoolName, ...restCurrent } =
+					current.profile
+				const reconciled: MutableAcademicProfile = {
+					...restCurrent,
+					displayName: baseline.displayName,
+					schoolName: baseline.schoolName,
+					gradeOrTrack: baseline.gradeOrTrack,
+					focusSubjects: [...baseline.focusSubjects]
+				}
+				if (baseline.targetSchoolName !== undefined) {
+					reconciled.targetSchoolName = baseline.targetSchoolName
+				}
+				return {
+					...current,
+					profile: reconciled
+				}
+			})
+		}
+	}
 	if (
 		!result.ok &&
 		(sessionGenerationByRegistry.get(registry) ?? 0) === sessionGenAtStart &&
@@ -734,33 +868,33 @@ export async function saveAcademicProfileOptimistically(
 			} = current.profile
 			const restored: MutableAcademicProfile = {
 				...restCurrent,
-				displayName: snapshot.displayName,
-				schoolName: snapshot.schoolName
+				displayName: baseline.displayName,
+				schoolName: baseline.schoolName
 			}
-			if (snapshot.targetSchoolName !== undefined) {
-				restored.targetSchoolName = snapshot.targetSchoolName
+			if (baseline.targetSchoolName !== undefined) {
+				restored.targetSchoolName = baseline.targetSchoolName
 			}
-			if (snapshot.authStatus !== undefined) {
-				restored.authStatus = snapshot.authStatus
+			if (baseline.authStatus !== undefined) {
+				restored.authStatus = baseline.authStatus
 			}
-			if (snapshot.onboardingCompleted !== undefined) {
-				restored.onboardingCompleted = snapshot.onboardingCompleted
+			if (baseline.onboardingCompleted !== undefined) {
+				restored.onboardingCompleted = baseline.onboardingCompleted
 			}
 			if (shouldRestorePreferencesOverlap) {
-				restored.gradeOrTrack = snapshot.gradeOrTrack
-				restored.focusSubjects = [...snapshot.focusSubjects]
-				if (snapshot.focusedTopicSlugs !== undefined) {
-					restored.focusedTopicSlugs = [...snapshot.focusedTopicSlugs]
+				restored.gradeOrTrack = baseline.gradeOrTrack
+				restored.focusSubjects = [...baseline.focusSubjects]
+				if (baseline.focusedTopicSlugs !== undefined) {
+					restored.focusedTopicSlugs = [...baseline.focusedTopicSlugs]
 				} else {
 					delete restored.focusedTopicSlugs
 				}
-				if (snapshot.preferredDifficulty !== undefined) {
-					restored.preferredDifficulty = snapshot.preferredDifficulty
+				if (baseline.preferredDifficulty !== undefined) {
+					restored.preferredDifficulty = baseline.preferredDifficulty
 				} else {
 					delete restored.preferredDifficulty
 				}
-				if (snapshot.preferProfileFilterOnHome !== undefined) {
-					restored.preferProfileFilterOnHome = snapshot.preferProfileFilterOnHome
+				if (baseline.preferProfileFilterOnHome !== undefined) {
+					restored.preferProfileFilterOnHome = baseline.preferProfileFilterOnHome
 				} else {
 					delete restored.preferProfileFilterOnHome
 				}
@@ -794,22 +928,25 @@ export async function saveLearningPreferencesOptimistically(
 		beforeProgress.profile ??
 		createDefaultUserAcademicProfile(beforeProgress.summary.userId)
 	const userIdAtStart = prevProfile.userId
-	const snapshot = {
-		gradeOrTrack: prevProfile.gradeOrTrack,
-		focusSubjects: [...prevProfile.focusSubjects],
-		focusedTopicSlugs:
-			prevProfile.focusedTopicSlugs !== undefined
-				? [...prevProfile.focusedTopicSlugs]
-				: undefined,
-		preferredDifficulty: prevProfile.preferredDifficulty,
-		preferProfileFilterOnHome: prevProfile.preferProfileFilterOnHome
-	}
+	const baseline = acquireConfirmedProfileBaseline(registry, prevProfile)
 	const sessionGenAtStart = sessionGenerationByRegistry.get(registry) ?? 0
 	const preferencesSeqAtStart = bumpProfileSliceSeq(registry, "preferences")
+	const academicSeqAtStart = getProfileSliceSeq(registry, "academic")
+	const overlapSeqAtStart = bumpProfileOverlapSeq(registry)
 
 	saveLearningPreferencesInAtoms(registry, patch)
 
 	if (patch.gradeOrTrack === undefined && patch.focusSubjects === undefined) {
+		releaseConfirmedProfileBaseline(baseline)
+		if (patch.focusedTopicSlugs !== undefined) {
+			baseline.focusedTopicSlugs = [...patch.focusedTopicSlugs]
+		}
+		if (patch.preferredDifficulty !== undefined) {
+			baseline.preferredDifficulty = patch.preferredDifficulty
+		}
+		if (patch.preferProfileFilterOnHome !== undefined) {
+			baseline.preferProfileFilterOnHome = patch.preferProfileFilterOnHome
+		}
 		return { ok: true }
 	}
 
@@ -825,11 +962,58 @@ export async function saveLearningPreferencesOptimistically(
 	}
 
 	const result = await syncOnboardingProfileToAuthServer(syncPayload, options)
+	releaseConfirmedProfileBaseline(baseline)
+	if (
+		result.ok &&
+		(sessionGenerationByRegistry.get(registry) ?? 0) === sessionGenAtStart
+	) {
+		if (preferencesSeqAtStart >= baseline.lastCommittedPreferencesSeq) {
+			baseline.lastCommittedPreferencesSeq = preferencesSeqAtStart
+			if (patch.focusedTopicSlugs !== undefined) {
+				baseline.focusedTopicSlugs = [...patch.focusedTopicSlugs]
+			}
+			if (patch.preferredDifficulty !== undefined) {
+				baseline.preferredDifficulty = patch.preferredDifficulty
+			}
+			if (patch.preferProfileFilterOnHome !== undefined) {
+				baseline.preferProfileFilterOnHome = patch.preferProfileFilterOnHome
+			}
+		}
+		if (overlapSeqAtStart >= baseline.lastCommittedOverlapSeq) {
+			baseline.lastCommittedOverlapSeq = overlapSeqAtStart
+			if (patch.gradeOrTrack !== undefined) {
+				baseline.gradeOrTrack = patch.gradeOrTrack
+			}
+			if (patch.focusSubjects !== undefined) {
+				baseline.focusSubjects = [...patch.focusSubjects]
+			}
+		}
+		if (baseline.inFlightCount === 0) {
+			updateStudentLearningLoopAtom(registry, (current) => {
+				if (
+					current.profile === undefined ||
+					String(current.profile.userId) !== String(userIdAtStart)
+				) {
+					return current
+				}
+				return {
+					...current,
+					profile: {
+						...current.profile,
+						gradeOrTrack: baseline.gradeOrTrack,
+						focusSubjects: [...baseline.focusSubjects]
+					}
+				}
+			})
+		}
+	}
 	if (
 		!result.ok &&
 		(sessionGenerationByRegistry.get(registry) ?? 0) === sessionGenAtStart &&
 		getProfileSliceSeq(registry, "preferences") === preferencesSeqAtStart
 	) {
+		const shouldRestoreAcademicOverlap =
+			getProfileSliceSeq(registry, "academic") === academicSeqAtStart
 		updateStudentLearningLoopAtom(registry, (current) => {
 			if (
 				current.profile === undefined ||
@@ -845,17 +1029,21 @@ export async function saveLearningPreferencesOptimistically(
 			} = current.profile
 			const restored: MutableAcademicProfile = {
 				...restCurrent,
-				gradeOrTrack: snapshot.gradeOrTrack,
-				focusSubjects: [...snapshot.focusSubjects]
+				...(shouldRestoreAcademicOverlap
+					? {
+							gradeOrTrack: baseline.gradeOrTrack,
+							focusSubjects: [...baseline.focusSubjects]
+						}
+					: {})
 			}
-			if (snapshot.focusedTopicSlugs !== undefined) {
-				restored.focusedTopicSlugs = [...snapshot.focusedTopicSlugs]
+			if (baseline.focusedTopicSlugs !== undefined) {
+				restored.focusedTopicSlugs = [...baseline.focusedTopicSlugs]
 			}
-			if (snapshot.preferredDifficulty !== undefined) {
-				restored.preferredDifficulty = snapshot.preferredDifficulty
+			if (baseline.preferredDifficulty !== undefined) {
+				restored.preferredDifficulty = baseline.preferredDifficulty
 			}
-			if (snapshot.preferProfileFilterOnHome !== undefined) {
-				restored.preferProfileFilterOnHome = snapshot.preferProfileFilterOnHome
+			if (baseline.preferProfileFilterOnHome !== undefined) {
+				restored.preferProfileFilterOnHome = baseline.preferProfileFilterOnHome
 			}
 			return {
 				...current,
@@ -928,7 +1116,9 @@ export async function uploadUserAvatarOptimistically(
 		})
 	}
 
-	clearPendingAvatarPreview(registry, prepared.previewObjectUrl)
+	if (prepared.previewObjectUrl !== undefined) {
+		clearPendingAvatarPreview(registry, prepared.previewObjectUrl)
+	}
 	return result
 }
 
@@ -1032,11 +1222,17 @@ export function hydrateAuthenticatedSessionOnceFromServer(
 		return existingInFlight
 	}
 	const generationAtStart = sessionGenerationByRegistry.get(registry) ?? 0
-	const hydrationPromise = Effect.runPromise(
+	let settledSynchronously = false
+	let hydrationPromise: Promise<void> | undefined
+	hydrationPromise = Effect.runPromise(
 		AuthApiClient.getSession(options).pipe(
 			Effect.option,
 			Effect.map((outerOpt) => {
-				if (hydratedSessionInFlightByRegistry.get(registry) === hydrationPromise) {
+				settledSynchronously = true
+				if (
+					hydrationPromise !== undefined &&
+					hydratedSessionInFlightByRegistry.get(registry) === hydrationPromise
+				) {
 					hydratedSessionInFlightByRegistry.delete(registry)
 				}
 				if (
@@ -1067,7 +1263,9 @@ export function hydrateAuthenticatedSessionOnceFromServer(
 			})
 		)
 	)
-	hydratedSessionInFlightByRegistry.set(registry, hydrationPromise)
+	if (!settledSynchronously) {
+		hydratedSessionInFlightByRegistry.set(registry, hydrationPromise)
+	}
 	return hydrationPromise
 }
 
@@ -1075,11 +1273,10 @@ export function signOutSessionWithServer(
 	registry: AtomRegistry.AtomRegistry,
 	options?: AuthApiClientOptions | undefined
 ): Promise<StudentLearningLoopState> {
-	const signOutGeneration = bumpSessionGeneration(registry)
-	hydratedSessionInFlightByRegistry.delete(registry)
+	const nextGuestState = signOutUserInAtoms(registry)
+	const signOutGeneration = sessionGenerationByRegistry.get(registry) ?? 0
 	// Keep registry marked hydrated until the server sign-out succeeds so an immediate re-render or failed sign-out cannot re-fetch the stale session cookie.
 	hydratedSessionCompletedRegistries.add(registry)
-	const nextGuestState = signOutUserInAtoms(registry)
 	return Effect.runPromise(
 		AuthApiClient.signOut(options).pipe(
 			Effect.result,

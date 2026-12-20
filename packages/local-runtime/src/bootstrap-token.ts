@@ -38,6 +38,9 @@ export const verifyDaemonBootstrapToken = (
 	if (!Number.isSafeInteger(bucket)) {
 		return false
 	}
+	if (!Number.isFinite(nowMs)) {
+		return false
+	}
 	const currentBucket = Math.floor(nowMs / DAEMON_BOOTSTRAP_WINDOW_MS)
 	if (Math.abs(bucket - currentBucket) > 1) {
 		return false

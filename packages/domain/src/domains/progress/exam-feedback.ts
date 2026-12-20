@@ -253,9 +253,17 @@ export function computeExamLibraryProgress(
 	const visibleExamIds = new Set<string>(
 		exams.map((exam) => String(exam.examId))
 	)
-	const visibleSummaries = summaries.filter((item) =>
-		visibleExamIds.has(item.examId)
-	)
+	const visibleSummaryByExamId = new Map<string, StudentExamAttemptSummary>()
+	for (const item of summaries) {
+		if (!visibleExamIds.has(item.examId)) {
+			continue
+		}
+		const prev = visibleSummaryByExamId.get(item.examId)
+		if (prev === undefined || item.lastAttemptedAtEpochMs >= prev.lastAttemptedAtEpochMs) {
+			visibleSummaryByExamId.set(item.examId, item)
+		}
+	}
+	const visibleSummaries = Array.from(visibleSummaryByExamId.values())
 	const attemptedExamsCount = visibleSummaries.length
 	const totalAttemptsCount = visibleSummaries.reduce(
 		(sum, item) => sum + item.attemptCount,

@@ -37,6 +37,9 @@ describe("THPT Quoc Gia three-part exam scoring engine", () => {
 		expect(normalizeShortResponseNumber("0xff")).toBeNull()
 		expect(normalizeShortResponseNumber("1e3")).toBeNull()
 		expect(normalizeShortResponseNumber("abc")).toBeNull()
+		expect(normalizeShortResponseNumber("5/2")).toBeNull()
+		expect(normalizeShortResponseNumber("5^2")).toBeNull()
+		expect(normalizeShortResponseNumber("9,8 m/s^2")).toBe(9.8)
 	})
 
 	it.effect("scores a full three-part MockExam and collects missed ConceptIds", () =>

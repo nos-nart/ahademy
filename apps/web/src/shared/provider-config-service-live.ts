@@ -108,10 +108,25 @@ export const makeProviderConfigServiceLive = (
 						}
 						sessionStore.setItem(storageKey, trimmed)
 						if (!isSameResetGeneration(gen)) {
+							sessionStore.removeItem(storageKey)
+							return
+						}
+						yield* storage.setItem(
+							BYOK_REMEMBER_KEY_STORAGE_KEY,
+							remember ? "1" : "0"
+						)
+						if (!isSameResetGeneration(gen)) {
+							sessionStore.removeItem(storageKey)
+							yield* storage.removeItem(BYOK_REMEMBER_KEY_STORAGE_KEY)
 							return
 						}
 						if (remember) {
 							yield* secretStore.setItem(storageKey, trimmed)
+							if (!isSameResetGeneration(gen)) {
+								sessionStore.removeItem(storageKey)
+								yield* secretStore.removeItem(storageKey)
+								yield* storage.removeItem(BYOK_REMEMBER_KEY_STORAGE_KEY)
+							}
 							return
 						}
 						yield* secretStore.removeItem(storageKey)
@@ -171,6 +186,11 @@ export const makeProviderConfigServiceLive = (
 								const existingSession = sessionStore.getItem(storageKey).trim()
 								if (existingSession.length > 0 && isSameResetGeneration(gen)) {
 									yield* secretStore.setItem(storageKey, existingSession)
+									if (!isSameResetGeneration(gen)) {
+										sessionStore.removeItem(storageKey)
+										yield* secretStore.removeItem(storageKey)
+										return
+									}
 								}
 							}
 						}

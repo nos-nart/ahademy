@@ -385,7 +385,7 @@ export const resolveAuthActionUrl = (
 	const baseOrigin = parsedBaseOpt.value.origin
 	const targetWebOrigin = parsedWebOpt.value.origin
 
-	if (baseOrigin === targetWebOrigin || parsedRaw.origin !== baseOrigin) {
+	if (parsedRaw.origin !== baseOrigin) {
 		return rawUrl
 	}
 
@@ -419,6 +419,10 @@ export const resolveAuthActionUrl = (
 			false
 		)
 		return parsedRaw.toString()
+	}
+
+	if (baseOrigin === targetWebOrigin) {
+		return rawUrl
 	}
 
 	const basePath = parsedBaseOpt.value.pathname.replace(/\/+$/, "")

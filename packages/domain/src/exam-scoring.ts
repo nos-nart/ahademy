@@ -97,7 +97,7 @@ export const normalizeShortResponseNumber = (raw: string): number | null => {
 		return null
 	}
 	const withoutTrailingUnit = normalizedMinus
-		.replace(/\s*[\p{L}%°ΩΩμµ/⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻^]+(?:\d+)?\s*$/u, "")
+		.replace(/\s*[\p{L}%°ΩΩμµ][\p{L}%°ΩΩμµ/⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻^]*(?:\d+)?\s*$/u, "")
 		.trim()
 	if (!STRICT_DECIMAL_NUMBER_REGEX.test(withoutTrailingUnit)) {
 		return null

@@ -1305,7 +1305,15 @@ export const makeInMemoryScheduleRepository = (seed?: {
 					}
 				}
 
-				for (const override of dedupeOverrides(payload.overrides)) {
+				const sortedOverrides = [...dedupeOverrides(payload.overrides)].sort(
+					(a, b) =>
+						a.overrideId < b.overrideId
+							? -1
+							: a.overrideId > b.overrideId
+								? 1
+								: 0
+				)
+				for (const override of sortedOverrides) {
 					const parentEntry = ownedEntriesById.get(override.entryId)
 					if (
 						parentEntry === undefined ||

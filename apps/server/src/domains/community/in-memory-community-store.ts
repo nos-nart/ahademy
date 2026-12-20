@@ -46,7 +46,7 @@ export const makeInMemoryCommunityStoreLayer = (
 			analogiesById.set(analogy.analogyId, analogy)
 		}
 		const voteCompositeKeys = new Set<string>()
-		const lessonHelpfulCounts = new Map<string, number>()
+		const lessonHelpfulVotersByConcept = new Map<string, Set<UserId>>()
 		const lessonFeedbackByConcept = new Map<ConceptId, Array<LessonFeedbackRecord>>()
 		let maxSeededSeq = 0
 		for (const rawId of [
@@ -79,20 +79,27 @@ export const makeInMemoryCommunityStoreLayer = (
 			}
 		})
 
+		const countVisibleLessonHelpfulVotes = (conceptId: string): number => {
+			const voters = lessonHelpfulVotersByConcept.get(conceptId)
+			if (voters === undefined) {
+				return 0
+			}
+			let visible = 0
+			for (const voterId of voters) {
+				if (!isAuthorBanned(voterId)) {
+					visible += 1
+				}
+			}
+			return visible
+		}
+
 		const buildVisibleLessonFeedbackSummary = (
 			conceptId: ConceptId,
 			items: ReadonlyArray<LessonFeedbackRecord>
 		): LessonFeedbackSummary => {
 			const visibleItems = items.filter((r) => !isAuthorBanned(r.userId))
-			const bannedHelpfulCount = items.filter(
-				(r) => r.isHelpful && isAuthorBanned(r.userId)
-			).length
-			const adjustedCount = Math.max(
-				0,
-				(lessonHelpfulCounts.get(conceptId) ?? 0) - bannedHelpfulCount
-			)
 			const helpfulCount = Math.max(
-				adjustedCount,
+				countVisibleLessonHelpfulVotes(conceptId),
 				visibleItems.filter((r) => r.isHelpful).length
 			)
 			const unhelpfulCount = visibleItems.filter((r) => !r.isHelpful).length
@@ -178,7 +185,11 @@ export const makeInMemoryCommunityStoreLayer = (
 			) {
 				yield* ensureNotBanned(input.authorId)
 				const existingThread = threadsById.get(input.threadId)
-				if (!existingThread || existingThread.isHidden) {
+				if (
+					!existingThread ||
+					existingThread.isHidden ||
+					isAuthorBanned(existingThread.authorId)
+				) {
 					return yield* new ThreadNotFoundError({ threadId: input.threadId })
 				}
 				yield* validateMarkdownStemBlocks(input.analogyMarkdown)
@@ -254,7 +265,11 @@ export const makeInMemoryCommunityStoreLayer = (
 						})
 					}
 					const parentThread = threadsById.get(existingReply.threadId)
-					if (parentThread === undefined || parentThread.isHidden) {
+					if (
+						parentThread === undefined ||
+						parentThread.isHidden ||
+						isAuthorBanned(parentThread.authorId)
+					) {
 						return yield* new ThreadNotFoundError({
 							threadId: existingReply.threadId
 						})
@@ -275,8 +290,10 @@ export const makeInMemoryCommunityStoreLayer = (
 
 				if (input.targetType === "concept_lesson") {
 					const conceptId = ConceptId.makeUnsafe(input.targetId)
-					const updatedCount = (lessonHelpfulCounts.get(input.targetId) ?? 0) + 1
-					lessonHelpfulCounts.set(input.targetId, updatedCount)
+					const voters =
+						lessonHelpfulVotersByConcept.get(input.targetId) ?? new Set<UserId>()
+					voters.add(input.voterId)
+					lessonHelpfulVotersByConcept.set(input.targetId, voters)
 					voteCompositeKeys.add(compositeKey)
 					const existingFeedback = lessonFeedbackByConcept.get(conceptId) ?? []
 					const priorForUser = existingFeedback.find(
@@ -293,6 +310,7 @@ export const makeInMemoryCommunityStoreLayer = (
 							)
 						)
 					}
+					const updatedCount = countVisibleLessonHelpfulVotes(input.targetId)
 					return {
 						voterId: input.voterId,
 						targetType: input.targetType,
@@ -355,7 +373,11 @@ export const makeInMemoryCommunityStoreLayer = (
 							continue
 						}
 						const parentThread = threadsById.get(reply.threadId)
-						if (parentThread === undefined || parentThread.isHidden) {
+						if (
+							parentThread === undefined ||
+							parentThread.isHidden ||
+							isAuthorBanned(parentThread.authorId)
+						) {
 							continue
 						}
 						const stats = ensureStats(reply.authorId)
@@ -422,20 +444,20 @@ export const makeInMemoryCommunityStoreLayer = (
 					const withoutPrior = existing.filter((r) => r.userId !== input.userId)
 					const updated = [record, ...withoutPrior]
 					lessonFeedbackByConcept.set(input.conceptId, updated)
-					const prevHelpfulCount = lessonHelpfulCounts.get(input.conceptId) ?? 0
 					const lessonVoteKey = `${input.userId}:concept_lesson:${input.conceptId}`
 					if (input.isHelpful && !voteCompositeKeys.has(lessonVoteKey)) {
-						lessonHelpfulCounts.set(input.conceptId, prevHelpfulCount + 1)
+						const voters =
+							lessonHelpfulVotersByConcept.get(input.conceptId) ??
+							new Set<UserId>()
+						voters.add(input.userId)
+						lessonHelpfulVotersByConcept.set(input.conceptId, voters)
 						voteCompositeKeys.add(lessonVoteKey)
 					} else if (
 						!input.isHelpful &&
 						(priorForUser?.isHelpful === true ||
 							voteCompositeKeys.has(lessonVoteKey))
 					) {
-						lessonHelpfulCounts.set(
-							input.conceptId,
-							Math.max(0, prevHelpfulCount - 1)
-						)
+						lessonHelpfulVotersByConcept.get(input.conceptId)?.delete(input.userId)
 						voteCompositeKeys.delete(lessonVoteKey)
 					}
 					return buildVisibleLessonFeedbackSummary(input.conceptId, updated)

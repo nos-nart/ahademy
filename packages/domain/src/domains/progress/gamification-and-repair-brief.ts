@@ -190,7 +190,13 @@ export function computeStudentGamificationState(
 		counters.passedWhatIfTwistIds.length
 	)
 	const mistakeRepairCurrent = Math.min(1, counters.repairedMistakeIds.length)
-	const mockExamCurrent = Math.min(7, Number(bestMockExamScore.toFixed(1)))
+	const mockExamUnlocked = bestMockExamScore >= 7
+	const mockExamCurrent = mockExamUnlocked
+		? 7
+		: Math.min(6.9, Math.floor(bestMockExamScore * 10) / 10)
+	const mockExamDisplayScore = mockExamUnlocked
+		? bestMockExamScore
+		: mockExamCurrent
 	const hintMentorCurrent =
 		Math.min(1, backwardHintReplyCount) + Math.min(1, helpfulVotesReceived)
 	const analogyAuthorCurrent = Math.min(
@@ -272,16 +278,18 @@ export function computeStudentGamificationState(
 				locale === "en"
 					? "Finish a full mock exam with a score of 7.0 / 10 or higher."
 					: "Hoàn thành đề thi thử THPT với điểm số từ 7,0 / 10 trở lên.",
-			unlocked: bestMockExamScore >= 7,
+			unlocked: mockExamUnlocked,
 			progressLabel:
 				locale === "en"
-					? `${bestMockExamScore.toFixed(1)}/7.0 pts`
-					: `${bestMockExamScore.toFixed(1)}/7.0 điểm`,
+					? `${mockExamDisplayScore.toFixed(1)}/7.0 pts`
+					: `${mockExamDisplayScore.toFixed(1)}/7.0 điểm`,
 			category: "exam",
 			tier: "gold",
 			currentValue: mockExamCurrent,
 			targetValue: 7,
-			progressPercent: Math.min(100, Math.round((bestMockExamScore / 7) * 100))
+			progressPercent: mockExamUnlocked
+				? 100
+				: Math.min(99, Math.floor((bestMockExamScore / 7) * 100))
 		},
 		{
 			badgeId: "backward-hint-mentor",

@@ -1599,4 +1599,57 @@ describe("Learning Loop Domain Model", () => {
 			"/api/avatars/user-avatar-1/a1b2c3d4.webp"
 		)
 	})
+
+	it("prevents checkpoint passes from repairing practice_exercise mistakes and keeps mock-exam-finisher below 100% until unlocked", () => {
+		let state = createEmptyLearningLoopState(UserId.makeUnsafe("student-tla-2"))
+		state = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-shared-1",
+			source: "practice_exercise",
+			isCorrect: false,
+			promptSummary: "Bài luyện tập 1",
+			repairHintMarkdown: "Ôn lại công thức",
+			timestampEpochMs: 1_700_000_000_000
+		})
+		state = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-shared-1",
+			source: "checkpoint_step",
+			isCorrect: true,
+			promptSummary: "Bước trung gian 1",
+			repairHintMarkdown: "Ôn lại công thức",
+			timestampEpochMs: 1_700_000_030_000
+		})
+		const practiceMistake = state.mistakeQueue.find(
+			(item) => item.source === "practice_exercise"
+		)
+		expect(practiceMistake?.status).toBe("needs_repair")
+		expect(state.mastery[0]?.attemptsCount).toBe(1)
+		expect(state.mastery[0]?.correctCount).toBe(0)
+
+		const nearThresholdState = {
+			...state,
+			xpCounters: {
+				...state.xpCounters!,
+				completedMockExamScores: [
+					{
+						examId: ExamId.makeUnsafe("exam-near-7"),
+						scoreOutOf10: 6.98
+					}
+				]
+			}
+		}
+		const gamification = computeStudentGamificationState(nearThresholdState, "en")
+		const examBadge = gamification.badges.find(
+			(b) => b.badgeId === "mock-exam-finisher"
+		)
+		expect(examBadge?.unlocked).toBe(false)
+		expect(examBadge?.progressPercent).toBeLessThan(100)
+		expect(examBadge?.currentValue).toBeLessThan(7)
+		expect(examBadge?.progressLabel).toBe("6.9/7.0 pts")
+	})
 })

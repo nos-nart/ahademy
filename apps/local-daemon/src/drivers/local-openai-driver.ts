@@ -58,9 +58,7 @@ const fetchModelsAt = (
 	provider: "ollama" | "lmstudio"
 ): Effect.Effect<ReadonlyArray<RuntimeModelDescriptor>, Error> =>
 	Effect.gen(function* () {
-		const res = yield* httpClient
-			.execute(HttpClientRequest.get(url))
-			.pipe(Effect.timeout(Duration.seconds(3)))
+		const res = yield* httpClient.execute(HttpClientRequest.get(url))
 		if (res.status < 200 || res.status >= 300) {
 			return yield* Effect.fail(new Error(`HTTP ${res.status}`))
 		}
@@ -89,6 +87,7 @@ const fetchModelsAt = (
 		}
 		return yield* Effect.fail(new Error("Invalid models payload"))
 	}).pipe(
+		Effect.timeout(Duration.seconds(3)),
 		Effect.mapError((cause) =>
 			cause instanceof Error ? cause : new Error(String(cause))
 		)
@@ -253,6 +252,7 @@ export const makeLocalOpenAiDriver = (input: {
 							const firstChoice = parsed.success.choices[0]
 							const deltaText = firstChoice?.delta?.content
 							if (
+								!emittedDone &&
 								deltaText !== undefined &&
 								deltaText !== null &&
 								deltaText.length > 0

@@ -6,7 +6,7 @@ import {
 	type RuntimeProviderSnapshot
 } from "@ahademy/domain/desktop"
 import { ProviderRuntimeError } from "@ahademy/domain/errors"
-import { Duration, Effect, Ref, Schema, Stream } from "effect"
+import { Duration, Effect, Ref, Schema, Semaphore, Stream } from "effect"
 import { HttpBody, HttpClient, HttpClientRequest } from "effect/http"
 import type { LocalProviderDriver } from "../types"
 import {
@@ -168,6 +168,7 @@ export const makeOpenCodeDriver = (input: {
 	readonly env?: Readonly<Record<string, string | undefined>> | undefined
 }) =>
 	Effect.gen(function* () {
+		const ownerMutex = yield* Semaphore.make(1)
 		const ownerRef = yield* Ref.make<{
 			generation: OpenCodeGeneration
 			owner: OpenCodeServerOwner
@@ -176,26 +177,28 @@ export const makeOpenCodeDriver = (input: {
 		const getOrCreateOwner = (
 			generation: OpenCodeGeneration
 		): Effect.Effect<OpenCodeServerOwner> =>
-			Effect.gen(function* () {
-				const existing = yield* Ref.get(ownerRef)
-				if (existing !== null && existing.generation === generation) {
-					return existing.owner
-				}
-				if (existing !== null) {
-					yield* existing.owner.shutdown
-				}
-				const created = yield* makeOpenCodeServerOwner({
-					...(input.binaryPath !== undefined
-						? { binaryPath: input.binaryPath }
-						: {}),
-					generation,
-					stateDir: input.stateDir,
-					httpClient: input.httpClient,
-					...(input.env !== undefined ? { env: input.env } : {})
+			ownerMutex.withPermit(
+				Effect.gen(function* () {
+					const existing = yield* Ref.get(ownerRef)
+					if (existing !== null && existing.generation === generation) {
+						return existing.owner
+					}
+					if (existing !== null) {
+						yield* existing.owner.shutdown
+					}
+					const created = yield* makeOpenCodeServerOwner({
+						...(input.binaryPath !== undefined
+							? { binaryPath: input.binaryPath }
+							: {}),
+						generation,
+						stateDir: input.stateDir,
+						httpClient: input.httpClient,
+						...(input.env !== undefined ? { env: input.env } : {})
+					})
+					yield* Ref.set(ownerRef, { generation, owner: created })
+					return created
 				})
-				yield* Ref.set(ownerRef, { generation, owner: created })
-				return created
-			})
+			)
 
 		const probe = Effect.fn("OpenCodeDriver.probe")(
 			function* (): Effect.fn.Return<RuntimeProviderSnapshot> {
@@ -537,11 +540,13 @@ export const makeOpenCodeDriver = (input: {
 		return {
 			driver,
 			shutdown: () =>
-				Effect.gen(function* () {
-					const existing = yield* Ref.get(ownerRef)
-					if (existing !== null) {
-						yield* existing.owner.shutdown
-					}
-				})
+				ownerMutex.withPermit(
+					Effect.gen(function* () {
+						const existing = yield* Ref.getAndSet(ownerRef, null)
+						if (existing !== null) {
+							yield* existing.owner.shutdown
+						}
+					})
+				)
 		}
 	})

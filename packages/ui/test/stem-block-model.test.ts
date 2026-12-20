@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test"
 import {
+	getRecentFormulaIds,
+	recordRecentFormulaId,
+	resetRecentFormulaIds
+} from "../src/lib/recent-formulas"
+import { isCursorInsideMultilineStemBlock } from "../src/stem/stem-block-cursor"
+import {
 	deleteMarkdownBlock,
 	duplicateMarkdownBlock,
 	extractStandaloneHttpsUrl,
@@ -17,6 +23,7 @@ import {
 	parseStemMathTemplate,
 	STEM_MATH_COMMANDS
 } from "../src/stem/stem-math-catalog"
+import { StemRenderCache } from "../src/stem/stem-lru-cache"
 
 describe("stem-block-model: pure semantic Markdown block parser", () => {
 	it("returns a single empty paragraph block for empty or whitespace-only documents", () => {
@@ -645,5 +652,70 @@ describe("stem-math-catalog: structural Notion slash-block commands", () => {
 		expect(blocks.map((b) => b.kind)).toEqual(["link_preview", "comark_container", "paragraph"])
 		expect(blocks[1]?.text).toContain("Trailing inner line.")
 		expect(blocks[2]?.text).toBe("Outer trailing paragraph")
+	})
+
+	it("rejects non-integer block indices in deleteMarkdownBlock", () => {
+		expect(deleteMarkdownBlock("hello", Number.NaN)).toBeNull()
+		expect(deleteMarkdownBlock("hello", 0.5)).toBeNull()
+		expect(deleteMarkdownBlock("hello", 0)).toEqual({
+			nextDoc: "",
+			selectionAnchor: 0
+		})
+	})
+
+	it("keeps cursor outside multiline blocks after inline triple-backtick spans and tildes in display math", () => {
+		const inlineCode = "```a```\nhello"
+		expect(isCursorInsideMultilineStemBlock(inlineCode, inlineCode.length)).toBe(
+			false
+		)
+		const mathWithTildes = "$$\n~~~x\n$$\nhello"
+		expect(
+			isCursorInsideMultilineStemBlock(mathWithTildes, mathWithTildes.length)
+		).toBe(false)
+	})
+
+	it("enforces StemRenderCache capacity bounds and caches undefined values without evicting live keys", () => {
+		const zeroCache = new StemRenderCache<number>(0)
+		expect(zeroCache.getOrCompute("a", () => 1)).toBe(1)
+		expect(zeroCache.size()).toBe(0)
+
+		const nanCache = new StemRenderCache<number>(Number.NaN)
+		expect(nanCache.getOrCompute("a", () => 1)).toBe(1)
+		expect(nanCache.size()).toBe(0)
+
+		const cache = new StemRenderCache<number | undefined>(2)
+		let undefComputes = 0
+		let liveComputes = 0
+		cache.getOrCompute("live", () => {
+			liveComputes += 1
+			return 42
+		})
+		cache.getOrCompute("undef", () => {
+			undefComputes += 1
+			return undefined
+		})
+		expect(
+			cache.getOrCompute("undef", () => {
+				undefComputes += 1
+				return undefined
+			})
+		).toBeUndefined()
+		expect(undefComputes).toBe(1)
+		expect(
+			cache.getOrCompute("live", () => {
+				liveComputes += 1
+				return 99
+			})
+		).toBe(42)
+		expect(liveComputes).toBe(1)
+	})
+
+	it("ignores blank IDs in recordRecentFormulaId", () => {
+		resetRecentFormulaIds()
+		recordRecentFormulaId("f1")
+		recordRecentFormulaId("")
+		recordRecentFormulaId("   ")
+		expect(getRecentFormulaIds()).toEqual(["f1"])
+		resetRecentFormulaIds()
 	})
 })

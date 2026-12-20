@@ -944,4 +944,52 @@ describe("ExamStore and ProgressStore", () => {
 				expect(match?.title).toBe("De kiem tra Hoa 10 (v2)")
 			})
 	)
+
+	it.effect(
+		"prevents a slower v1 R2 exam fetch from rolling back a newer v2 exam already written into state.examsById",
+		() =>
+			Effect.gen(function* () {
+				const indexRepo = makeInMemoryCurriculumIndexRepository()
+				const r2Bucket = makeInMemoryR2Bucket()
+				const baseReader = makeR2ContentPackReader(r2Bucket)
+				const v1Exam: MockExam = { ...seedExam, version: 1, title: "Exam v1" }
+				const v2Exam: MockExam = { ...seedExam, version: 2, title: "Exam v2" }
+				yield* baseReader.writeExamPack(v1Exam)
+				yield* indexRepo.upsertExamIndexRow({
+					examId: seedExam.examId,
+					title: v1Exam.title,
+					stage: v1Exam.stage,
+					gradeOrTrack: v1Exam.gradeOrTrack,
+					subject: v1Exam.subject,
+					examCategory: "mock_exam",
+					durationSeconds: v1Exam.durationSeconds,
+					version: 1,
+					r2Key: r2KeyForExamPack(seedExam.examId, 1),
+					updatedAt: new Date(1_710_000_000_000)
+				})
+				const state = createExamProgressMemoryState({
+					exams: [],
+					indexRepo,
+					r2Reader: {
+						...baseReader,
+						readExamPack: (examId, version) =>
+							baseReader.readExamPack(examId, version).pipe(
+								Effect.tap(() =>
+									Effect.sync(() => {
+										state.examsById.set(seedExam.examId, v2Exam)
+									})
+								)
+							)
+					}
+				})
+				const examStore = makeExamStoreService(state)
+				const started = yield* examStore.startExamAttempt({
+					userId: studentId,
+					examId: seedExam.examId,
+					startedAtEpochMs: 1_000_000
+				})
+				expect(started.exam.version).toBe(2)
+				expect(state.examsById.get(seedExam.examId)?.version).toBe(2)
+			})
+	)
 })

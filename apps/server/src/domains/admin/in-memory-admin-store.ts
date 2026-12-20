@@ -27,7 +27,7 @@ import {
 	validateConceptPackDeep,
 	validateMarkdownStemBlocks
 } from "@ahademy/domain"
-import { Clock, Effect, Layer, Option } from "effect"
+import { Clock, Effect, Layer, Option, Semaphore } from "effect"
 import { toConceptSummary } from "../curriculum/curriculum-store"
 import { type AdminSeedState, AdminStore } from "./admin-store"
 import { CurrentAuthActor } from "./current-auth-actor"
@@ -98,6 +98,7 @@ export const makeInMemoryAdminStoreLayer = (
 		const postsById = new Map<ThreadId, CommunityPostRecord>(
 			(seed.posts ?? []).map((post) => [post.threadId, post])
 		)
+		const moderationSemaphore = Semaphore.makeUnsafe(1)
 		const teacherRequestsByUserId = new Map<
 			UserId,
 			TeacherVerificationRequestRecord
@@ -171,10 +172,10 @@ export const makeInMemoryAdminStoreLayer = (
 					seed.indexRepo !== undefined
 						? yield* seed.indexRepo.deleteConceptIndexRow(conceptId)
 						: false
+				const existedInMap = packsById.delete(conceptId)
 				if (seed.r2Reader !== undefined && versionToDelete !== undefined) {
 					yield* seed.r2Reader.deleteConceptPack(conceptId, versionToDelete)
 				}
-				const existedInMap = packsById.delete(conceptId)
 				return {
 					conceptId,
 					deleted: existedInMap || existedInIndex
@@ -301,102 +302,127 @@ export const makeInMemoryAdminStoreLayer = (
 			),
 			banUserAccount: Effect.fn("AdminStore.banUserAccount")(function*(input) {
 				yield* verifyAdmin(input.actorUserId)
-				const nowMs = yield* Clock.currentTimeMillis
-				const target = usersById.get(input.targetUserId)
-				const { banExpires: _omittedBanExpires, ...restTarget } = target ?? {}
-				const banExpiresInSeconds = input.banExpiresInSeconds
-				let banExpires: Date | undefined
-				if (
-					banExpiresInSeconds !== undefined &&
-					Number.isFinite(banExpiresInSeconds) &&
-					banExpiresInSeconds > 0
-				) {
-					banExpires = new Date(nowMs + banExpiresInSeconds * 1000)
-				}
-				usersById.set(input.targetUserId, {
-					...restTarget,
-					id: input.targetUserId,
-					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
-					role: target?.role ?? "user",
-					banned: true,
-					banReason: input.banReason,
-					...(banExpires !== undefined ? { banExpires } : {})
-				})
-				if (seed.db !== undefined) {
-					yield* persistUserBanInDb(seed.db, {
-						userId: input.targetUserId,
-						banReason: input.banReason,
-						banExpires: banExpires ?? null,
-						updatedAt: new Date(nowMs)
+				return yield* moderationSemaphore.withPermits(1)(
+					Effect.gen(function* () {
+						const nowMs = yield* Clock.currentTimeMillis
+						const target = usersById.get(input.targetUserId)
+						const banExpiresInSeconds = input.banExpiresInSeconds
+						let banExpires: Date | undefined
+						if (
+							banExpiresInSeconds !== undefined &&
+							Number.isFinite(banExpiresInSeconds) &&
+							banExpiresInSeconds > 0
+						) {
+							banExpires = new Date(nowMs + banExpiresInSeconds * 1000)
+						}
+						if (seed.db !== undefined) {
+							yield* persistUserBanInDb(seed.db, {
+								userId: input.targetUserId,
+								banReason: input.banReason,
+								banExpires: banExpires ?? null,
+								updatedAt: new Date(nowMs)
+							})
+						}
+						const latestTarget = usersById.get(input.targetUserId) ?? target
+						const {
+							banExpires: _omittedLatestBanExpires,
+							...restLatestTarget
+						} = latestTarget ?? {}
+						usersById.set(input.targetUserId, {
+							...restLatestTarget,
+							id: input.targetUserId,
+							email:
+								latestTarget?.email ??
+								`${input.targetUserId}@ahademy.local`,
+							role: latestTarget?.role ?? "user",
+							banned: true,
+							banReason: input.banReason,
+							...(banExpires !== undefined ? { banExpires } : {})
+						})
+						const hiddenThreadIds = new Set<ThreadId>()
+						const updatedTarget = usersById.get(input.targetUserId)
+						if (
+							input.hideUserContributions &&
+							updatedTarget !== undefined &&
+							isActorCurrentlyBanned(updatedTarget)
+						) {
+							for (const [id, post] of postsById.entries()) {
+								if (post.authorId === input.targetUserId && !post.isHidden) {
+									postsById.set(id, { ...post, isHidden: true })
+									hiddenThreadIds.add(id)
+								}
+							}
+							if (seed.sharedThreadsMap !== undefined) {
+								for (const [id, thread] of seed.sharedThreadsMap.entries()) {
+									if (
+										thread.authorId === input.targetUserId &&
+										!thread.isHidden
+									) {
+										seed.sharedThreadsMap.set(id, { ...thread, isHidden: true })
+										hiddenThreadIds.add(id)
+									}
+								}
+							}
+							if (seed.sharedAnalogiesMap !== undefined) {
+								for (const [id, analogy] of seed.sharedAnalogiesMap.entries()) {
+									if (
+										analogy.authorId === input.targetUserId &&
+										analogy.status !== "hidden"
+									) {
+										seed.sharedAnalogiesMap.set(id, {
+											...analogy,
+											status: "hidden"
+										})
+									}
+								}
+							}
+						}
+						return {
+							userId: input.targetUserId,
+							banned: true,
+							banReason: input.banReason,
+							hiddenPostCount: hiddenThreadIds.size
+						}
 					})
-				}
-				const hiddenThreadIds = new Set<ThreadId>()
-				if (input.hideUserContributions) {
-					for (const [id, post] of postsById.entries()) {
-						if (post.authorId === input.targetUserId && !post.isHidden) {
-							postsById.set(id, { ...post, isHidden: true })
-							hiddenThreadIds.add(id)
-						}
-					}
-					if (seed.sharedThreadsMap !== undefined) {
-						for (const [id, thread] of seed.sharedThreadsMap.entries()) {
-							if (thread.authorId === input.targetUserId && !thread.isHidden) {
-								seed.sharedThreadsMap.set(id, { ...thread, isHidden: true })
-								hiddenThreadIds.add(id)
-							}
-						}
-					}
-					if (seed.sharedAnalogiesMap !== undefined) {
-						for (const [id, analogy] of seed.sharedAnalogiesMap.entries()) {
-							if (
-								analogy.authorId === input.targetUserId &&
-								analogy.status !== "hidden"
-							) {
-								seed.sharedAnalogiesMap.set(id, {
-									...analogy,
-									status: "hidden"
-								})
-							}
-						}
-					}
-				}
-				return {
-					userId: input.targetUserId,
-					banned: true,
-					banReason: input.banReason,
-					hiddenPostCount: hiddenThreadIds.size
-				}
+				)
 			}),
 			unbanUserAccount: Effect.fn("AdminStore.unbanUserAccount")(function*(
 				input
 			) {
 				yield* verifyAdmin(input.actorUserId)
-				const nowMs = yield* Clock.currentTimeMillis
-				const target = usersById.get(input.targetUserId)
-				const {
-					banReason: _omittedBanReason,
-					banExpires: _omittedBanExpires,
-					...restTarget
-				} = target ?? {}
-				usersById.set(input.targetUserId, {
-					...restTarget,
-					id: input.targetUserId,
-					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
-					role: target?.role ?? "user",
-					banned: false
-				})
-				if (seed.db !== undefined) {
-					yield* persistUserUnbanInDb(seed.db, {
-						userId: input.targetUserId,
-						updatedAt: new Date(nowMs)
+				return yield* moderationSemaphore.withPermits(1)(
+					Effect.gen(function* () {
+						const nowMs = yield* Clock.currentTimeMillis
+						const target = usersById.get(input.targetUserId)
+						if (seed.db !== undefined) {
+							yield* persistUserUnbanInDb(seed.db, {
+								userId: input.targetUserId,
+								updatedAt: new Date(nowMs)
+							})
+						}
+						const latestTarget = usersById.get(input.targetUserId) ?? target
+						const {
+							banReason: _omittedLatestBanReason,
+							banExpires: _omittedLatestBanExpires,
+							...restLatestTarget
+						} = latestTarget ?? {}
+						usersById.set(input.targetUserId, {
+							...restLatestTarget,
+							id: input.targetUserId,
+							email:
+								latestTarget?.email ??
+								`${input.targetUserId}@ahademy.local`,
+							role: latestTarget?.role ?? "user",
+							banned: false
+						})
+						return {
+							userId: input.targetUserId,
+							banned: false,
+							banReason: "",
+							hiddenPostCount: 0
+						}
 					})
-				}
-				return {
-					userId: input.targetUserId,
-					banned: false,
-					banReason: "",
-					hiddenPostCount: 0
-				}
+				)
 			}),
 			requestTeacherVerification: Effect.fn(
 				"AdminStore.requestTeacherVerification"

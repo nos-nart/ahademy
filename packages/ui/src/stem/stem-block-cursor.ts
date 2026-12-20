@@ -49,16 +49,22 @@ export function isCursorInsideMultilineStemBlock(text: string, cursorOffset: num
 			continue
 		}
 
-		const fenceMatch = OPENING_FENCE_PATTERN.exec(lineText)
-		if (fenceMatch !== null) {
-			const marker = fenceMatch[1] ?? "```"
-			activeFenceChar = marker[0] === "~" ? "~" : "`"
-			activeFenceLen = marker.length
-			if (isCursorLine) {
-				return true
+		if (!inDisplayMathBlock) {
+			const fenceMatch = OPENING_FENCE_PATTERN.exec(lineText)
+			if (fenceMatch !== null) {
+				const marker = fenceMatch[1] ?? "```"
+				const infoString = lineText.slice(fenceMatch[0].length)
+				const isInlineBacktickSpan = marker[0] === "`" && infoString.includes("`")
+				if (!isInlineBacktickSpan) {
+					activeFenceChar = marker[0] === "~" ? "~" : "`"
+					activeFenceLen = marker.length
+					if (isCursorLine) {
+						return true
+					}
+					currentOffset += lineText.length + 1
+					continue
+				}
 			}
-			currentOffset += lineText.length + 1
-			continue
 		}
 
 		if (trimmed === "$$") {

@@ -105,6 +105,7 @@ export const makeOpenCodeServerOwner = (input: {
 				const scope = state.serverScope
 				state.server = null
 				state.serverScope = null
+				state.borrowers = 0
 				if (scope !== null) {
 					yield* Scope.close(scope, Exit.void)
 				}
@@ -171,10 +172,17 @@ export const makeOpenCodeServerOwner = (input: {
 				}
 
 				let exited = false
+				let earlyExitCode: number | null = null
+				let earlySpawnError: Error | null = null
 				let diagnosticRing = ""
-				spawnResult.once("exit", () => {
+				spawnResult.once("exit", (code) => {
 					exited = true
+					earlyExitCode = code
 				})
+				const captureEarlyError = (err: Error) => {
+					earlySpawnError = err
+				}
+				spawnResult.once("error", captureEarlyError)
 
 				yield* writeOpenCodeLedgerEntry(input.stateDir, {
 					pid: childPid,
@@ -243,10 +251,16 @@ export const makeOpenCodeServerOwner = (input: {
 							spawnResult.off("exit", onExit)
 							spawnResult.off("error", onError)
 						}
+						spawnResult.off("error", captureEarlyError)
 						spawnResult.stdout.on("data", onData)
 						spawnResult.stderr.on("data", onData)
 						spawnResult.once("exit", onExit)
 						spawnResult.once("error", onError)
+						if (earlySpawnError !== null) {
+							onError(earlySpawnError)
+						} else if (exited) {
+							onExit(earlyExitCode)
+						}
 						return Effect.sync(cleanup)
 					}
 				).pipe(
@@ -293,6 +307,7 @@ export const makeOpenCodeServerOwner = (input: {
 				spawnResult.once("exit", () => {
 					if (state.server === managed) {
 						state.server = null
+						state.borrowers = 0
 					}
 				})
 
@@ -315,7 +330,7 @@ export const makeOpenCodeServerOwner = (input: {
 				}
 				state.server = started.value
 				state.serverScope = serverScope
-				state.borrowers += 1
+				state.borrowers = 1
 				return started.value
 			})
 		)
@@ -323,10 +338,13 @@ export const makeOpenCodeServerOwner = (input: {
 		const release = (server: ManagedOpenCodeServer): Effect.Effect<void> =>
 			mutex.withPermit(
 				Effect.gen(function* () {
+					if (state.server !== server) {
+						return
+					}
 					if (state.borrowers > 0) {
 						state.borrowers -= 1
 					}
-					if (state.borrowers === 0 && state.server === server) {
+					if (state.borrowers === 0) {
 						const scheduledFiber = yield* Effect.sleep(Duration.millis(idleTtlMs)).pipe(
 							Effect.andThen(
 								mutex.withPermit(

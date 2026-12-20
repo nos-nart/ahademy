@@ -147,24 +147,28 @@ export const makeDesktopSecretVault = (input: {
 			),
 		set: (key, value) =>
 			semaphore.withPermits(1)(
-				Effect.gen(function* () {
-					const map = yield* ensureLoaded()
-					const nextMap = new Map(map)
-					nextMap.set(key, value)
-					yield* persistMap(nextMap)
-					cachedMap = nextMap
-				})
+				Effect.uninterruptible(
+					Effect.gen(function* () {
+						const map = yield* ensureLoaded()
+						const nextMap = new Map(map)
+						nextMap.set(key, value)
+						yield* persistMap(nextMap)
+						cachedMap = nextMap
+					})
+				)
 			),
 		delete: (key) =>
 			semaphore.withPermits(1)(
-				Effect.gen(function* () {
-					const map = yield* ensureLoaded()
-					const nextMap = new Map(map)
-					if (nextMap.delete(key)) {
-						yield* persistMap(nextMap)
-						cachedMap = nextMap
-					}
-				})
+				Effect.uninterruptible(
+					Effect.gen(function* () {
+						const map = yield* ensureLoaded()
+						const nextMap = new Map(map)
+						if (nextMap.delete(key)) {
+							yield* persistMap(nextMap)
+							cachedMap = nextMap
+						}
+					})
+				)
 			),
 		clearAll: () =>
 			semaphore.withPermits(1)(

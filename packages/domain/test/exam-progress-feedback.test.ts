@@ -321,5 +321,12 @@ describe("exam attempt summaries, post-submit feedback, and library filtering", 
 		expect(progress.totalAttemptsCount).toBe(3)
 		expect(progress.averageLastScoreOutOf10).toBe(6.5)
 		expect(progress.completionPercent).toBe(67)
+
+		const duplicatedProgress = computeExamLibraryProgress(exams, [
+			...summaries,
+			...summaries
+		])
+		expect(duplicatedProgress.attemptedExamsCount).toBe(2)
+		expect(duplicatedProgress.completionPercent).toBe(67)
 	})
 })

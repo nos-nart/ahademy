@@ -147,9 +147,16 @@ export const startDaemonHttpServer = (
 	config: DaemonHttpServerConfig
 ): Effect.Effect<{ readonly port: number }, Error, Scope.Scope> =>
 	Effect.acquireRelease(
-		Effect.callback<{ readonly server: NodeHttp.Server; readonly port: number }, Error>(
-			(resume) => {
-				const allowedSet = new Set(config.allowedOrigins)
+		Effect.callback<
+			{
+				readonly server: NodeHttp.Server
+				readonly port: number
+				readonly activeStreamFibers: Set<Fiber.Fiber<void, never>>
+			},
+			Error
+		>((resume) => {
+			const allowedSet = new Set(config.allowedOrigins)
+			const activeStreamFibers = new Set<Fiber.Fiber<void, never>>()
 
 				const handleRequest = async (
 					req: NodeHttp.IncomingMessage,
@@ -261,6 +268,10 @@ export const startDaemonHttpServer = (
 							return
 						}
 
+						if (res.closed || res.destroyed) {
+							return
+						}
+
 						res.writeHead(200, {
 							"content-type": "text/event-stream; charset=utf-8",
 							"cache-control": "no-cache, no-transform",
@@ -270,7 +281,8 @@ export const startDaemonHttpServer = (
 								: {})
 						})
 
-						const fiber = Effect.runFork(
+						let streamFiber: Fiber.Fiber<void, never> | null = null
+						streamFiber = Effect.runFork(
 							config.registry.streamChat(decoded.success).pipe(
 								Stream.runForEach((chunk) =>
 									Effect.sync(() => {
@@ -295,6 +307,9 @@ export const startDaemonHttpServer = (
 								),
 								Effect.ensuring(
 									Effect.sync(() => {
+										if (streamFiber !== null) {
+											activeStreamFibers.delete(streamFiber)
+										}
 										if (!res.writableEnded) {
 											res.end()
 										}
@@ -302,13 +317,19 @@ export const startDaemonHttpServer = (
 								)
 							)
 						)
+						const currentFiber = streamFiber
+						activeStreamFibers.add(currentFiber)
 
-						// Interrupt on response close before completion; req.close fires as soon as request body finishes.
-						res.once("close", () => {
+						const interruptIfIncomplete = () => {
 							if (!res.writableEnded) {
-								Effect.runFork(Fiber.interrupt(fiber))
+								Effect.runFork(Fiber.interrupt(currentFiber))
 							}
-						})
+						}
+						// Interrupt on response close before completion; req.close fires as soon as request body finishes.
+						res.once("close", interruptIfIncomplete)
+						if (res.closed || res.destroyed) {
+							interruptIfIncomplete()
+						}
 						return
 					}
 
@@ -322,13 +343,15 @@ export const startDaemonHttpServer = (
 
 				const server = NodeHttp.createServer((req, res) => {
 					void handleRequest(req, res).catch(() => {
-						if (!res.writableEnded) {
+						if (!res.headersSent && !res.writableEnded) {
 							writeJsonResponse(
 								res,
 								500,
 								encodeJsonError("Internal daemon error"),
 								null
 							)
+						} else if (!res.writableEnded) {
+							res.end()
 						}
 					})
 				})
@@ -338,18 +361,28 @@ export const startDaemonHttpServer = (
 				server.listen(config.port, "127.0.0.1", () => {
 					const address = server.address()
 					const boundPort = isAddressInfo(address) ? address.port : config.port
-					resume(Effect.succeed({ server, port: boundPort }))
+					resume(Effect.succeed({ server, port: boundPort, activeStreamFibers }))
 				})
 
 				return Effect.sync(() => {
 					server.close()
+					server.closeAllConnections()
 				})
 			}
 		),
-		({ server }) =>
-			Effect.callback<void>((resume) => {
-				server.close(() => {
-					resume(Effect.void)
+		({ server, activeStreamFibers }) =>
+			Effect.gen(function* () {
+				const fibers = Array.from(activeStreamFibers)
+				activeStreamFibers.clear()
+				yield* Effect.forEach(fibers, (f) => Fiber.interrupt(f), {
+					concurrency: "unbounded",
+					discard: true
+				})
+				yield* Effect.callback<void>((resume) => {
+					server.close(() => {
+						resume(Effect.void)
+					})
+					server.closeAllConnections()
 				})
 			})
 	).pipe(Effect.map(({ port }) => ({ port })))

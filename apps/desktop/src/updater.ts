@@ -48,6 +48,7 @@ export const makeDesktopUpdaterController = (input: {
 	let resumeAttached = false
 	let pendingVersion: string | null = null
 	let updaterPromise: Promise<AppUpdater> | null = null
+	let inFlightOp: "none" | "checking" | "downloading" | "installing" = "none"
 
 	const publishStatus = (next: DesktopUpdateStatus): void => {
 		currentStatus = next
@@ -61,7 +62,7 @@ export const makeDesktopUpdaterController = (input: {
 		if (updaterPromise !== null) {
 			return updaterPromise
 		}
-		updaterPromise = import("electron-updater").then(({ autoUpdater }) => {
+		const pending = import("electron-updater").then(({ autoUpdater }) => {
 			autoUpdater.autoDownload = false
 			autoUpdater.autoInstallOnAppQuit = true
 			autoUpdater.on("checking-for-update", () => {
@@ -99,47 +100,79 @@ export const makeDesktopUpdaterController = (input: {
 			})
 			return autoUpdater
 		})
-		return updaterPromise
-	}
-
-	const checkForUpdates = (): Effect.Effect<DesktopUpdateStatus> => {
-		if (disabled) {
-			return Effect.succeed({ _tag: "Disabled" } satisfies DesktopUpdateStatus)
-		}
-		if (
-			currentStatus._tag === "Checking" ||
-			currentStatus._tag === "Downloading" ||
-			currentStatus._tag === "Ready"
-		) {
-			return Effect.sync(() => currentStatus)
-		}
-		return Effect.tryPromise({
-			try: async () => {
-				const updater = await getAutoUpdater()
-				await updater.checkForUpdates()
-				return currentStatus
-			},
-			catch: (cause) =>
-				cause instanceof Error ? cause : new Error(String(cause))
-		}).pipe(
-			Effect.catch((err) => {
-				const errStatus: DesktopUpdateStatus = {
-					_tag: "Error",
-					message: sanitizeUpdateError(err)
+		updaterPromise = pending
+		void pending.then(
+			() => undefined,
+			() => {
+				if (updaterPromise === pending) {
+					updaterPromise = null
 				}
-				publishStatus(errStatus)
-				return Effect.succeed(errStatus)
-			})
+			}
 		)
+		return pending
 	}
 
-	const downloadAndInstall = (): Effect.Effect<void> => {
-		if (disabled) {
-			return Effect.void
-		}
-		return Effect.gen(function* () {
+	const checkForUpdates = (): Effect.Effect<DesktopUpdateStatus> =>
+		Effect.suspend(() => {
+			if (disabled) {
+				return Effect.succeed({
+					_tag: "Disabled"
+				} satisfies DesktopUpdateStatus)
+			}
+			if (
+				inFlightOp !== "none" ||
+				currentStatus._tag === "Checking" ||
+				currentStatus._tag === "Available" ||
+				currentStatus._tag === "Downloading" ||
+				currentStatus._tag === "Ready"
+			) {
+				return Effect.sync(() => currentStatus)
+			}
+			inFlightOp = "checking"
+			publishStatus({ _tag: "Checking" })
+			return Effect.tryPromise({
+				try: async () => {
+					const updater = await getAutoUpdater()
+					await updater.checkForUpdates()
+					if (currentStatus._tag === "Checking") {
+						publishStatus({ _tag: "Idle" })
+					}
+					return currentStatus
+				},
+				catch: (cause) =>
+					cause instanceof Error ? cause : new Error(String(cause))
+			}).pipe(
+				Effect.catch((err) => {
+					const errStatus: DesktopUpdateStatus = {
+						_tag: "Error",
+						message: sanitizeUpdateError(err)
+					}
+					publishStatus(errStatus)
+					return Effect.succeed(errStatus)
+				}),
+				Effect.ensuring(
+					Effect.sync(() => {
+						if (inFlightOp === "checking") {
+							inFlightOp = "none"
+						}
+					})
+				)
+			)
+		})
+
+	const downloadAndInstall = (): Effect.Effect<void> =>
+		Effect.suspend(() => {
+			if (disabled || inFlightOp !== "none") {
+				return Effect.void
+			}
 			if (currentStatus._tag === "Available") {
-				yield* Effect.tryPromise({
+				inFlightOp = "downloading"
+				publishStatus({
+					_tag: "Downloading",
+					version: currentStatus.version,
+					percent: 0
+				})
+				return Effect.tryPromise({
 					try: async () => {
 						const updater = await getAutoUpdater()
 						await updater.downloadUpdate()
@@ -154,32 +187,49 @@ export const makeDesktopUpdaterController = (input: {
 								message: sanitizeUpdateError(err)
 							})
 						})
+					),
+					Effect.ensuring(
+						Effect.sync(() => {
+							if (inFlightOp === "downloading") {
+								inFlightOp = "none"
+							}
+						})
 					)
 				)
-				return
 			}
 			if (currentStatus._tag === "Ready") {
-				yield* input.daemonManager.stop()
-				const quitResult = yield* Effect.result(
-					Effect.tryPromise({
-						try: async () => {
-							const updater = await getAutoUpdater()
-							updater.quitAndInstall(true, true)
-						},
-						catch: (cause) =>
-							cause instanceof Error ? cause : new Error(String(cause))
-					})
+				inFlightOp = "installing"
+				return Effect.gen(function* () {
+					yield* input.daemonManager.stop()
+					const quitResult = yield* Effect.result(
+						Effect.tryPromise({
+							try: async () => {
+								const updater = await getAutoUpdater()
+								updater.quitAndInstall(true, true)
+							},
+							catch: (cause) =>
+								cause instanceof Error ? cause : new Error(String(cause))
+						})
+					)
+					if (quitResult._tag === "Failure") {
+						publishStatus({
+							_tag: "Error",
+							message: sanitizeUpdateError(quitResult.failure)
+						})
+						yield* Effect.result(input.daemonManager.start())
+					}
+				}).pipe(
+					Effect.ensuring(
+						Effect.sync(() => {
+							if (inFlightOp === "installing") {
+								inFlightOp = "none"
+							}
+						})
+					)
 				)
-				if (quitResult._tag === "Failure") {
-					publishStatus({
-						_tag: "Error",
-						message: sanitizeUpdateError(quitResult.failure)
-					})
-					yield* Effect.result(input.daemonManager.start())
-				}
 			}
+			return Effect.void
 		})
-	}
 
 	const onResume = (): void => {
 		void Effect.runPromise(checkForUpdates())
@@ -189,6 +239,7 @@ export const makeDesktopUpdaterController = (input: {
 		if (disabled) {
 			return
 		}
+		stopSchedule()
 		initialTimer = setTimeout(() => {
 			void Effect.runPromise(checkForUpdates())
 		}, INITIAL_CHECK_DELAY_MS)
