@@ -19,6 +19,7 @@ export interface StepperContextValue {
 	setActiveStep: (step: number) => void;
 	orientation: StepperOrientation;
 	registerTrigger: (node: HTMLButtonElement | null) => void;
+	unregisterTrigger: (node: HTMLButtonElement | null) => void;
 	triggerNodes: HTMLButtonElement[];
 	focusNext: (currentIdx: number) => void;
 	focusPrev: (currentIdx: number) => void;
@@ -76,13 +77,22 @@ const StepperRoot = React.forwardRef<HTMLDivElement, StepperProps>(
 
 		const registerTrigger = React.useCallback((node: HTMLButtonElement | null) => {
 			setTriggerNodes((prev) => {
-				if (node && !prev.includes(node)) {
-					return [...prev, node];
+				if (node === null) {
+					const connected = prev.filter((n) => n.isConnected);
+					return connected.length === prev.length ? prev : connected;
 				}
-				if (!node && prev.includes(node!)) {
-					return prev.filter((n) => n !== node);
+				const connected = prev.filter((n) => n.isConnected);
+				if (!connected.includes(node)) {
+					return [...connected, node];
 				}
-				return prev;
+				return connected.length === prev.length ? prev : connected;
+			});
+		}, []);
+
+		const unregisterTrigger = React.useCallback((node: HTMLButtonElement | null) => {
+			setTriggerNodes((prev) => {
+				const next = prev.filter((n) => n !== node && n.isConnected);
+				return next.length === prev.length ? prev : next;
 			});
 		}, []);
 
@@ -108,6 +118,7 @@ const StepperRoot = React.forwardRef<HTMLDivElement, StepperProps>(
 				setActiveStep: handleSetActiveStep,
 				orientation,
 				registerTrigger,
+				unregisterTrigger,
 				triggerNodes,
 				focusNext: (currentIdx: number) => {
 					if (triggerNodes.length > 0) focusTrigger((currentIdx + 1) % triggerNodes.length);
@@ -129,6 +140,7 @@ const StepperRoot = React.forwardRef<HTMLDivElement, StepperProps>(
 			handleSetActiveStep,
 			orientation,
 			registerTrigger,
+			unregisterTrigger,
 			triggerNodes,
 			indicators,
 		]);
@@ -245,6 +257,7 @@ const StepperTrigger = React.forwardRef<HTMLButtonElement, StepperTriggerProps>(
 			setActiveStep,
 			activeStep,
 			registerTrigger,
+			unregisterTrigger,
 			triggerNodes,
 			focusNext,
 			focusPrev,
@@ -274,13 +287,14 @@ const StepperTrigger = React.forwardRef<HTMLButtonElement, StepperTriggerProps>(
 		);
 
 		React.useEffect(() => {
-			if (btnRef.current) {
-				registerTrigger(btnRef.current);
+			const node = btnRef.current;
+			if (node) {
+				registerTrigger(node);
 			}
 			return () => {
-				registerTrigger(null);
+				unregisterTrigger(node);
 			};
-		}, [registerTrigger]);
+		}, [registerTrigger, unregisterTrigger]);
 
 		const myIdx = React.useMemo(
 			() => triggerNodes.findIndex((n) => n === btnRef.current),

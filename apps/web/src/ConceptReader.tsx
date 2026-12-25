@@ -3414,9 +3414,20 @@ function createConceptReaderHandlers({
 					voteState: "helpful",
 					submitted: true
 				})
-				submitLessonFeedbackInAtoms(registry, {
+				void submitLessonFeedbackInAtoms(registry, {
 					conceptId: pack.conceptId,
 					isHelpful: true
+				}).then((ok) => {
+					if (!ok) {
+						const latest = registry.get(footerAtom)
+						if (latest.voteState === "helpful" && latest.submitted) {
+							registry.set(footerAtom, {
+								...latest,
+								voteState: "idle",
+								submitted: false
+							})
+						}
+					}
 				})
 			},
 			onVoteUnhelpful: () => {
@@ -3446,13 +3457,23 @@ function createConceptReaderHandlers({
 					voteState: "unhelpful",
 					submitted: true
 				})
-				submitLessonFeedbackInAtoms(registry, {
+				void submitLessonFeedbackInAtoms(registry, {
 					conceptId: pack.conceptId,
 					isHelpful: false,
 					reason: current.selectedReason,
 					...(current.comment.trim().length > 0
 						? { commentMarkdown: current.comment.trim() }
 						: {})
+				}).then((ok) => {
+					if (!ok) {
+						const latest = registry.get(footerAtom)
+						if (latest.voteState === "unhelpful" && latest.submitted) {
+							registry.set(footerAtom, {
+								...latest,
+								submitted: false
+							})
+						}
+					}
 				})
 			}
 		}

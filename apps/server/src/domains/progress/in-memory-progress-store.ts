@@ -27,7 +27,9 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 						if (attempt.userId !== userId || attempt.scoreSummary === undefined) {
 							return false
 						}
-						const exam = state.examsById.get(attempt.examId)
+						const exam =
+							state.attemptExamsById.get(attempt.attemptId) ??
+							state.examsById.get(attempt.examId)
 						return exam?.hasOfficialAnswerKey !== false
 					}
 				)
@@ -102,6 +104,11 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 						attempt.submittedAtEpochMs === undefined ||
 						attempt.scoreSummary === undefined
 					) {
+						continue
+					}
+					const attemptExam =
+						state.attemptExamsById.get(attempt.attemptId) ?? exam
+					if (attemptExam?.hasOfficialAnswerKey === false) {
 						continue
 					}
 					const trackedUser = state.sharedUsersMap?.get(attempt.userId)

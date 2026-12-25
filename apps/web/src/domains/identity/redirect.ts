@@ -29,6 +29,16 @@ export type InternalRedirectPath = typeof InternalRedirectPath.Type
 const ROOT_INTERNAL_REDIRECT_PATH: InternalRedirectPath =
 	InternalRedirectPath.make("/")
 
+const INTERNAL_URL_BASE = "https://ahademy.invalid"
+
+const decodePathnameSafely = (pathname: string): string => {
+	try {
+		return decodeURIComponent(pathname)
+	} catch {
+		return pathname
+	}
+}
+
 export function sanitizeInternalRedirectPath(raw: unknown): InternalRedirectPath {
 	if (typeof raw !== "string") {
 		return ROOT_INTERNAL_REDIRECT_PATH
@@ -37,11 +47,25 @@ export function sanitizeInternalRedirectPath(raw: unknown): InternalRedirectPath
 	if (!isValidInternalRedirectString(trimmed)) {
 		return ROOT_INTERNAL_REDIRECT_PATH
 	}
-	return InternalRedirectPath.make(trimmed)
+	const resolved = URL.parse(trimmed, INTERNAL_URL_BASE)
+	if (
+		resolved === null ||
+		resolved.origin !== INTERNAL_URL_BASE ||
+		resolved.pathname.startsWith("//")
+	) {
+		return ROOT_INTERNAL_REDIRECT_PATH
+	}
+	const collapsedPathname = resolved.pathname.replace(/\/{2,}/g, "/")
+	const canonical = `${collapsedPathname}${resolved.search}${resolved.hash}`
+	if (!isValidInternalRedirectString(canonical)) {
+		return ROOT_INTERNAL_REDIRECT_PATH
+	}
+	return InternalRedirectPath.make(canonical)
 }
 
 const stripLocaleAndTrailingSlash = (pathname: string): string => {
-	const withoutLocale = pathname.replace(/^(?:\/(?:en|vi))+(?=\/|$)/i, "")
+	const decoded = decodePathnameSafely(pathname).replace(/\/{2,}/g, "/")
+	const withoutLocale = decoded.replace(/^(?:\/(?:en|vi))+(?=\/|$)/i, "")
 	const normalized = withoutLocale.length === 0 ? "/" : withoutLocale
 	return normalized.length > 1 ? normalized.replace(/\/+$/, "") : normalized
 }

@@ -31,7 +31,9 @@ import {
 	TableHeader,
 	TableRow
 } from "@ahademy/ui"
-import { useMemo, useState } from "react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { Atom } from "effect/reactivity"
+import { useMemo, useRef, useState } from "react"
 import { type I18nMessages, useI18n } from "./i18n"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 
@@ -113,6 +115,7 @@ function PostQuestionDialog({
 	mentionItems,
 	draftTitle,
 	draftBody,
+	isSubmittingQuestion,
 	onChangeTitle,
 	onChangeBody,
 	onSubmitQuestion
@@ -124,12 +127,15 @@ function PostQuestionDialog({
 	readonly mentionItems: ReturnType<typeof buildCommunityMentionItems>
 	readonly draftTitle: string
 	readonly draftBody: string
+	readonly isSubmittingQuestion: boolean
 	readonly onChangeTitle: (value: string) => void
 	readonly onChangeBody: (value: string) => void
 	readonly onSubmitQuestion: () => void
 }) {
 	const isSubmitDisabled =
-		draftTitle.trim().length === 0 || draftBody.trim().length === 0
+		isSubmittingQuestion ||
+		draftTitle.trim().length === 0 ||
+		draftBody.trim().length === 0
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -207,6 +213,7 @@ function CommunityForumHeader({
 	mentionItems,
 	draftTitle,
 	draftBody,
+	isSubmittingQuestion,
 	onChangeTitle,
 	onChangeBody,
 	onSubmitQuestion,
@@ -221,6 +228,7 @@ function CommunityForumHeader({
 	readonly mentionItems: ReturnType<typeof buildCommunityMentionItems>
 	readonly draftTitle: string
 	readonly draftBody: string
+	readonly isSubmittingQuestion: boolean
 	readonly onChangeTitle: (value: string) => void
 	readonly onChangeBody: (value: string) => void
 	readonly onSubmitQuestion: () => void
@@ -268,6 +276,7 @@ function CommunityForumHeader({
 					mentionItems={mentionItems}
 					draftTitle={draftTitle}
 					draftBody={draftBody}
+					isSubmittingQuestion={isSubmittingQuestion}
 					onChangeTitle={onChangeTitle}
 					onChangeBody={onChangeBody}
 					onSubmitQuestion={onSubmitQuestion}
@@ -450,6 +459,7 @@ function ThreadReplyComposer({
 	communityCopy,
 	mentionItems,
 	draft,
+	isSubmittingReply,
 	onChangeAnalogy,
 	onChangeHint,
 	onSubmitReply
@@ -459,11 +469,13 @@ function ThreadReplyComposer({
 	readonly communityCopy: I18nMessages["community"]
 	readonly mentionItems: ReturnType<typeof buildCommunityMentionItems>
 	readonly draft: ReplyDraft | undefined
+	readonly isSubmittingReply: boolean
 	readonly onChangeAnalogy: (value: string) => void
 	readonly onChangeHint: (value: string) => void
 	readonly onSubmitReply: () => void
 }) {
 	const isReplyEmpty =
+		isSubmittingReply ||
 		draft === undefined ||
 		draft.analogyMarkdown.trim().length === 0 ||
 		draft.backwardHintMarkdown.trim().length === 0
@@ -542,12 +554,13 @@ function ThreadCard({
 	communityCopy,
 	mentionItems,
 	draft,
+	isSubmittingReply,
 	onRequireLogin,
 	onCastHelpfulVote,
 	onEndorseReplyAsTeacher,
 	onChangeAnalogy,
 	onChangeHint,
-	onReplyToThread
+	onSubmitReply
 }: {
 	readonly entry: ThreadWithReplies
 	readonly endorsedReplyIdSet: ReadonlySet<string>
@@ -558,6 +571,7 @@ function ThreadCard({
 	readonly communityCopy: I18nMessages["community"]
 	readonly mentionItems: ReturnType<typeof buildCommunityMentionItems>
 	readonly draft: ReplyDraft | undefined
+	readonly isSubmittingReply: boolean
 	readonly onRequireLogin?: (() => void) | undefined
 	readonly onCastHelpfulVote?:
 		| ((
@@ -568,13 +582,7 @@ function ThreadCard({
 	readonly onEndorseReplyAsTeacher?: ((replyId: string) => void) | undefined
 	readonly onChangeAnalogy: (value: string) => void
 	readonly onChangeHint: (value: string) => void
-	readonly onReplyToThread?:
-		| ((input: {
-				readonly threadId: ThreadId
-				readonly analogyMarkdown: string
-				readonly backwardHintMarkdown: string
-		  }) => void | Promise<boolean>)
-		| undefined
+	readonly onSubmitReply?: (() => void) | undefined
 }) {
 	const { thread, replies } = entry
 	return (
@@ -632,34 +640,17 @@ function ThreadCard({
 							</Button>
 						</div>
 					) : null
-				) : onReplyToThread !== undefined ? (
+				) : onSubmitReply !== undefined ? (
 					<ThreadReplyComposer
 						threadId={thread.threadId}
 						locale={locale}
 						communityCopy={communityCopy}
 						mentionItems={mentionItems}
 						draft={draft}
+						isSubmittingReply={isSubmittingReply}
 						onChangeAnalogy={onChangeAnalogy}
 						onChangeHint={onChangeHint}
-						onSubmitReply={() => {
-							if (
-								draft !== undefined &&
-								draft.analogyMarkdown.trim().length > 0 &&
-								draft.backwardHintMarkdown.trim().length > 0
-							) {
-								const result = onReplyToThread({
-									threadId: thread.threadId,
-									analogyMarkdown: draft.analogyMarkdown.trim(),
-									backwardHintMarkdown: draft.backwardHintMarkdown.trim()
-								})
-								void Promise.resolve(result).then((ok) => {
-									if (ok !== false) {
-										onChangeAnalogy("")
-										onChangeHint("")
-									}
-								})
-							}
-						}}
+						onSubmitReply={onSubmitReply}
 					/>
 				) : null}
 			</CardContent>
@@ -826,47 +817,143 @@ export function CommunityForum({
 	const [replyDrafts, setReplyDrafts] = useState<Record<string, ReplyDraft>>(
 		{}
 	)
+	const isSubmittingQuestionAtom = useMemo(() => Atom.make(false), [])
+	const isSubmittingQuestion = useAtomValue(isSubmittingQuestionAtom)
+	const setIsSubmittingQuestion = useAtomSet(isSubmittingQuestionAtom)
+	const submittingReplyThreadIdsAtom = useMemo(
+		() => Atom.make<ReadonlySet<string>>(new Set<string>()),
+		[]
+	)
+	const submittingReplyThreadIds = useAtomValue(submittingReplyThreadIdsAtom)
+	const setSubmittingReplyThreadIds = useAtomSet(submittingReplyThreadIdsAtom)
+
+	const isSubmittingQuestionRef = useRef(false)
+	const submittingReplyThreadIdsRef = useRef(new Set<string>())
+	const draftTitleRef = useRef(draftTitle)
+	draftTitleRef.current = draftTitle
+	const draftBodyRef = useRef(draftBody)
+	draftBodyRef.current = draftBody
+	const replyDraftsRef = useRef(replyDrafts)
+	replyDraftsRef.current = replyDrafts
 
 	if (isLoading) {
 		return <CommunityLoadingSkeleton sectionAria={t.community.sectionAria} />
 	}
 
 	const handleSubmitQuestion = () => {
-		const trimmedTitle = draftTitle.trim()
-		const trimmedBody = draftBody.trim()
+		if (isSubmittingQuestionRef.current) {
+			return
+		}
+		const submittedRawTitle = draftTitle
+		const submittedRawBody = draftBody
+		const trimmedTitle = submittedRawTitle.trim()
+		const trimmedBody = submittedRawBody.trim()
 		if (trimmedTitle.length > 0 && trimmedBody.length > 0) {
+			isSubmittingQuestionRef.current = true
+			setIsSubmittingQuestion(true)
 			const result = onCreateThread?.({
 				category: "concept_question",
 				title: trimmedTitle,
 				bodyMarkdown: trimmedBody
 			})
-			void Promise.resolve(result).then(
-				(ok) => {
-					if (ok === false) {
+			void Promise.resolve(result)
+				.then(
+					(ok) => {
+						if (ok === false) {
+							setSubmissionStatus({
+								kind: "error",
+								titleOrMessage:
+									"CreateThread RPC failed or was rejected by server."
+							})
+							return
+						}
+						setSubmissionStatus({
+							kind: "pending_review",
+							titleOrMessage: trimmedTitle
+						})
+						if (draftTitleRef.current === submittedRawTitle) {
+							setDraftTitle("")
+						}
+						if (draftBodyRef.current === submittedRawBody) {
+							setDraftBody("")
+						}
+						if (
+							draftTitleRef.current === submittedRawTitle &&
+							draftBodyRef.current === submittedRawBody
+						) {
+							setIsQuestionModalOpen(false)
+						}
+					},
+					() => {
 						setSubmissionStatus({
 							kind: "error",
 							titleOrMessage:
 								"CreateThread RPC failed or was rejected by server."
 						})
-						return
 					}
-					setSubmissionStatus({
-						kind: "pending_review",
-						titleOrMessage: trimmedTitle
-					})
-					setDraftTitle("")
-					setDraftBody("")
-					setIsQuestionModalOpen(false)
-				},
-				() => {
-					setSubmissionStatus({
-						kind: "error",
-						titleOrMessage:
-							"CreateThread RPC failed or was rejected by server."
+				)
+				.finally(() => {
+					isSubmittingQuestionRef.current = false
+					setIsSubmittingQuestion(false)
+				})
+		}
+	}
+
+	const handleSubmitReplyForThread = (threadId: ThreadId) => {
+		if (
+			onReplyToThread === undefined ||
+			submittingReplyThreadIdsRef.current.has(threadId)
+		) {
+			return
+		}
+		const currentDraft = replyDraftsRef.current[threadId]
+		if (currentDraft === undefined) {
+			return
+		}
+		const submittedRawAnalogy = currentDraft.analogyMarkdown
+		const submittedRawHint = currentDraft.backwardHintMarkdown
+		const trimmedAnalogy = submittedRawAnalogy.trim()
+		const trimmedHint = submittedRawHint.trim()
+		if (trimmedAnalogy.length === 0 || trimmedHint.length === 0) {
+			return
+		}
+		submittingReplyThreadIdsRef.current.add(threadId)
+		setSubmittingReplyThreadIds(new Set(submittingReplyThreadIdsRef.current))
+		const result = onReplyToThread({
+			threadId,
+			analogyMarkdown: trimmedAnalogy,
+			backwardHintMarkdown: trimmedHint
+		})
+		void Promise.resolve(result)
+			.then((ok) => {
+				if (ok !== false) {
+					setReplyDrafts((prev) => {
+						const latest = prev[threadId]
+						if (latest === undefined) {
+							return prev
+						}
+						return {
+							...prev,
+							[threadId]: {
+								analogyMarkdown:
+									latest.analogyMarkdown === submittedRawAnalogy
+										? ""
+										: latest.analogyMarkdown,
+								backwardHintMarkdown:
+									latest.backwardHintMarkdown === submittedRawHint
+										? ""
+										: latest.backwardHintMarkdown
+							}
+						}
 					})
 				}
-			)
-		}
+			})
+			.finally(() => {
+				submittingReplyThreadIdsRef.current.delete(threadId)
+				setSubmittingReplyThreadIds(
+					new Set(submittingReplyThreadIdsRef.current)
+				)
+			})
 	}
 
 	const updateReplyDraftField = (
@@ -901,6 +988,7 @@ export function CommunityForum({
 				mentionItems={mentionItems}
 				draftTitle={draftTitle}
 				draftBody={draftBody}
+				isSubmittingQuestion={isSubmittingQuestion}
 				onChangeTitle={setDraftTitle}
 				onChangeBody={setDraftBody}
 				onSubmitQuestion={handleSubmitQuestion}
@@ -959,6 +1047,9 @@ export function CommunityForum({
 							communityCopy={t.community}
 							mentionItems={mentionItems}
 							draft={replyDrafts[entry.thread.threadId]}
+							isSubmittingReply={submittingReplyThreadIds.has(
+								entry.thread.threadId
+							)}
 							onRequireLogin={onRequireLogin}
 							onCastHelpfulVote={onCastHelpfulVote}
 							onEndorseReplyAsTeacher={onEndorseReplyAsTeacher}
@@ -976,7 +1067,11 @@ export function CommunityForum({
 									value
 								)
 							}
-							onReplyToThread={onReplyToThread}
+							onSubmitReply={
+								onReplyToThread !== undefined
+									? () => handleSubmitReplyForThread(entry.thread.threadId)
+									: undefined
+							}
 						/>
 					))
 				)}

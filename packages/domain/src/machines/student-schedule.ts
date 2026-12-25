@@ -971,7 +971,7 @@ const planResolveRecurringScope = (
 	}
 
 	const parent = root.entries.find((item) => item.entryId === pending.entryId)
-	if (parent === undefined) {
+	if (parent === undefined || parent._tag !== "RecurringWeeklyEntry") {
 		return {
 			nextRoot: { ...root, pendingRecurringScope: null },
 			opsToQueue: []
@@ -987,10 +987,26 @@ const planResolveRecurringScope = (
 	)
 
 	if (event.choice === "only_this_date") {
-		const explicitOverrideId =
+		const requestedOverrideId =
 			existingOverride?.overrideId ??
 			pending.sourceOverrideId ??
 			event.overrideId
+		if (
+			existingOverride === undefined &&
+			requestedOverrideId !== undefined &&
+			root.overrides.some(
+				(item) =>
+					item.overrideId === requestedOverrideId &&
+					(item.entryId !== pending.entryId ||
+						item.occurrenceDate !== pending.occurrenceDate)
+			)
+		) {
+			return {
+				nextRoot: root,
+				opsToQueue: []
+			}
+		}
+		const explicitOverrideId = requestedOverrideId
 		const allocatedOverride =
 			explicitOverrideId !== undefined
 				? { overrideId: explicitOverrideId, nextSeq: seq + 1 }
@@ -1385,7 +1401,20 @@ const planResolveRecurringScope = (
 				updatedAtEpochMs: timestamp
 			}
 			break
-		case "EditOccurrence":
+		case "EditOccurrence": {
+			const nextEffectiveFrom = pending.effectiveFrom ?? parent.effectiveFrom
+			const nextEffectiveUntil = pending.effectiveUntil ?? parent.effectiveUntil
+			if (
+				pending.recurrenceKind === "RecurringWeeklyEntry" &&
+				nextEffectiveFrom !== undefined &&
+				nextEffectiveUntil !== undefined &&
+				compareIsoDateStrings(nextEffectiveFrom, nextEffectiveUntil) > 0
+			) {
+				return {
+					nextRoot: { ...root, pendingRecurringScope: null },
+					opsToQueue: []
+				}
+			}
 			nextEntry = buildScheduleEntryFromSubmission({
 				entryId: parent.entryId,
 				recurrenceKind: pending.recurrenceKind,
@@ -1397,8 +1426,8 @@ const planResolveRecurringScope = (
 				notes: pending.notes,
 				date: pending.date,
 				daysOfWeek: pending.daysOfWeek ?? parent.daysOfWeek,
-				effectiveFrom: pending.effectiveFrom ?? parent.effectiveFrom,
-				effectiveUntil: pending.effectiveUntil ?? parent.effectiveUntil,
+				effectiveFrom: nextEffectiveFrom,
+				effectiveUntil: nextEffectiveUntil,
 				startMinute: pending.startMinute,
 				endMinute: pending.endMinute,
 				linkedConceptId: pending.linkedConceptId ?? parent.linkedConceptId,
@@ -1406,6 +1435,7 @@ const planResolveRecurringScope = (
 				updatedAtEpochMs: timestamp
 			})
 			break
+		}
 	}
 
 	const nextEntries = root.entries.map((item) =>
@@ -2400,9 +2430,37 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 						resolveReadyMutationPlan(planDeleteOccurrence(root, event), select)
 				},
 				ResolveRecurringScope: {
-					guard: ({ event, root }) =>
-						root.pendingRecurringScope !== null &&
-						isNonEmptyTrimmedId(event.overrideId),
+					guard: ({ event, root }) => {
+						if (
+							root.pendingRecurringScope === null ||
+							!isNonEmptyTrimmedId(event.overrideId)
+						) {
+							return false
+						}
+						if (event.choice !== "only_this_date") {
+							return true
+						}
+						const pending = root.pendingRecurringScope
+						const existingOverride = findOverrideForOccurrence(
+							root.overrides,
+							pending.entryId,
+							pending.occurrenceDate
+						)
+						const requestedOverrideId =
+							existingOverride?.overrideId ??
+							pending.sourceOverrideId ??
+							event.overrideId
+						return (
+							existingOverride !== undefined ||
+							requestedOverrideId === undefined ||
+							!root.overrides.some(
+								(item) =>
+									item.overrideId === requestedOverrideId &&
+									(item.entryId !== pending.entryId ||
+										item.occurrenceDate !== pending.occurrenceDate)
+							)
+						)
+					},
 					branches: "afterReadyMutation",
 					resolve: ({ event, root, select }) =>
 						resolveReadyMutationPlan(
@@ -2465,9 +2523,37 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 						queuePlanWhileActive(root, planDeleteOccurrence(root, event))
 				},
 				ResolveRecurringScope: {
-					guard: ({ event, root }) =>
-						root.pendingRecurringScope !== null &&
-						isNonEmptyTrimmedId(event.overrideId),
+					guard: ({ event, root }) => {
+						if (
+							root.pendingRecurringScope === null ||
+							!isNonEmptyTrimmedId(event.overrideId)
+						) {
+							return false
+						}
+						if (event.choice !== "only_this_date") {
+							return true
+						}
+						const pending = root.pendingRecurringScope
+						const existingOverride = findOverrideForOccurrence(
+							root.overrides,
+							pending.entryId,
+							pending.occurrenceDate
+						)
+						const requestedOverrideId =
+							existingOverride?.overrideId ??
+							pending.sourceOverrideId ??
+							event.overrideId
+						return (
+							existingOverride !== undefined ||
+							requestedOverrideId === undefined ||
+							!root.overrides.some(
+								(item) =>
+									item.overrideId === requestedOverrideId &&
+									(item.entryId !== pending.entryId ||
+										item.occurrenceDate !== pending.occurrenceDate)
+							)
+						)
+					},
 					update: "root",
 					data: ({ event, root }) =>
 						queuePlanWhileActive(root, planResolveRecurringScope(root, event))
@@ -2542,6 +2628,8 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 							reconciledSnapshot !== null
 								? reconciledSnapshot.overrides
 								: root.overrides
+						const nextPendingRecurringScope =
+							reconciledSnapshot !== null ? null : root.pendingRecurringScope
 						const didCompleteInitialCloudSync =
 							!root.hasCompletedInitialCloudSync &&
 							nextHasCompletedInitialCloudSync
@@ -2560,6 +2648,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 										...root,
 										entries: nextEntries,
 										overrides: nextOverrides,
+										pendingRecurringScope: nextPendingRecurringScope,
 										undoStack: nextUndoStack,
 										redoStack: nextRedoStack,
 										hasCompletedInitialCloudSync:
@@ -2585,6 +2674,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 									...root,
 									entries: nextEntries,
 									overrides: nextOverrides,
+									pendingRecurringScope: nextPendingRecurringScope,
 									undoStack: nextUndoStack,
 									redoStack: nextRedoStack,
 									hasCompletedInitialCloudSync:

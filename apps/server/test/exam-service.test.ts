@@ -6,13 +6,14 @@ import {
 	ConceptId,
 	ExamAttemptId,
 	ExamId,
+	ExamNotFoundError,
 	MockExam as MockExamSchema,
 	type MockExam,
 	QuestionId,
 	UserId
 } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Deferred, Effect, Fiber, Layer, Option, Schema } from "effect"
 import {
 	ExamRpcHandlersLive,
 	ExamStore,
@@ -177,6 +178,17 @@ describe("ExamStore and ProgressStore", () => {
 					]
 				})
 				expect(checkpoint.answers).toHaveLength(1)
+
+				const preSubmitReviewErr = yield* Effect.flip(
+					examStore.getExamAttemptReview(started.attempt.attemptId)
+				)
+				expect(preSubmitReviewErr._tag).toBe("ExamAttemptNotFoundError")
+
+				yield* examStore.submitExamAttempt({
+					attemptId: started.attempt.attemptId,
+					submittedAtEpochMs: 1_060_000,
+					answers: checkpoint.answers
+				})
 
 				const review = yield* examStore.getExamAttemptReview(
 					started.attempt.attemptId
@@ -990,6 +1002,332 @@ describe("ExamStore and ProgressStore", () => {
 				})
 				expect(started.exam.version).toBe(2)
 				expect(state.examsById.get(seedExam.examId)?.version).toBe(2)
+			})
+	)
+
+	it.effect(
+		"rejects expired saveExamCheckpoint, pins attempt exam version across mid-exam v2 edits, and evicts deleted exams from cache",
+		() =>
+			Effect.gen(function* () {
+				const v1Exam: MockExam = { ...seedExam, version: 1, title: "Exam v1" }
+				const v2Exam: MockExam = { ...seedExam, version: 2, title: "Exam v2" }
+				const indexRepo = makeInMemoryCurriculumIndexRepository()
+				const r2Bucket = makeInMemoryR2Bucket()
+				const r2Reader = makeR2ContentPackReader(r2Bucket)
+				yield* r2Reader.writeExamPack(v1Exam)
+				yield* indexRepo.upsertExamWithQuestions(
+					{
+						examId: v1Exam.examId,
+						title: v1Exam.title,
+						stage: v1Exam.stage,
+						gradeOrTrack: v1Exam.gradeOrTrack,
+						subject: v1Exam.subject,
+						examCategory: "mock_exam",
+						durationSeconds: v1Exam.durationSeconds,
+						version: 1,
+						r2Key: r2KeyForExamPack(v1Exam.examId, 1),
+						updatedAt: new Date(1_710_000_000_000)
+					},
+					[]
+				)
+				const state = createExamProgressMemoryState({
+					exams: [],
+					indexRepo,
+					r2Reader
+				})
+				const examStore = makeExamStoreService(state)
+
+				const started = yield* examStore.startExamAttempt({
+					userId: studentId,
+					examId: v1Exam.examId,
+					startedAtEpochMs: 1_000_000
+				})
+
+				// Post-expiry checkpoint fails with ExamTimeExpiredError
+				const expiredCheckpointErr = yield* Effect.flip(
+					examStore.saveExamCheckpoint({
+						attemptId: started.attempt.attemptId,
+						answers: [],
+						savedAtEpochMs: 1_000_000 + (v1Exam.durationSeconds + 31) * 1000,
+						userId: studentId
+					})
+				)
+				expect(expiredCheckpointErr._tag).toBe("ExamTimeExpiredError")
+
+				// Admin publishes v2 while attempt is in progress
+				yield* r2Reader.writeExamPack(v2Exam)
+				yield* indexRepo.upsertExamWithQuestions(
+					{
+						examId: v2Exam.examId,
+						title: v2Exam.title,
+						stage: v2Exam.stage,
+						gradeOrTrack: v2Exam.gradeOrTrack,
+						subject: v2Exam.subject,
+						examCategory: "mock_exam",
+						durationSeconds: v2Exam.durationSeconds,
+						version: 2,
+						r2Key: r2KeyForExamPack(v2Exam.examId, 2),
+						updatedAt: new Date(1_710_000_060_000)
+					},
+					[]
+				)
+
+				// Submit and review keep the pinned v1 exam snapshot
+				const submitted = yield* examStore.submitExamAttempt({
+					attemptId: started.attempt.attemptId,
+					submittedAtEpochMs: 1_060_000,
+					answers: [
+						{
+							_tag: "MultipleChoiceAnswer",
+							questionId: QuestionId.makeUnsafe("q-1"),
+							selectedOptionIndex: 0
+						}
+					],
+					userId: studentId
+				})
+				expect(submitted.exam.version).toBe(1)
+
+				const review = yield* examStore.getExamAttemptReview(
+					started.attempt.attemptId,
+					studentId
+				)
+				expect(review.exam.version).toBe(1)
+
+				// Deleting exam from DB evicts it from listMockExams cache
+				yield* indexRepo.deleteExamIndexRow(v1Exam.examId)
+				const listedAfterDelete = yield* examStore.listMockExams({})
+				expect(listedAfterDelete).toEqual([])
+				expect(state.examsById.has(v1Exam.examId)).toBe(false)
+			})
+	)
+
+	it.effect(
+		"ProgressStore never leaks unkeyed (hasOfficialAnswerKey: false) attempts into leaderboard or summary after exam upgrade",
+		() =>
+			Effect.gen(function* () {
+				const examId = ExamId.makeUnsafe("exam-unkeyed-leak-guard")
+				const qId = QuestionId.makeUnsafe("q-unkeyed-1")
+				const studentId = UserId.makeUnsafe("student-unkeyed")
+				const unkeyedExam: MockExam = {
+					examId,
+					title: "Unkeyed v1",
+					stage: "high_school",
+					gradeOrTrack: "12",
+					subject: "math",
+					durationSeconds: 600,
+					version: 1,
+					hasOfficialAnswerKey: false,
+					questions: [
+						{
+							_tag: "MultipleChoiceQuestion",
+							questionId: qId,
+							promptMarkdown: "1+1?",
+							options: ["2", "3", "4", "5"],
+							correctOptionIndex: 0,
+							explanationMarkdown: ""
+						}
+					]
+				}
+				const sharedExamsMap = new Map([[examId, unkeyedExam]])
+				const layer = makeInMemoryExamAndProgressLayer({ sharedExamsMap })
+
+				const out = yield* Effect.gen(function* () {
+					const examStore = yield* ExamStore
+					const progressStore = yield* ProgressStore
+					const started = yield* examStore.startExamAttempt({
+						userId: studentId,
+						examId,
+						startedAtEpochMs: 1_000_000
+					})
+					yield* examStore.submitExamAttempt({
+						attemptId: started.attempt.attemptId,
+						userId: studentId,
+						submittedAtEpochMs: 1_060_000,
+						answers: [
+							{
+								_tag: "MultipleChoiceAnswer",
+								questionId: qId,
+								selectedOptionIndex: 0
+							}
+						]
+					})
+					sharedExamsMap.set(examId, {
+						...unkeyedExam,
+						version: 2,
+						hasOfficialAnswerKey: true
+					})
+					const lb = yield* progressStore.getLeaderboard(examId)
+					const summary = yield* progressStore.getStudentProgressSummary(studentId)
+					return { lbLen: lb.length, completed: summary.completedExamCount }
+				}).pipe(Effect.provide(layer))
+
+				expect(out).toEqual({ lbLen: 0, completed: 0 })
+			})
+	)
+
+	it.effect(
+		"distinguishes fallback eviction from admin deletion, prefers higher version on same-millisecond updates, and protects valid same-version cache from degraded fallback",
+		() =>
+			Effect.gen(function* () {
+				// 1. Transient Fallback eviction in listMockExams must not cause concurrent startExamAttempt to fail ExamNotFoundError
+				const evictExamId = ExamId.makeUnsafe("exam-evict-not-delete")
+				const v1: MockExam = { ...seedExam, examId: evictExamId, version: 1, title: "Evict V1" }
+				const v2: MockExam = { ...seedExam, examId: evictExamId, version: 2, title: "Evict V2" }
+				const r2Started = Deferred.makeUnsafe<void>()
+				const r2Gate = Deferred.makeUnsafe<void>()
+				const evictIndex = makeInMemoryCurriculumIndexRepository()
+				yield* evictIndex.upsertExamIndexRow({
+					examId: evictExamId,
+					title: v2.title,
+					stage: v2.stage,
+					gradeOrTrack: v2.gradeOrTrack,
+					subject: v2.subject,
+					examCategory: "mock_exam",
+					durationSeconds: v2.durationSeconds,
+					version: 2,
+					r2Key: r2KeyForExamPack(evictExamId, 2),
+					updatedAt: new Date(200)
+				})
+				let readCalls = 0
+				const evictState = createExamProgressMemoryState({
+					exams: [v1],
+					indexRepo: evictIndex,
+					r2Reader: {
+						...makeR2ContentPackReader(makeInMemoryR2Bucket()),
+						readExamPack: () => {
+							readCalls += 1
+							if (readCalls === 1) {
+								return Deferred.succeed(r2Started, undefined).pipe(
+									Effect.andThen(Deferred.await(r2Gate)),
+									Effect.as(v2)
+								)
+							}
+							return Effect.fail(new ExamNotFoundError({ examId: evictExamId }))
+						}
+					}
+				})
+				evictState.sharedExamUpdatedAtById?.set(evictExamId, 100)
+				const evictStore = makeExamStoreService(evictState)
+				const attemptFiber = yield* Effect.forkChild(
+					evictStore.startExamAttempt({
+						examId: evictExamId,
+						userId: studentId,
+						startedAtEpochMs: 1_000_000
+					})
+				)
+				yield* Deferred.await(r2Started)
+				yield* evictStore.listMockExams({})
+				yield* Deferred.succeed(r2Gate, undefined)
+				const startedAttempt = yield* Fiber.join(attemptFiber)
+				expect(startedAttempt.exam.version).toBe(2)
+
+				// 2. Same-millisecond version 2 dominates version 1 in resolveExamById
+				const sameMsId = ExamId.makeUnsafe("exam-same-ms-ver")
+				const sameMsV1: MockExam = { ...seedExam, examId: sameMsId, version: 1, title: "SameMs V1" }
+				const sameMsV2: MockExam = { ...seedExam, examId: sameMsId, version: 2, title: "SameMs V2" }
+				const v1Start = Deferred.makeUnsafe<void>()
+				const v2Start = Deferred.makeUnsafe<void>()
+				const v1Gate = Deferred.makeUnsafe<void>()
+				const v2Gate = Deferred.makeUnsafe<void>()
+				const sameMsIndex = makeInMemoryCurriculumIndexRepository()
+				yield* sameMsIndex.upsertExamIndexRow({
+					examId: sameMsId,
+					title: sameMsV1.title,
+					stage: sameMsV1.stage,
+					gradeOrTrack: sameMsV1.gradeOrTrack,
+					subject: sameMsV1.subject,
+					examCategory: "mock_exam",
+					durationSeconds: sameMsV1.durationSeconds,
+					version: 1,
+					r2Key: r2KeyForExamPack(sameMsId, 1),
+					updatedAt: new Date(1000)
+				})
+				const sameMsState = createExamProgressMemoryState({
+					exams: [],
+					indexRepo: sameMsIndex,
+					r2Reader: {
+						...makeR2ContentPackReader(makeInMemoryR2Bucket()),
+						readExamPack: (_id, ver) =>
+							ver === 1
+								? Deferred.succeed(v1Start, undefined).pipe(
+										Effect.andThen(Deferred.await(v1Gate)),
+										Effect.as(sameMsV1)
+									)
+								: Deferred.succeed(v2Start, undefined).pipe(
+										Effect.andThen(Deferred.await(v2Gate)),
+										Effect.as(sameMsV2)
+									)
+					}
+				})
+				const sameMsStore = makeExamStoreService(sameMsState)
+				const f1 = yield* Effect.forkChild(
+					sameMsStore.startExamAttempt({
+						examId: sameMsId,
+						userId: studentId,
+						startedAtEpochMs: 1_000_000
+					})
+				)
+				yield* Deferred.await(v1Start)
+				yield* sameMsIndex.upsertExamIndexRow({
+					examId: sameMsId,
+					title: sameMsV2.title,
+					stage: sameMsV2.stage,
+					gradeOrTrack: sameMsV2.gradeOrTrack,
+					subject: sameMsV2.subject,
+					examCategory: "mock_exam",
+					durationSeconds: sameMsV2.durationSeconds,
+					version: 2,
+					r2Key: r2KeyForExamPack(sameMsId, 2),
+					updatedAt: new Date(1000)
+				})
+				const f2 = yield* Effect.forkChild(
+					sameMsStore.startExamAttempt({
+						examId: sameMsId,
+						userId: UserId.makeUnsafe("student-same-ms-2"),
+						startedAtEpochMs: 1_000_000
+					})
+				)
+				yield* Deferred.await(v2Start)
+				yield* Deferred.succeed(v1Gate, undefined)
+				yield* Fiber.join(f1)
+				yield* Deferred.succeed(v2Gate, undefined)
+				const r2 = yield* Fiber.join(f2)
+				expect(r2.exam.version).toBe(2)
+				expect(sameMsState.examsById.get(sameMsId)?.version).toBe(2)
+
+				// 3. listMockExams degraded fallback must not overwrite a valid cached same-version exam with questionCount: 0
+				const fallbackId = ExamId.makeUnsafe("exam-fallback-q0-guard")
+				const validV1: MockExam = { ...seedExam, examId: fallbackId, version: 1, title: "Fresh V1" }
+				const fbIndex = makeInMemoryCurriculumIndexRepository()
+				yield* fbIndex.upsertExamIndexRow({
+					examId: fallbackId,
+					title: "Old V1",
+					stage: validV1.stage,
+					gradeOrTrack: validV1.gradeOrTrack,
+					subject: validV1.subject,
+					examCategory: "mock_exam",
+					durationSeconds: validV1.durationSeconds,
+					version: 1,
+					r2Key: r2KeyForExamPack(fallbackId, 1),
+					updatedAt: new Date(100)
+				})
+				const fbState = createExamProgressMemoryState({
+					exams: [],
+					indexRepo: fbIndex,
+					r2Reader: {
+						...makeR2ContentPackReader(makeInMemoryR2Bucket()),
+						readExamPack: () => {
+							fbState.examsById.set(fallbackId, validV1)
+							fbState.sharedExamUpdatedAtById?.set(fallbackId, 200)
+							return Effect.fail(new ExamNotFoundError({ examId: fallbackId }))
+						}
+					}
+				})
+				const fbStore = makeExamStoreService(fbState)
+				const summaries = yield* fbStore.listMockExams({})
+				const summary = summaries.find((s) => s.examId === fallbackId)
+				expect(summary?.title).toBe("Fresh V1")
+				expect(summary?.questionCount).toBe(validV1.questions.length)
 			})
 	)
 })

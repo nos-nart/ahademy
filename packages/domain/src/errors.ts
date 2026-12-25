@@ -4,6 +4,7 @@ import {
 	ConceptId,
 	ExamAttemptId,
 	ExamId,
+	ReplyId,
 	ScheduleEntryId,
 	ThreadId,
 	UserId
@@ -94,6 +95,14 @@ export class ThreadNotFoundError extends Schema.TaggedError<ThreadNotFoundError>
 	"ThreadNotFoundError",
 	{
 		threadId: ThreadId
+	}
+) {}
+
+export class ReplyNotFoundError extends Schema.TaggedError<ReplyNotFoundError>()(
+	"ReplyNotFoundError",
+	{
+		replyId: ReplyId,
+		message: Schema.String
 	}
 ) {}
 

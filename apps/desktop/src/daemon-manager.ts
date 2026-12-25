@@ -7,6 +7,7 @@ import {
 	type DesktopDaemonBootstrap,
 	type DesktopPlatform
 } from "@ahademy/domain/desktop"
+import { executeHttpTextWithTotalTimeout } from "@ahademy/domain/http-client"
 import { DaemonBootstrapJsonSchema } from "@ahademy/local-runtime/bootstrap-fd"
 import {
 	deriveDaemonBootstrapToken,
@@ -75,19 +76,17 @@ const pollDaemonHealth = (
 				})
 			}
 			const res = yield* Effect.result(
-				client
-					.execute(HttpClientRequest.get(`${httpBaseUrl}/health`))
-					.pipe(
-						Effect.timeout(Duration.millis(800)),
-						Effect.flatMap((response) =>
-							response.status === 200
-								? response.text
-								: Effect.fail(new Error(`HTTP ${response.status}`))
-						),
-						Effect.flatMap((text) =>
-							Schema.decodeUnknownEffect(HealthJsonSchema)(text)
-						)
+				executeHttpTextWithTotalTimeout(
+					client,
+					HttpClientRequest.get(`${httpBaseUrl}/health`),
+					Duration.millis(800)
+				).pipe(
+					Effect.flatMap((response) =>
+						response.status === 200
+							? Schema.decodeUnknownEffect(HealthJsonSchema)(response.body)
+							: Effect.fail(new Error(`HTTP ${response.status}`))
 					)
+				)
 			)
 			if (isCancelled()) {
 				return yield* new DaemonManagerError({
@@ -211,7 +210,8 @@ export const makeDesktopDaemonManager = (input: {
 						port,
 						secretHex,
 						stateDir: input.stateDir,
-						allowedOrigins
+						allowedOrigins,
+						launcherPid: process.pid
 					}).pipe(
 						Effect.mapError(
 							(err) =>
@@ -268,15 +268,25 @@ export const makeDesktopDaemonManager = (input: {
 						fd3Stream.end()
 					}
 
-					const onExit = (code: number | null) => {
-						if (activeChild !== child) {
-							return
+					let exitedDuringStartup = false
+					let startupExitCode: number | null = null
+					const onStartupExit = (code: number | null) => {
+						exitedDuringStartup = true
+						startupExitCode = code
+						if (activeChild === child) {
+							activeChild = null
+							activeBootstrap = null
 						}
-						activeChild = null
-						activeBootstrap = null
+					}
+					child.once("exit", onStartupExit)
+
+					const scheduleBackgroundRestart = (
+						exitCode: number | null,
+						epochAtSchedule: number
+					) => {
 						const decision = evaluateDaemonExitPolicy({
-							stopping: isCancelled(),
-							exitCode: code,
+							stopping: stopping || stopEpoch !== epochAtSchedule,
+							exitCode,
 							consecutiveFailures
 						})
 						if (!decision.shouldRestart) {
@@ -286,34 +296,74 @@ export const makeDesktopDaemonManager = (input: {
 						clearRestartTimer()
 						restartTimer = setTimeout(() => {
 							restartTimer = null
-							if (isCancelled()) {
+							if (stopping || stopEpoch !== epochAtSchedule) {
 								return
 							}
 							void Effect.runPromise(
 								Effect.result(
 									spawnAndWaitReady({ allowRestartAfterStop: false })
 								)
-							)
+							).then((res) => {
+								if (
+									res._tag === "Failure" &&
+									!stopping &&
+									stopEpoch === epochAtSchedule &&
+									res.failure.reason !== "stopping"
+								) {
+									const failedCode =
+										res.failure.reason === "lock_held"
+											? DAEMON_EXIT_CODE_LOCKED
+											: 1
+									scheduleBackgroundRestart(failedCode, epochAtSchedule)
+								}
+							})
 						}, decision.backoffMs)
 					}
-					child.once("exit", onExit)
+
+					const onExit = (code: number | null) => {
+						if (activeChild !== child) {
+							return
+						}
+						activeChild = null
+						activeBootstrap = null
+						scheduleBackgroundRestart(code, runEpoch)
+					}
 
 					const httpBaseUrl = `http://127.0.0.1:${port}`
-					const healthResult = yield* Effect.result(
-						pollDaemonHealth(httpBaseUrl, 15_000, isCancelled)
-					)
-					if (
-						healthResult._tag === "Failure" ||
-						isCancelled() ||
-						activeChild !== child
-					) {
+					const cleanupSpawnedChild = Effect.gen(function* () {
+						child.off("exit", onStartupExit)
 						child.off("exit", onExit)
+						clearRestartTimer()
 						if (activeChild === child) {
 							activeChild = null
 							activeBootstrap = null
 						}
 						if (child.pid !== undefined) {
 							yield* terminateProcessGroup(child.pid, 2000)
+						}
+					})
+					const healthResult = yield* Effect.result(
+						pollDaemonHealth(
+							httpBaseUrl,
+							15_000,
+							() => isCancelled() || activeChild !== child || exitedDuringStartup
+						)
+					).pipe(Effect.onInterrupt(() => cleanupSpawnedChild))
+					if (
+						healthResult._tag === "Failure" ||
+						isCancelled() ||
+						exitedDuringStartup ||
+						activeChild !== child
+					) {
+						yield* cleanupSpawnedChild
+						if (exitedDuringStartup && !isCancelled()) {
+							return yield* new DaemonManagerError({
+								reason:
+									startupExitCode === DAEMON_EXIT_CODE_LOCKED
+										? "lock_held"
+										: "startup_crashed",
+								message: `Desktop daemon exited during startup with code ${String(startupExitCode)}.`
+							})
 						}
 						if (healthResult._tag === "Failure") {
 							return yield* Effect.fail(healthResult.failure)
@@ -323,6 +373,9 @@ export const makeDesktopDaemonManager = (input: {
 							message: "Desktop daemon startup cancelled by stop()."
 						})
 					}
+
+					child.off("exit", onStartupExit)
+					child.once("exit", onExit)
 
 					consecutiveFailures = 0
 					const nowMs = yield* Clock.currentTimeMillis
@@ -342,15 +395,13 @@ export const makeDesktopDaemonManager = (input: {
 		Effect.gen(function* () {
 			stopping = true
 			stopEpoch += 1
+			const thisStopEpoch = stopEpoch
 			clearRestartTimer()
-			const initialChild = activeChild
-			activeChild = null
-			activeBootstrap = null
-			if (initialChild !== null && initialChild.pid !== undefined) {
-				yield* terminateProcessGroup(initialChild.pid, 5000)
-			}
 			yield* startSemaphore.withPermits(1)(
 				Effect.gen(function* () {
+					if (!stopping || stopEpoch !== thisStopEpoch) {
+						return
+					}
 					clearRestartTimer()
 					const lingeringChild = activeChild
 					activeChild = null

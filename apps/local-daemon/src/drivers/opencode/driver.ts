@@ -6,6 +6,7 @@ import {
 	type RuntimeProviderSnapshot
 } from "@ahademy/domain/desktop"
 import { ProviderRuntimeError } from "@ahademy/domain/errors"
+import { executeHttpTextWithTotalTimeout } from "@ahademy/domain/http-client"
 import { Duration, Effect, Ref, Schema, Semaphore, Stream } from "effect"
 import { HttpBody, HttpClient, HttpClientRequest } from "effect/http"
 import type { LocalProviderDriver } from "../types"
@@ -64,6 +65,7 @@ const OpenCodeSseEventSchema = Schema.Struct({
 			delta: Schema.optional(Schema.String),
 			part: Schema.optional(
 				Schema.Struct({
+					id: Schema.optional(Schema.String),
 					type: Schema.optional(Schema.String),
 					text: Schema.optional(Schema.String),
 					sessionID: Schema.optional(Schema.String)
@@ -237,17 +239,20 @@ export const makeOpenCodeDriver = (input: {
 											)
 										: baseReq
 								const response = yield* Effect.result(
-									input.httpClient
-										.execute(req)
-										.pipe(Effect.timeout(Duration.seconds(6)))
+									executeHttpTextWithTotalTimeout(
+										input.httpClient,
+										req,
+										Duration.seconds(6)
+									)
 								)
 								if (
 									response._tag === "Success" &&
 									response.success.status >= 200 &&
 									response.success.status < 300
 								) {
-									const text = yield* response.success.text
-									const models = yield* extractModelsFromProvidersPayload(text)
+									const models = yield* extractModelsFromProvidersPayload(
+										response.success.body
+									)
 									if (models.length > 0) {
 										return models
 									}
@@ -427,6 +432,16 @@ export const makeOpenCodeDriver = (input: {
 						})
 					}
 
+					const cancelEventStream = Stream.runDrain(
+						Stream.take(eventRes.stream, 0)
+					).pipe(
+						Effect.catch((cause) =>
+							Effect.logDebug(
+								`Failed to cancel unused OpenCode SSE stream: ${String(cause)}`
+							)
+						)
+					)
+
 					const messagePath =
 						server.generation === "v2"
 							? `/api/session/${session.id}/message`
@@ -443,6 +458,7 @@ export const makeOpenCodeDriver = (input: {
 							)
 						)
 						.pipe(
+							Effect.tapError(() => cancelEventStream),
 							Effect.mapError(
 								(err) =>
 									new ProviderRuntimeError({
@@ -453,6 +469,7 @@ export const makeOpenCodeDriver = (input: {
 							)
 						)
 					if (messageRes.status < 200 || messageRes.status >= 300) {
+						yield* cancelEventStream
 						return yield* new ProviderRuntimeError({
 							provider: "opencode",
 							reason: "message_dispatch_failed",
@@ -462,7 +479,7 @@ export const makeOpenCodeDriver = (input: {
 
 					const decoder = new TextDecoder()
 					const sseParser = createSseDataLineParser()
-					let lastText = ""
+					const lastTextByPartId = new Map<string, string>()
 
 					const decodePayloads = (
 						rawEvents: ReadonlyArray<string>
@@ -477,20 +494,26 @@ export const makeOpenCodeDriver = (input: {
 								const ev = parsed.success
 								const evSession =
 									ev.properties?.sessionID ?? ev.properties?.part?.sessionID
-								if (evSession !== undefined && evSession !== session.id) {
+								if (evSession !== session.id) {
 									continue
 								}
+								const partKey = ev.properties?.part?.id ?? "__default__"
+								const prevPartText = lastTextByPartId.get(partKey) ?? ""
 								const deltaValue = ev.properties?.delta
 								const partTextValue = ev.properties?.part?.text
 								if (deltaValue !== undefined) {
+									lastTextByPartId.set(partKey, prevPartText + deltaValue)
 									out.push({ _tag: "TextDelta", delta: deltaValue })
 								} else if (partTextValue !== undefined) {
-									if (partTextValue.startsWith(lastText)) {
-										const delta = partTextValue.slice(lastText.length)
-										lastText = partTextValue
+									if (partTextValue.startsWith(prevPartText)) {
+										const delta = partTextValue.slice(prevPartText.length)
+										lastTextByPartId.set(partKey, partTextValue)
 										if (delta.length > 0) {
 											out.push({ _tag: "TextDelta", delta })
 										}
+									} else if (partTextValue.length > 0 && prevPartText.length === 0) {
+										lastTextByPartId.set(partKey, partTextValue)
+										out.push({ _tag: "TextDelta", delta: partTextValue })
 									}
 								}
 								if (ev.type === "session.error") {
@@ -508,24 +531,44 @@ export const makeOpenCodeDriver = (input: {
 							return out
 						})
 
-					return eventRes.stream.pipe(
-						Stream.timeout(Duration.millis(SILENT_STREAM_TIMEOUT_MS)),
+					const timedEventChunks = eventRes.stream.pipe(
+						Stream.timeoutOrElse({
+							duration: Duration.millis(SILENT_STREAM_TIMEOUT_MS),
+							orElse: () =>
+								Stream.fail(
+									new ProviderRuntimeError({
+										provider: "opencode",
+										reason: "stream_timeout",
+										message: `OpenCode stream timed out after ${SILENT_STREAM_TIMEOUT_MS}ms without events.`
+									})
+								)
+						}),
 						Stream.mapEffect((bytes) =>
 							decodePayloads(
 								sseParser.push(decoder.decode(bytes, { stream: true }))
 							)
 						),
-						Stream.flatMap((chunks) => Stream.fromIterable(chunks)),
+						Stream.flatMap((chunks) => Stream.fromIterable(chunks))
+					)
+
+					const trailingChunks = Stream.unwrap(
+						decodePayloads(
+							sseParser.push(decoder.decode()).concat(sseParser.flush())
+						).pipe(Effect.map((chunks) => Stream.fromIterable(chunks)))
+					)
+
+					return Stream.concat(timedEventChunks, trailingChunks).pipe(
 						Stream.takeUntil(
 							(chunk) => chunk._tag === "Done" || chunk._tag === "Error"
 						),
-						Stream.mapError(
-							(err) =>
-								new ProviderRuntimeError({
-									provider: "opencode",
-									reason: "stream_error",
-									message: String(err)
-								})
+						Stream.mapError((err) =>
+							err instanceof ProviderRuntimeError
+								? err
+								: new ProviderRuntimeError({
+										provider: "opencode",
+										reason: "stream_error",
+										message: String(err)
+									})
 						)
 					)
 				})

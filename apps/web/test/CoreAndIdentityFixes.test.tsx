@@ -3,11 +3,13 @@ import {
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
 	IsoDateString,
+	ProviderConfigService,
+	StorageService,
 	StudentLearningLoopState,
 	UserId
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
-import { Effect, Result, Schema } from "effect"
+import { Deferred, Effect, Fiber, Layer, Result, Schema } from "effect"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { AhademyAppShell } from "../src/AhademyAppShell"
@@ -40,7 +42,18 @@ import { AuthApiError } from "../src/shared/auth-client"
 import { prepareAvatarUploadEffect } from "../src/shared/file-import"
 import { InlineMathQuickPicker } from "../src/shared/InlineMathQuickPicker"
 import { LazyStemMarkdownEditor } from "../src/shared/LazyStemMarkdownEditor"
-import { getProviderKeyStorageKey } from "../src/shared/byok-storage"
+import {
+	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
+	clearByokBrowserStorage,
+	getProviderBaseUrlStorageKey,
+	getProviderCustomModelsStorageKey,
+	getProviderKeyStorageKey
+} from "../src/shared/byok-storage"
+import {
+	sanitizeInternalRedirectPath,
+	sanitizePostAuthRedirectPath
+} from "../src/domains/identity/redirect"
+import { makeProviderConfigServiceLive } from "../src/shared/provider-config-service-live"
 
 const jsonResp = (jsonText: string, status = 200): Response =>
 	new Response(jsonText, {
@@ -1148,5 +1161,249 @@ describe("Web core & identity regressions", () => {
 			() => EMPTY_PROGRESS_VIEW_DATA
 		)
 		expect(String(recovered.profile?.userId)).toBe("user-after-sync-fail")
+	})
+
+	it("persists storage owner across double-reload so residual keys still wipe when server session resolves as guest", async () => {
+		const userA = UserId.makeUnsafe("user-double-reload-a")
+		const signedInState = createEmptyLearningLoopState(userA)
+		window.localStorage.setItem(
+			STUDENT_PROGRESS_STORAGE_KEY,
+			Schema.encodeSync(Schema.fromJsonString(StudentLearningLoopState))(
+				signedInState
+			)
+		)
+		window.localStorage.setItem(
+			"ahademy:studio-flashcards:v1",
+			'[{"cardId":"secret-a"}]'
+		)
+		window.localStorage.setItem(
+			"ahademy:mindmap:concept:c1",
+			'{"root":{"id":"secret"}}'
+		)
+
+		// First reload scrubs STUDENT_PROGRESS_STORAGE_KEY and records durable storage owner
+		loadStudentProgressFromStorage()
+		expect(window.localStorage.getItem(STUDENT_PROGRESS_STORAGE_KEY)).toBeNull()
+		expect(
+			window.localStorage.getItem("ahademy:storage-owner-user-id:v1")
+		).toBe("user-double-reload-a")
+
+		// Simulate second reload before server hydration finished (RAM flag cleared by fresh page, only localStorage survives)
+		const secondTabRegistry = AtomRegistry.make()
+		try {
+			await hydrateAuthenticatedSessionOnceFromServer(secondTabRegistry, {
+				fetchImpl: async () => jsonResp("null", 200)
+			})
+			expect(
+				window.localStorage.getItem("ahademy:studio-flashcards:v1")
+			).toBeNull()
+			expect(
+				window.localStorage.getItem("ahademy:mindmap:concept:c1")
+			).toBeNull()
+			expect(
+				window.localStorage.getItem("ahademy:storage-owner-user-id:v1")
+			).toBeNull()
+		} finally {
+			secondTabRegistry.dispose()
+		}
+	})
+
+	it("canonicalizes redirect paths against dot-segments and locale double-slashes, wipes all injected storage keys, and rolls back interrupted desktop keychain writes", async () => {
+		expect(sanitizePostAuthRedirectPath("/x/../api/auth/sign-out")).toBe("/")
+		expect(sanitizePostAuthRedirectPath("/en//login")).toBe("/")
+		expect(sanitizePostAuthRedirectPath("/%6c%6f%67%69%6e")).toBe("/")
+		expect(sanitizeInternalRedirectPath("/x/..//evil.com")).toBe("/")
+
+		const backingMap = new Map<string, string>()
+		const keychainMap = new Map<string, string>()
+		const sessionMap = new Map<string, string>()
+		let settleKeychainWrite: (() => void) | null = null
+		const storageLayer = Layer.succeed(StorageService, {
+			getItem: (key) => Effect.sync(() => backingMap.get(key) ?? null),
+			setItem: (key, value) => Effect.sync(() => { backingMap.set(key, value) }),
+			removeItem: (key) => Effect.sync(() => { backingMap.delete(key) })
+		})
+		const sessionAdapter = {
+			getItem: (key: string) => sessionMap.get(key) ?? "",
+			setItem: (key: string, value: string) => {
+				sessionMap.set(key, value)
+				return true
+			},
+			removeItem: (key: string) => {
+				sessionMap.delete(key)
+			}
+		}
+		const desktopSecrets = {
+			getItem: (key: string) => Effect.sync(() => keychainMap.get(key) ?? null),
+			setItem: (key: string, value: string) =>
+				Effect.promise(
+					() =>
+						new Promise<void>((resolve) => {
+							settleKeychainWrite = () => {
+								keychainMap.set(key, value)
+								resolve()
+							}
+						})
+				),
+			removeItem: (key: string) => Effect.sync(() => { keychainMap.delete(key) }),
+			clearAll: () => Effect.sync(() => { keychainMap.clear() })
+		}
+		const layer = makeProviderConfigServiceLive(
+			sessionAdapter,
+			desktopSecrets
+		).pipe(Layer.provide(storageLayer))
+
+		await Effect.runPromise(
+			Effect.gen(function* () {
+				const svc = yield* ProviderConfigService
+				backingMap.set(BYOK_ENABLED_PROVIDERS_STORAGE_KEY, '{"openai":true}')
+				backingMap.set(getProviderBaseUrlStorageKey("openai"), "https://custom.local/v1")
+				backingMap.set(getProviderCustomModelsStorageKey("openai"), '["m1"]')
+				yield* svc.clearAllSecrets()
+				expect(backingMap.has(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)).toBe(false)
+				expect(backingMap.has(getProviderBaseUrlStorageKey("openai"))).toBe(false)
+				expect(backingMap.has(getProviderCustomModelsStorageKey("openai"))).toBe(false)
+
+				const writeFiber = yield* Effect.forkDetach(
+					svc.setApiKey("openai", "sk-user-a-secret", true)
+				)
+				yield* Effect.yieldNow
+				clearByokBrowserStorage()
+				yield* svc.clearAllSecrets()
+				yield* Fiber.interrupt(writeFiber)
+				settleKeychainWrite?.()
+				yield* Effect.yieldNow
+				expect(keychainMap.get(getProviderKeyStorageKey("openai"))).toBeUndefined()
+
+				// Cross-user serialized persist: User A's slow write must not clobber User B's subsequent key
+				const userAGate = Deferred.makeUnsafe<void>()
+				let firstSecretWrite = true
+				const serializedVault = new Map<string, string>()
+				const serializedSession = new Map<string, string>()
+				const serializedLayer = makeProviderConfigServiceLive(
+					{
+						getItem: (key) => serializedSession.get(key) ?? "",
+						setItem: (key, value) => {
+							serializedSession.set(key, value)
+							return true
+						},
+						removeItem: (key) => {
+							serializedSession.delete(key)
+						}
+					},
+					{
+						getItem: (key) => Effect.sync(() => serializedVault.get(key) ?? null),
+						setItem: (key, value) =>
+							firstSecretWrite
+								? (() => {
+										firstSecretWrite = false
+										return Deferred.await(userAGate).pipe(
+											Effect.andThen(
+												Effect.sync(() => {
+													serializedVault.set(key, value)
+												})
+											)
+										)
+									})()
+								: Effect.sync(() => {
+										serializedVault.set(key, value)
+									}),
+						removeItem: (key) =>
+							Effect.sync(() => {
+								serializedVault.delete(key)
+							}),
+						clearAll: () =>
+							Effect.sync(() => {
+								serializedVault.clear()
+							})
+					}
+				).pipe(Layer.provide(storageLayer))
+
+				const crossUserOut = yield* Effect.gen(function* () {
+					const crossSvc = yield* ProviderConfigService
+					const fiberA = yield* Effect.forkChild(
+						crossSvc.setApiKey("gemini", "sk-user-a-stale", true)
+					)
+					yield* Effect.yieldNow
+					clearByokBrowserStorage()
+					serializedSession.clear()
+					serializedVault.clear()
+					const fiberB = yield* Effect.forkChild(
+						crossSvc.setApiKey("gemini", "sk-user-b-fresh", true)
+					)
+					yield* Effect.yieldNow
+					yield* Deferred.succeed(userAGate, undefined)
+					yield* Fiber.await(fiberA)
+					yield* Fiber.await(fiberB)
+					return {
+						sessionVal: serializedSession.get(getProviderKeyStorageKey("gemini")),
+						vaultVal: serializedVault.get(getProviderKeyStorageKey("gemini"))
+					}
+				}).pipe(Effect.provide(serializedLayer))
+				expect(crossUserOut).toEqual({
+					sessionVal: "sk-user-b-fresh",
+					vaultVal: "sk-user-b-fresh"
+				})
+			}).pipe(Effect.provide(layer))
+		)
+
+		// Overlapping disjoint profile + preferences updates commit cleanly without cross-field clobbering
+		const prefRegistry = AtomRegistry.make()
+		try {
+			hydrateAuthenticatedSessionInAtoms(prefRegistry, {
+				id: "user-disjoint-fields",
+				email: "disjoint@ahademy.vn",
+				name: "An",
+				role: "user",
+				gradeOrTrack: "grade_10",
+				focusSubjectsJson: ["math"],
+				onboardingCompleted: true
+			})
+			let resolveProfile: (() => void) | undefined
+			let resolvePrefs: (() => void) | undefined
+			const fetchImpl: typeof globalThis.fetch = async (_input, init) => {
+				const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>
+				if ("preferredDifficulty" in body) {
+					await new Promise<void>((resolve) => {
+						resolvePrefs = resolve
+					})
+				} else {
+					await new Promise<void>((resolve) => {
+						resolveProfile = resolve
+					})
+				}
+				return jsonResp(JSON.stringify({ status: true }), 200)
+			}
+			const profilePromise = saveAcademicProfileOptimistically(
+				prefRegistry,
+				{
+					displayName: "An",
+					schoolName: "THPT Le Hong Phong",
+					gradeOrTrack: "grade_12",
+					focusSubjects: ["physics", "chemistry"]
+				},
+				{ fetchImpl }
+			)
+			const prefsPromise = saveLearningPreferencesOptimistically(
+				prefRegistry,
+				{
+					preferredDifficulty: "advanced"
+				},
+				{ fetchImpl }
+			)
+			resolvePrefs?.()
+			await prefsPromise
+			resolveProfile?.()
+			await profilePromise
+			const finalProfile = AsyncResult.getOrElse(
+				prefRegistry.get(studentProgressAtom),
+				() => EMPTY_PROGRESS_VIEW_DATA
+			).profile
+			expect(finalProfile?.gradeOrTrack).toBe("grade_12")
+			expect(finalProfile?.focusSubjects).toEqual(["physics", "chemistry"])
+			expect(finalProfile?.preferredDifficulty).toBe("advanced")
+		} finally {
+			prefRegistry.dispose()
+		}
 	})
 })

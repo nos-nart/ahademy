@@ -60,6 +60,17 @@ const isOptionalFinite = (value: number | undefined): boolean =>
 const clampWhiteboardCoord = (value: number): number =>
 	round2(Math.max(-MAX_WHITEBOARD_ABS_COORD, Math.min(MAX_WHITEBOARD_ABS_COORD, value)))
 
+const clampWhiteboardAngle = (value: number | undefined, fallback = 0): number => {
+	if (value === undefined || !Number.isFinite(value)) {
+		return fallback
+	}
+	const wrapped = ((value % 360) + 360) % 360
+	return round2(wrapped > 180 ? wrapped - 360 : wrapped)
+}
+
+const clampWhiteboardBend = (value: number): number =>
+	round2(Math.max(-MAX_WHITEBOARD_SHAPE_SIZE, Math.min(MAX_WHITEBOARD_SHAPE_SIZE, value)))
+
 const clampWhiteboardDimension = (value: number, min = MIN_WHITEBOARD_SHAPE_SIZE): number =>
 	round2(Math.max(min, Math.min(MAX_WHITEBOARD_SHAPE_SIZE, value)))
 
@@ -1230,14 +1241,42 @@ function allocateElementId(
 	}
 }
 
-function shiftElementBy(el: WhiteboardElement, dx: number, dy: number): WhiteboardElement {
+function shiftElementBy(
+	el: WhiteboardElement,
+	dx: number,
+	dy: number,
+	elementsById?: ReadonlyMap<string, WhiteboardElement>
+): WhiteboardElement {
 	if (dx === 0 && dy === 0) {
 		return el
 	}
+	if (
+		el.type === "arrow" &&
+		(el.startBinding != null || el.endBinding != null) &&
+		elementsById !== undefined
+	) {
+		const baked = resolveWhiteboardArrowGeometry(el, elementsById)
+		const spanX = round2(baked.endPoint.x - baked.startPoint.x)
+		const spanY = round2(baked.endPoint.y - baked.startPoint.y)
+		const { startBinding: _sb, endBinding: _eb, ...rest } = el
+		return {
+			...rest,
+			x: clampWhiteboardCoord(baked.startPoint.x + dx),
+			y: clampWhiteboardCoord(baked.startPoint.y + dy),
+			width: Math.max(1, round2(Math.abs(spanX))),
+			height: Math.max(1, round2(Math.abs(spanY))),
+			points: [
+				[0, 0],
+				[spanX, spanY]
+			],
+			startBinding: null,
+			endBinding: null
+		}
+	}
 	return {
 		...el,
-		x: round2(el.x + dx),
-		y: round2(el.y + dy)
+		x: clampWhiteboardCoord(el.x + dx),
+		y: clampWhiteboardCoord(el.y + dy)
 	}
 }
 
@@ -1366,7 +1405,7 @@ export function compileWhiteboardOps(
 					DEFAULT_WHITEBOARD_STYLE.strokeWidth
 				)
 				const strokeStyle = op.strokeStyle ?? DEFAULT_WHITEBOARD_STYLE.strokeStyle
-				const angle = op.angle !== undefined && Number.isFinite(op.angle) ? round2(op.angle) : 0
+				const angle = clampWhiteboardAngle(op.angle, 0)
 				const noteSpread = op.note !== undefined && op.note.length > 0 ? { note: op.note } : {}
 
 				if (op.kind === "line") {
@@ -1712,7 +1751,9 @@ export function compileWhiteboardOps(
 						: undefined
 
 				const safeBend =
-					op.bend !== undefined && Number.isFinite(op.bend) ? round2(op.bend) : undefined
+					op.bend !== undefined && Number.isFinite(op.bend)
+						? clampWhiteboardBend(op.bend)
+						: undefined
 				const resolvedKind =
 					op.kind ?? (safeBend !== undefined && Math.abs(safeBend) >= 1 ? "arc" : "straight")
 				const startArrowhead =
@@ -1838,7 +1879,7 @@ export function compileWhiteboardOps(
 				const dx = round2(nextX - currentBounds.x)
 				const dy = round2(nextY - currentBounds.y)
 				if (dx !== 0 || dy !== 0) {
-					elements[elIdx] = shiftElementBy(el, dx, dy)
+					elements[elIdx] = shiftElementBy(el, dx, dy, elementsById)
 					elementsChanged = true
 				}
 				results.push({ index, op: "place", ok: true, elementId: op.id })
@@ -1883,7 +1924,7 @@ export function compileWhiteboardOps(
 				const nextBase = {
 					x: op.x !== undefined ? clampWhiteboardCoord(op.x) : el.x,
 					y: op.y !== undefined ? clampWhiteboardCoord(op.y) : el.y,
-					angle: op.angle !== undefined && Number.isFinite(op.angle) ? round2(op.angle) : el.angle,
+					angle: clampWhiteboardAngle(op.angle, el.angle),
 					stroke: nextStroke,
 					fill: nextFill,
 					fillStyle: nextFillStyle,
@@ -1963,7 +2004,7 @@ export function compileWhiteboardOps(
 						const nextBend =
 							op.bend !== undefined
 								? Number.isFinite(op.bend)
-									? round2(op.bend)
+									? clampWhiteboardBend(op.bend)
 									: el.bend
 								: el.bend
 						const explicitMoveDetaches = op.x !== undefined || op.y !== undefined
@@ -2165,7 +2206,12 @@ export function compileWhiteboardOps(
 							break
 					}
 					if (dx !== 0 || dy !== 0) {
-						elements[entry.elIdx] = shiftElementBy(entry.element, dx, dy)
+						elements[entry.elIdx] = shiftElementBy(
+							entry.element,
+							dx,
+							dy,
+							elementsById
+						)
 						elementsChanged = true
 					}
 				}
@@ -2245,11 +2291,16 @@ export function compileWhiteboardOps(
 				for (let i = 1; i < endIndex; i++) {
 					const entry = targetEntries[i]
 					if (entry === undefined) continue
-					const desiredPos = round2(cursor + spacing)
+					const desiredPos = clampWhiteboardCoord(cursor + spacing)
 					const dx = isHoriz ? round2(desiredPos - entry.box.x) : 0
 					const dy = isHoriz ? 0 : round2(desiredPos - entry.box.y)
 					if (dx !== 0 || dy !== 0) {
-						elements[entry.elIdx] = shiftElementBy(entry.element, dx, dy)
+						elements[entry.elIdx] = shiftElementBy(
+							entry.element,
+							dx,
+							dy,
+							elementsById
+						)
 						elementsChanged = true
 					}
 					cursor = desiredPos + (isHoriz ? entry.box.width : entry.box.height)

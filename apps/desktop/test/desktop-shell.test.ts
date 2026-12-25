@@ -2,7 +2,11 @@ import * as NodeChildProcess from "node:child_process"
 import * as NodeFS from "node:fs"
 import * as NodeOS from "node:os"
 import * as NodePath from "node:path"
-import { DAEMON_EXIT_CODE_LOCKED } from "@ahademy/domain/desktop"
+import {
+	DAEMON_EXIT_CODE_LOCKED,
+	isTrustedDesktopAppUrl,
+	resolveSameOriginProxyUrl
+} from "@ahademy/domain/desktop"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vite-plus/test"
 import {
@@ -125,12 +129,45 @@ describe("desktop shell modules", () => {
 		expect(res.stderr).toMatch(/unsupported sandbox imports/i)
 	})
 
-	it("validates trusted desktop frame origins", () => {
+	it("validates trusted desktop frame origins and dev proxy confinement", () => {
 		expect(isTrustedDesktopFrameUrl("ahademy://app/")).toBe(true)
 		expect(isTrustedDesktopFrameUrl("ahademy-dev://app/lesson")).toBe(true)
 		expect(isTrustedDesktopFrameUrl("https://evil.example/")).toBe(false)
 		expect(isTrustedDesktopFrameUrl("file:///etc/passwd")).toBe(false)
 		expect(isTrustedDesktopFrameUrl("ahademy://other/")).toBe(false)
+
+		expect(isTrustedDesktopAppUrl("ahademy://app/home", false)).toBe(true)
+		expect(isTrustedDesktopAppUrl("ahademy-dev://app/home", false)).toBe(false)
+		expect(isTrustedDesktopAppUrl("file:///etc/passwd", false)).toBe(false)
+		expect(isTrustedDesktopAppUrl("data:text/html,<h1>x</h1>", false)).toBe(false)
+		expect(isTrustedDesktopAppUrl("javascript:alert(1)", false)).toBe(false)
+		expect(isTrustedDesktopAppUrl("ahademy://evil/home", false)).toBe(false)
+		expect(isTrustedDesktopAppUrl("ahademy-dev://app/home", true)).toBe(true)
+
+		expect(
+			resolveSameOriginProxyUrl(
+				"ahademy-dev://app/index.html?x=1",
+				"http://localhost:5173"
+			)?.href
+		).toBe("http://localhost:5173/index.html?x=1")
+		expect(
+			resolveSameOriginProxyUrl(
+				"ahademy-dev://app//attacker.example/p.html",
+				"http://localhost:5173"
+			)
+		).toBeNull()
+		expect(
+			resolveSameOriginProxyUrl(
+				"ahademy-dev://app/\\attacker.example/p.html",
+				"http://localhost:5173"
+			)
+		).toBeNull()
+		expect(
+			resolveSameOriginProxyUrl(
+				"ahademy-dev://evil/index.html",
+				"http://localhost:5173"
+			)
+		).toBeNull()
 	})
 
 	it("refuses background getBootstrap/getAuthToken daemon respawns after stop()", async () => {

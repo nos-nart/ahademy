@@ -866,4 +866,119 @@ describe("Avatar HTTP routes in Ahademy Worker", () => {
 				})
 			)
 	)
+
+	it.effect(
+		"serializes concurrent avatar uploads per user and preserves the live R2 blob when a 502 response still committed DB",
+		() =>
+			Effect.gen(function* () {
+				const bucket = makeInMemoryR2Bucket()
+				let committedImage: string | null = null
+				const worker = makeAhademyWorkerHandler({
+					r2Bucket: bucket,
+					resolveSessionActor: () =>
+						Effect.succeed(
+							Option.some(makeTestActor({ image: committedImage }))
+						),
+					updateSessionUserImage: (_actor, _headers, nextImage) =>
+						Effect.gen(function* () {
+							yield* Effect.yieldNow
+							committedImage = nextImage
+							return makeSetCookieOkResponse([])
+						})
+				})
+
+				yield* Effect.gen(function* () {
+					const [res1, res2] = yield* Effect.promise(() =>
+						Promise.all([
+							worker.fetch(
+								new Request("http://localhost:3000/api/profile/avatar", {
+									method: "POST",
+									headers: {
+										"content-type": "image/png",
+										origin: "http://localhost:3001",
+										cookie: "better-auth.session_token=tok"
+									},
+									body: makeValidPngBytes(48, 48)
+								})
+							),
+							worker.fetch(
+								new Request("http://localhost:3000/api/profile/avatar", {
+									method: "POST",
+									headers: {
+										"content-type": "image/jpeg",
+										origin: "http://localhost:3001",
+										cookie: "better-auth.session_token=tok"
+									},
+									body: makeValidJpegBytes()
+								})
+							)
+						])
+					)
+					expect(res1.status).toBe(200)
+					expect(res2.status).toBe(200)
+					expect(committedImage).toBeTruthy()
+
+					// The final committed image must still exist in R2 (no dangling live pointer)
+					const liveGet = yield* Effect.promise(() =>
+						worker.fetch(new Request(`http://localhost:3000${committedImage}`))
+					)
+					expect(liveGet.status).toBe(200)
+				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
+
+				// Ambiguous 502 after DB commit must NOT roll back / delete the committed R2 blob
+				const bucket2 = makeInMemoryR2Bucket()
+				let dbCommittedOn502: string | null = null
+				const worker502 = makeAhademyWorkerHandler({
+					r2Bucket: bucket2,
+					resolveSessionActor: () =>
+						Effect.succeed(
+							Option.some(makeTestActor({ image: dbCommittedOn502 }))
+						),
+					updateSessionUserImage: (_actor, _headers, nextImage) => {
+						dbCommittedOn502 = nextImage
+						return Effect.succeed(
+							new Response(JSON.stringify({ message: "Gateway timeout" }), {
+								status: 502,
+								headers: { "content-type": "application/json" }
+							})
+						)
+					}
+				})
+				yield* Effect.gen(function* () {
+					const uploadRes = yield* Effect.promise(() =>
+						worker502.fetch(
+							new Request("http://localhost:3000/api/profile/avatar", {
+								method: "POST",
+								headers: {
+									"content-type": "image/png",
+									origin: "http://localhost:3001",
+									cookie: "better-auth.session_token=tok"
+								},
+								body: makeValidPngBytes(64, 64)
+							})
+						)
+					)
+					expect(uploadRes.status).toBe(200)
+					expect(dbCommittedOn502).toBeTruthy()
+					const liveAfter502 = yield* Effect.promise(() =>
+						worker502.fetch(
+							new Request(`http://localhost:3000${dbCommittedOn502}`)
+						)
+					)
+					expect(liveAfter502.status).toBe(200)
+					expect(liveAfter502.headers.get("vary")).toContain("Origin")
+				}).pipe(Effect.ensuring(Effect.promise(() => worker502.dispose())))
+			})
+	)
+
+	it("accepts JPEG headers with spec-valid 0xFF fill bytes before marker", () => {
+		const validJpegWithFill = new Uint8Array([
+			0xff, 0xd8, 0xff, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00
+		])
+		const sniffed = sniffAllowedAvatarImage(validJpegWithFill)
+		expect(Result.isSuccess(sniffed)).toBe(true)
+		if (Result.isSuccess(sniffed)) {
+			expect(sniffed.success.contentType).toBe("image/jpeg")
+		}
+	})
 })

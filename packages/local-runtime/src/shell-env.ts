@@ -6,14 +6,43 @@ import { runCaptureCommand } from "./process-group"
 const ENV_START_MARKER = "__AHADEMY_ENV_START__"
 const ENV_END_MARKER = "__AHADEMY_ENV_END__"
 
+const ENV_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
+
 const parseMarkedEnv = (raw: string): Map<string, string> => {
 	const result = new Map<string, string>()
-	const startIndex = raw.indexOf(ENV_START_MARKER)
-	const endIndex = raw.indexOf(ENV_END_MARKER)
-	if (startIndex === -1 || endIndex === -1 || endIndex <= startIndex) {
+	const startMarker = `${ENV_START_MARKER}\0`
+	const endMarker = `\0${ENV_END_MARKER}`
+	const startIndex = raw.indexOf(startMarker)
+	if (startIndex !== -1) {
+		const bodyStart = startIndex + startMarker.length
+		const endIndex = raw.lastIndexOf(endMarker)
+		if (endIndex === -1 || endIndex < bodyStart) {
+			return result
+		}
+		const body = raw.slice(bodyStart, endIndex)
+		for (const entry of body.split("\0")) {
+			const eqIdx = entry.indexOf("=")
+			if (eqIdx <= 0) {
+				continue
+			}
+			const key = entry.slice(0, eqIdx).trim()
+			const value = entry.slice(eqIdx + 1)
+			if (ENV_KEY_PATTERN.test(key)) {
+				result.set(key, value)
+			}
+		}
 		return result
 	}
-	const body = raw.slice(startIndex + ENV_START_MARKER.length, endIndex)
+	const fallbackStart = raw.indexOf(ENV_START_MARKER)
+	if (fallbackStart === -1) {
+		return result
+	}
+	const bodyStart = fallbackStart + ENV_START_MARKER.length
+	const endIndex = raw.lastIndexOf(ENV_END_MARKER)
+	if (endIndex === -1 || endIndex < bodyStart) {
+		return result
+	}
+	const body = raw.slice(bodyStart, endIndex)
 	for (const line of body.split(/\r?\n/)) {
 		const eqIdx = line.indexOf("=")
 		if (eqIdx <= 0) {
@@ -21,7 +50,7 @@ const parseMarkedEnv = (raw: string): Map<string, string> => {
 		}
 		const key = line.slice(0, eqIdx).trim()
 		const value = line.slice(eqIdx + 1)
-		if (key.length > 0) {
+		if (ENV_KEY_PATTERN.test(key)) {
 			result.set(key, value)
 		}
 	}
@@ -77,13 +106,22 @@ export const hydrateLoginShellEnv = Effect.fn(
 			NodePath.join(homeDir, ".local", "bin"),
 			NodePath.join(homeDir, ".bun", "bin")
 		)
+		for (const key of [...merged.keys()]) {
+			if (key.toLowerCase() === "path" && key !== "PATH") {
+				merged.delete(key)
+			}
+		}
 		merged.set("PATH", mergeUniquePathEntries(pathCandidates, ";"))
 		return merged
 	}
 
+	const rawShell = merged.get("SHELL")?.trim()
 	const loginShell =
-		merged.get("SHELL") ??
-		(process.platform === "darwin" ? "/bin/zsh" : "/bin/bash")
+		rawShell !== undefined && rawShell.length > 0
+			? rawShell
+			: process.platform === "darwin"
+				? "/bin/zsh"
+				: "/bin/bash"
 
 	const [shellOutput, launchctlPath] = yield* Effect.all(
 		[
@@ -91,7 +129,7 @@ export const hydrateLoginShellEnv = Effect.fn(
 				command: loginShell,
 				args: [
 					"-lc",
-					`printf '%s\\n' '${ENV_START_MARKER}'; env; printf '%s\\n' '${ENV_END_MARKER}'`
+					`printf '%s\\0' '${ENV_START_MARKER}'; env -0; printf '\\0%s\\0' '${ENV_END_MARKER}'`
 				],
 				timeoutMs: 2000
 			}),

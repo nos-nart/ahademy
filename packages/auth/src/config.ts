@@ -278,10 +278,43 @@ const hasAsciiControlChars = (value: string): boolean => {
 	return false
 }
 
-const isApiAuthPathOrQuery = (path: string): boolean =>
-	path === "/api/auth" ||
-	path.startsWith("/api/auth/") ||
-	path.startsWith("/api/auth?")
+const decodePathSafe = (pathname: string): string =>
+	Effect.runSync(
+		Effect.try(() => decodeURIComponent(pathname)).pipe(
+			Effect.catch(() => Effect.succeed(pathname))
+		)
+	)
+
+const normalizeAuthCheckPathname = (pathname: string): string => {
+	const collapsed = decodePathSafe(pathname)
+		.replace(/\/{2,}/g, "/")
+		.toLowerCase()
+	return collapsed.length > 1 ? collapsed.replace(/\/+$/, "") : collapsed
+}
+
+const isApiAuthPathOrQuery = (path: string): boolean => {
+	const parsed = URL.parse(path, "https://ahademy.invalid")
+	if (parsed === null || parsed.origin !== "https://ahademy.invalid") {
+		return true
+	}
+	const normalized = normalizeAuthCheckPathname(parsed.pathname)
+	return normalized === "/api/auth" || normalized.startsWith("/api/auth/")
+}
+
+const canonicalizeRelativeCallbackPath = (
+	rawPath: string,
+	targetWebOrigin: string
+): string | null => {
+	const resolved = URL.parse(rawPath, targetWebOrigin)
+	if (resolved === null || resolved.origin !== targetWebOrigin) {
+		return null
+	}
+	const collapsedPathname = resolved.pathname.replace(/\/{2,}/g, "/")
+	if (collapsedPathname.startsWith("//")) {
+		return null
+	}
+	return `${collapsedPathname}${resolved.search}${resolved.hash}`
+}
 
 const rewriteAuthCallbackParam = (
 	parsedRaw: URL,
@@ -315,9 +348,14 @@ const rewriteAuthCallbackParam = (
 		return
 	}
 	if (trimmedCallback.startsWith("/")) {
-		const nextPath = isApiAuthPathOrQuery(trimmedCallback)
-			? defaultCallbackPath
-			: trimmedCallback
+		const canonicalPath = canonicalizeRelativeCallbackPath(
+			trimmedCallback,
+			targetWebOrigin
+		)
+		const nextPath =
+			canonicalPath === null || isApiAuthPathOrQuery(canonicalPath)
+				? defaultCallbackPath
+				: canonicalPath
 		parsedRaw.searchParams.set(paramName, `${targetWebOrigin}${nextPath}`)
 		return
 	}
@@ -563,6 +601,83 @@ export const requireAdminActor = (
 		return actor
 	})
 
+const FocusSubjectsWriteSchema = Schema.Array(Schema.String)
+const decodeFocusSubjectsWriteOption = Schema.decodeUnknownOption(
+	FocusSubjectsWriteSchema
+)
+
+const GradeOrTrackWriteSchema = Schema.String
+const decodeGradeOrTrackWriteOption = Schema.decodeUnknownOption(
+	GradeOrTrackWriteSchema
+)
+
+const OptionalNullableStringSchema = Schema.NullOr(Schema.String)
+const decodeOptionalNullableStringOption = Schema.decodeUnknownOption(
+	OptionalNullableStringSchema
+)
+
+const OnboardingCompletedWriteSchema = Schema.Boolean
+const decodeOnboardingCompletedWriteOption = Schema.decodeUnknownOption(
+	OnboardingCompletedWriteSchema
+)
+
+const UserAdditionalFieldsCandidateSchema = Schema.Struct({
+	focusSubjectsJson: Schema.optional(Schema.Unknown),
+	gradeOrTrack: Schema.optional(Schema.Unknown),
+	schoolName: Schema.optional(Schema.Unknown),
+	targetSchoolName: Schema.optional(Schema.Unknown),
+	onboardingCompleted: Schema.optional(Schema.Unknown)
+})
+type UserAdditionalFieldsCandidate = typeof UserAdditionalFieldsCandidateSchema.Type
+const decodeUserAdditionalFieldsCandidateOption = Schema.decodeUnknownOption(
+	UserAdditionalFieldsCandidateSchema
+)
+
+const validateUserAdditionalFieldsForWrite = (
+	user: UserAdditionalFieldsCandidate
+): void => {
+	if (user.focusSubjectsJson !== undefined) {
+		if (Option.isNone(decodeFocusSubjectsWriteOption(user.focusSubjectsJson))) {
+			throw APIError.fromStatus("BAD_REQUEST", {
+				message: "focusSubjectsJson must be an array of strings.",
+				code: "INVALID_FOCUS_SUBJECTS"
+			})
+		}
+	}
+	if (user.gradeOrTrack !== undefined) {
+		if (Option.isNone(decodeGradeOrTrackWriteOption(user.gradeOrTrack))) {
+			throw APIError.fromStatus("BAD_REQUEST", {
+				message: "gradeOrTrack must be a string.",
+				code: "INVALID_GRADE_OR_TRACK"
+			})
+		}
+	}
+	if (user.schoolName !== undefined) {
+		if (Option.isNone(decodeOptionalNullableStringOption(user.schoolName))) {
+			throw APIError.fromStatus("BAD_REQUEST", {
+				message: "schoolName must be a string or null.",
+				code: "INVALID_SCHOOL_NAME"
+			})
+		}
+	}
+	if (user.targetSchoolName !== undefined) {
+		if (Option.isNone(decodeOptionalNullableStringOption(user.targetSchoolName))) {
+			throw APIError.fromStatus("BAD_REQUEST", {
+				message: "targetSchoolName must be a string or null.",
+				code: "INVALID_TARGET_SCHOOL_NAME"
+			})
+		}
+	}
+	if (user.onboardingCompleted !== undefined) {
+		if (Option.isNone(decodeOnboardingCompletedWriteOption(user.onboardingCompleted))) {
+			throw APIError.fromStatus("BAD_REQUEST", {
+				message: "onboardingCompleted must be a boolean.",
+				code: "INVALID_ONBOARDING_COMPLETED"
+			})
+		}
+	}
+}
+
 export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 	assertProductionAuthSecret(config.NODE_ENV, config.BETTER_AUTH_SECRET)
 	const isProduction = config.NODE_ENV === "production"
@@ -623,7 +738,28 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 				...AHADEMY_USER_ADDITIONAL_FIELDS
 			}
 		},
-		databaseHooks: {},
+		databaseHooks: {
+			user: {
+				create: {
+					before: async (user) => {
+						const parsed = decodeUserAdditionalFieldsCandidateOption(user)
+						if (Option.isSome(parsed)) {
+							validateUserAdditionalFieldsForWrite(parsed.value)
+						}
+						return { data: user }
+					}
+				},
+				update: {
+					before: async (user) => {
+						const parsed = decodeUserAdditionalFieldsCandidateOption(user)
+						if (Option.isSome(parsed)) {
+							validateUserAdditionalFieldsForWrite(parsed.value)
+						}
+						return { data: user }
+					}
+				}
+			}
+		},
 		hooks: {
 			before: createAuthMiddleware(async (ctx) => {
 				if (isAuthPathAllowedWhileBanned(ctx.path)) {
@@ -718,9 +854,7 @@ const RawAuthSessionResponseSchema = Schema.Struct({
 		schoolName: Schema.optional(Schema.NullOr(Schema.String)),
 		targetSchoolName: Schema.optional(Schema.NullOr(Schema.String)),
 		onboardingCompleted: Schema.optional(Schema.NullOr(Schema.Boolean)),
-		focusSubjectsJson: Schema.optional(
-			Schema.NullOr(Schema.Array(Schema.String))
-		),
+		focusSubjectsJson: Schema.optional(Schema.Unknown),
 		teacherVerificationStatus: Schema.optional(Schema.NullOr(Schema.String)),
 		banned: Schema.optional(Schema.NullOr(Schema.Boolean)),
 		banReason: Schema.optional(Schema.NullOr(Schema.String)),
@@ -812,7 +946,13 @@ export const resolveAuthSessionFromHeaders = (
 			schoolName: user.schoolName,
 			targetSchoolName: user.targetSchoolName,
 			onboardingCompleted: user.onboardingCompleted,
-			focusSubjectsJson: user.focusSubjectsJson,
+			focusSubjectsJson:
+				user.focusSubjectsJson === undefined
+					? undefined
+					: Option.getOrElse(
+							decodeFocusSubjectsWriteOption(user.focusSubjectsJson),
+							(): ReadonlyArray<string> => []
+						),
 			teacherVerificationStatus: user.teacherVerificationStatus,
 			banned: user.banned,
 			banReason: user.banReason,

@@ -382,11 +382,15 @@ const unwrapOuterBraces = (raw: string): string => {
 	return trimmed
 }
 
+const MAX_CIRCUIT_COORD_DEPTH = 64
+
 const resolveCalcCircuitCoord = (
 	innerExpr: string,
 	lastPos: { readonly x: number; readonly y: number } | null,
-	ctx: CircuitParseContext
+	ctx: CircuitParseContext,
+	depth = 0
 ): { readonly x: number; readonly y: number } | null => {
+	if (depth >= MAX_CIRCUIT_COORD_DEPTH) return null
 	const inner = innerExpr.trim()
 	if (inner.length === 0) return null
 
@@ -407,8 +411,8 @@ const resolveCalcCircuitCoord = (
 		const leftBlk = leftPart.startsWith("(") ? extractBalancedBlock(leftPart, 0, "(", ")") : null
 		const rightBlk = rightPart.startsWith("(") ? extractBalancedBlock(rightPart, 0, "(", ")") : null
 		if (t !== null && leftBlk !== null && rightBlk !== null) {
-			const leftPt = resolveCircuitCoord(leftBlk.content, false, lastPos, ctx)
-			const rightPt = resolveCircuitCoord(rightBlk.content, false, lastPos, ctx)
+			const leftPt = resolveCircuitCoord(leftBlk.content, false, lastPos, ctx, depth + 1)
+			const rightPt = resolveCircuitCoord(rightBlk.content, false, lastPos, ctx, depth + 1)
 			if (leftPt !== null && rightPt !== null) {
 				return {
 					x: leftPt.x + t * (rightPt.x - leftPt.x),
@@ -444,7 +448,7 @@ const resolveCalcCircuitCoord = (
 		}
 		const coordBlk = extractBalancedBlock(inner, parenIdx, "(", ")")
 		if (coordBlk === null) return null
-		const pt = resolveCircuitCoord(coordBlk.content, false, lastPos, ctx)
+		const pt = resolveCircuitCoord(coordBlk.content, false, lastPos, ctx, depth + 1)
 		if (pt === null) return null
 		sumX += sign * scalar * pt.x
 		sumY += sign * scalar * pt.y
@@ -459,26 +463,28 @@ const resolveCircuitCoord = (
 	rawInner: string,
 	isRelative: boolean,
 	lastPos: { readonly x: number; readonly y: number } | null,
-	ctx: CircuitParseContext
+	ctx: CircuitParseContext,
+	depth = 0
 ): { readonly x: number; readonly y: number } | null => {
+	if (depth >= MAX_CIRCUIT_COORD_DEPTH) return null
 	const trimmed = rawInner.trim()
 	if (trimmed.length === 0) return null
 
 	if (trimmed.startsWith("$") && trimmed.endsWith("$") && trimmed.length > 2 && !isRelative) {
-		return resolveCalcCircuitCoord(trimmed.slice(1, -1), lastPos, ctx)
+		return resolveCalcCircuitCoord(trimmed.slice(1, -1), lastPos, ctx, depth + 1)
 	}
 
 	const hvSplit = splitTopLevelTwoChar(trimmed, "-|")
 	if (hvSplit !== null && !isRelative) {
-		const left = resolveCircuitCoord(hvSplit[0], false, lastPos, ctx)
-		const right = resolveCircuitCoord(hvSplit[1], false, lastPos, ctx)
+		const left = resolveCircuitCoord(hvSplit[0], false, lastPos, ctx, depth + 1)
+		const right = resolveCircuitCoord(hvSplit[1], false, lastPos, ctx, depth + 1)
 		if (left !== null && right !== null) return { x: right.x, y: left.y }
 		return null
 	}
 	const vhSplit = splitTopLevelTwoChar(trimmed, "|-")
 	if (vhSplit !== null && !isRelative) {
-		const left = resolveCircuitCoord(vhSplit[0], false, lastPos, ctx)
-		const right = resolveCircuitCoord(vhSplit[1], false, lastPos, ctx)
+		const left = resolveCircuitCoord(vhSplit[0], false, lastPos, ctx, depth + 1)
+		const right = resolveCircuitCoord(vhSplit[1], false, lastPos, ctx, depth + 1)
 		if (left !== null && right !== null) return { x: left.x, y: right.y }
 		return null
 	}
@@ -633,7 +639,7 @@ const parseMuxDemuxSpecAndRegisterAnchors = (
 
 		if (key === "external pins width") {
 			const num = evaluateTikzScalarExpr(valRaw, ctx.macros)
-			if (num !== null && num >= 0) extPinUnits = num
+			if (num !== null && num >= 0) extPinUnits = Math.min(4, num)
 			continue
 		}
 
@@ -900,6 +906,7 @@ const parseCircuitDrawPath = (
 ): void => {
 	let pos = 0
 	let lastPos: { readonly x: number; readonly y: number } | null = null
+	let currentPathPos: { readonly x: number; readonly y: number } | null = null
 	let subpathStartPos: { readonly x: number; readonly y: number } | null = null
 	let connector: { readonly mode: "line" | "hv" | "vh" | "to"; readonly toSpec?: ParsedToSpec } | null = null
 
@@ -1009,11 +1016,13 @@ const parseCircuitDrawPath = (
 			hasWordBoundaryBefore(body, pos) &&
 			!/[A-Za-z0-9_]/.test(body[pos + 5] ?? "")
 		) {
-			if (lastPos !== null && subpathStartPos !== null) {
-				emitConnection(lastPos, subpathStartPos, connector ?? { mode: "line" })
+			const cycleFrom = currentPathPos ?? lastPos
+			if (cycleFrom !== null && subpathStartPos !== null) {
+				emitConnection(cycleFrom, subpathStartPos, connector ?? { mode: "line" })
 			}
 			connector = null
 			subpathStartPos = null
+			currentPathPos = null
 			pos += 5
 			continue
 		}
@@ -1025,7 +1034,7 @@ const parseCircuitDrawPath = (
 			pos = skipWhitespace(body, pos + 4)
 			let nodeOpts = ""
 			let nodeName: string | undefined
-			let nodePosTarget = lastPos
+			let nodePosTarget = currentPathPos ?? lastPos
 			for (let pass = 0; pass < 3; pass += 1) {
 				pos = skipWhitespace(body, pos)
 				if (body[pos] === "[") {
@@ -1085,8 +1094,9 @@ const parseCircuitDrawPath = (
 				const idBlk = extractBalancedBlock(body, pos, "(", ")")
 				if (idBlk !== null) {
 					pos = idBlk.endIdx
-					if (lastPos !== null) {
-						ctx.coords.set(idBlk.content.trim(), lastPos)
+					const coordTarget = currentPathPos ?? lastPos
+					if (coordTarget !== null) {
+						ctx.coords.set(idBlk.content.trim(), coordTarget)
 					}
 					continue
 				}
@@ -1112,12 +1122,14 @@ const parseCircuitDrawPath = (
 				ctx.errors.push(`Unknown or invalid circuit coordinate (${coordBlock.content})`)
 				return
 			}
-			if (connector !== null && lastPos !== null) {
-				emitConnection(lastPos, resolved, connector)
+			const segFrom = currentPathPos ?? lastPos
+			if (connector !== null && segFrom !== null) {
+				emitConnection(segFrom, resolved, connector)
 			} else {
 				subpathStartPos = resolved
 			}
-			if (!isRelSingle) {
+			currentPathPos = resolved
+			if (!isRelSingle || lastPos === null) {
 				lastPos = resolved
 				if (subpathStartPos === null) subpathStartPos = resolved
 			}
@@ -1322,10 +1334,19 @@ export function parseCircuitikzToPhysicsDiagram(
 
 	const spanX = Math.max(1, maxRawX - minRawX)
 	const spanY = Math.max(1, maxRawY - minRawY)
+	if (!Number.isFinite(spanX) || !Number.isFinite(spanY)) {
+		return { ok: false, error: "CircuiTikZ coordinate bounds overflowed finite range" }
+	}
 	const pxPerUnit = Math.min(78, Math.max(52, Math.min(340 / spanX, 220 / spanY)))
 
 	const toSvgX = (x: number): number => round1((x - minRawX) * pxPerUnit + 68)
 	const toSvgY = (y: number): number => round1((maxRawY - y) * pxPerUnit + 48)
+	if (
+		!Number.isFinite(toSvgX(maxRawX)) ||
+		!Number.isFinite(toSvgY(minRawY))
+	) {
+		return { ok: false, error: "CircuiTikZ projected coordinates overflowed finite range" }
+	}
 
 	const scaledDipoles = ctx.dipoles.map((d) => ({
 		...d,

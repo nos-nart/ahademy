@@ -15,6 +15,7 @@ import {
 	buildStudentTutorSystemPrompt,
 	buildTutorFollowUpHistoryMessages,
 	BYOK_PROVIDER_CATALOG,
+	ByokHomeworkBreakdown,
 	ByokHomeworkBreakdownToolSchema,
 	ByokProviderService,
 	ByokProviderServiceLive,
@@ -2542,4 +2543,72 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 				expect(abortedEvents).not.toContain("RUN_FINISHED")
 			})
 	)
+
+	it("preserves embedded STEM fences in stripMarkdownJsonFence, enforces maxChars when followUpMessages is empty, and closes 4-backtick fences in splitStreamingStemMarkdown", () => {
+		const embedded = stripMarkdownJsonFence(
+			'Here is JSON:\n```json\n{"explanationMarkdown":"```math-2d\\n{}\\n```"}\n```'
+		)
+		expect(embedded).toBe(
+			'{"explanationMarkdown":"```math-2d\\n{}\\n```"}'
+		)
+
+		const trailing = stripMarkdownJsonFence(
+			'```json\n{"title":"Test"}\n```\nHope this helps!'
+		)
+		expect(trailing).toBe('{"title":"Test"}')
+
+		const trailingSecondFence = stripMarkdownJsonFence(
+			'Here:\n```json\n{"title":"OK"}\n```\nSummary:\n```\nDone\n```'
+		)
+		expect(trailingSecondFence).toBe('{"title":"OK"}')
+
+		const leadingNonJsonFence = stripMarkdownJsonFence(
+			'```latex\nx = 1\n```\n```json\n{"title":"OK"}\n```'
+		)
+		expect(leadingNonJsonFence).toBe('{"title":"OK"}')
+
+		const parsedSample = Schema.decodeUnknownSync(
+			Schema.fromJsonString(ByokHomeworkBreakdown)
+		)(sampleBreakdownJson)
+		const trimmedHistory = buildTutorFollowUpHistoryMessages({
+			studentQuestion: "Q".repeat(15_000),
+			breakdown: {
+				...parsedSample,
+				realWorldHook: {
+					...parsedSample.realWorldHook,
+					explanationMarkdown: "S".repeat(15_000)
+				}
+			},
+			followUpMessages: [],
+			maxChars: 2000
+		})
+		const totalLen = trimmedHistory.reduce((s, m) => s + m.content.length, 0)
+		expect(totalLen).toBeLessThanOrEqual(2000)
+
+		const nanBudgetHistory = buildTutorFollowUpHistoryMessages({
+			studentQuestion: "Q".repeat(50_000),
+			breakdown: null,
+			followUpMessages: [{ id: "m1", role: "user", content: "Follow up" }],
+			maxChars: Number.NaN
+		})
+		expect(
+			nanBudgetHistory.reduce((s, m) => s + m.content.length, 0)
+		).toBeLessThanOrEqual(32_000)
+
+		const tinyBudgetHistory = buildTutorFollowUpHistoryMessages({
+			studentQuestion: "Question",
+			breakdown: null,
+			followUpMessages: [{ id: "m1", role: "user", content: "Hello" }],
+			maxChars: 1
+		})
+		expect(tinyBudgetHistory.every((m) => m.content.length > 0)).toBe(true)
+
+		const fourBacktick = splitStreamingStemMarkdown(
+			"````markdown\nhello\n````\nAfter fence!"
+		)
+		expect(fourBacktick.committedMarkdown).toBe(
+			"````markdown\nhello\n````\nAfter fence!"
+		)
+		expect(fourBacktick.pendingFenceLanguage).toBeNull()
+	})
 })

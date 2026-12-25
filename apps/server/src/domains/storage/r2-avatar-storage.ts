@@ -145,27 +145,37 @@ const computeFallbackEtag = (bytes: Uint8Array): string => {
 	return `"${hash.toString(16).padStart(16, "0")}"`
 }
 
+const sanitizeOpaqueEtagToken = (raw: string): string =>
+	raw.replace(/["\r\n]/g, "").trim()
+
+const formatNormalizedEtagCandidate = (raw: string | undefined): string | null => {
+	const trimmed = raw?.trim()
+	if (trimmed === undefined || trimmed.length === 0) {
+		return null
+	}
+	const isWeak = trimmed.startsWith("W/")
+	const withoutWeak = isWeak ? trimmed.slice(2).trim() : trimmed
+	const unquoted =
+		withoutWeak.length >= 2 &&
+		withoutWeak.startsWith('"') &&
+		withoutWeak.endsWith('"')
+			? withoutWeak.slice(1, -1)
+			: withoutWeak
+	const clean = sanitizeOpaqueEtagToken(unquoted)
+	if (clean.length === 0) {
+		return null
+	}
+	return isWeak ? `W/"${clean}"` : `"${clean}"`
+}
+
 const normalizeHttpEtag = (
 	httpEtag: string | undefined,
 	etag: string | undefined,
 	bytes: Uint8Array
-): string => {
-	const rawHttpEtag = httpEtag?.trim()
-	if (rawHttpEtag !== undefined && rawHttpEtag.length > 0) {
-		if (
-			(rawHttpEtag.startsWith('"') && rawHttpEtag.endsWith('"')) ||
-			(rawHttpEtag.startsWith('W/"') && rawHttpEtag.endsWith('"'))
-		) {
-			return rawHttpEtag
-		}
-		return `"${rawHttpEtag.replaceAll('"', "")}"`
-	}
-	const rawEtag = etag?.trim()
-	if (rawEtag !== undefined && rawEtag.length > 0) {
-		return `"${rawEtag.replaceAll('"', "")}"`
-	}
-	return computeFallbackEtag(bytes)
-}
+): string =>
+	formatNormalizedEtagCandidate(httpEtag) ??
+	formatNormalizedEtagCandidate(etag) ??
+	computeFallbackEtag(bytes)
 
 export const sniffAllowedAvatarImage = (
 	bytes: Uint8Array
@@ -225,7 +235,11 @@ export const sniffAllowedAvatarImage = (
 		bytes[1] === 0xd8 &&
 		bytes[2] === 0xff
 	) {
-		const marker = bytes[3]
+		let markerIdx = 2
+		while (markerIdx < bytes.byteLength && bytes[markerIdx] === 0xff) {
+			markerIdx += 1
+		}
+		const marker = bytes[markerIdx]
 		if (
 			bytes.byteLength < 12 ||
 			marker === undefined ||
@@ -436,6 +450,13 @@ export const makeR2AvatarStorage = (
 		})
 		if (obj === null) {
 			return yield* new AvatarNotFoundError({ r2Key: location.r2Key })
+		}
+
+		if (obj.size !== undefined && obj.size > AVATAR_MAX_BYTES) {
+			return yield* new AvatarStorageError({
+				operation: "read",
+				message: `Stored avatar exceeds maximum allowed size (${obj.size} bytes).`
+			})
 		}
 
 		const readArrayBuffer = obj.arrayBuffer

@@ -347,7 +347,7 @@ describe("parsePdfExamArchive", () => {
 				expect(nanResized.questions.length).toBeGreaterThanOrEqual(1)
 
 				const maxStreamRaw = Buffer.alloc(DEFAULT_MAX_DECOMPRESSED_BYTES, 0x20)
-				const maxCompressed = zlib.deflateSync(maxStreamRaw)
+				const maxCompressed = zlib.deflateSync(maxStreamRaw, { level: 1 })
 				const extraCompressed = zlib.deflateSync(
 					Buffer.from("BT /F1 12 Tf (PHAN I) Tj ET", "latin1")
 				)
@@ -392,6 +392,100 @@ describe("parsePdfExamArchive", () => {
 				expect(bombErr._tag).toBe("ExamParseError")
 				expect(bombErr.reason).toBe("DECOMPRESSION_FAILED")
 				expect(streamOpenedCount).toBe(2)
+			}),
+		{ timeout: 15_000 }
+	)
+
+	it.effect(
+		"fails closed on decompression bombs even after an earlier valid FlateDecode stream succeeds and normalizes sectionCounts",
+		() =>
+			Effect.gen(function* () {
+				const validStream = zlib.deflateSync(
+					Buffer.from("BT /F1 12 Tf (Cau 1. Test) Tj ET", "latin1"),
+					{ level: 1 }
+				)
+				const bombStream = zlib.deflateSync(
+					Buffer.alloc(33 * 1024 * 1024, 0x41),
+					{ level: 1 }
+				)
+				const mixedBombPdf = Buffer.concat([
+					Buffer.from(
+						`%PDF-1.4\n1 0 obj << /Filter /FlateDecode /Length ${validStream.length} >>\nstream\n`,
+						"latin1"
+					),
+					validStream,
+					Buffer.from(
+						`\nendstream\nendobj\n2 0 obj << /Filter /FlateDecode /Length ${bombStream.length} >>\nstream\n`,
+						"latin1"
+					),
+					bombStream,
+					Buffer.from("\nendstream\nendobj\n%%EOF", "latin1")
+				])
+				const err = yield* Effect.flip(
+					extractPdfDecodedText(new Uint8Array(mixedBombPdf))
+				)
+				expect(err._tag).toBe("ExamParseError")
+				expect(err.reason).toBe("DECOMPRESSION_FAILED")
+
+				const zeroExam = yield* parsePdfExamArchive(
+					new TextEncoder().encode("%PDF-1.4\nBT (De thi) Tj ET\n%%EOF\n"),
+					{ sectionCounts: { part1Count: 0, part2Count: 0, part3Count: 0 } }
+				)
+				expect(zeroExam.questions.length).toBeGreaterThanOrEqual(1)
+			})
+	)
+
+	it.effect(
+		"ignores parenthesized math expressions like (x + a) > 0 when extracting Part II True/False verdicts",
+		() =>
+			Effect.gen(function* () {
+				const cmapText = [
+					"/CIDInit /ProcSet findresource begin",
+					"12 dict begin",
+					"begincmap",
+					"4 beginbfchar",
+					"<0001> <005000481EA6004E>",
+					"<0002> <004300E20075>",
+					"<0003> <011000FA006E0067>",
+					"<0004> <005300610069>",
+					"endbfchar",
+					"endcmap"
+				].join("\n")
+				const pageStream = [
+					"BT /F1 12 Tf",
+					"<0001> Tj ( II. ) Tj <0002> Tj ( 1. Xet ham so. ) Tj",
+					"(a\\) Gia tri \\(x + a\\) > 0 la ) Tj <0004> Tj (. ) Tj",
+					"(b\\) Xet diem \\(0; b\\) co P\\(A | B\\) = 1 la ) Tj <0004> Tj (. ) Tj",
+					"(c\\) Neu \\(c\\) = 0 thi ) Tj <0004> Tj (. ) Tj",
+					"(d\\) Vi \\(x + a\\) > 0 nen menh de cuoi la ) Tj <0003> Tj (.) Tj",
+					"ET"
+				].join("\n")
+				const rawPdf = Buffer.from(
+					[
+						"%PDF-1.4",
+						"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+						"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+						"3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >> endobj",
+						`4 0 obj << /Length ${pageStream.length} >>\nstream\n${pageStream}\nendstream\nendobj`,
+						"5 0 obj << /Type /Font /Subtype /Type0 /ToUnicode 6 0 R >> endobj",
+						`6 0 obj << /Length ${cmapText.length} >>\nstream\n${cmapText}\nendstream\nendobj`,
+						"%%EOF"
+					].join("\n"),
+					"latin1"
+				)
+				const exam = yield* parsePdfExamArchive(new Uint8Array(rawPdf), {
+					sectionCounts: { part1Count: 0, part2Count: 1, part3Count: 0 }
+				})
+				const tfq = exam.questions[0]
+				expect(tfq?._tag).toBe("TrueFalseClusterQuestion")
+				if (tfq?._tag === "TrueFalseClusterQuestion") {
+					expect(tfq.statements.map((s) => s.isTrue)).toEqual([
+						false,
+						false,
+						false,
+						true
+					])
+				}
 			})
 	)
 })

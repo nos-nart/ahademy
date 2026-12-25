@@ -121,6 +121,24 @@ describe("parsePromoteAdminArgs", () => {
 					)
 				)
 				expect(notFound.reason).toBe("USER_NOT_FOUND")
+
+				expect(PROMOTE_USER_ROLE_SQL).toContain("COUNT(*) FROM matched) = 1")
+				const ambiguous = yield* Effect.flip(
+					setUserRoleByEmail(
+						"postgresql://unused/ahademy",
+						"dup@ahademy.vn",
+						"admin",
+						{
+							query: async () => ({
+								rows: [
+									{ id: "u-1", email: "dup@ahademy.vn", name: "A", role: "admin" },
+									{ id: "u-2", email: "d.u.p@ahademy.vn", name: "B", role: "admin" }
+								]
+							})
+						}
+					)
+				)
+				expect(ambiguous.reason).toBe("AMBIGUOUS_EMAIL")
 			})
 	)
 })

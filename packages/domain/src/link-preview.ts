@@ -240,8 +240,31 @@ const isAttrNameChar = (code: number): boolean =>
 	code === 0x5f ||
 	code === 0x3a
 
+// Fold ASCII A-Z only so UTF-16 indices stay aligned 1:1 with the original slice
+// even when input contains characters whose Unicode lowercasing expands (e.g. U+0130).
+const asciiLowerCase = (source: string): string => {
+	let out = ""
+	let chunkStart = 0
+	for (let i = 0; i < source.length; i += 1) {
+		const code = source.charCodeAt(i)
+		if (code >= 0x41 && code <= 0x5a) {
+			if (i > chunkStart) {
+				out += source.slice(chunkStart, i)
+			}
+			out += String.fromCharCode(code + 32)
+			chunkStart = i + 1
+		}
+	}
+	if (chunkStart === 0) {
+		return source
+	}
+	return chunkStart < source.length ? out + source.slice(chunkStart) : out
+}
+
 const findTagCloseIndex = (source: string, startIndex: number): number => {
 	let quoteChar = 0
+	let expectingValue = false
+	let inUnquotedValue = false
 	for (let index = startIndex; index < source.length; index += 1) {
 		const code = source.charCodeAt(index)
 		if (quoteChar !== 0) {
@@ -250,12 +273,27 @@ const findTagCloseIndex = (source: string, startIndex: number): number => {
 			}
 			continue
 		}
-		if (code === 0x22 || code === 0x27) {
-			quoteChar = code
-			continue
-		}
 		if (code === 0x3e) {
 			return index
+		}
+		if (isAsciiWhitespace(code)) {
+			inUnquotedValue = false
+			continue
+		}
+		if (expectingValue) {
+			expectingValue = false
+			if (code === 0x22 || code === 0x27) {
+				quoteChar = code
+			} else {
+				inUnquotedValue = true
+			}
+			continue
+		}
+		if (inUnquotedValue) {
+			continue
+		}
+		if (code === 0x3d) {
+			expectingValue = true
 		}
 	}
 	return -1
@@ -471,7 +509,8 @@ export const parseOpenGraphHtml = (html: string, pageUrl: string): LinkPreviewMe
 	const fallback = validatedPage.ok ? buildFallbackLinkPreviewMetadata(validatedPage.url) : null
 
 	const scanSlice = html.length > MAX_HTML_SCAN_CHARS ? html.slice(0, MAX_HTML_SCAN_CHARS) : html
-	const lowerScanSlice = scanSlice.toLowerCase()
+	const lowerScanSlice = asciiLowerCase(scanSlice)
+	let noMoreClosingTitle = false
 
 	let ogTitle: string | undefined
 	let twitterTitle: string | undefined
@@ -568,8 +607,13 @@ export const parseOpenGraphHtml = (html: string, pageUrl: string): LinkPreviewMe
 		}
 
 		if (tagName === "title") {
+			if (noMoreClosingTitle) {
+				cursor = tagClose + 1
+				continue
+			}
 			const closeStart = findClosingTagStart(lowerScanSlice, "title", tagClose + 1)
 			if (closeStart === -1) {
+				noMoreClosingTitle = true
 				cursor = tagClose + 1
 				continue
 			}
@@ -874,7 +918,7 @@ export const matchLinkPreviewBlockAtLine = (
 	if (
 		closeCandidate !== undefined &&
 		LINK_PREVIEW_CLOSE_LINE_RE.test(closeTrimmed) &&
-		closeTrimmed.length >= colonCount
+		closeTrimmed.length === colonCount
 	) {
 		return {
 			openLineIndex: startIndex,

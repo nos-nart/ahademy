@@ -155,6 +155,9 @@ export const makeDesktopUpdaterController = (input: {
 						if (inFlightOp === "checking") {
 							inFlightOp = "none"
 						}
+						if (currentStatus._tag === "Checking") {
+							publishStatus({ _tag: "Idle" })
+						}
 					})
 				)
 			)
@@ -166,10 +169,11 @@ export const makeDesktopUpdaterController = (input: {
 				return Effect.void
 			}
 			if (currentStatus._tag === "Available") {
+				const targetVersion = currentStatus.version
 				inFlightOp = "downloading"
 				publishStatus({
 					_tag: "Downloading",
-					version: currentStatus.version,
+					version: targetVersion,
 					percent: 0
 				})
 				return Effect.tryPromise({
@@ -192,6 +196,12 @@ export const makeDesktopUpdaterController = (input: {
 						Effect.sync(() => {
 							if (inFlightOp === "downloading") {
 								inFlightOp = "none"
+							}
+							if (currentStatus._tag === "Downloading") {
+								publishStatus({
+									_tag: "Available",
+									version: targetVersion
+								})
 							}
 						})
 					)

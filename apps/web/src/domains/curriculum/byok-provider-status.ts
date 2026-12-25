@@ -206,6 +206,23 @@ export const resolveActiveProviderSetupPrompt = (input: {
 	readonly workspaceCopy: I18nMessages["tutorWorkspace"]
 }): ActiveProviderSetupPrompt | null => {
 	const catalog = BYOK_PROVIDER_CATALOG[input.provider]
+	if (doesByokProviderRequireApiKey(input.provider) && !input.hasKey) {
+		const quickGuide = resolveProviderMissingKeyQuickGuide(
+			input.provider,
+			input.workspaceCopy
+		)
+		return {
+			kind: "missing_api_key",
+			tone: "warning",
+			title: input.workspaceCopy.setupPromptMissingKeyTitle,
+			description: input.workspaceCopy.setupPromptMissingKeyBodyFormat(
+				catalog.label,
+				input.selectedModel
+			),
+			canTestInline: false,
+			quickGuide
+		}
+	}
 	if (input.probe !== undefined && input.probe.status !== "ready") {
 		const failureDescription =
 			input.probe.failure !== null
@@ -233,23 +250,6 @@ export const resolveActiveProviderSetupPrompt = (input: {
 							input.byokMessages
 						).label,
 			canTestInline: true
-		}
-	}
-	if (doesByokProviderRequireApiKey(input.provider) && !input.hasKey) {
-		const quickGuide = resolveProviderMissingKeyQuickGuide(
-			input.provider,
-			input.workspaceCopy
-		)
-		return {
-			kind: "missing_api_key",
-			tone: "warning",
-			title: input.workspaceCopy.setupPromptMissingKeyTitle,
-			description: input.workspaceCopy.setupPromptMissingKeyBodyFormat(
-				catalog.label,
-				input.selectedModel
-			),
-			canTestInline: false,
-			quickGuide
 		}
 	}
 	if (isByokLocalProvider(input.provider) && input.probe === undefined) {

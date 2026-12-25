@@ -1830,17 +1830,79 @@ export const stripMarkdownJsonFence = (raw: string): string => {
 	if (withoutThink.startsWith("{") || withoutThink.startsWith("[")) {
 		return withoutThink
 	}
-	if (!withoutThink.startsWith("```")) {
-		const fencedMatch = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i)
-		if (fencedMatch?.[1] !== undefined) {
-			return fencedMatch[1].trim()
+	const lines = withoutThink.split(/\r?\n/)
+	const blocks: Array<{ readonly lang: string; readonly body: string }> = []
+	let openChar: "`" | "~" | null = null
+	let openLen = 0
+	let openLang = ""
+	let currentLines: Array<string> = []
+
+	for (let i = 0; i < lines.length; i += 1) {
+		const line = lines[i] ?? ""
+		if (openChar === null) {
+			const openMatch = /^[ \t]*(`{3,}|~{3,})[ \t]*([^ \t]*)[ \t]*(.*)$/.exec(line)
+			if (openMatch !== null) {
+				const marker = openMatch[1]!
+				const info = `${openMatch[2] ?? ""} ${openMatch[3] ?? ""}`
+				// Per CommonMark §4.5, backtick fence info strings cannot contain backticks.
+				if (marker[0] === "`" && info.includes("`")) {
+					continue
+				}
+				openChar = marker[0] as "`" | "~"
+				openLen = marker.length
+				openLang = (openMatch[2] ?? "").trim().toLowerCase()
+				currentLines = []
+			}
+		} else {
+			const closeMatch = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line)
+			if (
+				closeMatch !== null &&
+				closeMatch[1]![0] === openChar &&
+				closeMatch[1]!.length >= openLen
+			) {
+				blocks.push({ lang: openLang, body: currentLines.join("\n").trim() })
+				openChar = null
+				openLen = 0
+				openLang = ""
+				currentLines = []
+			} else {
+				currentLines.push(line)
+			}
 		}
-		return withoutThink
+	}
+	if (openChar !== null) {
+		blocks.push({ lang: openLang, body: currentLines.join("\n").trim() })
+	}
+
+	const jsonBlock = blocks.find((b) => b.lang === "json")
+	if (jsonBlock !== undefined) {
+		return jsonBlock.body
+	}
+	const jsonLikeBlock = blocks.find(
+		(b) =>
+			(b.lang.length === 0 || b.lang === "jsonc") &&
+			(b.body.startsWith("{") || b.body.startsWith("["))
+	)
+	if (jsonLikeBlock !== undefined) {
+		return jsonLikeBlock.body
+	}
+	const anyJsonLikeBlock = blocks.find(
+		(b) => b.body.startsWith("{") || b.body.startsWith("[")
+	)
+	if (anyJsonLikeBlock !== undefined) {
+		return anyJsonLikeBlock.body
+	}
+	const firstUnlabeled = blocks.find((b) => b.lang.length === 0)
+	if (firstUnlabeled !== undefined) {
+		return firstUnlabeled.body
+	}
+
+	// Handle single-line fenced JSON such as ```json {"a":1} ```
+	const singleLineMatch = /^(`{3,}|~{3,})(?:json)?[ \t]+([\s\S]*?)[ \t]*\1$/.exec(withoutThink)
+	if (singleLineMatch?.[2] !== undefined) {
+		return singleLineMatch[2].trim()
 	}
 	return withoutThink
-		.replace(/^```(?:json)?\s*/i, "")
-		.replace(/\s*```$/, "")
-		.trim()
 }
 
 const JSON_OUTPUT_HINT_STAGE_UNION = SOCRATIC_HINT_STAGES.map((stage) =>
@@ -4451,18 +4513,20 @@ export const buildTutorFollowUpHistoryMessages = (
 			content: formatBreakdownForFollowUpHistory(input.breakdown)
 		})
 	}
-	if (effectiveFollowUps.length === 0) {
-		return anchoredHead
-	}
 	const budgetChars =
-		input.maxChars !== undefined
+		input.maxChars !== undefined && Number.isFinite(input.maxChars)
 			? Math.max(1, Math.trunc(input.maxChars))
 			: MAX_TUTOR_FOLLOW_UP_HISTORY_CHARS
 
 	if (anchoredHead.length > 0) {
-		const maxHeadChars = Math.floor(budgetChars * 0.6)
+		const maxHeadChars =
+			effectiveFollowUps.length === 0
+				? budgetChars
+				: Math.floor(budgetChars * 0.6)
 		const rawHeadChars = anchoredHead.reduce((acc, msg) => acc + msg.content.length, 0)
-		if (rawHeadChars > maxHeadChars) {
+		if (maxHeadChars <= 0) {
+			anchoredHead = []
+		} else if (rawHeadChars > maxHeadChars) {
 			if (anchoredHead.length === 1) {
 				const only = anchoredHead[0]
 				if (only !== undefined) {
@@ -4479,19 +4543,29 @@ export const buildTutorFollowUpHistoryMessages = (
 				if (first !== undefined && second !== undefined) {
 					const firstCap = Math.min(first.content.length, Math.floor(maxHeadChars / 2))
 					const secondCap = Math.max(0, maxHeadChars - firstCap)
-					anchoredHead = [
-						{
+					const nextHead: Array<{
+						readonly role: "user" | "assistant"
+						readonly content: string
+					}> = []
+					if (firstCap > 0) {
+						nextHead.push({
 							role: first.role,
 							content: first.content.slice(0, firstCap)
-						},
-						{
+						})
+					}
+					if (secondCap > 0) {
+						nextHead.push({
 							role: second.role,
 							content: second.content.slice(0, secondCap)
-						}
-					]
+						})
+					}
+					anchoredHead = nextHead
 				}
 			}
 		}
+	}
+	if (effectiveFollowUps.length === 0) {
+		return anchoredHead
 	}
 
 	const headChars = anchoredHead.reduce((acc, msg) => acc + msg.content.length, 0)
@@ -4526,6 +4600,9 @@ export const buildTutorFollowUpHistoryMessages = (
 		}> = []
 		let totalChars = 0
 		for (const turn of turns) {
+			if (turn.content.length === 0) {
+				continue
+			}
 			const prev = merged[merged.length - 1]
 			if (prev !== undefined && prev.role === turn.role) {
 				const available = Math.max(0, budgetChars - totalChars - 2)
@@ -4538,8 +4615,21 @@ export const buildTutorFollowUpHistoryMessages = (
 					totalChars += 2 + appended.length
 				}
 			} else {
-				merged.push(turn)
-				totalChars += turn.content.length
+				const remaining = Math.max(0, budgetChars - totalChars)
+				if (remaining <= 0) {
+					break
+				}
+				const clipped =
+					turn.content.length > remaining
+						? turn.content.slice(0, remaining)
+						: turn.content
+				if (clipped.length > 0) {
+					merged.push({
+						role: turn.role,
+						content: clipped
+					})
+					totalChars += clipped.length
+				}
 			}
 		}
 		return merged
@@ -4585,22 +4675,41 @@ export interface StreamingStemMarkdownSplit {
 
 export const splitStreamingStemMarkdown = (markdown: string): StreamingStemMarkdownSplit => {
 	const lines = markdown.split("\n")
-	let openFenceIdx: number | null = null
-	let openFenceLang = ""
+	let openFence: {
+		readonly idx: number
+		readonly char: "`" | "~"
+		readonly len: number
+		readonly lang: string
+	} | null = null
 	for (let idx = 0; idx < lines.length; idx += 1) {
-		const trimmed = (lines[idx] ?? "").trim()
-		if (!trimmed.startsWith("```")) {
+		const line = (lines[idx] ?? "").replace(/\r$/, "")
+		const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+		if (match === null) {
 			continue
 		}
-		if (openFenceIdx === null) {
-			openFenceIdx = idx
-			openFenceLang = trimmed.slice(3).trim()
-		} else if (trimmed === "```") {
-			openFenceIdx = null
-			openFenceLang = ""
+		const marker = match[1]!
+		const char = marker[0] as "`" | "~"
+		const rest = (match[2] ?? "").trim()
+		if (openFence === null) {
+			// CommonMark §4.5: backtick fence info strings cannot contain backticks.
+			if (char === "`" && rest.includes("`")) {
+				continue
+			}
+			openFence = {
+				idx,
+				char,
+				len: marker.length,
+				lang: rest
+			}
+		} else if (
+			char === openFence.char &&
+			marker.length >= openFence.len &&
+			rest.length === 0
+		) {
+			openFence = null
 		}
 	}
-	if (openFenceIdx === null) {
+	if (openFence === null) {
 		return {
 			committedMarkdown: markdown,
 			pendingFenceLanguage: null,
@@ -4608,9 +4717,9 @@ export const splitStreamingStemMarkdown = (markdown: string): StreamingStemMarkd
 		}
 	}
 	return {
-		committedMarkdown: lines.slice(0, openFenceIdx).join("\n"),
-		pendingFenceLanguage: openFenceLang.length > 0 ? openFenceLang : "text",
-		pendingFenceRaw: lines.slice(openFenceIdx + 1).join("\n")
+		committedMarkdown: lines.slice(0, openFence.idx).join("\n"),
+		pendingFenceLanguage: openFence.lang.length > 0 ? openFence.lang : "text",
+		pendingFenceRaw: lines.slice(openFence.idx + 1).join("\n")
 	}
 }
 

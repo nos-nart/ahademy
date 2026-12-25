@@ -155,10 +155,50 @@ const normalizeEnabledProviders = (
 ): ProviderBooleanMap =>
 	BYOK_PROVIDER_IDS.some((id) => candidate[id]) ? { ...candidate } : fallback
 
-export const applyProviderConfigWriteOp = (
+const normalizeProviderConfigWriteOp = (
 	snapshot: ProviderConfigSnapshot,
 	op: ProviderConfigWriteOp
+): ProviderConfigWriteOp => {
+	switch (op._tag) {
+		case "SetApiKey": {
+			const trimmed = op.key.trim()
+			return trimmed.length === 0
+				? { _tag: "ClearApiKey", provider: op.provider }
+				: {
+						_tag: "SetApiKey",
+						provider: op.provider,
+						key: trimmed,
+						remember: op.remember
+					}
+		}
+		case "SetEnabledProviders":
+			return {
+				_tag: "SetEnabledProviders",
+				enabled: normalizeEnabledProviders(
+					op.enabled,
+					snapshot.enabledProviders
+				)
+			}
+		case "SetBaseUrl":
+			return {
+				_tag: "SetBaseUrl",
+				provider: op.provider,
+				url: resolveNextBaseUrl(
+					op.provider,
+					op.url,
+					snapshot.baseUrls[op.provider]
+				)
+			}
+		default:
+			return op
+	}
+}
+
+export const applyProviderConfigWriteOp = (
+	snapshot: ProviderConfigSnapshot,
+	rawOp: ProviderConfigWriteOp
 ): ProviderConfigSnapshot => {
+	const op = normalizeProviderConfigWriteOp(snapshot, rawOp)
 	switch (op._tag) {
 		case "SetApiKey":
 			return {
@@ -212,11 +252,7 @@ export const applyProviderConfigWriteOp = (
 				customModels: snapshot.customModels,
 				baseUrls: {
 					...snapshot.baseUrls,
-					[op.provider]: resolveNextBaseUrl(
-						op.provider,
-						op.url,
-						snapshot.baseUrls[op.provider]
-					)
+					[op.provider]: op.url
 				},
 				enabledProviders: snapshot.enabledProviders,
 				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
@@ -227,10 +263,7 @@ export const applyProviderConfigWriteOp = (
 				rememberKeyOnDevice: snapshot.rememberKeyOnDevice,
 				customModels: snapshot.customModels,
 				baseUrls: snapshot.baseUrls,
-				enabledProviders: normalizeEnabledProviders(
-					op.enabled,
-					snapshot.enabledProviders
-				),
+				enabledProviders: op.enabled,
 				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
 			}
 		case "SetTutorThreadStore":
@@ -244,19 +277,7 @@ export const applyProviderConfigWriteOp = (
 			}
 		case "ClearAllSecrets":
 			return {
-				apiKeys: {
-					gemini: "",
-					openai: "",
-					anthropic: "",
-					openrouter: "",
-					ollama: "",
-					lmstudio: ""
-				},
-				rememberKeyOnDevice: false,
-				customModels: snapshot.customModels,
-				baseUrls: snapshot.baseUrls,
-				enabledProviders: snapshot.enabledProviders,
-				tutorThreadStoreEncoded: null
+				...DEFAULT_PROVIDER_CONFIG_SNAPSHOT
 			}
 	}
 }
@@ -327,13 +348,29 @@ interface ProviderConfigRootData extends ProviderConfigSnapshot {
 	readonly pendingOps: ReadonlyArray<ProviderConfigWriteOp>
 }
 
+const isRejectedNoOpWriteOp = (op: ProviderConfigWriteOp): boolean => {
+	if (op._tag === "SetBaseUrl") {
+		const trimmed = op.url.trim()
+		return trimmed.length > 0 && !validateByokProviderBaseUrl(op.provider, trimmed).ok
+	}
+	if (op._tag === "SetEnabledProviders") {
+		return !BYOK_PROVIDER_IDS.some((id) => op.enabled[id])
+	}
+	return false
+}
+
 const queueWriteOp = (
 	root: ProviderConfigRootData,
 	op: ProviderConfigWriteOp
-): ProviderConfigRootData => ({
-	...applyProviderConfigWriteOp(root, op),
-	pendingOps: [...root.pendingOps, op]
-})
+): ProviderConfigRootData => {
+	if (isRejectedNoOpWriteOp(op)) {
+		return root
+	}
+	return {
+		...applyProviderConfigWriteOp(root, op),
+		pendingOps: [...root.pendingOps, op]
+	}
+}
 
 const startWriteOp = (
 	root: ProviderConfigRootData,
@@ -341,13 +378,16 @@ const startWriteOp = (
 ): {
 	readonly target: { readonly currentOp: ProviderConfigWriteOp }
 	readonly update: ProviderConfigRootData
-} => ({
-	target: { currentOp: op },
-	update: {
-		...applyProviderConfigWriteOp(root, op),
-		pendingOps: []
+} => {
+	const normalizedOp = normalizeProviderConfigWriteOp(root, op)
+	return {
+		target: { currentOp: normalizedOp },
+		update: {
+			...applyProviderConfigWriteOp(root, normalizedOp),
+			pendingOps: []
+		}
 	}
-})
+}
 
 const clearPendingOpsForRefresh = (
 	_root: ProviderConfigRootData
@@ -577,15 +617,24 @@ export const ProviderConfigMachine = Machine.make({
 					branches: "afterLoad",
 					resolve: ({ output, root, select }) => {
 						const loaded = output ?? DEFAULT_PROVIDER_CONFIG_SNAPSHOT
-						const merged = applyProviderConfigWriteOps(loaded, root.pendingOps)
-						const [first, ...rest] = root.pendingOps
+						let current = loaded
+						const normalizedPendingOps: Array<ProviderConfigWriteOp> = []
+						for (const op of root.pendingOps) {
+							if (isRejectedNoOpWriteOp(op)) {
+								continue
+							}
+							const normalizedOp = normalizeProviderConfigWriteOp(current, op)
+							current = applyProviderConfigWriteOp(current, normalizedOp)
+							normalizedPendingOps.push(normalizedOp)
+						}
+						const [first, ...rest] = normalizedPendingOps
 						return first !== undefined
 							? select.persistNext({
 									data: { currentOp: first },
-									update: { data: { ...merged, pendingOps: rest } }
+									update: { data: { ...current, pendingOps: rest } }
 								})
 							: select.ready({
-									update: { data: { ...merged, pendingOps: [] } }
+									update: { data: { ...current, pendingOps: [] } }
 								})
 					}
 				}
@@ -691,12 +740,14 @@ export const ProviderConfigMachine = Machine.make({
 					reenter: true,
 					resolve: ({ root, select }) => {
 						const [first, ...rest] = root.pendingOps
-						return first !== undefined
-							? select.persistNext({
-									data: { currentOp: first },
-									update: { data: { ...root, pendingOps: rest } }
-								})
-							: select.ready()
+						if (first === undefined) {
+							return select.ready()
+						}
+						const normalizedFirst = normalizeProviderConfigWriteOp(root, first)
+						return select.persistNext({
+							data: { currentOp: normalizedFirst },
+							update: { data: { ...root, pendingOps: rest } }
+						})
 					}
 				}
 			}

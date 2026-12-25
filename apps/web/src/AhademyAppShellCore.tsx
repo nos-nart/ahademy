@@ -93,6 +93,8 @@ import type {
 import { DressedAvatar } from "./domains/progress/AvatarDressingAndBadges"
 import type { StudentScheduleWorkspace as StudentScheduleWorkspaceComponent } from "./domains/schedule"
 import { AhademyFooter } from "./domains/shell/AhademyFooter"
+import { AuthApiError } from "./shared/auth-client"
+import { revokeObjectUrlSafe } from "./shared/file-import"
 import type { ExamContributeWorkspaceProps } from "./ExamContributeWorkspace"
 import type { ExamSimulator as ExamSimulatorComponent } from "./ExamSimulator"
 import {
@@ -814,7 +816,14 @@ function ShellAdminSectionContent({
 						/>
 					)
 			}
-		case "exams":
+		case "exams": {
+			const isPreviewExamPublished =
+				adminPreviewExam !== null &&
+				((publishedExam !== null &&
+					publishedExam.examId === adminPreviewExam.examId) ||
+					catalogEntries.some(
+						(entry) => entry.exam.examId === adminPreviewExam.examId
+					))
 			return (
 				<AdminExamsWorkspaceView
 					activeView={adminRouteTarget.view}
@@ -824,7 +833,7 @@ function ShellAdminSectionContent({
 					isCatalogLoading={isAsyncResultLoading(examCatalogResult)}
 					exam={adminPreviewExam}
 					isExamLoading={isAsyncResultLoading(draftAdminExamResult)}
-					isPublished={publishedExam !== null}
+					isPublished={isPreviewExamPublished}
 					onImportDocxExam={(nextExam) =>
 						registry.set(draftAdminExamAtom, AsyncResult.success(nextExam))
 					}
@@ -832,7 +841,9 @@ function ShellAdminSectionContent({
 						publishExamToAtoms(registry, nextExam, imageBytes)
 					}
 					onOpenPublicExam={() =>
-						onOpenExamSimulator(publishedExam?.examId ?? adminPreviewExam?.examId ?? null)
+						onOpenExamSimulator(
+							adminPreviewExam?.examId ?? publishedExam?.examId ?? null
+						)
 					}
 					onActivateExam={(chosenExam) => {
 						selectActiveExamInAtoms(registry, chosenExam)
@@ -845,6 +856,7 @@ function ShellAdminSectionContent({
 					onDeleteExam={(examIdToDelete) => removeExamFromAtoms(registry, examIdToDelete)}
 				/>
 			)
+		}
 		case "moderation":
 			return (
 				<AdminModerationView
@@ -2056,7 +2068,27 @@ function ShellSettingsTabView({
 				}}
 				onUploadAvatar={
 					!isGuestUser
-						? (prepared) => uploadUserAvatarOptimistically(registry, prepared)
+						? (prepared) => {
+								const latestProgress = AsyncResult.getOrElse(
+									registry.get(studentProgressAtom),
+									() => EMPTY_PROGRESS_VIEW_DATA
+								)
+								if (
+									String(latestProgress.profile?.userId ?? "") !==
+									String(activeProfile.userId)
+								) {
+									revokeObjectUrlSafe(prepared.previewObjectUrl)
+									return Promise.resolve({
+										ok: false,
+										error: new AuthApiError({
+											status: 401,
+											code: "SESSION_CHANGED",
+											message: "Session changed before avatar upload started."
+										})
+									})
+								}
+								return uploadUserAvatarOptimistically(registry, prepared)
+							}
 						: undefined
 				}
 				onRemoveAvatar={!isGuestUser ? () => removeUserAvatarOptimistically(registry) : undefined}

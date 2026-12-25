@@ -923,11 +923,14 @@ function GeometryBuilderDialogContent({
 		}
 	}, [])
 
+	const aiRequestSeqRef = React.useRef(0)
+
 	React.useEffect(() => {
 		if (prevInitialSpecRef.current === initialSpec) {
 			return
 		}
 		prevInitialSpecRef.current = initialSpec
+		aiRequestSeqRef.current += 1
 		const next = initializeDraftState(initialSpec)
 		setActiveMode(next.mode)
 		setDraft2D(next.spec2D)
@@ -1222,17 +1225,19 @@ function GeometryBuilderDialogContent({
 		setAiError(null)
 
 		if (onGenerateFromPrompt !== undefined) {
+			aiRequestSeqRef.current += 1
+			const requestSeq = aiRequestSeqRef.current
 			setIsAiGenerating(true)
 			void Promise.resolve(onGenerateFromPrompt(trimmed, currentSpec)).then(
 				(generated) => {
-					if (!isMountedRef.current) {
+					if (!isMountedRef.current || aiRequestSeqRef.current !== requestSeq) {
 						return
 					}
 					setIsAiGenerating(false)
 					applyGeneratedSpec(generated)
 				},
 				() => {
-					if (!isMountedRef.current) {
+					if (!isMountedRef.current || aiRequestSeqRef.current !== requestSeq) {
 						return
 					}
 					setIsAiGenerating(false)
@@ -2152,16 +2157,18 @@ function GeometryBuilderDialogContent({
 					break
 			}
 		}
-		if (
-			selectedItem !== null &&
-			selectedItem.kind === item.kind &&
-			("id" in selectedItem && "id" in item
-				? selectedItem.id === item.id
-				: "index" in selectedItem && "index" in item
-					? selectedItem.index === item.index
-					: false)
-		) {
-			setSelectedItem(null)
+		if (selectedItem !== null && selectedItem.kind === item.kind) {
+			if ("id" in selectedItem && "id" in item) {
+				if (selectedItem.id === item.id) {
+					setSelectedItem(null)
+				}
+			} else if ("index" in selectedItem && "index" in item) {
+				if (selectedItem.index === item.index) {
+					setSelectedItem(null)
+				} else if (item.index < selectedItem.index) {
+					setSelectedItem({ ...selectedItem, index: selectedItem.index - 1 })
+				}
+			}
 		}
 	}
 

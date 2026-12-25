@@ -38,7 +38,10 @@ import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
 import {
+	clearStoredStorageOwnerUserId,
+	getStoredStorageOwnerUserId,
 	registerUserSessionResetHook,
+	setStoredStorageOwnerUserId,
 	storageServiceImplementation
 } from "../../shared/storage-service-live"
 import {
@@ -97,6 +100,7 @@ export function saveStoredExamAttemptSummariesForUser(
 	summaries: ReadonlyArray<StudentExamAttemptSummary>
 ): void {
 	try {
+		setStoredStorageOwnerUserId(userId)
 		storageServiceImplementation.setItem(
 			EXAM_ATTEMPT_SUMMARIES_STORAGE_KEY,
 			encodeScopedExamAttemptSummariesJson({
@@ -115,11 +119,12 @@ export const EMPTY_PROGRESS_VIEW_DATA: StudentLearningLoopState =
 let bootScrubbedSignedInUserId: string | null = null
 
 export function getBootScrubbedSignedInUserId(): string | null {
-	return bootScrubbedSignedInUserId
+	return bootScrubbedSignedInUserId ?? getStoredStorageOwnerUserId()
 }
 
 export function clearBootScrubbedSignedInUserId(): void {
 	bootScrubbedSignedInUserId = null
+	clearStoredStorageOwnerUserId()
 }
 
 const decodeStudentLearningLoopJson = Schema.decodeUnknownOption(
@@ -142,6 +147,7 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 		const stored = decoded.value
 		if (String(stored.summary.userId) !== "guest") {
 			bootScrubbedSignedInUserId = String(stored.summary.userId)
+			setStoredStorageOwnerUserId(bootScrubbedSignedInUserId)
 			storageServiceImplementation.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
 			return EMPTY_PROGRESS_VIEW_DATA
 		}
@@ -153,6 +159,7 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 		}
 		if (String(stored.profile.userId) !== "guest") {
 			bootScrubbedSignedInUserId = String(stored.profile.userId)
+			setStoredStorageOwnerUserId(bootScrubbedSignedInUserId)
 			storageServiceImplementation.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
 			return EMPTY_PROGRESS_VIEW_DATA
 		}
@@ -205,6 +212,15 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 
 function saveStudentProgressToStorage(state: StudentLearningLoopState): void {
 	try {
+		const candidateOwner =
+			String(state.summary.userId) !== "guest"
+				? String(state.summary.userId)
+				: state.profile !== undefined && String(state.profile.userId) !== "guest"
+					? String(state.profile.userId)
+					: null
+		if (candidateOwner !== null) {
+			setStoredStorageOwnerUserId(candidateOwner)
+		}
 		storageServiceImplementation.setItem(
 			STUDENT_PROGRESS_STORAGE_KEY,
 			encodeStudentLearningLoopJson(state)

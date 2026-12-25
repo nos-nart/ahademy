@@ -203,7 +203,7 @@ const decodeFencedCanvasOpsOption = Schema.decodeUnknownOption(
 	FencedCanvasOpsPayloadSchema
 )
 
-const FENCED_CANVAS_OPS_REGEX = /```canvas-ops[ \t]*\r?\n([\s\S]*?)```/gi
+const OPEN_FENCE_REGEX = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)$/
 
 export function extractFencedCanvasOpsBlocks(
 	markdown: string
@@ -212,25 +212,70 @@ export function extractFencedCanvasOpsBlocks(
 		return []
 	}
 	const results: Array<FencedCanvasOpsPayload> = []
-	const matcher = new RegExp(
-		FENCED_CANVAS_OPS_REGEX.source,
-		FENCED_CANVAS_OPS_REGEX.flags
-	)
-	for (const match of markdown.matchAll(matcher)) {
-		const rawBody = match[1]?.trim()
-		if (rawBody === undefined || rawBody.length === 0) {
+	const lines = markdown.split(/\r?\n/)
+	let activeFence:
+		| {
+				readonly char: "`" | "~"
+				readonly len: number
+				readonly isCanvasOps: boolean
+				readonly bodyLines: Array<string>
+		  }
+		| null = null
+
+	for (const line of lines) {
+		if (activeFence === null) {
+			const openMatch = OPEN_FENCE_REGEX.exec(line)
+			if (openMatch === null) {
+				continue
+			}
+			const marker = openMatch[1] ?? ""
+			const char = marker[0] as "`" | "~"
+			const info = (openMatch[2] ?? "").trim()
+			if (char === "`" && info.includes("`")) {
+				continue
+			}
+			const lang = info.split(/\s+/)[0]?.toLowerCase() ?? ""
+			activeFence = {
+				char,
+				len: marker.length,
+				isCanvasOps: lang === "canvas-ops",
+				bodyLines: []
+			}
 			continue
 		}
-		let parsed: unknown
-		try {
-			parsed = JSON.parse(rawBody)
-		} catch {
+
+		const closeMatch = OPEN_FENCE_REGEX.exec(line)
+		if (
+			closeMatch !== null &&
+			closeMatch[1]?.[0] === activeFence.char &&
+			closeMatch[1].length >= activeFence.len &&
+			(closeMatch[2] ?? "").trim().length === 0
+		) {
+			if (activeFence.isCanvasOps) {
+				const rawBody = activeFence.bodyLines.join("\n").trim()
+				if (rawBody.length > 0) {
+					let parsed: unknown
+					try {
+						parsed = JSON.parse(rawBody)
+					} catch {
+						parsed = undefined
+					}
+					if (parsed !== undefined) {
+						const decoded = decodeFencedCanvasOpsOption(parsed)
+						if (Option.isSome(decoded)) {
+							results.push(decoded.value)
+						}
+					}
+				}
+			}
+			activeFence = null
 			continue
 		}
-		const decoded = decodeFencedCanvasOpsOption(parsed)
-		if (Option.isSome(decoded)) {
-			results.push(decoded.value)
+
+		if (activeFence.isCanvasOps) {
+			activeFence.bodyLines.push(line)
 		}
 	}
+
 	return results
 }

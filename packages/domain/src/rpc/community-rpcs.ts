@@ -4,6 +4,7 @@ import {
 	CommunityAnalogyNotFoundError,
 	DuplicateVoteError,
 	InvalidStemBlockError,
+	ReplyNotFoundError,
 	ThreadNotFoundError,
 	UnauthorizedError,
 	UserBannedError
@@ -206,6 +207,7 @@ export const CastHelpfulVoteRpc = Rpc.make("CastHelpfulVote", {
 		UserBannedError,
 		DuplicateVoteError,
 		ThreadNotFoundError,
+		ReplyNotFoundError,
 		CommunityAnalogyNotFoundError
 	])
 })

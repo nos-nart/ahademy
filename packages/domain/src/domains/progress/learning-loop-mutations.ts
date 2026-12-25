@@ -353,7 +353,15 @@ export function recordMockExamAttemptOutcome(
 
 	let nextAverageScore = prevAverageScore
 	if (isQualifyingAttempt) {
-		if (alreadyScoredExam) {
+		if (nextExamCount > 0 && nextMockExamScores.length === nextExamCount) {
+			const exactSum = nextMockExamScores.reduce(
+				(acc, entry) => acc + entry.scoreOutOf10,
+				0
+			)
+			nextAverageScore = Number(
+				Math.min(10, Math.max(0, exactSum / nextExamCount)).toFixed(2)
+			)
+		} else if (alreadyScoredExam) {
 			const updatedScore = Math.max(
 				existingExamScore.scoreOutOf10,
 				normalizedScoreOutOf10
@@ -366,14 +374,18 @@ export function recordMockExamAttemptOutcome(
 			)
 			nextAverageScore =
 				nextExamCount > 0
-					? Number((totalScorePoints / nextExamCount).toFixed(2))
+					? Number(
+							Math.min(10, Math.max(0, totalScorePoints / nextExamCount)).toFixed(2)
+						)
 					: 0
 		} else {
 			const totalScorePoints =
 				prevAverageScore * prevExamCount + normalizedScoreOutOf10
 			nextAverageScore =
 				nextExamCount > 0
-					? Number((totalScorePoints / nextExamCount).toFixed(2))
+					? Number(
+							Math.min(10, Math.max(0, totalScorePoints / nextExamCount)).toFixed(2)
+						)
 					: 0
 		}
 	}

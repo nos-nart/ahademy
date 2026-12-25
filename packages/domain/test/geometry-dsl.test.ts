@@ -583,4 +583,27 @@ describe("geometry DSL, TikZ interop, and deterministic local generator", () => 
 			expect(projected.bounds.height).toBeLessThan(360)
 		}
 	})
+
+	it("preserves circle id and centerId on circle_inscribed round-trip, enforces StemBlockSpec decode, and bounds input length", async () => {
+		const preset = makeMathGeometryPreset("circle_inscribed")
+		const dsl = formatGeometrySpecToDsl(preset)
+		const parsed = parseGeometryDsl(dsl)
+		expect(parsed.ok).toBe(true)
+		if (parsed.ok && parsed.spec._tag === "math-geometry") {
+			expect(parsed.spec.circles?.[0]).toMatchObject({
+				id: "c_o",
+				centerId: "O",
+				radius: 95
+			})
+			expect(projectMathGeometry2DToSvg(parsed.spec).circles).toHaveLength(1)
+		}
+
+		const badLabelRes = await Effect.runPromise(
+			Effect.result(decodeStemBlockFence("math-3d", 'vertex A 0 0 0 label=""'))
+		)
+		expect(badLabelRes._tag).toBe("Failure")
+
+		const oversizedRes = parseGeometryDsl("point A 0 0\n".repeat(7000))
+		expect(oversizedRes.ok).toBe(false)
+	})
 })

@@ -11,6 +11,7 @@ import {
 import { useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
+import { createRegistrySequenceGuard } from "../../shared/optimistic-state"
 import { type AhademyRpcCallOptions, callAhademyRpc } from "../../shared/rpc-client"
 import {
 	registerUserSessionResetHook,
@@ -282,18 +283,7 @@ export function mergePublishedExamsWithSeeds(
 	return Array.from(byId.values())
 }
 
-const examCatalogHydrationSeqByRegistry = new WeakMap<
-	AtomRegistry.AtomRegistry,
-	number
->()
-
-const bumpExamCatalogHydrationSeq = (
-	registry: AtomRegistry.AtomRegistry
-): number => {
-	const nextSeq = (examCatalogHydrationSeqByRegistry.get(registry) ?? 0) + 1
-	examCatalogHydrationSeqByRegistry.set(registry, nextSeq)
-	return nextSeq
-}
+const examCatalogHydrationGuard = createRegistrySequenceGuard()
 
 function readExamCatalogSafe(
 	registry: AtomRegistry.AtomRegistry
@@ -311,14 +301,14 @@ export async function hydrateExamCatalogFromRpc(
 	registry: AtomRegistry.AtomRegistry,
 	options?: AhademyRpcCallOptions | undefined
 ): Promise<ReadonlyArray<StoredExamCatalogEntry>> {
-	const requestSeq = bumpExamCatalogHydrationSeq(registry)
+	const requestSeq = examCatalogHydrationGuard.bump(registry)
 	const remoteRaw = await callAhademyRpc<ReadonlyArray<unknown>>(
 		"ListMockExamPacks",
 		{},
 		options
 	)
 	const existingCatalog = readExamCatalogSafe(registry)
-	if (examCatalogHydrationSeqByRegistry.get(registry) !== requestSeq) {
+	if (!examCatalogHydrationGuard.isCurrent(registry, requestSeq)) {
 		return existingCatalog
 	}
 	if (remoteRaw === null) {
@@ -341,7 +331,7 @@ export async function hydrateExamCatalogFromRpc(
 			title: normalizePublishedExamTitle(remoteExam.title)
 		}
 		const prev = existingById.get(normalizedExam.examId)
-		if (prev !== undefined && prev.exam.version > normalizedExam.version) {
+		if (prev !== undefined && prev.exam.version >= normalizedExam.version) {
 			mergedById.set(normalizedExam.examId, prev)
 			continue
 		}
@@ -375,6 +365,7 @@ export function selectActiveExamInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	exam: MockExam
 ): void {
+	examCatalogHydrationGuard.bump(registry)
 	const currentCatalog = AsyncResult.getOrElse(
 		registry.get(examCatalogAtom),
 		() => loadPublishedExamCatalogFromStorage()
@@ -401,6 +392,7 @@ export function publishExamToAtoms(
 	exam: MockExam,
 	compressedImageBytes = 0
 ): void {
+	examCatalogHydrationGuard.bump(registry)
 	const progressView = AsyncResult.getOrElse(
 		registry.get(studentProgressAtom),
 		() => EMPTY_PROGRESS_VIEW_DATA
@@ -427,6 +419,7 @@ export function removeExamFromAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	examId: string
 ): void {
+	examCatalogHydrationGuard.bump(registry)
 	deletePublishedExamFromCatalog(examId)
 	const currentCatalog = AsyncResult.getOrElse(
 		registry.get(examCatalogAtom),

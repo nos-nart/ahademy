@@ -6,6 +6,7 @@ import {
 	DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES,
 	DEFAULT_MAX_DECOMPRESSED_BYTES,
 	inflateCompressedBytes,
+	isDecompressionLimitError,
 	uint8ArrayToBase64
 } from "./exam-decompression"
 import { partitionExamQuestionsByPart } from "./exam-scoring"
@@ -257,12 +258,16 @@ export const extractPdfDecodedText = Effect.fn(
 					})
 				)
 			}
+			const streamLimit = Math.min(
+				DEFAULT_MAX_DECOMPRESSED_BYTES,
+				remainingBudget
+			)
 			return Effect.result(
 				inflateCompressedBytes(
 					descriptor.flateSlice,
 					"pdf",
 					["deflate", "deflate-raw"],
-					Math.min(DEFAULT_MAX_DECOMPRESSED_BYTES, remainingBudget)
+					streamLimit
 				)
 			).pipe(
 				Effect.flatMap((res): Effect.Effect<InflatedPdfObject, ExamParseError> => {
@@ -287,6 +292,10 @@ export const extractPdfDecodedText = Effect.fn(
 							hadFlateStream: true,
 							decompressionError: undefined
 						})
+					}
+					if (isDecompressionLimitError(res.failure)) {
+						cumulativeBytes += streamLimit
+						return Effect.fail(res.failure)
 					}
 					return Effect.succeed({
 						id: descriptor.id,
@@ -623,25 +632,46 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 		return { hasAnswerKey: false, part1: [], part2: [], part3: [] }
 	}
 
-	const p1Match = /PHẦN\s+I[.\s:]/i.exec(decodedText)
-	const p2Match = /PHẦN\s+II[.\s:]/i.exec(decodedText)
-	const p3Match = /PHẦN\s+III[.\s:]/i.exec(decodedText)
+	const solutionMarker =
+		/(?:ĐÁP\s+ÁN(?:\s+CHI\s+TIẾT|\s+THAM\s+KHẢO)?|HƯỚNG\s+DẪN\s+GIẢI|LỜI\s+GIẢI\s+CHI\s+TIẾT)/iu.exec(
+			decodedText
+		)
+	const candidateSlice =
+		solutionMarker !== null &&
+		/PHẦN\s+(?:I|II|III)[.\s:]/i.test(decodedText.slice(solutionMarker.index))
+			? decodedText.slice(solutionMarker.index)
+			: decodedText
+
+	const p1Match = /PHẦN\s+I(?![I])[.\s:]/i.exec(candidateSlice)
+	const p2Match = /PHẦN\s+II(?![I])[.\s:]/i.exec(candidateSlice)
+	const p3Match = /PHẦN\s+III[.\s:]/i.exec(candidateSlice)
 
 	if (p1Match === null && p2Match === null && p3Match === null) {
 		return { hasAnswerKey: false, part1: [], part2: [], part3: [] }
 	}
 
-	const p1Start = p1Match?.index ?? 0
-	const p2Start = p2Match?.index ?? decodedText.length
-	const p3Start = p3Match?.index ?? decodedText.length
+	const headerStarts: Array<number> = [
+		...(p1Match !== null ? [p1Match.index] : []),
+		...(p2Match !== null ? [p2Match.index] : []),
+		...(p3Match !== null ? [p3Match.index] : [])
+	]
+	const sliceSectionFrom = (match: RegExpExecArray | null): string => {
+		if (match === null) {
+			return ""
+		}
+		const start = match.index
+		let end = candidateSlice.length
+		for (const candidateEnd of headerStarts) {
+			if (candidateEnd > start && candidateEnd < end) {
+				end = candidateEnd
+			}
+		}
+		return candidateSlice.slice(start, end)
+	}
 
-	const part1Raw =
-		p1Match !== null
-			? decodedText.slice(p1Start, Math.min(p2Start, p3Start))
-			: ""
-	const part2Raw =
-		p2Match !== null ? decodedText.slice(p2Start, p3Start) : ""
-	const part3Raw = p3Match !== null ? decodedText.slice(p3Start) : ""
+	const part1Raw = sliceSectionFrom(p1Match)
+	const part2Raw = sliceSectionFrom(p2Match)
+	const part3Raw = sliceSectionFrom(p3Match)
 
 	const part1: Array<{
 		readonly number: number
@@ -685,31 +715,72 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 	for (const item of p2Items) {
 		const num = Number(item[1])
 		const body = (item[2] ?? "").trim()
-		const subMatches = Array.from(
-			body.matchAll(/([abcd])\)\s*([\s\S]*?)(?=[abcd]\)\s|$)/gi)
-		)
+		// Scan statement labels a)/b)/c)/d) only outside parentheses so math expressions like
+		// (x + a), (0; b), f(b), or P(A | B) never split a statement or overwrite earlier verdicts.
+		const labelPositions: Array<{
+			readonly idx: number
+			readonly start: number
+			readonly bodyStart: number
+		}> = []
+		let parenDepth = 0
+		for (let pos = 0; pos < body.length; pos += 1) {
+			const ch = body[pos]!
+			if (ch === "(") {
+				parenDepth += 1
+				continue
+			}
+			if (ch === ")") {
+				if (parenDepth > 0) {
+					parenDepth -= 1
+				}
+				continue
+			}
+			if (parenDepth === 0 && (ch === "a" || ch === "b" || ch === "c" || ch === "d")) {
+				const next = body[pos + 1]
+				const after = body[pos + 2]
+				const prev = pos > 0 ? body[pos - 1] : undefined
+				const validBoundaryBefore =
+					prev === undefined || /[\s.:;!?]/.test(prev)
+				const validAfter = after === undefined || /\s/.test(after)
+				if (next === ")" && validBoundaryBefore && validAfter) {
+					const idx =
+						ch === "b" ? 1 : ch === "c" ? 2 : ch === "d" ? 3 : 0
+					const lastRecorded = labelPositions[labelPositions.length - 1]
+					// Accept statement labels strictly in ascending order a -> b -> c -> d
+					if (lastRecorded === undefined || idx > lastRecorded.idx) {
+						let bodyStart = pos + 2
+						while (bodyStart < body.length && /\s/.test(body[bodyStart]!)) {
+							bodyStart += 1
+						}
+						labelPositions.push({ idx, start: pos, bodyStart })
+					}
+				}
+			}
+		}
 		const flags: [boolean, boolean, boolean, boolean] = [
 			false,
 			false,
 			false,
 			false
 		]
-		let matchedVerdicts = 0
-		for (const sub of subMatches) {
-			const label = (sub[1] ?? "a").toLowerCase()
-			const subBody = sub[2] ?? ""
-			const idx =
-				label === "b" ? 1 : label === "c" ? 2 : label === "d" ? 3 : 0
+		const matchedIndices = new Set<number>()
+		for (let k = 0; k < labelPositions.length; k += 1) {
+			const current = labelPositions[k]!
+			const nextStart =
+				k + 1 < labelPositions.length
+					? labelPositions[k + 1]!.start
+					: body.length
+			const subBody = body.slice(current.bodyStart, nextStart)
 			const verdictMatches = Array.from(
 				subBody.matchAll(/(Đúng|Sai)\s*\./gi)
 			)
 			const lastVerdict = verdictMatches[verdictMatches.length - 1]?.[1]
-			if (lastVerdict !== undefined) {
-				matchedVerdicts += 1
-				flags[idx] = /^đúng$/i.test(lastVerdict)
+			if (lastVerdict !== undefined && !matchedIndices.has(current.idx)) {
+				matchedIndices.add(current.idx)
+				flags[current.idx] = /^đúng$/i.test(lastVerdict)
 			}
 		}
-		if (matchedVerdicts > 0) {
+		if (matchedIndices.size >= 3) {
 			part2.push({
 				number: num,
 				statements: flags,
@@ -1142,10 +1213,25 @@ function buildBacNinhMath1002Questions(
 	return [...part1Questions, ...part2Questions, ...part3Questions]
 }
 
+const normalizePdfSectionCountValue = (value: number): number =>
+	Number.isFinite(value) ? Math.max(0, Math.min(1000, Math.floor(value))) : 0
+
+const normalizePdfSectionCounts = (
+	counts: PdfSectionQuestionCounts
+): PdfSectionQuestionCounts => {
+	const rawP1 = normalizePdfSectionCountValue(counts.part1Count)
+	const rawP2 = normalizePdfSectionCountValue(counts.part2Count)
+	const rawP3 = normalizePdfSectionCountValue(counts.part3Count)
+	return rawP1 + rawP2 + rawP3 < 1
+		? { part1Count: 1, part2Count: 0, part3Count: 0 }
+		: { part1Count: rawP1, part2Count: rawP2, part3Count: rawP3 }
+}
+
 export function buildQuestionsFromSectionCounts(
 	counts: PdfSectionQuestionCounts,
 	solutionKey?: ParsedSolutionKey | undefined
 ): ReadonlyArray<ExamQuestion> {
+	const normalizedCounts = normalizePdfSectionCounts(counts)
 	const questions: Array<ExamQuestion> = []
 
 	const part1ByNumber = new Map(
@@ -1158,7 +1244,7 @@ export function buildQuestionsFromSectionCounts(
 		(solutionKey?.part3 ?? []).map((entry) => [entry.number, entry] as const)
 	)
 
-	for (let i = 0; i < counts.part1Count; i += 1) {
+	for (let i = 0; i < normalizedCounts.part1Count; i += 1) {
 		const num = i + 1
 		const solved = part1ByNumber.get(num)
 		questions.push({
@@ -1173,7 +1259,7 @@ export function buildQuestionsFromSectionCounts(
 		})
 	}
 
-	for (let i = 0; i < counts.part2Count; i += 1) {
+	for (let i = 0; i < normalizedCounts.part2Count; i += 1) {
 		const num = i + 1
 		const solved = part2ByNumber.get(num)
 		const flags = solved?.statements ?? [false, false, false, false]
@@ -1193,7 +1279,7 @@ export function buildQuestionsFromSectionCounts(
 		})
 	}
 
-	for (let i = 0; i < counts.part3Count; i += 1) {
+	for (let i = 0; i < normalizedCounts.part3Count; i += 1) {
 		const num = i + 1
 		const solved = part3ByNumber.get(num)
 		questions.push({
@@ -1215,15 +1301,7 @@ export function resizeExamQuestionSections(
 	exam: MockExam,
 	counts: PdfSectionQuestionCounts
 ): MockExam {
-	const normalizeSectionCount = (value: number): number =>
-		Number.isFinite(value) ? Math.max(0, Math.min(1000, Math.floor(value))) : 0
-	const rawP1 = normalizeSectionCount(counts.part1Count)
-	const rawP2 = normalizeSectionCount(counts.part2Count)
-	const rawP3 = normalizeSectionCount(counts.part3Count)
-	const clampedCounts: PdfSectionQuestionCounts =
-		rawP1 + rawP2 + rawP3 < 1
-			? { part1Count: 1, part2Count: 0, part3Count: 0 }
-			: { part1Count: rawP1, part2Count: rawP2, part3Count: rawP3 }
+	const clampedCounts = normalizePdfSectionCounts(counts)
 
 	const {
 		part1: existingP1,
@@ -1340,12 +1418,13 @@ export const parsePdfExamArchive = Effect.fn(
 			? "ĐỀ KHẢO SÁT CHẤT LƯỢNG LỚP 12 LẦN 1, NĂM HỌC 2026 - 2027 - Mã đề thi 1002"
 			: "Đề thi THPT nhập từ tệp PDF")
 
-	const sectionCounts: PdfSectionQuestionCounts =
+	const sectionCounts: PdfSectionQuestionCounts = normalizePdfSectionCounts(
 		options?.sectionCounts ?? {
 			part1Count: solutionKey.part1.length,
 			part2Count: solutionKey.part2.length,
 			part3Count: solutionKey.part3.length
 		}
+	)
 
 	const questions: ReadonlyArray<ExamQuestion> = isBacNinhMath1002
 		? buildBacNinhMath1002Questions(solutionKey, embeddedImages.length >= 4)

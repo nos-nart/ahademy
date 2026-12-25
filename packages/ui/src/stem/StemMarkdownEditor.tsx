@@ -2632,6 +2632,7 @@ const StemMarkdownEditorFooter = memo(function StemMarkdownEditorFooter({
 
 interface GeometryDialogState {
 	readonly mode: "insert" | "edit"
+	readonly docId?: string | undefined
 	readonly initialSpec?: GeometryBlockSpec | undefined
 	readonly replaceFrom?: number | undefined
 	readonly replaceTo?: number | undefined
@@ -2710,6 +2711,9 @@ export function StemMarkdownEditor({
 		enableSplitPreview && defaultSplitPreview
 	)
 	const [geometryDialogState, setGeometryDialogState] = useState<GeometryDialogState | null>(null)
+	useEffect(() => {
+		setGeometryDialogState(null)
+	}, [docId])
 	const paletteTriggerRef = useRef<HTMLButtonElement | null>(null)
 	const contextMenuTriggerRef = useRef<HTMLButtonElement | null>(null)
 	const geometryTriggerRef = useRef<HTMLButtonElement | null>(null)
@@ -2824,7 +2828,7 @@ export function StemMarkdownEditor({
 		}
 		const view = editor.viewRef.current
 		if (view === null) {
-			setGeometryDialogState({ mode: "insert" })
+			setGeometryDialogState({ mode: "insert", docId })
 			return
 		}
 		const blocks = getCachedMarkdownBlocks(view.state.doc)
@@ -2837,6 +2841,7 @@ export function StemMarkdownEditor({
 			if (decoded !== null) {
 				setGeometryDialogState({
 					mode: "edit",
+					docId,
 					initialSpec: decoded,
 					replaceFrom: targetBlock.from,
 					replaceTo: targetBlock.to
@@ -2844,12 +2849,19 @@ export function StemMarkdownEditor({
 				return
 			}
 		}
-		setGeometryDialogState({ mode: "insert" })
+		setGeometryDialogState({ mode: "insert", docId })
 	}
 
 	const dispatchFenceInsertOrReplace = (formattedFence: string) => {
 		const view = editor.viewRef.current
 		if (view === null || readOnly) {
+			setGeometryDialogState(null)
+			return
+		}
+		if (
+			geometryDialogState !== null &&
+			geometryDialogState.docId !== docId
+		) {
 			setGeometryDialogState(null)
 			return
 		}

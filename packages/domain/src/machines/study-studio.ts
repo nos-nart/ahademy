@@ -630,18 +630,26 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 				SelectNode: {
 					target: "Active",
 					update: "root",
-					data: ({ event, root }) => ({
-						target: undefined,
-						update: {
-							...root,
-							selectedNodeId: event.nodeId,
-							selectedCrossLinkId: null,
-							editingDraft:
-								root.editingDraft?.nodeId === event.nodeId
-									? root.editingDraft
-									: null
+					data: ({ event, root }) => {
+						if (!mindMapContainsNode(root.rootNode, event.nodeId)) {
+							return {
+								target: undefined,
+								update: root
+							}
 						}
-					})
+						return {
+							target: undefined,
+							update: {
+								...root,
+								selectedNodeId: event.nodeId,
+								selectedCrossLinkId: null,
+								editingDraft:
+									root.editingDraft?.nodeId === event.nodeId
+										? root.editingDraft
+										: null
+							}
+						}
+					}
 				},
 				SelectCrossLink: {
 					target: "Active",
@@ -662,14 +670,27 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					target: "Active",
 					update: "root",
 					data: ({ event, root }) => {
+						if (
+							event.nodeId === root.rootNode.id ||
+							!mindMapContainsNode(root.rootNode, event.nodeId)
+						) {
+							return {
+								target: undefined,
+								update: root
+							}
+						}
 						const next = new Set(root.expandedIds)
+						next.add(root.rootNode.id)
 						if (next.has(event.nodeId)) {
 							const subtreeIds = collectMindMapSubtreeIds(
 								root.rootNode,
 								event.nodeId
 							)
 							for (const openId of root.expandedIds) {
-								if (subtreeIds.has(openId) || openId === event.nodeId) {
+								if (
+									openId !== root.rootNode.id &&
+									(subtreeIds.has(openId) || openId === event.nodeId)
+								) {
 									next.delete(openId)
 								}
 							}
@@ -688,15 +709,21 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 				ExpandAll: {
 					target: "Active",
 					update: "root",
-					data: ({ event, root }) => ({
-						target: undefined,
-						update: {
-							...root,
-							expandedIds: event.allBranchIds.filter((id) =>
-								mindMapContainsNode(root.rootNode, id)
-							)
+					data: ({ event, root }) => {
+						const next = new Set<string>([root.rootNode.id])
+						for (const id of event.allBranchIds) {
+							if (mindMapContainsNode(root.rootNode, id)) {
+								next.add(id)
+							}
 						}
-					})
+						return {
+							target: undefined,
+							update: {
+								...root,
+								expandedIds: [...next]
+							}
+						}
+					}
 				},
 				CollapseAll: {
 					target: "Active",
@@ -955,14 +982,18 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						)
 							? root.selectedNodeId
 							: previous.id
+						const survivingExpanded = root.expandedIds.filter((id) =>
+							mindMapContainsNode(previous, id)
+						)
+						const nextExpandedIds = survivingExpanded.includes(previous.id)
+							? survivingExpanded
+							: [previous.id, ...survivingExpanded]
 						return {
 							target: undefined,
 							update: {
 								...root,
 								rootNode: previous,
-								expandedIds: root.expandedIds.filter((id) =>
-									mindMapContainsNode(previous, id)
-								),
+								expandedIds: nextExpandedIds,
 								selectedNodeId: nextSelectedNodeId,
 								selectedCrossLinkId: resolveSurvivingCrossLinkId(
 									previous,
@@ -998,14 +1029,18 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						)
 							? root.selectedNodeId
 							: next.id
+						const survivingExpanded = root.expandedIds.filter((id) =>
+							mindMapContainsNode(next, id)
+						)
+						const nextExpandedIds = survivingExpanded.includes(next.id)
+							? survivingExpanded
+							: [next.id, ...survivingExpanded]
 						return {
 							target: undefined,
 							update: {
 								...root,
 								rootNode: next,
-								expandedIds: root.expandedIds.filter((id) =>
-									mindMapContainsNode(next, id)
-								),
+								expandedIds: nextExpandedIds,
 								selectedNodeId: nextSelectedNodeId,
 								selectedCrossLinkId: resolveSurvivingCrossLinkId(
 									next,
@@ -1168,7 +1203,10 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					target: "Active",
 					update: "root",
 					data: ({ event, root }) => {
-						const category = event.category ?? "step"
+						const category =
+							event.category !== undefined && event.category !== "root"
+								? event.category
+								: "step"
 						const compiled = compileMindMapOps(root.rootNode, [
 							{
 								op: "add_branch",
@@ -1219,15 +1257,22 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					update: "root",
 					data: ({ event, root }) => {
 						const trail = resolveMindMapNodePath(root.rootNode, event.nodeId)
+						const currentNode = trail[trail.length - 1]
+						if (currentNode === undefined || currentNode.id !== event.nodeId) {
+							return {
+								target: undefined,
+								update: root
+							}
+						}
 						const parentNode =
 							trail.length >= 2 ? trail[trail.length - 2] : root.rootNode
 						const targetParentId = parentNode?.id ?? root.rootNode.id
-						const currentNode = trail[trail.length - 1]
 						const inferredCategory =
-							event.category ??
-							(currentNode !== undefined && currentNode.category !== "root"
-								? currentNode.category
-								: "step")
+							event.category !== undefined && event.category !== "root"
+								? event.category
+								: currentNode !== undefined && currentNode.category !== "root"
+									? currentNode.category
+									: "step"
 						const compiled = compileMindMapOps(root.rootNode, [
 							{
 								op: "add_branch",

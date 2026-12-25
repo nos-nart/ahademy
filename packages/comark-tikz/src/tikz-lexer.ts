@@ -795,8 +795,11 @@ export function evaluateTikzScalarExpr(
 		if (base === null) return null
 		pos = skipWhitespace(src, pos)
 		if (peek() === "^") {
+			if (depth >= MAX_EXPR_DEPTH) return null
+			depth += 1
 			pos += 1
 			const exp = parseUnary()
+			depth -= 1
 			if (exp === null) return null
 			const powVal = base ** exp
 			return Number.isFinite(powVal) ? powVal : null
@@ -907,7 +910,9 @@ export function evaluateTikzScalarExpr(
 
 	const val = parseExpr()
 	pos = skipWhitespace(src, pos)
-	if (val === null || pos < src.length) return null
+	if (val === null || pos < src.length || !Number.isFinite(val) || Math.abs(val) > 1_000_000) {
+		return null
+	}
 	return val
 }
 
@@ -1008,7 +1013,9 @@ export function splitGeometryInputStatements(rawLines: ReadonlyArray<string>): A
 			if (/^\\(?:begin|end)\{(?:tikzpicture|circuitikz|scope|document)\}/.test(trimmedStart)) {
 				const tail = consumeEnvironmentHeader(trimmedStart)
 				if (tail !== null) {
-					resetAccumulator()
+					if (isTopLevel(state) && pending.trim().length === 0) {
+						resetAccumulator()
+					}
 					if (tail.length === 0) return
 					chunk = tail
 					continue

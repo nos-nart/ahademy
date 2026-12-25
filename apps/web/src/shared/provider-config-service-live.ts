@@ -10,7 +10,7 @@ import {
 	TUTOR_THREADS_STORAGE_KEY,
 	validateByokProviderBaseUrl
 } from "@ahademy/domain"
-import { Effect, Layer } from "effect"
+import { Effect, Fiber, Layer, Semaphore } from "effect"
 import {
 	browserByokSessionStorageAdapter,
 	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
@@ -77,6 +77,62 @@ export const makeProviderConfigServiceLive = (
 		Effect.gen(function*() {
 			const storage = yield* StorageService
 			const secretStore: PersistedByokSecretStore = persistedSecrets ?? storage
+			const persistSemaphore = Semaphore.makeUnsafe(1)
+			const writeVersionByKey = new Map<string, number>()
+
+			const stampWriteKeys = (
+				keys: ReadonlyArray<string>
+			): ReadonlyMap<string, number> => {
+				const stamped = new Map<string, number>()
+				for (const key of keys) {
+					const next = (writeVersionByKey.get(key) ?? 0) + 1
+					writeVersionByKey.set(key, next)
+					stamped.set(key, next)
+				}
+				return stamped
+			}
+
+			const isStillLatestWrite = (
+				stamped: ReadonlyMap<string, number>
+			): boolean => {
+				for (const [key, version] of stamped.entries()) {
+					if (writeVersionByKey.get(key) !== version) {
+						return false
+					}
+				}
+				return true
+			}
+
+			// Serialize and detach non-cancellable secret/storage writes so if sign-out
+			// interrupts a caller mid-IPC, a newer session's write queues behind it and wins,
+			// while an unreplaced stale write immediately rolls itself back.
+			const runGuardedPersist = (
+				gen: number,
+				keys: ReadonlyArray<string>,
+				writeEffect: Effect.Effect<void>,
+				rollbackEffect: Effect.Effect<void>
+			): Effect.Effect<void> =>
+				Effect.gen(function* () {
+					if (!isSameResetGeneration(gen)) {
+						return
+					}
+					const stamped = stampWriteKeys(keys)
+					const writeFiber = yield* Effect.forkDetach(
+						persistSemaphore.withPermits(1)(
+							Effect.gen(function* () {
+								if (!isSameResetGeneration(gen)) {
+									return
+								}
+								yield* writeEffect
+								if (!isSameResetGeneration(gen) && isStillLatestWrite(stamped)) {
+									yield* rollbackEffect
+								}
+							})
+						),
+						{ startImmediately: true }
+					)
+					yield* Fiber.await(writeFiber)
+				})
 
 			return ProviderConfigService.of({
 				getApiKey: (provider: ByokProviderKind) =>
@@ -107,34 +163,40 @@ export const makeProviderConfigServiceLive = (
 							return
 						}
 						sessionStore.setItem(storageKey, trimmed)
-						if (!isSameResetGeneration(gen)) {
+						const rollbackApiKey = Effect.gen(function* () {
 							sessionStore.removeItem(storageKey)
-							return
-						}
-						yield* storage.setItem(
-							BYOK_REMEMBER_KEY_STORAGE_KEY,
-							remember ? "1" : "0"
+							yield* secretStore.removeItem(storageKey)
+							yield* storage.removeItem(BYOK_REMEMBER_KEY_STORAGE_KEY)
+						})
+						yield* runGuardedPersist(
+							gen,
+							[storageKey, BYOK_REMEMBER_KEY_STORAGE_KEY],
+							storage.setItem(
+								BYOK_REMEMBER_KEY_STORAGE_KEY,
+								remember ? "1" : "0"
+							),
+							rollbackApiKey
 						)
 						if (!isSameResetGeneration(gen)) {
-							sessionStore.removeItem(storageKey)
-							yield* storage.removeItem(BYOK_REMEMBER_KEY_STORAGE_KEY)
 							return
 						}
 						if (remember) {
-							yield* secretStore.setItem(storageKey, trimmed)
-							if (!isSameResetGeneration(gen)) {
-								sessionStore.removeItem(storageKey)
-								yield* secretStore.removeItem(storageKey)
-								yield* storage.removeItem(BYOK_REMEMBER_KEY_STORAGE_KEY)
-							}
+							yield* runGuardedPersist(
+								gen,
+								[storageKey, BYOK_REMEMBER_KEY_STORAGE_KEY],
+								secretStore.setItem(storageKey, trimmed),
+								rollbackApiKey
+							)
 							return
 						}
+						stampWriteKeys([storageKey])
 						yield* secretStore.removeItem(storageKey)
 					}),
 
 				clearApiKey: (provider: ByokProviderKind) =>
 					Effect.gen(function*() {
 						const storageKey = getProviderKeyStorageKey(provider)
+						stampWriteKeys([storageKey])
 						sessionStore.removeItem(storageKey)
 						yield* secretStore.removeItem(storageKey)
 					}),
@@ -159,12 +221,14 @@ export const makeProviderConfigServiceLive = (
 				setRememberKeyOnDevice: (remember: boolean) =>
 					Effect.gen(function*() {
 						const gen = getByokStorageResetGeneration()
-						if (!isSameResetGeneration(gen)) {
-							return
-						}
-						yield* storage.setItem(
-							BYOK_REMEMBER_KEY_STORAGE_KEY,
-							remember ? "1" : "0"
+						yield* runGuardedPersist(
+							gen,
+							[BYOK_REMEMBER_KEY_STORAGE_KEY],
+							storage.setItem(
+								BYOK_REMEMBER_KEY_STORAGE_KEY,
+								remember ? "1" : "0"
+							),
+							storage.removeItem(BYOK_REMEMBER_KEY_STORAGE_KEY)
 						)
 						for (const provider of BYOK_PROVIDER_IDS) {
 							if (!isSameResetGeneration(gen)) {
@@ -181,16 +245,20 @@ export const makeProviderConfigServiceLive = (
 								if (existingLocal.length > 0) {
 									sessionStore.setItem(storageKey, existingLocal)
 								}
+								stampWriteKeys([storageKey])
 								yield* secretStore.removeItem(storageKey)
 							} else {
 								const existingSession = sessionStore.getItem(storageKey).trim()
 								if (existingSession.length > 0 && isSameResetGeneration(gen)) {
-									yield* secretStore.setItem(storageKey, existingSession)
-									if (!isSameResetGeneration(gen)) {
-										sessionStore.removeItem(storageKey)
-										yield* secretStore.removeItem(storageKey)
-										return
-									}
+									yield* runGuardedPersist(
+										gen,
+										[storageKey],
+										secretStore.setItem(storageKey, existingSession),
+										Effect.gen(function* () {
+											sessionStore.removeItem(storageKey)
+											yield* secretStore.removeItem(storageKey)
+										})
+									)
 								}
 							}
 						}
@@ -221,12 +289,12 @@ export const makeProviderConfigServiceLive = (
 				) =>
 					Effect.gen(function*() {
 						const gen = getByokStorageResetGeneration()
-						if (!isSameResetGeneration(gen)) {
-							return
-						}
-						yield* storage.setItem(
-							getProviderCustomModelsStorageKey(provider),
-							JSON.stringify(models)
+						const storageKey = getProviderCustomModelsStorageKey(provider)
+						yield* runGuardedPersist(
+							gen,
+							[storageKey],
+							storage.setItem(storageKey, JSON.stringify(models)),
+							storage.removeItem(storageKey)
 						)
 					}),
 
@@ -248,9 +316,6 @@ export const makeProviderConfigServiceLive = (
 				setBaseUrl: (provider: ByokProviderKind, url: string) =>
 					Effect.gen(function*() {
 						const gen = getByokStorageResetGeneration()
-						if (!isSameResetGeneration(gen)) {
-							return
-						}
 						const storageKey = getProviderBaseUrlStorageKey(provider)
 						const trimmed = url.trim()
 						if (trimmed.length === 0) {
@@ -261,7 +326,12 @@ export const makeProviderConfigServiceLive = (
 						if (!validation.ok) {
 							return
 						}
-						yield* storage.setItem(storageKey, validation.baseUrl)
+						yield* runGuardedPersist(
+							gen,
+							[storageKey],
+							storage.setItem(storageKey, validation.baseUrl),
+							storage.removeItem(storageKey)
+						)
 					}),
 
 				getTutorThreadStore: () =>
@@ -276,14 +346,16 @@ export const makeProviderConfigServiceLive = (
 				setTutorThreadStore: (encoded: string) =>
 					Effect.gen(function*() {
 						const gen = getByokStorageResetGeneration()
-						if (!isSameResetGeneration(gen)) {
-							return
-						}
 						if (encoded.trim().length === 0) {
 							yield* storage.removeItem(TUTOR_THREADS_STORAGE_KEY)
 							return
 						}
-						yield* storage.setItem(TUTOR_THREADS_STORAGE_KEY, encoded)
+						yield* runGuardedPersist(
+							gen,
+							[TUTOR_THREADS_STORAGE_KEY],
+							storage.setItem(TUTOR_THREADS_STORAGE_KEY, encoded),
+							storage.removeItem(TUTOR_THREADS_STORAGE_KEY)
+						)
 					}),
 
 				getEnabledProviders: () =>
@@ -297,15 +369,17 @@ export const makeProviderConfigServiceLive = (
 				) =>
 					Effect.gen(function*() {
 						const gen = getByokStorageResetGeneration()
-						if (!isSameResetGeneration(gen)) {
-							return
-						}
 						const encoded = encodeEnabledByokProviders(enabled)
 						if (encoded.length === 0) {
 							yield* storage.removeItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)
 							return
 						}
-						yield* storage.setItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY, encoded)
+						yield* runGuardedPersist(
+							gen,
+							[BYOK_ENABLED_PROVIDERS_STORAGE_KEY],
+							storage.setItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY, encoded),
+							storage.removeItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)
+						)
 					}),
 
 				clearAllSecrets: () =>
@@ -326,6 +400,15 @@ export const makeProviderConfigServiceLive = (
 								storage.removeItem(getProviderKeyStorageKey(provider))
 							)
 						}
+						yield* Effect.forEach(BYOK_PROVIDER_IDS, (provider) =>
+							Effect.gen(function* () {
+								yield* storage.removeItem(getProviderBaseUrlStorageKey(provider))
+								yield* storage.removeItem(
+									getProviderCustomModelsStorageKey(provider)
+								)
+							})
+						)
+						yield* storage.removeItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)
 						yield* storage.removeItem(BYOK_REMEMBER_KEY_STORAGE_KEY)
 						yield* storage.removeItem(TUTOR_THREADS_STORAGE_KEY)
 					})

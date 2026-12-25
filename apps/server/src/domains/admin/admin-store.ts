@@ -51,6 +51,7 @@ export interface AdminSeedState {
 	readonly sharedPacksMap?: Map<ConceptId, ConceptPack> | undefined
 	readonly exams?: ReadonlyArray<MockExam> | undefined
 	readonly sharedExamsMap?: Map<ExamId, MockExam> | undefined
+	readonly sharedExamUpdatedAtById?: Map<ExamId, number> | undefined
 	readonly posts?: ReadonlyArray<CommunityPostRecord> | undefined
 	readonly sharedThreadsMap?: Map<ThreadId, ForumThread> | undefined
 	readonly sharedAnalogiesMap?:
@@ -224,7 +225,8 @@ export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
 					return yield* store.requestTeacherVerification({
 						...payload,
-						userId: actor.id
+						userId: actor.id,
+						email: actor.email
 					})
 				}),
 			ReviewTeacherVerification: (payload, { headers }) =>

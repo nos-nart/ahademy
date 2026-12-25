@@ -43,6 +43,7 @@ import { Atom } from "effect/reactivity"
 import { Camera, Loader2, Trash2 } from "lucide-react"
 import {
 	type ChangeEvent,
+	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -59,7 +60,8 @@ import {
 import {
 	type AvatarPrepareError,
 	type PreparedAvatarUpload,
-	prepareAvatarUploadEffect
+	prepareAvatarUploadEffect,
+	revokeObjectUrlSafe
 } from "../../shared/file-import"
 import { DressedAvatar } from "../progress/AvatarDressingAndBadges"
 import { EMPTY_PROGRESS_VIEW_DATA } from "../progress/atoms"
@@ -88,7 +90,7 @@ interface MutableSaveAcademicProfilePatch {
 	displayName: string
 	gradeOrTrack: StudentGradeTrack
 	schoolName: string
-	targetSchoolName?: string
+	targetSchoolName?: string | null
 	focusSubjects: ReadonlyArray<Subject>
 }
 
@@ -220,7 +222,8 @@ function buildAcademicProfilePatch(input: {
 		focusSubjects: input.activeProfileSubjects
 	}
 	if (input.profile.accountRole !== "teacher") {
-		patch.targetSchoolName = input.draftTargetSchool.trim()
+		const trimmedTarget = input.draftTargetSchool.trim()
+		patch.targetSchoolName = trimmedTarget.length > 0 ? trimmedTarget : null
 	}
 	return { cleanName, cleanSchool, patch }
 }
@@ -250,7 +253,7 @@ interface AcademicProfileSavePatch {
 	readonly displayName: string
 	readonly gradeOrTrack: StudentGradeTrack
 	readonly schoolName: string
-	readonly targetSchoolName?: string | undefined
+	readonly targetSchoolName?: string | null | undefined
 	readonly focusSubjects: ReadonlyArray<Subject>
 	readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
 	readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
@@ -538,16 +541,32 @@ function AuthenticatedAccountHeader({
 	const setAvatarActionState = useAtomSet(avatarActionStateAtom)
 	const isAvatarBusy = avatarActionState !== "idle"
 	const hasPersistedAvatar = profile.avatarUrl !== undefined
+	const isMountedRef = useRef(true)
+	const activeUserIdRef = useRef(profile.userId)
+	activeUserIdRef.current = profile.userId
+	useEffect(() => {
+		isMountedRef.current = true
+		return () => {
+			isMountedRef.current = false
+		}
+	}, [])
 
 	const handleAvatarFileSelected = async (file: File) => {
 		if (onUploadAvatar === undefined || isAvatarBusy) {
 			return
 		}
+		const startUserId = profile.userId
 		setAvatarActionState("uploading")
 		try {
 			const preparedResult = await Effect.runPromise(
 				Effect.result(prepareAvatarUploadEffect(file))
 			)
+			if (!isMountedRef.current || activeUserIdRef.current !== startUserId) {
+				if (Result.isSuccess(preparedResult)) {
+					revokeObjectUrlSafe(preparedResult.success.previewObjectUrl)
+				}
+				return
+			}
 			if (Result.isFailure(preparedResult)) {
 				setProfileStatusMessage({
 					kind: "error",
@@ -559,6 +578,9 @@ function AuthenticatedAccountHeader({
 				return
 			}
 			const syncResult = await onUploadAvatar(preparedResult.success)
+			if (!isMountedRef.current || activeUserIdRef.current !== startUserId) {
+				return
+			}
 			if (!syncResult.ok) {
 				setProfileStatusMessage({
 					kind: "error",
@@ -575,7 +597,9 @@ function AuthenticatedAccountHeader({
 				message: settings.avatarUploadedStatus
 			})
 		} finally {
-			setAvatarActionState("idle")
+			if (isMountedRef.current) {
+				setAvatarActionState("idle")
+			}
 		}
 	}
 
@@ -1624,7 +1648,9 @@ export function UserSettingsScreen({
 	}, [profile.userId, profile.verificationCredentialNote])
 	const [profileStatusMessage, setProfileStatusMessage] =
 		useState<ProfileStatusNotice | null>(null)
-	const [isSignOutDialogOpen, setIsSignOutDialogOpen] = useState(false)
+	const signOutDialogOpenAtom = useMemo(() => Atom.make(false), [])
+	const isSignOutDialogOpen = useAtomValue(signOutDialogOpenAtom)
+	const setIsSignOutDialogOpen = useAtomSet(signOutDialogOpenAtom)
 	const targetSchoolAtom = useMemo(
 		() => Atom.make(profile.targetSchoolName ?? ""),
 		[profile.userId, profile.targetSchoolName]

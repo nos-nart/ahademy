@@ -67,7 +67,7 @@ const program = Effect.scoped(
 			registry
 		})
 
-		yield* awaitLauncherLoss()
+		yield* awaitLauncherLoss(bootstrap.launcherPid)
 	})
 ).pipe(
 	Effect.provide(FetchHttpClient.layer),

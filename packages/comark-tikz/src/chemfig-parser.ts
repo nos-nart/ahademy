@@ -277,19 +277,25 @@ const parseBondBracketSpec = (
 	let angleDeg = defaultAngleDeg
 	if (angleSlot.startsWith("::")) {
 		const rel = Number(angleSlot.slice(2).trim())
-		if (Number.isFinite(rel)) angleDeg = relativeBaseAngleDeg + rel
+		if (Number.isFinite(rel)) {
+			const normalizedRel = rel % 360
+			angleDeg = (relativeBaseAngleDeg + normalizedRel) % 360
+		}
 	} else if (angleSlot.startsWith(":")) {
 		const abs = Number(angleSlot.slice(1).trim())
-		if (Number.isFinite(abs)) angleDeg = abs
+		if (Number.isFinite(abs)) angleDeg = abs % 360
 	} else if (angleSlot.length > 0) {
 		const step = Number(angleSlot)
-		if (Number.isFinite(step)) angleDeg = step * 45
+		if (Number.isFinite(step)) angleDeg = (step % 8) * 45
 	}
 
 	let lenPx = BASE_BOND_LEN
 	if (lenSlot.length > 0) {
 		const mult = Number(lenSlot)
-		if (Number.isFinite(mult) && mult > 0) lenPx = BASE_BOND_LEN * mult
+		if (Number.isFinite(mult) && mult > 0) {
+			const clampedMult = Math.min(20, Math.max(0.1, mult))
+			lenPx = BASE_BOND_LEN * clampedMult
+		}
 	}
 
 	let strokeColor: string | undefined
@@ -804,6 +810,10 @@ const parseRingBlock = (
 		if (!isAtomDelimiter(ringSrc[rPos]!)) {
 			const curPt = state.atoms[prevAtomIdx]!
 			const atomInfo = readChemfigAtomGroup(ringSrc, rPos, state, curPt.x, curPt.y)
+			if (atomInfo.nextPos <= rPos) {
+				rPos += 1
+				continue
+			}
 			rPos = atomInfo.nextPos
 			if (atomInfo.showLabel) {
 				state.atoms[prevAtomIdx] = {
@@ -927,6 +937,11 @@ function parseChemfigSequence(
 		if (!isAtomDelimiter(src[pos]!)) {
 			const curPt = state.atoms[cursor.atomIdx]!
 			const atomInfo = readChemfigAtomGroup(src, pos, state, curPt.x, curPt.y)
+			if (atomInfo.nextPos <= pos) {
+				pos += 1
+				isVeryFirstToken = false
+				continue
+			}
 			pos = atomInfo.nextPos
 			if (atomInfo.showLabel) {
 				state.atoms[cursor.atomIdx] = {
@@ -945,6 +960,38 @@ function parseChemfigSequence(
 	}
 }
 
+const replaceSubmolBounded = (
+	source: string,
+	pattern: RegExp,
+	replacement: string,
+	maxLen: number
+): { readonly text: string; readonly changed: boolean; readonly exceeded: boolean } => {
+	pattern.lastIndex = 0
+	let out = ""
+	let lastIdx = 0
+	let changed = false
+	for (let m = pattern.exec(source); m !== null; m = pattern.exec(source)) {
+		const prefixLen = m.index - lastIdx
+		if (out.length + prefixLen + replacement.length > maxLen) {
+			return { text: source, changed: false, exceeded: true }
+		}
+		out += source.slice(lastIdx, m.index) + replacement
+		lastIdx = m.index + m[0].length
+		changed = true
+		if (m[0].length === 0) {
+			pattern.lastIndex += 1
+		}
+	}
+	if (!changed) {
+		return { text: source, changed: false, exceeded: false }
+	}
+	const tail = source.slice(lastIdx)
+	if (out.length + tail.length > maxLen) {
+		return { text: source, changed: false, exceeded: true }
+	}
+	return { text: out + tail, changed: true, exceeded: false }
+}
+
 const parseSingleChemfigMolecule = (
 	body: string,
 	submols: ReadonlyMap<string, string>
@@ -954,20 +1001,38 @@ const parseSingleChemfigMolecule = (
 	readonly minY: number
 	readonly maxY: number
 } => {
-	let expanded = body
-	for (let pass = 0; pass < 4 && expanded.length <= MAX_EXPANDED_CHEMFIG_LEN; pass += 1) {
+	let expanded = body.length > MAX_EXPANDED_CHEMFIG_LEN
+		? body.slice(0, MAX_EXPANDED_CHEMFIG_LEN)
+		: body
+	let expansionExceeded = body.length > MAX_EXPANDED_CHEMFIG_LEN
+	for (
+		let pass = 0;
+		pass < 4 && !expansionExceeded && expanded.length <= MAX_EXPANDED_CHEMFIG_LEN;
+		pass += 1
+	) {
 		let changed = false
 		for (const [name, subBody] of submols.entries()) {
 			const safe = escapeRegexLiteral(name)
 			const pattern = new RegExp(`(?:!\\{${safe}\\}|[!\\\\]${safe}(?![A-Za-z0-9_]))`, "g")
-			const next = expanded.replace(pattern, () => subBody)
-			if (next !== expanded) {
-				expanded = next
+			const replaced = replaceSubmolBounded(
+				expanded,
+				pattern,
+				subBody,
+				MAX_EXPANDED_CHEMFIG_LEN
+			)
+			if (replaced.exceeded) {
+				expansionExceeded = true
+				break
+			}
+			if (replaced.changed) {
+				expanded = replaced.text
 				changed = true
-				if (expanded.length > MAX_EXPANDED_CHEMFIG_LEN) break
 			}
 		}
 		if (!changed) break
+	}
+	if (expanded.length > MAX_EXPANDED_CHEMFIG_LEN) {
+		expanded = expanded.slice(0, MAX_EXPANDED_CHEMFIG_LEN)
 	}
 
 	let seqBody = expanded.trimStart()

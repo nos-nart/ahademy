@@ -613,4 +613,128 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 			expect(yield* Effect.promise(() => res.text())).toContain("Invalid request URL")
 		})
 	)
+
+	it.effect("blocks cross-origin /rpc CSRF, rejects simple text/plain Content-Type, and strips malformed NDJSON headers", () =>
+		Effect.gen(function* () {
+			const worker = makeAhademyWorkerHandler()
+			yield* Effect.gen(function* () {
+				const ndjson = `${JSON.stringify({
+					_tag: "Request",
+					id: "1",
+					tag: "GetConceptPack",
+					payload: { conceptId: "toan-10-menh-de" },
+					headers: [["bad name", "1"]]
+				})}\n`
+
+				const untrustedOriginRes = yield* Effect.promise(() =>
+					worker.fetch(
+						new Request("http://localhost:3000/rpc", {
+							method: "POST",
+							headers: {
+								"content-type": "text/plain",
+								origin: "https://evil.example",
+								"sec-fetch-site": "cross-site"
+							},
+							body: ndjson
+						})
+					)
+				)
+				expect(untrustedOriginRes.status).toBe(403)
+
+				const simpleContentTypeRes = yield* Effect.promise(() =>
+					worker.fetch(
+						new Request("http://localhost:3000/rpc", {
+							method: "POST",
+							headers: {
+								"content-type": "text/plain"
+							},
+							body: ndjson
+						})
+					)
+				)
+				expect(simpleContentTypeRes.status).toBe(415)
+
+				const sanitizedHeaderRes = yield* Effect.promise(() =>
+					worker.fetch(
+						new Request("http://localhost:3000/rpc", {
+							method: "POST",
+							headers: {
+								"content-type": "application/ndjson"
+							},
+							body: ndjson
+						})
+					)
+				)
+				expect(sanitizedHeaderRes.status).toBe(200)
+				const bodyText = yield* Effect.promise(() => sanitizedHeaderRes.text())
+				expect(bodyText).not.toContain('"Defect"')
+				expect(bodyText).not.toContain("Invalid header")
+
+				// Canonical application/x-ndjson content-type is accepted
+				const xNdjsonRes = yield* Effect.promise(() =>
+					worker.fetch(
+						new Request("http://localhost:3000/rpc", {
+							method: "POST",
+							headers: {
+								"content-type": "application/x-ndjson"
+							},
+							body: ndjson
+						})
+					)
+				)
+				expect(xNdjsonRes.status).toBe(200)
+
+				// Path variants normalized by Effect router must still enforce CSRF Origin check
+				for (const pathVariant of ["/rpc/", "/RPC", "/rpc;csrf=1", "/rpc//"]) {
+					const variantRes = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request(`http://localhost:3000${pathVariant}`, {
+								method: "POST",
+								headers: {
+									"content-type": "application/x-ndjson",
+									origin: "https://evil.example",
+									"sec-fetch-site": "cross-site"
+								},
+								body: ndjson
+							})
+						)
+					)
+					expect(variantRes.status).toBe(403)
+				}
+			}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
+		})
+	)
+
+	it.effect("strips spoofed NDJSON cookie headers across Unicode-escaped keys, numeric ids, traceId null, and batch arrays", () =>
+		Effect.gen(function* () {
+			const seenCookies: Array<string | null> = []
+			const worker = makeAhademyWorkerHandler({
+				resolveSessionActor: (headers) => {
+					seenCookies.push(headers.get("cookie"))
+					return Effect.succeed(Option.none())
+				}
+			})
+			yield* Effect.gen(function* () {
+				const variants = [
+					'{"_tag":"Request","id":"1","tag":"GetStudentProgressSummary","payload":{},"he\\u0061ders":[["cookie","session=spoof-unicode"]],"traceId":"t1","spanId":"s1","sampled":false}\n',
+					'{"_tag":"Request","id":1,"tag":"GetStudentProgressSummary","payload":{},"headers":[["cookie","session=spoof-num"]],"traceId":"t1","spanId":"s1","sampled":false}\n',
+					'{"_tag":"Request","id":"1","tag":"GetStudentProgressSummary","payload":{},"headers":[["cookie","session=spoof-null"]],"traceId":null,"spanId":null,"sampled":false}\n',
+					'[{"_tag":"Request","id":"1","tag":"GetStudentProgressSummary","payload":{},"headers":[["cookie","session=spoof-batch"]],"traceId":"t1","spanId":"s1","sampled":false}]\n'
+				]
+				for (const body of variants) {
+					const res = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request("http://localhost:3000/rpc", {
+								method: "POST",
+								headers: { "content-type": "application/x-ndjson" },
+								body
+							})
+						)
+					)
+					expect(res.status).toBe(200)
+				}
+				expect(seenCookies.every((cookie) => cookie === null)).toBe(true)
+			}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
+		})
+	)
 })

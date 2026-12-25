@@ -884,42 +884,45 @@ function parseSmilesGraph(smiles: string): ParsedSmilesGraph {
 	return { atoms, bonds }
 }
 
+const MAX_CHEM2D_SMILES_CHARS = 4096
+const MAX_CHEM2D_ATOMS = 256
+
 function findPrimaryRingCycle(
 	atomCount: number,
 	adj: ReadonlyArray<ReadonlyArray<number>>
 ): Array<number> | null {
 	let bestRing: Array<number> | null = null
 	for (let start = 0; start < atomCount; start += 1) {
-		const parent = new Array<number>(atomCount).fill(-1)
-		const depth = new Array<number>(atomCount).fill(-1)
+		const parent = new Map<number, number>()
+		const depth = new Map<number, number>([[start, 0]])
 		const queue: Array<number> = [start]
-		depth[start] = 0
 		for (let head = 0; head < queue.length; head += 1) {
 			const u = queue[head]
 			if (u === undefined) {
 				continue
 			}
-			const uDepth = depth[u] ?? 0
+			const uDepth = depth.get(u) ?? 0
 			if (uDepth >= 4) {
 				continue
 			}
 			for (const v of adj[u] ?? []) {
-				if (depth[v] === -1) {
-					depth[v] = uDepth + 1
-					parent[v] = u
+				const vDepth = depth.get(v)
+				if (vDepth === undefined) {
+					depth.set(v, uDepth + 1)
+					parent.set(v, u)
 					queue.push(v)
-				} else if (parent[u] !== v && (depth[v] ?? 0) >= uDepth) {
+				} else if (parent.get(u) !== v && vDepth >= uDepth) {
 					const pathU: Array<number> = []
-					let cur = u
-					while (cur !== -1) {
+					let cur: number | undefined = u
+					while (cur !== undefined) {
 						pathU.push(cur)
-						cur = parent[cur] ?? -1
+						cur = parent.get(cur)
 					}
 					const pathV: Array<number> = []
 					cur = v
-					while (cur !== -1) {
+					while (cur !== undefined) {
 						pathV.push(cur)
-						cur = parent[cur] ?? -1
+						cur = parent.get(cur)
 					}
 					const setU = new Set(pathU)
 					const lca = pathV.find((node) => setU.has(node))
@@ -1014,7 +1017,20 @@ export function layoutChem2D(rawInput: string): Chem2DLayout {
 		return layoutChemfig(rawInput)
 	}
 	const resolved = resolveChemInput(rawInput)
-	const graph = parseSmilesGraph(resolved.resolvedSmiles)
+	const boundedSmiles =
+		resolved.resolvedSmiles.length > MAX_CHEM2D_SMILES_CHARS
+			? resolved.resolvedSmiles.slice(0, MAX_CHEM2D_SMILES_CHARS)
+			: resolved.resolvedSmiles
+	const rawGraph = parseSmilesGraph(boundedSmiles)
+	const graph =
+		rawGraph.atoms.length > MAX_CHEM2D_ATOMS
+			? {
+					atoms: rawGraph.atoms.slice(0, MAX_CHEM2D_ATOMS),
+					bonds: rawGraph.bonds.filter(
+						(b) => b.from < MAX_CHEM2D_ATOMS && b.to < MAX_CHEM2D_ATOMS
+					)
+				}
+			: rawGraph
 	if (graph.atoms.length === 0) {
 		return {
 			resolved,
@@ -1262,20 +1278,36 @@ export function layoutChem2D(rawInput: string): Chem2DLayout {
 		}
 	}
 
+	let maxPlacedX = Number.NEGATIVE_INFINITY
+	const updateMaxPlacedXFrom = (startIndices: ReadonlyArray<number>): void => {
+		for (const i of startIndices) {
+			const pt = coords[i]
+			if (pt !== null && pt !== undefined && pt.x > maxPlacedX) {
+				maxPlacedX = pt.x
+			}
+		}
+	}
 	if (primaryRing !== null && primaryRing[0] !== undefined) {
 		placeComponentFrom(primaryRing[0], 0)
+		for (const pt of coords) {
+			if (pt !== null && pt.x > maxPlacedX) {
+				maxPlacedX = pt.x
+			}
+		}
 	}
 	let componentOffsetX = 0
 	for (let idx = 0; idx < atomCount; idx += 1) {
 		if (coords[idx] === null) {
-			let maxExistingX = Number.NEGATIVE_INFINITY
-			for (const pt of coords) {
-				if (pt !== null) {
-					maxExistingX = Math.max(maxExistingX, pt.x)
+			componentOffsetX = Number.isFinite(maxPlacedX) ? maxPlacedX + 64 : 0
+			const beforeLen = idx
+			placeComponentFrom(idx, componentOffsetX)
+			updateMaxPlacedXFrom([beforeLen])
+			for (let j = idx; j < atomCount; j += 1) {
+				const pt = coords[j]
+				if (pt !== null && pt !== undefined && pt.x > maxPlacedX) {
+					maxPlacedX = pt.x
 				}
 			}
-			componentOffsetX = Number.isFinite(maxExistingX) ? maxExistingX + 64 : 0
-			placeComponentFrom(idx, componentOffsetX)
 		}
 	}
 

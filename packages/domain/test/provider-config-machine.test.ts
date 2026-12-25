@@ -931,4 +931,94 @@ describe("ProviderConfigMachine", () => {
 			registry.dispose()
 		}
 	})
+
+	it("persists normalized enabledProviders when all providers are toggled off so storage stays consistent with memory", async () => {
+		const harness = createMockProviderConfigHarness({
+			initial: {
+				enabledProviders: {
+					gemini: true,
+					openai: false,
+					anthropic: false,
+					openrouter: false,
+					ollama: false,
+					lmstudio: false
+				}
+			}
+		})
+		const registry = AtomRegistry.make()
+		const machineAtom = AtomMachine.bind(Atom.runtime(harness.layer)).make(
+			ProviderConfigMachine
+		)
+		const unmount = registry.mount(machineAtom.result)
+		try {
+			await waitForAtomValue(
+				registry,
+				machineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) && res.value.state.path === "Ready"
+			)
+
+			registry.set(
+				machineAtom.send,
+				ProviderConfigEvents.SetEnabledProviders({
+					enabled: {
+						gemini: false,
+						openai: false,
+						anthropic: false,
+						openrouter: false,
+						ollama: false,
+						lmstudio: false
+					}
+				})
+			)
+
+			const settled = await waitForAtomValue(
+				registry,
+				machineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					res.value.state.path === "Ready" &&
+					harness.recordedOps.some((w) => w._tag === "SetEnabledProviders")
+			)
+			expect(AsyncResult.isSuccess(settled)).toBe(true)
+			expect(harness.backing.enabledProviders.gemini).toBe(true)
+			expect(harness.backing.enabledProviders.openai).toBe(false)
+		} finally {
+			unmount()
+			registry.dispose()
+		}
+	})
+
+	it("does not clobber persisted custom baseUrl when an invalid URL is submitted during Loading", async () => {
+		const loadGate = Deferred.makeUnsafe<void>()
+		const harness = createMockProviderConfigHarness({
+			initial: {
+				baseUrls: {
+					ollama: "http://127.0.0.1:11435/v1"
+				}
+			},
+			onLoadStart: () => Deferred.await(loadGate)
+		})
+		const finalState = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function* () {
+					const ref = yield* Machine.start(ProviderConfigMachine)
+					yield* ref.send(
+						ProviderConfigEvents.SetBaseUrl({
+							provider: "ollama",
+							url: "http://169.254.169.254"
+						})
+					)
+					yield* Deferred.succeed(loadGate, undefined)
+					const ready = yield* Machine.waitFor(
+						ref,
+						(snap) => snap.status === "active" && snap.state.state.path === "Ready"
+					)
+					return ready.state
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+		expect(finalState.value.baseUrls.ollama).toBe("http://127.0.0.1:11435/v1")
+		expect(harness.backing.baseUrls.ollama).toBe("http://127.0.0.1:11435/v1")
+	})
 })

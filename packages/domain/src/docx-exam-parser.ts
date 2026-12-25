@@ -97,6 +97,13 @@ const unzipArchive = Effect.fn("DocxExamParser.unzipArchive")(function* (
 	const descriptors: Array<ZipEntryDescriptor> = [];
 
 	for (let idx = 0; idx < totalEntries; idx += 1) {
+		if (ptr + 46 > archiveBytes.length) {
+			return yield* new ExamParseError({
+				format: "docx",
+				reason: "INVALID_ARCHIVE",
+				message: "Tệp .docx bị cắt cụt hoặc hỏng bảng mục lục ZIP.",
+			});
+		}
 		if (readUint32LE(archiveBytes, ptr) !== 0x02014b50) {
 			break;
 		}
@@ -107,12 +114,21 @@ const unzipArchive = Effect.fn("DocxExamParser.unzipArchive")(function* (
 		const commentLength = readUint16LE(archiveBytes, ptr + 32);
 		const localHeaderOffset = readUint32LE(archiveBytes, ptr + 42);
 
+		const nextPtr = ptr + 46 + fileNameLength + extraLength + commentLength;
+		if (nextPtr > archiveBytes.length) {
+			return yield* new ExamParseError({
+				format: "docx",
+				reason: "INVALID_ARCHIVE",
+				message: "Tệp .docx bị cắt cụt trong phần tên mục lục ZIP.",
+			});
+		}
+
 		const fileNameBytes = archiveBytes.subarray(
 			ptr + 46,
 			ptr + 46 + fileNameLength,
 		);
 		const fileName = UTF8_DECODER.decode(fileNameBytes);
-		ptr += 46 + fileNameLength + extraLength + commentLength;
+		ptr = nextPtr;
 
 		if (!isRequiredDocxEntry(fileName)) {
 			continue;
@@ -1063,16 +1079,39 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 					firstRow[0]?.toLowerCase().includes("câu") &&
 					firstRow[1]?.toLowerCase() === "a"
 				) {
+					const parsePart2VerdictCell = (raw: string | undefined): boolean | null => {
+						const normalized = (raw ?? "").trim().toUpperCase();
+						if (
+							normalized === "Đ" ||
+							normalized === "ĐÚNG" ||
+							normalized === "D" ||
+							normalized === "DUNG" ||
+							normalized === "T" ||
+							normalized === "TRUE"
+						) {
+							return true;
+						}
+						if (
+							normalized === "S" ||
+							normalized === "SAI" ||
+							normalized === "F" ||
+							normalized === "FALSE"
+						) {
+							return false;
+						}
+						return null;
+					};
 					for (let r = 1; r < rows.length; r += 1) {
 						const row = rows[r] ?? [];
 						const qNum = Number.parseInt(row[0] ?? "", 10);
 						if (!Number.isNaN(qNum)) {
-							part2AnswerKey.set(qNum, {
-								a: (row[1] ?? "").toUpperCase().startsWith("Đ"),
-								b: (row[2] ?? "").toUpperCase().startsWith("Đ"),
-								c: (row[3] ?? "").toUpperCase().startsWith("Đ"),
-								d: (row[4] ?? "").toUpperCase().startsWith("Đ"),
-							});
+							const a = parsePart2VerdictCell(row[1]);
+							const b = parsePart2VerdictCell(row[2]);
+							const c = parsePart2VerdictCell(row[3]);
+							const d = parsePart2VerdictCell(row[4]);
+							if (a !== null && b !== null && c !== null && d !== null) {
+								part2AnswerKey.set(qNum, { a, b, c, d });
+							}
 						}
 					}
 				}

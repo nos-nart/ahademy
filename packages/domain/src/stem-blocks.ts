@@ -1913,7 +1913,15 @@ export const decodeStemBlockFence = (
 					reason: `Fence language ${language} does not match payload _tag ${parsed.spec._tag}`
 				})
 			}
-			return parsed.spec
+			return yield* Schema.decodeUnknownEffect(StemBlockSpec)(parsed.spec).pipe(
+				Effect.mapError(
+					(error) =>
+						new InvalidStemBlockError({
+							language,
+							reason: `Invalid ${language} geometry block, ${String(error)}`
+						})
+				)
+			)
 		}
 
 		if (language === "physics-diagram" && !trimmed.startsWith("{") && isCircuitikzCode(trimmed)) {

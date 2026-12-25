@@ -7,11 +7,13 @@ import {
 	isByokLocalProvider,
 	isByokRuntimeProvider,
 	makeByokProviderServiceLive,
+	matchesDiscoveredModel,
 	ProviderRuntimeError,
 	ProviderRuntimeService,
 	type RuntimeProviderId,
 	type RuntimeProviderSnapshot,
-	RuntimeProvidersResponseSchema
+	RuntimeProvidersResponseSchema,
+	validateByokProviderBaseUrl
 } from "@ahademy/domain"
 import { Effect, Layer, Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
@@ -90,29 +92,60 @@ const snapshotToProbeResult = (
 		}
 	}
 	const discoveredModels = snapshot.models.map((m) => m.slug)
+	if (snapshot.status !== "ready") {
+		return {
+			provider,
+			status: "unreachable",
+			authStatus: "unknown",
+			endpoint,
+			discoveredModels,
+			selectedModelAvailable:
+				discoveredModels.length > 0
+					? matchesDiscoveredModel(provider, selectedModel, discoveredModels)
+					: null,
+			latencyMs: 0,
+			failure: {
+				class: "local_unreachable_or_cors",
+				statusCode: null,
+				retryable: true,
+				message:
+					snapshot.detail ??
+					"This local AI provider is not responding. Make sure it is running and try again."
+			}
+		}
+	}
 	const selectedModelAvailable =
-		discoveredModels.length > 0
-			? discoveredModels.includes(selectedModel)
-			: null
+		discoveredModels.length > 0 &&
+		matchesDiscoveredModel(provider, selectedModel, discoveredModels)
+	if (!selectedModelAvailable) {
+		return {
+			provider,
+			status: "model_missing",
+			authStatus: "authenticated",
+			endpoint,
+			discoveredModels,
+			selectedModelAvailable: false,
+			latencyMs: 0,
+			failure: {
+				class: "model_not_found",
+				statusCode: null,
+				retryable: false,
+				message:
+					discoveredModels.length === 0
+						? `No models are loaded in ${BYOK_PROVIDER_CATALOG[provider].label}. Load "${selectedModel}" first.`
+						: `Model "${selectedModel}" was not found in ${BYOK_PROVIDER_CATALOG[provider].label}.`
+			}
+		}
+	}
 	return {
 		provider,
-		status: snapshot.status === "ready" ? "ready" : "unreachable",
-		authStatus: "unknown",
+		status: "ready",
+		authStatus: "authenticated",
 		endpoint,
 		discoveredModels,
-		selectedModelAvailable,
+		selectedModelAvailable: true,
 		latencyMs: 0,
-		failure:
-			snapshot.status === "ready"
-				? null
-				: {
-						class: "local_unreachable_or_cors",
-						statusCode: null,
-						retryable: true,
-						message:
-							snapshot.detail ??
-							"This local AI provider is not responding. Make sure it is running and try again."
-					}
+		failure: null
 	}
 }
 
@@ -126,6 +159,38 @@ export const makeDesktopByokProviderServiceLive = (
 				probeProvider: (input, fallback) =>
 					Effect.gen(function* () {
 						if (isByokLocalProvider(input.provider)) {
+							const trimmedBaseUrl = input.baseUrl?.trim()
+							if (trimmedBaseUrl !== undefined && trimmedBaseUrl.length > 0) {
+								const validated = validateByokProviderBaseUrl(
+									input.provider,
+									trimmedBaseUrl
+								)
+								if (!validated.ok) {
+									return {
+										provider: input.provider,
+										status: "invalid_endpoint",
+										authStatus: "unknown",
+										endpoint: trimmedBaseUrl,
+										discoveredModels: [],
+										selectedModelAvailable: null,
+										latencyMs: 0,
+										failure: {
+											class: "endpoint_blocked",
+											statusCode: null,
+											retryable: false,
+											message: validated.reason
+										}
+									} satisfies ByokProviderProbeResult
+								}
+								const defaultUrl =
+									BYOK_PROVIDER_CATALOG[input.provider].defaultBaseUrl.replace(
+										/\/+$/,
+										""
+									)
+								if (validated.baseUrl.replace(/\/+$/, "") !== defaultUrl) {
+									return yield* fallback(input)
+								}
+							}
 							const snapshots = yield* fetchDaemonSnapshots(
 								bridge,
 								httpClient,

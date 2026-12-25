@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
 	BYOK_PROVIDER_CATALOG,
+	ByokProviderService,
 	type DesktopBridge,
 	type DesktopUpdateStatus,
 	ProviderConfigService,
@@ -16,7 +17,10 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { TutorProviderSettingsDialog } from "../src/domains/curriculum/TutorProviderSettingsDialog"
 import { AhademyI18nProvider, MESSAGES } from "../src/i18n"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
-import { desktopUpdateStatusAtom } from "../src/shared/desktop-atoms"
+import {
+	desktopUpdateStatusAtom,
+	desktopUpdateSyncAtom
+} from "../src/shared/desktop-atoms"
 import {
 	makeDesktopByokProviderServiceLive,
 	makeDesktopProviderRuntimeLive
@@ -563,5 +567,212 @@ describe("desktop runtime web integration", () => {
 		expect(
 			document.querySelector('[data-slot="desktop-update-banner"]')
 		).toBeNull()
+	})
+
+	it("returns model_missing when local daemon has empty/missing model, validates custom baseUrl, ignores stale getStatus after live update, and stops emitting after Done or abort", async () => {
+		// 1. Stale getStatus() must NOT overwrite a live onStatusChange event
+		let resolveInitialStatus: ((s: DesktopUpdateStatus) => void) | undefined
+		const { bridge, emitUpdateStatus } = makeMockDesktopBridge()
+		const bridgeWithSlowStatus: DesktopBridge = {
+			...bridge,
+			updates: {
+				...bridge.updates,
+				getStatus: () =>
+					new Promise<DesktopUpdateStatus>((resolve) => {
+						resolveInitialStatus = resolve
+					})
+			}
+		}
+		Object.defineProperty(window, "ahademyDesktop", {
+			value: bridgeWithSlowStatus,
+			configurable: true
+		})
+		const syncRegistry = AtomRegistry.make()
+		const unmountSync = syncRegistry.mount(desktopUpdateSyncAtom)
+		emitUpdateStatus({ _tag: "Downloading", version: "0.3.0", percent: 75 })
+		resolveInitialStatus?.({ _tag: "Available", version: "0.2.0" })
+		await Promise.resolve()
+		await Promise.resolve()
+		expect(syncRegistry.get(desktopUpdateStatusAtom)).toEqual({
+			_tag: "Downloading",
+			version: "0.3.0",
+			percent: 75
+		})
+		unmountSync()
+		syncRegistry.dispose()
+
+		// 2. Local daemon ready with empty models -> model_missing; invalid custom baseUrl -> invalid_endpoint
+		const emptyModelsHttp = Layer.succeed(
+			HttpClient.HttpClient,
+			HttpClient.make((request) =>
+				Effect.succeed(
+					HttpClientResponse.fromWeb(
+						request,
+						new Response(
+							JSON.stringify({
+								providers: [
+									{
+										id: "ollama",
+										label: "Ollama",
+										transport: "local_http",
+										status: "ready",
+										requiresApiKey: false,
+										models: []
+									}
+								]
+							}),
+							{ status: 200, headers: { "content-type": "application/json" } }
+						)
+					)
+				)
+			)
+		)
+		const byokLayer = makeDesktopByokProviderServiceLive(bridge).pipe(
+			Layer.provide(emptyModelsHttp)
+		)
+		const [missingModelProbe, invalidEndpointProbe] = await Effect.runPromise(
+			Effect.gen(function* () {
+				const svc = yield* ByokProviderService
+				const p1 = yield* svc.probeProvider({
+					provider: "ollama",
+					model: "qwen2.5:7b"
+				})
+				const p2 = yield* svc.probeProvider({
+					provider: "ollama",
+					model: "qwen2.5:7b",
+					baseUrl: "http://169.254.169.254/latest/meta-data"
+				})
+				return [p1, p2] as const
+			}).pipe(Effect.provide(byokLayer))
+		)
+		expect(missingModelProbe.status).toBe("model_missing")
+		expect(missingModelProbe.selectedModelAvailable).toBe(false)
+		expect(invalidEndpointProbe.status).toBe("invalid_endpoint")
+
+		// 3. DesktopLocalTextAdapter stops cleanly at Done (no trailing TextDelta/Error) and aborts without RUN_FINISHED(stop)
+		const postDoneHttp = Layer.succeed(
+			HttpClient.HttpClient,
+			HttpClient.make((request) =>
+				Effect.succeed(
+					HttpClientResponse.fromWeb(
+						request,
+						new Response(
+							new ReadableStream<Uint8Array>({
+								start(controller) {
+									const enc = new TextEncoder()
+									controller.enqueue(
+										enc.encode('data: {"_tag":"TextDelta","delta":"ok"}\n\n')
+									)
+									controller.enqueue(
+										enc.encode('data: {"_tag":"Done","finishReason":"stop"}\n\n')
+									)
+									controller.enqueue(
+										enc.encode('data: {"_tag":"TextDelta","delta":"AFTER_DONE"}\n\n')
+									)
+									controller.enqueue(
+										enc.encode('data: {"_tag":"Error","message":"LATE_ERR"}\n\n')
+									)
+									controller.close()
+								}
+							}),
+							{ status: 200, headers: { "content-type": "text/event-stream" } }
+						)
+					)
+				)
+			)
+		)
+		const runtimeLayer = makeDesktopProviderRuntimeLive(bridge).pipe(
+			Layer.provide(
+				Layer.mergeAll(
+					postDoneHttp,
+					makeDesktopByokProviderServiceLive(bridge).pipe(
+						Layer.provide(postDoneHttp)
+					)
+				)
+			)
+		)
+		const adapter = await Effect.runPromise(
+			Effect.gen(function* () {
+				const runtime = yield* ProviderRuntimeService
+				return yield* runtime.createTextAdapter({
+					provider: "opencode",
+					model: "opencode/zen-free"
+				})
+			}).pipe(Effect.provide(runtimeLayer))
+		)
+		const eventTypes: Array<string> = []
+		const deltas: Array<string> = []
+		for await (const chunk of chat({
+			adapter,
+			messages: [{ role: "user", content: "hi" }],
+			threadId: "test-post-done"
+		})) {
+			eventTypes.push(chunk.type)
+			if (chunk.type === EventType.TEXT_MESSAGE_CONTENT) {
+				deltas.push(chunk.delta)
+			}
+		}
+		expect(deltas).toEqual(["ok"])
+		expect(eventTypes[eventTypes.length - 1]).toBe(EventType.RUN_FINISHED)
+		expect(eventTypes).not.toContain(EventType.RUN_ERROR)
+
+		// Mid-stream abort must terminate without emitting RUN_FINISHED(stop)
+		let streamController: ReadableStreamDefaultController<Uint8Array> | undefined
+		const stalledHttp = Layer.succeed(
+			HttpClient.HttpClient,
+			HttpClient.make((request) =>
+				Effect.succeed(
+					HttpClientResponse.fromWeb(
+						request,
+						new Response(
+							new ReadableStream<Uint8Array>({
+								start(controller) {
+									streamController = controller
+									const enc = new TextEncoder()
+									controller.enqueue(
+										enc.encode('data: {"_tag":"TextDelta","delta":"partial"}\n\n')
+									)
+								}
+							}),
+							{ status: 200, headers: { "content-type": "text/event-stream" } }
+						)
+					)
+				)
+			)
+		)
+		const stalledRuntimeLayer = makeDesktopProviderRuntimeLive(bridge).pipe(
+			Layer.provide(
+				Layer.mergeAll(
+					stalledHttp,
+					makeDesktopByokProviderServiceLive(bridge).pipe(
+						Layer.provide(stalledHttp)
+					)
+				)
+			)
+		)
+		const stalledAdapter = await Effect.runPromise(
+			Effect.gen(function* () {
+				const runtime = yield* ProviderRuntimeService
+				return yield* runtime.createTextAdapter({
+					provider: "opencode",
+					model: "opencode/zen-free"
+				})
+			}).pipe(Effect.provide(stalledRuntimeLayer))
+		)
+		const abortController = new AbortController()
+		const abortedTypes: Array<string> = []
+		for await (const chunk of chat({
+			adapter: stalledAdapter,
+			messages: [{ role: "user", content: "hi" }],
+			threadId: "test-abort",
+			abortController
+		})) {
+			abortedTypes.push(chunk.type)
+			if (chunk.type === EventType.TEXT_MESSAGE_CONTENT) {
+				abortController.abort()
+			}
+		}
+		void streamController
+		expect(abortedTypes).not.toContain(EventType.RUN_FINISHED)
 	})
 })

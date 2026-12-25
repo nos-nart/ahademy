@@ -222,4 +222,25 @@ describe("R2ContentPackReader", () => {
 				expect(touchedKeys).toEqual([])
 			})
 	)
+
+	it.effect(
+		"propagates R2 I/O outages as defects instead of disguising them as ConceptNotFoundError",
+		() =>
+			Effect.gen(function* () {
+				const failingBucket = {
+					get: async () => {
+						throw new Error("R2 transient 503 outage")
+					}
+				}
+				const reader = makeR2ContentPackReader(failingBucket)
+				const exit = yield* Effect.exit(
+					reader.readConceptPack(ConceptId.makeUnsafe("chem-10-mol-mass"), 1)
+				)
+				expect(exit._tag).toBe("Failure")
+				if (exit._tag === "Failure") {
+					expect(String(exit.cause)).toContain("R2 transient 503 outage")
+					expect(String(exit.cause)).not.toContain("ConceptNotFoundError")
+				}
+			})
+	)
 })

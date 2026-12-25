@@ -25,12 +25,12 @@ import { Clock } from "lucide-react"
 import {
 	Children,
 	type ComponentPropsWithoutRef,
+	createContext,
 	isValidElement,
 	memo,
 	type ReactNode,
-	useLayoutEffect,
-	useMemo,
-	useRef
+	useContext,
+	useMemo
 } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/tabs"
 import { cn } from "../lib/utils"
@@ -557,7 +557,7 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 		}
 	}
 
-	return [rawTag, safeProps, ...safeChildren]
+	return [lowerTag, safeProps, ...safeChildren]
 }
 
 export function sanitizeComarkDocumentSync(doc: ComarkDocument): ComarkDocument {
@@ -585,7 +585,7 @@ export function parseComarkMarkdownSync(
 	markdown: string,
 	options?: { readonly skipTexPromotion?: boolean | undefined }
 ): ComarkDocument {
-	const cacheKey = options?.skipTexPromotion ? `skip-tex:${markdown}` : markdown
+	const cacheKey = `${options?.skipTexPromotion ? "1" : "0"}:${markdown}`
 	const cached = comarkDocCache.get(cacheKey)
 	if (cached !== undefined) {
 		comarkDocCache.delete(cacheKey)
@@ -756,15 +756,15 @@ const CODE_TOKEN_CLASS_BY_KIND: Readonly<Record<string, string>> = {
 	plain: ""
 }
 
-function makeComarkPreComponent(
-	cache: StemRenderCache,
-	localeRef: { readonly current: "vi" | "en" }
-) {
+const ComarkLocaleContext = createContext<"vi" | "en">("vi")
+
+function makeComarkPreComponent(cache: StemRenderCache) {
 	return function ComarkPreComponent(
 		props: ComponentPropsWithoutRef<"pre"> & {
 			readonly language?: string | undefined
 		}
 	) {
+		const locale = useContext(ComarkLocaleContext)
 		const language = (props.language ?? "").trim()
 		const rawCode = extractCodeText(props.children)
 		if (STEM_FENCE_LANGUAGES.has(language)) {
@@ -773,7 +773,7 @@ function makeComarkPreComponent(
 					language={language}
 					code={rawCode.trim()}
 					cache={cache}
-					locale={localeRef.current}
+					locale={locale}
 				/>
 			)
 		}
@@ -1531,11 +1531,7 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 	const { doc, toc: tocData, readingTime } = extractComarkArticleMeta(markdown, {
 		skipTexPromotion
 	})
-	const localeRef = useRef<"vi" | "en">(locale)
-	useLayoutEffect(() => {
-		localeRef.current = locale
-	}, [locale])
-	const PreComponent = useMemo(() => makeComarkPreComponent(cache, localeRef), [cache])
+	const PreComponent = useMemo(() => makeComarkPreComponent(cache), [cache])
 	const localizedAlerts = COMARK_ALERT_COMPONENTS_BY_LOCALE[locale]
 	const localizedMdcComponents = COMARK_MDC_COMPONENTS_BY_LOCALE[locale]
 	const documentComponents = useMemo(
@@ -1549,20 +1545,22 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 	)
 
 	return (
-		<div
-			data-slot="comark-markdown"
-			data-comark-variant={variant}
-			className={className ?? COMARK_ROOT_CLASS_BY_VARIANT[variant]}
-		>
-			{showReadingTime && (
-				<div className="mb-2 flex items-center gap-2">
-					<ComarkReadingTimeBadge readingTime={readingTime} locale={locale} />
-				</div>
-			)}
-			{showToc && tocData.links.length > 0 && (
-				<ComarkTableOfContents toc={tocData} locale={locale} />
-			)}
-			<MarkdownDocument value={doc} components={documentComponents} />
-		</div>
+		<ComarkLocaleContext.Provider value={locale}>
+			<div
+				data-slot="comark-markdown"
+				data-comark-variant={variant}
+				className={className ?? COMARK_ROOT_CLASS_BY_VARIANT[variant]}
+			>
+				{showReadingTime && (
+					<div className="mb-2 flex items-center gap-2">
+						<ComarkReadingTimeBadge readingTime={readingTime} locale={locale} />
+					</div>
+				)}
+				{showToc && tocData.links.length > 0 && (
+					<ComarkTableOfContents toc={tocData} locale={locale} />
+				)}
+				<MarkdownDocument value={doc} components={documentComponents} />
+			</div>
+		</ComarkLocaleContext.Provider>
 	)
 })

@@ -597,7 +597,9 @@ describe("parseDocxMockExam", () => {
 
 				// 3. Cumulative budget must stop before inflating a 3rd compressed entry when 2x32MB already hit 64MB
 				const maxEntryRaw = new Uint8Array(DEFAULT_MAX_DECOMPRESSED_BYTES);
-				const maxEntryDeflated = new Uint8Array(zlib.deflateRawSync(maxEntryRaw));
+				const maxEntryDeflated = new Uint8Array(
+					zlib.deflateRawSync(maxEntryRaw, { level: 1 }),
+				);
 				const smallEntryDeflated = new Uint8Array(
 					zlib.deflateRawSync(new TextEncoder().encode("extra payload")),
 				);
@@ -669,6 +671,51 @@ describe("parseDocxMockExam", () => {
 				}
 				// Missing key for Q2 means key is NOT complete even though 2 keys (1 and 3) >= 2 questions
 				expect(edgeParsed.hasCompleteAnswerKey).toBe(false);
+
+				// 5. Part II cell with "Đang cập nhật" must NOT be coerced to true or false
+				const part2PendingXml =
+					'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+					"<w:p><w:r><w:t>PHẦN II</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>Câu 1. Xét các phát biểu sau:</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>a) Phát biểu A.</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>b) Phát biểu B.</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>c) Phát biểu C.</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>d) Phát biểu D.</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>ĐÁP ÁN PHẦN II</w:t></w:r></w:p>" +
+					"<w:tbl>" +
+					"<w:tr><w:tc><w:p><w:r><w:t>Câu</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>1</w:t></w:r></w:p></w:tc></w:tr>" +
+					"<w:tr><w:tc><w:p><w:r><w:t>a)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Đang cập nhật</w:t></w:r></w:p></w:tc></w:tr>" +
+					"<w:tr><w:tc><w:p><w:r><w:t>b)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Đúng</w:t></w:r></w:p></w:tc></w:tr>" +
+					"<w:tr><w:tc><w:p><w:r><w:t>c)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Sai</w:t></w:r></w:p></w:tc></w:tr>" +
+					"<w:tr><w:tc><w:p><w:r><w:t>d)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>?</w:t></w:r></w:p></w:tc></w:tr>" +
+					"</w:tbl>" +
+					"</w:body></w:document>";
+				const part2PendingZip = buildZip([
+					{
+						name: "word/document.xml",
+						method: 0,
+						payload: new TextEncoder().encode(part2PendingXml),
+					},
+				]);
+				const part2PendingParsed = yield* parseDocxMockExam(part2PendingZip, {
+					subject: "physics",
+				});
+				expect(part2PendingParsed.hasCompleteAnswerKey).toBe(false);
+				expect(part2PendingParsed.exam.hasOfficialAnswerKey).toBe(false);
+
+				// 6. Central directory pointing past EOF fails with ExamParseError (INVALID_ARCHIVE) instead of OOB RangeError
+				const badCdZip = new Uint8Array(40);
+				const badView = new DataView(badCdZip.buffer);
+				const badEocdOff = badCdZip.length - 22;
+				badView.setUint32(badEocdOff, 0x06054b50, true);
+				badView.setUint16(badEocdOff + 8, 1, true);
+				badView.setUint16(badEocdOff + 10, 1, true);
+				badView.setUint32(badEocdOff + 12, 100, true);
+				badView.setUint32(badEocdOff + 16, 10, true);
+				const badCdErr = yield* Effect.flip(parseDocxMockExam(badCdZip));
+				expect(badCdErr._tag).toBe("ExamParseError");
+				expect(badCdErr.reason).toBe("INVALID_ARCHIVE");
 			}),
+		{ timeout: 15_000 },
 	);
 });

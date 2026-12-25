@@ -93,7 +93,7 @@ const makeBackedCurriculumStoreService = (options: {
 		options.r2Reader.readConceptPack(row.conceptId, row.version).pipe(
 			Effect.catchTag("ConceptNotFoundError", () => {
 				const fallback = options.fallbackPacksById?.get(row.conceptId)
-				return fallback !== undefined
+				return fallback !== undefined && fallback.version === row.version
 					? Effect.succeed(fallback)
 					: Effect.fail(new ConceptNotFoundError({ conceptId: row.conceptId }))
 			}),
@@ -155,24 +155,17 @@ const makeBackedCurriculumStoreService = (options: {
 		) {
 			const allowUnpublished = getOptions?.includeUnpublished === true
 			const row = yield* options.indexRepo.getConceptIndexRow(conceptId)
-			if (row !== undefined) {
-				if (!allowUnpublished && !isConceptPublished(row.status)) {
-					return yield* new ConceptNotFoundError({ conceptId })
-				}
-				const loaded = yield* readPackWithFallback(row)
-				if (!allowUnpublished && !isConceptPublished(loaded.status)) {
-					return yield* new ConceptNotFoundError({ conceptId })
-				}
-				return loaded
+			if (row === undefined) {
+				return yield* new ConceptNotFoundError({ conceptId })
 			}
-			const fallback = options.fallbackPacksById?.get(conceptId)
-			if (
-				fallback !== undefined &&
-				(allowUnpublished || isConceptPublished(fallback.status))
-			) {
-				return fallback
+			if (!allowUnpublished && !isConceptPublished(row.status)) {
+				return yield* new ConceptNotFoundError({ conceptId })
 			}
-			return yield* new ConceptNotFoundError({ conceptId })
+			const loaded = yield* readPackWithFallback(row)
+			if (!allowUnpublished && !isConceptPublished(loaded.status)) {
+				return yield* new ConceptNotFoundError({ conceptId })
+			}
+			return loaded
 		}),
 		searchConcepts: Effect.fn("CurriculumStore.searchConcepts")(function*(
 			query

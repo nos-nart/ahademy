@@ -673,4 +673,67 @@ describe("@ahademy/auth", () => {
 		})
 		expect(statelessAuth.options.hooks?.before).toBeInstanceOf(Function)
 	})
+
+	it("rejects malformed schoolName and null focusSubjectsJson on POST /api/auth/update-user so sessions stay decodable", async () => {
+		const auth = makeAuth({
+			BETTER_AUTH_URL: "http://127.0.0.1:3001",
+			BETTER_AUTH_SECRET: "dev-secret-at-least-32-characters-long-123",
+			CORS_ORIGIN: "http://localhost:3000",
+			NODE_ENV: "test"
+		})
+		const signUpRes = await auth.handler(
+			new Request("http://127.0.0.1:3001/api/auth/sign-up/email", {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					origin: "http://localhost:3000"
+				},
+				body: JSON.stringify({
+					email: "update-guard@example.com",
+					password: "Password123!",
+					name: "Update Guard"
+				})
+			})
+		)
+		expect(signUpRes.status).toBe(200)
+		const cookie = (signUpRes.headers.getSetCookie?.() ?? [signUpRes.headers.get("set-cookie") ?? ""])
+			.map((c) => c.split(";")[0]?.trim() ?? "")
+			.filter((c) => c.length > 0)
+			.join("; ")
+
+		const badSchoolRes = await auth.handler(
+			new Request("http://127.0.0.1:3001/api/auth/update-user", {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					origin: "http://localhost:3000",
+					cookie
+				},
+				body: JSON.stringify({ schoolName: 123 })
+			})
+		)
+		expect(badSchoolRes.status).toBe(400)
+
+		const nullFocusRes = await auth.handler(
+			new Request("http://127.0.0.1:3001/api/auth/update-user", {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					origin: "http://localhost:3000",
+					cookie
+				},
+				body: JSON.stringify({ focusSubjectsJson: null })
+			})
+		)
+		expect(nullFocusRes.status).toBe(400)
+
+		const sessionAfter = await Effect.runPromise(
+			resolveAuthSessionFromHeaders(
+				auth,
+				new Headers({ cookie }),
+				"http://127.0.0.1:3001"
+			)
+		)
+		expect(Option.isSome(sessionAfter)).toBe(true)
+	})
 })

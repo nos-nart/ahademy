@@ -88,18 +88,51 @@ export const acquireDaemonOwnership = (
 		)
 	})
 
-const startupParentPid = process.ppid
+const isEpermError = (cause: unknown): boolean =>
+	cause instanceof Error && "code" in cause && cause.code === "EPERM"
+
+const isProcessAlive = (pid: number): Effect.Effect<boolean> => {
+	if (!Number.isSafeInteger(pid) || pid <= 0) {
+		return Effect.succeed(false)
+	}
+	return Effect.try({
+		try: () => {
+			process.kill(pid, 0)
+			return true
+		},
+		catch: (cause) => cause
+	}).pipe(Effect.catch((cause) => Effect.succeed(isEpermError(cause))))
+}
 
 export const awaitLauncherLoss = (
-	expectedParentPid: number = startupParentPid,
+	expectedParentPid?: number,
 	pollIntervalMs = 2000
 ): Effect.Effect<void> => {
+	const targetPid = expectedParentPid ?? process.ppid
 	if (process.platform === "win32") {
-		return Effect.never
+		return Effect.gen(function* () {
+			if (!Number.isSafeInteger(targetPid) || targetPid <= 0) {
+				return
+			}
+			while (true) {
+				const alive = yield* isProcessAlive(targetPid)
+				if (!alive) {
+					return
+				}
+				yield* Effect.sleep(Duration.millis(pollIntervalMs))
+			}
+		})
 	}
 	return Effect.gen(function* () {
+		if (!Number.isSafeInteger(targetPid) || targetPid <= 1) {
+			return
+		}
 		while (true) {
-			if (process.ppid !== expectedParentPid) {
+			if (process.ppid !== targetPid) {
+				return
+			}
+			const alive = yield* isProcessAlive(targetPid)
+			if (!alive) {
 				return
 			}
 			yield* Effect.sleep(Duration.millis(pollIntervalMs))

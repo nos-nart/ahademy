@@ -99,7 +99,11 @@ export const makeLocalOpenAiDriver = (input: {
 	readonly defaultBaseUrl: string
 	readonly httpClient: HttpClient.HttpClient
 }): LocalProviderDriver => {
-	const base = trimTrailingSlashes(input.defaultBaseUrl)
+	const stripTrailingV1 = (rawUrl: string): string => {
+		const trimmed = trimTrailingSlashes(rawUrl)
+		return /\/v1$/i.test(trimmed) ? trimmed.slice(0, -3) : trimmed
+	}
+	const base = stripTrailingV1(input.defaultBaseUrl)
 
 	const probe = Effect.fn(`LocalOpenAiDriver.${input.id}.probe`)(
 		function* (): Effect.fn.Return<RuntimeProviderSnapshot> {
@@ -156,7 +160,7 @@ export const makeLocalOpenAiDriver = (input: {
 			Effect.gen(function* () {
 				const targetBase =
 					request.baseUrl !== undefined && request.baseUrl.trim().length > 0
-						? trimTrailingSlashes(request.baseUrl.trim())
+						? stripTrailingV1(request.baseUrl.trim())
 						: base
 				if (!isLoopbackHttpUrl(targetBase)) {
 					return yield* new ProviderRuntimeError({
@@ -219,6 +223,7 @@ export const makeLocalOpenAiDriver = (input: {
 				)
 				if (response.status < 200 || response.status >= 300) {
 					const errText = yield* response.text.pipe(
+						Effect.timeout(Duration.seconds(5)),
 						Effect.catch(() => Effect.succeed(""))
 					)
 					return yield* new ProviderRuntimeError({
@@ -278,6 +283,7 @@ export const makeLocalOpenAiDriver = (input: {
 						parsePayloads(sseParser.push(decoder.decode(bytes, { stream: true })))
 					),
 					Stream.flatMap((chunks) => Stream.fromIterable(chunks)),
+					Stream.takeUntil((chunk) => chunk._tag === "Done"),
 					Stream.mapError(
 						(err) =>
 							new ProviderRuntimeError({

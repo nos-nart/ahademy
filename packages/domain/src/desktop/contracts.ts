@@ -39,12 +39,18 @@ export const isByokRuntimeProvider = (
 ): provider is ByokProviderKind => provider !== "opencode"
 
 export const isLoopbackHttpUrl = (rawUrl: string): boolean => {
-	const parsed = URL.parse(rawUrl.trim())
+	const trimmed = rawUrl.trim()
+	if (trimmed.includes("?") || trimmed.includes("#")) {
+		return false
+	}
+	const parsed = URL.parse(trimmed)
 	if (
 		parsed === null ||
 		(parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
 		parsed.username.length > 0 ||
-		parsed.password.length > 0
+		parsed.password.length > 0 ||
+		parsed.search.length > 0 ||
+		parsed.hash.length > 0
 	) {
 		return false
 	}
@@ -54,6 +60,69 @@ export const isLoopbackHttpUrl = (rawUrl: string): boolean => {
 		parsed.hostname === "::1" ||
 		parsed.hostname === "[::1]"
 	)
+}
+
+export const isTrustedDesktopAppUrl = (
+	rawUrl: string,
+	isDev?: boolean | undefined
+): boolean => {
+	const parsed = URL.parse(rawUrl)
+	if (
+		parsed === null ||
+		parsed.host !== "app" ||
+		parsed.username.length > 0 ||
+		parsed.password.length > 0
+	) {
+		return false
+	}
+	if (isDev !== undefined) {
+		return (
+			parsed.protocol ===
+			(isDev ? `${DESKTOP_SCHEMES.dev}:` : `${DESKTOP_SCHEMES.prod}:`)
+		)
+	}
+	return isDesktopCustomSchemeProtocol(parsed.protocol)
+}
+
+const hasAsciiControlChar = (value: string): boolean => {
+	for (let i = 0; i < value.length; i += 1) {
+		const code = value.charCodeAt(i)
+		if (code <= 0x1f || code === 0x7f) {
+			return true
+		}
+	}
+	return false
+}
+
+export const resolveSameOriginProxyUrl = (
+	requestUrl: string,
+	devServerUrl: string
+): URL | null => {
+	const reqUrl = URL.parse(requestUrl)
+	const baseUrl = URL.parse(devServerUrl)
+	if (
+		reqUrl === null ||
+		baseUrl === null ||
+		reqUrl.protocol !== `${DESKTOP_SCHEMES.dev}:` ||
+		reqUrl.host !== "app" ||
+		reqUrl.username.length > 0 ||
+		reqUrl.password.length > 0 ||
+		(baseUrl.protocol !== "http:" && baseUrl.protocol !== "https:")
+	) {
+		return null
+	}
+	if (
+		reqUrl.pathname.startsWith("//") ||
+		reqUrl.pathname.includes("\\") ||
+		hasAsciiControlChar(reqUrl.pathname)
+	) {
+		return null
+	}
+	const target = URL.parse(`${reqUrl.pathname}${reqUrl.search}`, baseUrl)
+	if (target === null || target.origin !== baseUrl.origin) {
+		return null
+	}
+	return target
 }
 
 export interface SseDataLineParser {

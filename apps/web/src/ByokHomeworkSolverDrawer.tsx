@@ -8552,8 +8552,6 @@ async function sendByokFollowUpAction(
 			setByokThreadDrawingOnCanvas(ctx, targetQueueItemId, false)
 			return
 		}
-		ctx.lifecycle.inFlightControllersRef.current.delete(targetQueueItemId)
-		setByokThreadDrawingOnCanvas(ctx, targetQueueItemId, false)
 		if (
 			!controller.signal.aborted &&
 			studioController !== undefined &&
@@ -8570,6 +8568,8 @@ async function sendByokFollowUpAction(
 				}
 			}
 		}
+		ctx.lifecycle.inFlightControllersRef.current.delete(targetQueueItemId)
+		setByokThreadDrawingOnCanvas(ctx, targetQueueItemId, false)
 		finalizeEmptyTurn()
 		ctx.queueState.setThreadRunState(targetQueueItemId, {
 			phase: "idle",

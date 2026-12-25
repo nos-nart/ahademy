@@ -41,17 +41,22 @@ const readRequestBody = (req: IncomingMessage): Promise<Buffer> =>
 		})
 	})
 
+const isValidHttpHeaderName = (name: string): boolean =>
+	/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name)
+
 const toWebRequest = async (req: IncomingMessage): Promise<Request> => {
 	const host = req.headers.host ?? "localhost:3000"
 	const url = new URL(req.url ?? "/", `http://${host}`)
 	const headers = new Headers()
 	for (const [key, value] of Object.entries(req.headers)) {
-		if (Array.isArray(value)) {
-			for (const item of value) {
-				headers.append(key, item)
+		if (isValidHttpHeaderName(key)) {
+			if (Array.isArray(value)) {
+				for (const item of value) {
+					headers.append(key, item)
+				}
+			} else if (typeof value === "string") {
+				headers.set(key, value)
 			}
-		} else if (typeof value === "string") {
-			headers.set(key, value)
 		}
 	}
 

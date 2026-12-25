@@ -50,10 +50,13 @@ export class ExamStore extends Context.Service<
 		readonly saveExamCheckpoint: (input: {
 			readonly attemptId: ExamAttemptId
 			readonly answers: ReadonlyArray<ExamQuestionAnswer>
+			readonly savedAtEpochMs?: number | undefined
 			readonly userId?: UserId | undefined
 		}) => Effect.Effect<
 			ExamAttemptRecord,
-			ExamAttemptNotFoundError | ExamAlreadySubmittedError
+			| ExamAttemptNotFoundError
+			| ExamAlreadySubmittedError
+			| ExamTimeExpiredError
 		>
 		readonly submitExamAttempt: (input: {
 			readonly attemptId: ExamAttemptId
@@ -80,6 +83,7 @@ export class ExamStore extends Context.Service<
 export interface ExamSeedState {
 	readonly exams?: ReadonlyArray<MockExam> | undefined
 	readonly sharedExamsMap?: Map<ExamId, MockExam> | undefined
+	readonly sharedExamUpdatedAtById?: Map<ExamId, number> | undefined
 	readonly sharedUsersMap?: Map<UserId, AuthUserActor> | undefined
 	readonly indexRepo?: CurriculumIndexRepositoryService | undefined
 	readonly r2Reader?: R2ContentPackReader | undefined
@@ -105,8 +109,10 @@ export const ExamRpcHandlersLive = ExamRpcs.toLayer(
 			SaveExamCheckpoint: (payload, { headers }) =>
 				Effect.gen(function*() {
 					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					const nowMs = yield* Clock.currentTimeMillis
 					return yield* store.saveExamCheckpoint({
 						...payload,
+						savedAtEpochMs: nowMs,
 						userId: actor.id
 					})
 				}),

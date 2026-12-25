@@ -4,7 +4,8 @@ import {
 	AppEnvSchema,
 	InvalidEnvConfigError,
 	NodeEnvSchema,
-	NonEmptyTrimmedEnvString
+	NonEmptyTrimmedEnvString,
+	readOptionalVarlockKey
 } from "./server"
 
 export const WebEnvSchema = Schema.Struct({
@@ -30,10 +31,10 @@ export const decodeWebEnv = (
 const readRawVarlockWebEnv = (): Record<string, unknown> => {
 	const varlockRecord = ENV as Record<string, unknown>
 	return {
-		APP_ENV: varlockRecord.APP_ENV,
-		NODE_ENV: varlockRecord.NODE_ENV,
-		VITE_SERVER_URL: varlockRecord.VITE_SERVER_URL,
-		VITE_WEB_URL: varlockRecord.VITE_WEB_URL
+		APP_ENV: readOptionalVarlockKey(varlockRecord, "APP_ENV"),
+		NODE_ENV: readOptionalVarlockKey(varlockRecord, "NODE_ENV"),
+		VITE_SERVER_URL: readOptionalVarlockKey(varlockRecord, "VITE_SERVER_URL"),
+		VITE_WEB_URL: readOptionalVarlockKey(varlockRecord, "VITE_WEB_URL")
 	}
 }
 

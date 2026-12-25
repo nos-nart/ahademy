@@ -97,6 +97,60 @@ interface Tikz3DParseContext {
 
 const THREE_TUPLE_RE = /\(\s*[+-]?[\d.\\a-zA-Z*/+-]+\s*,\s*[+-]?[\d.\\a-zA-Z*/+-]+\s*,\s*[+-]?[\d.\\a-zA-Z*/+-]+\s*\)/
 
+const stripNodeLabelBodies = (source: string): string => {
+	let out = ""
+	let i = 0
+	while (i < source.length) {
+		const isNode =
+			(source.startsWith("\\node", i) && !/[A-Za-z]/.test(source[i + 5] ?? "")) ||
+			(source.startsWith("node", i) &&
+				(i === 0 || !/[A-Za-z\\]/.test(source[i - 1] ?? "")) &&
+				!/[A-Za-z]/.test(source[i + 4] ?? ""))
+		if (!isNode) {
+			out += source[i]
+			i += 1
+			continue
+		}
+		const kwLen = source[i] === "\\" ? 5 : 4
+		let scan = skipWhitespace(source, i + kwLen)
+		while (scan < source.length) {
+			if (source[scan] === "[") {
+				const optB = extractBalancedBlock(source, scan, "[", "]")
+				if (optB === null) break
+				scan = skipWhitespace(source, optB.endIdx)
+				continue
+			}
+			if (source[scan] === "(") {
+				const parenB = extractBalancedBlock(source, scan, "(", ")")
+				if (parenB === null) break
+				scan = skipWhitespace(source, parenB.endIdx)
+				continue
+			}
+			if (source.startsWith("at", scan) && !/[A-Za-z]/.test(source[scan + 2] ?? "")) {
+				scan = skipWhitespace(source, scan + 2)
+				if (source[scan] === "(") {
+					const atB = extractBalancedBlock(source, scan, "(", ")")
+					if (atB === null) break
+					scan = skipWhitespace(source, atB.endIdx)
+					continue
+				}
+			}
+			break
+		}
+		if (source[scan] === "{") {
+			const txtB = extractBalancedBlock(source, scan, "{", "}")
+			if (txtB !== null) {
+				out += source.slice(i, scan)
+				i = txtB.endIdx
+				continue
+			}
+		}
+		out += source.slice(i, i + kwLen)
+		i += kwLen
+	}
+	return out
+}
+
 /** Detects whether raw code uses `tikz-3dplot` macros or 3D TikZ tuple coordinates `(x,y,z)`. */
 export function isTikz3DPlotCode(raw: string): boolean {
 	const cleaned = raw
@@ -115,9 +169,11 @@ export function isTikz3DPlotCode(raw: string): boolean {
 	) {
 		return true
 	}
+	const withoutNodeLabels = stripNodeLabelBodies(cleaned)
 	return (
-		(cleaned.includes("\\begin{tikzpicture}") || /\\(?:draw|coordinate|filldraw|fill)\b/.test(cleaned)) &&
-		THREE_TUPLE_RE.test(cleaned)
+		(withoutNodeLabels.includes("\\begin{tikzpicture}") ||
+			/\\(?:draw|coordinate|filldraw|fill)\b/.test(withoutNodeLabels)) &&
+		THREE_TUPLE_RE.test(withoutNodeLabels)
 	)
 }
 
@@ -351,8 +407,25 @@ const parseDrawPath3D = (
 	restRaw: string,
 	ctx: Tikz3DParseContext
 ): void => {
-	const hasDraw = cmdKind === "draw" || cmdKind === "filldraw" || /\bdraw\b/i.test(opts)
-	const hasFill = cmdKind === "fill" || cmdKind === "filldraw" || /\bfill\b/i.test(opts)
+	const optTokens = splitTopLevelCsv(opts).map((token) => token.trim().toLowerCase())
+	const explicitDrawNone = optTokens.some((token) => /^draw\s*=\s*none$/.test(token))
+	const explicitFillNone = optTokens.some((token) => /^fill\s*=\s*none$/.test(token))
+	const hasDrawOption = optTokens.some(
+		(token) =>
+			token === "draw" ||
+			(/^draw\s*=/.test(token) && !/^draw\s*=\s*none$/.test(token))
+	)
+	const hasFillOption = optTokens.some(
+		(token) =>
+			token === "fill" ||
+			(/^fill\s*=/.test(token) && !/^fill\s*=\s*none$/.test(token))
+	)
+	const hasDraw =
+		!explicitDrawNone &&
+		(cmdKind === "draw" || cmdKind === "filldraw" || hasDrawOption)
+	const hasFill =
+		!explicitFillNone &&
+		(cmdKind === "fill" || cmdKind === "filldraw" || hasFillOption)
 	const dashed = isDashedStyleOption(opts)
 	const { arrow, fillColor, fillOpacity, strokeColor, strokeWidth } = parseTikzDrawOptions(
 		cmdKind,
@@ -418,9 +491,10 @@ const parseDrawPath3D = (
 
 		if (body.startsWith("cycle", pos) && !/[A-Za-z]/.test(body[pos + 5] ?? "")) {
 			pos += 5
-			if (prevPoint !== null && subpathStart !== null && hasDraw && !hasFill) {
+			const cycleFrom = lastTargetPoint ?? prevPoint
+			if (cycleFrom !== null && subpathStart !== null && hasDraw && !hasFill) {
 				subpathSegments.push({
-					p1: prevPoint,
+					p1: cycleFrom,
 					p2: subpathStart,
 					dashed,
 					strokeColor,
@@ -479,9 +553,21 @@ const parseDrawPath3D = (
 
 		if (body.startsWith("arc", pos) && !/[A-Za-z]/.test(body[pos + 3] ?? "")) {
 			const arcSpec = parseArc3DSpec(body, pos + 3, ctx.macros)
+			if (arcSpec === null) {
+				const nextDelimPos = skipWhitespace(body, pos + 3)
+				const nextDelim = body[nextDelimPos]
+				if (
+					(nextDelim === "[" && extractBalancedBlock(body, nextDelimPos, "[", "]") === null) ||
+					(nextDelim === "(" && extractBalancedBlock(body, nextDelimPos, "(", ")") === null)
+				) {
+					break
+				}
+				pos += 3
+				continue
+			}
 			if (arcSpec !== null) {
 				flushPolygon()
-				const startPt: Point3D = prevPoint ?? { x: 0, y: 0, z: 0 }
+				const startPt: Point3D = lastTargetPoint ?? prevPoint ?? { x: 0, y: 0, z: 0 }
 				const startRad = (arcSpec.startDeg * Math.PI) / 180
 				const cx = startPt.x - arcSpec.rx * Math.cos(startRad)
 				const cy = startPt.y - arcSpec.ry * Math.sin(startRad)
@@ -523,14 +609,18 @@ const parseDrawPath3D = (
 			let localOpts = ""
 			if (body[scan] === "[") {
 				const optB = extractBalancedBlock(body, scan, "[", "]")
-				if (optB !== null) {
-					localOpts = optB.content
-					scan = skipWhitespace(body, optB.endIdx)
+				if (optB === null) {
+					break
 				}
+				localOpts = optB.content
+				scan = skipWhitespace(body, optB.endIdx)
 			}
 			const combinedOpts = localOpts.length > 0 ? `${opts},${localOpts}` : opts
 			if (body[scan] === "(") {
 				const tupleB = extractBalancedBlock(body, scan, "(", ")")
+				if (tupleB === null) {
+					break
+				}
 				if (tupleB !== null) {
 					const compRaw = splitTopLevelCsv(tupleB.content)
 					const { domainStart, domainEnd, sampleCount, varName } = parsePlotDomainSamplesVar(
@@ -637,10 +727,11 @@ const parseDrawPath3D = (
 								z: prevPoint.z + rawPt.z
 							}
 						: rawPt
-				if (pendingConnector === "--" && prevPoint !== null) {
+				const segStart = lastTargetPoint ?? prevPoint
+				if (pendingConnector === "--" && segStart !== null) {
 					if (hasDraw) {
 						subpathSegments.push({
-							p1: prevPoint,
+							p1: segStart,
 							p2: pt,
 							dashed,
 							strokeColor,
@@ -651,12 +742,12 @@ const parseDrawPath3D = (
 					for (const pl of pendingLabels) {
 						if (pl.text.length > 0) {
 							ctx.labels.push({
-								point: interpolatePoint3D(prevPoint, pt, pl.posT),
+								point: interpolatePoint3D(segStart, pt, pl.posT),
 								rawText: pl.rawText,
 								text: pl.text,
 								opts: pl.opts,
 								...(strokeColor !== undefined ? { parentColor: strokeColor } : {}),
-								...(pl.sloped ? { slopedFrom: prevPoint, slopedTo: pt } : {})
+								...(pl.sloped ? { slopedFrom: segStart, slopedTo: pt } : {})
 							})
 						}
 					}
@@ -835,15 +926,27 @@ const parse3DStatement = (
 	if (/^\\coordinate(?:\s|\[|\()/.test(cleaned)) {
 		const optR = consumeBracketOptions(cleaned, "\\coordinate".length)
 		const tail = cleaned.slice(optR.nextPos)
-		const atMatch = /^\s*\(([^)]+)\)\s*at\s*\(([^)]+)\)/.exec(tail)
-		if (atMatch !== null) {
-			const pt = resolvePointToken3D(atMatch[2]!, ctx)
-			if (pt !== null) {
-				const id = atMatch[1]!.trim()
-				ctx.coords.set(id, pt)
-				const lblInfo = parseTikzLabelOption(optR.opts)
-				if (lblInfo.label !== undefined) {
-					ctx.labels.push({ point: pt, text: lblInfo.label, opts: optR.opts })
+		let scan = skipWhitespace(tail, 0)
+		if (tail[scan] === "(") {
+			const idBlock = extractBalancedBlock(tail, scan, "(", ")")
+			if (idBlock !== null) {
+				scan = skipWhitespace(tail, idBlock.endIdx)
+				if (tail.startsWith("at", scan) && !/[A-Za-z]/.test(tail[scan + 2] ?? "")) {
+					scan = skipWhitespace(tail, scan + 2)
+					if (tail[scan] === "(") {
+						const coordBlock = extractBalancedBlock(tail, scan, "(", ")")
+						if (coordBlock !== null) {
+							const pt = resolvePointToken3D(coordBlock.content, ctx)
+							if (pt !== null) {
+								const id = idBlock.content.trim()
+								ctx.coords.set(id, pt)
+								const lblInfo = parseTikzLabelOption(optR.opts)
+								if (lblInfo.label !== undefined) {
+									ctx.labels.push({ point: pt, text: lblInfo.label, opts: optR.opts })
+								}
+							}
+						}
+					}
 				}
 			}
 		}
@@ -861,12 +964,29 @@ const parse3DStatement = (
 	if (/^\\node(?:\s|\[|\(|\{)/.test(cleaned)) {
 		const optRes = consumeBracketOptions(cleaned, "\\node".length)
 		const tail = cleaned.slice(optRes.nextPos)
-		const atMatch = /\bat\s*\(([^)]+)\)\s*\{([\s\S]*)\}\s*;?$/.exec(tail)
-		if (atMatch !== null) {
-			const pt = resolvePointToken3D(atMatch[1]!, ctx)
-			const { text: lbl, rawText: rawTxt } = formatMultilineLabel3D(atMatch[2]!.trim())
-			if (pt !== null && lbl.length > 0) {
-				ctx.labels.push({ point: pt, rawText: rawTxt, text: lbl, opts: optRes.opts })
+		const atIdx = tail.search(/\bat\s*\(/)
+		if (atIdx >= 0) {
+			const openParenIdx = tail.indexOf("(", atIdx)
+			const coordBlock = extractBalancedBlock(tail, openParenIdx, "(", ")")
+			if (coordBlock !== null) {
+				const braceStart = skipWhitespace(tail, coordBlock.endIdx)
+				if (tail[braceStart] === "{") {
+					const labelBlock = extractBalancedBlock(tail, braceStart, "{", "}")
+					if (labelBlock !== null) {
+						const pt = resolvePointToken3D(coordBlock.content, ctx)
+						const { text: lbl, rawText: rawTxt } = formatMultilineLabel3D(
+							labelBlock.content.trim()
+						)
+						if (pt !== null && lbl.length > 0) {
+							ctx.labels.push({
+								point: pt,
+								rawText: rawTxt,
+								text: lbl,
+								opts: optRes.opts
+							})
+						}
+					}
+				}
 			}
 		}
 	}
@@ -941,6 +1061,9 @@ export function parseTikz3DPlot(
 
 	const spanX = Math.max(0.5, maxX - minX)
 	const spanY = Math.max(0.5, maxY - minY)
+	if (!Number.isFinite(spanX) || !Number.isFinite(spanY)) {
+		return { ok: false, error: "3D TikZ coordinate bounds overflowed finite range" }
+	}
 	const pxPerUnit = Math.min(180, Math.max(24, Math.min(280 / spanX, 200 / spanY)))
 	const padX = 48
 	const padY = 38
@@ -955,6 +1078,9 @@ export function parseTikz3DPlot(
 
 	const width = round1(spanX * pxPerUnit + padX * 2)
 	const height = round1(spanY * pxPerUnit + padY * 2)
+	if (!Number.isFinite(width) || !Number.isFinite(height)) {
+		return { ok: false, error: "3D TikZ projected dimensions overflowed finite range" }
+	}
 
 	const segments: Array<ProjectedTikz3DSegment> = ctx.segments
 		.map((s, idx) => {

@@ -24,7 +24,8 @@ export type MailReceipt = typeof MailReceipt.Type
 export const MailDeliveryFailureReason = Schema.Literals([
 	"SMTP_NOT_CONFIGURED",
 	"ETHEREAL_ACCOUNT_ERROR",
-	"TRANSPORT_SEND_ERROR"
+	"TRANSPORT_SEND_ERROR",
+	"MAIL_SERVICE_CLOSED"
 ])
 export type MailDeliveryFailureReason = typeof MailDeliveryFailureReason.Type
 
@@ -199,35 +200,75 @@ export const makeMailServiceLayer = (
 			const activeTransporterRef = yield* Ref.make<
 				Option.Option<MailTransporterHandle>
 			>(Option.none())
+			const closedRef = yield* Ref.make(false)
+			const inFlightSendsRef = yield* Ref.make(0)
+			const transporterSemaphore = yield* Semaphore.make(1)
+
+			const closeActiveTransporterIfIdle = Effect.gen(function* () {
+				const inFlight = yield* Ref.get(inFlightSendsRef)
+				if (inFlight > 0) {
+					return
+				}
+				const handleOpt = yield* Ref.getAndSet(
+					activeTransporterRef,
+					Option.none()
+				)
+				if (Option.isSome(handleOpt)) {
+					yield* Effect.sync(() => handleOpt.value.close())
+				}
+			})
 
 			yield* Effect.addFinalizer(() =>
-				Ref.get(activeTransporterRef).pipe(
-					Effect.flatMap(
-						Option.match({
-							onNone: () => Effect.void,
-							onSome: (handle) => Effect.sync(() => handle.close())
-						})
-					)
+				transporterSemaphore.withPermits(1)(
+					Effect.gen(function* () {
+						yield* Ref.set(closedRef, true)
+						yield* closeActiveTransporterIfIdle
+					})
 				)
 			)
 
-			const transporterSemaphore = yield* Semaphore.make(1)
+			const installCreatedTransporter = (
+				createHandle: () => MailTransporterHandle,
+				closedMessage: string
+			) =>
+				Effect.uninterruptibleMask(() =>
+					Effect.gen(function* () {
+						const handle = createHandle()
+						if (yield* Ref.get(closedRef)) {
+							yield* Effect.sync(() => handle.close())
+							return yield* new MailDeliveryError({
+								reason: "MAIL_SERVICE_CLOSED",
+								message: closedMessage
+							})
+						}
+						yield* Ref.set(activeTransporterRef, Option.some(handle))
+						return handle
+					})
+				)
 
 			const createFreshTransporter = Effect.gen(function*() {
+				if (yield* Ref.get(closedRef)) {
+					return yield* new MailDeliveryError({
+						reason: "MAIL_SERVICE_CLOSED",
+						message: "MailService has already closed."
+					})
+				}
 				if (isExplicitSmtpConfigured(config)) {
 					const port = config.SMTP_PORT ?? 587
 					const secure = config.SMTP_SECURE ?? port === 465
-					const handle = adapter.createTransport({
-						host: config.SMTP_HOST.trim(),
-						port,
-						secure,
-						auth: {
-							user: config.SMTP_USER.trim(),
-							pass: config.SMTP_PASS
-						}
-					})
-					yield* Ref.set(activeTransporterRef, Option.some(handle))
-					return handle
+					return yield* installCreatedTransporter(
+						() =>
+							adapter.createTransport({
+								host: config.SMTP_HOST.trim(),
+								port,
+								secure,
+								auth: {
+									user: config.SMTP_USER.trim(),
+									pass: config.SMTP_PASS
+								}
+							}),
+						"MailService closed while initializing SMTP transporter."
+					)
 				}
 
 				if (config.NODE_ENV !== "development") {
@@ -251,26 +292,44 @@ export const makeMailServiceLayer = (
 					`[Ahademy Mail] Auto-created Ethereal Mail dev inbox: ${etherealAccount.user}`
 				)
 
-				const handle = adapter.createTransport({
-					host: etherealAccount.smtp.host,
-					port: etherealAccount.smtp.port,
-					secure: etherealAccount.smtp.secure,
-					auth: {
-						user: etherealAccount.user,
-						pass: etherealAccount.pass
-					}
-				})
-				yield* Ref.set(activeTransporterRef, Option.some(handle))
-				return handle
+				return yield* installCreatedTransporter(
+					() =>
+						adapter.createTransport({
+							host: etherealAccount.smtp.host,
+							port: etherealAccount.smtp.port,
+							secure: etherealAccount.smtp.secure,
+							auth: {
+								user: etherealAccount.user,
+								pass: etherealAccount.pass
+							}
+						}),
+					"MailService closed while initializing Ethereal transporter."
+				)
 			})
 
-			const resolveTransporter = transporterSemaphore.withPermits(1)(
+			const acquireTransporterForSend = transporterSemaphore.withPermits(1)(
 				Effect.gen(function*() {
-					const cached = yield* Ref.get(activeTransporterRef)
-					if (Option.isSome(cached)) {
-						return cached.value
+					if (yield* Ref.get(closedRef)) {
+						return yield* new MailDeliveryError({
+							reason: "MAIL_SERVICE_CLOSED",
+							message: "MailService has already closed."
+						})
 					}
-					return yield* createFreshTransporter
+					const cached = yield* Ref.get(activeTransporterRef)
+					const handle = Option.isSome(cached)
+						? cached.value
+						: yield* createFreshTransporter
+					yield* Ref.update(inFlightSendsRef, (n) => n + 1)
+					return handle
+				})
+			)
+
+			const releaseTransporterAfterSend = transporterSemaphore.withPermits(1)(
+				Effect.gen(function* () {
+					yield* Ref.update(inFlightSendsRef, (n) => Math.max(0, n - 1))
+					if (yield* Ref.get(closedRef)) {
+						yield* closeActiveTransporterIfIdle
+					}
 				})
 			)
 
@@ -282,7 +341,6 @@ export const makeMailServiceLayer = (
 
 			return MailService.of({
 				sendMail: Effect.fn("MailService.sendMail")(function*(message) {
-					const transporter = yield* resolveTransporter
 					const explicitFrom = message.from?.trim()
 					const dispatchOptions: MailDispatchOptions = {
 						from:
@@ -295,14 +353,19 @@ export const makeMailServiceLayer = (
 						text: message.text
 					}
 
-					const info = yield* Effect.tryPromise({
-						try: () => transporter.sendMail(dispatchOptions),
-						catch: (cause) =>
-							new MailDeliveryError({
-								reason: "TRANSPORT_SEND_ERROR",
-								message: `Failed to deliver email: ${String(cause)}`
-							})
-					})
+					const info = yield* Effect.acquireUseRelease(
+						acquireTransporterForSend,
+						(transporter) =>
+							Effect.tryPromise({
+								try: () => transporter.sendMail(dispatchOptions),
+								catch: (cause) =>
+									new MailDeliveryError({
+										reason: "TRANSPORT_SEND_ERROR",
+										message: `Failed to deliver email: ${String(cause)}`
+									})
+							}),
+						() => releaseTransporterAfterSend
+					)
 
 					const previewUrl =
 						info.previewUrl !== undefined && info.previewUrl.length > 0

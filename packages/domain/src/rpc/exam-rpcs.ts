@@ -89,7 +89,8 @@ export const SaveExamCheckpointRpc = Rpc.make("SaveExamCheckpoint", {
 		UnauthorizedError,
 		UserBannedError,
 		ExamAttemptNotFoundError,
-		ExamAlreadySubmittedError
+		ExamAlreadySubmittedError,
+		ExamTimeExpiredError
 	])
 })
 

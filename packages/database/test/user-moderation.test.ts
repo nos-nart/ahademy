@@ -115,31 +115,33 @@ describe("user moderation PostgreSQL persistence helpers", () => {
 					banExpires,
 					updatedAt
 				})
-				expect(queries).toHaveLength(2)
-				expect(queries[0]?.sql).toContain('update "users" set')
-				expect(queries[0]?.params).toContain(true)
-				expect(queries[0]?.params).toContain("Spam")
-				expect(queries[0]?.params).toContain("user-banned-1")
-				expect(queries[1]?.sql).toContain('delete from "sessions"')
-				expect(queries[1]?.params).toEqual(["user-banned-1"])
+				expect(queries).toHaveLength(4)
+				expect(queries[0]?.sql).toBe("BEGIN")
+				expect(queries[1]?.sql).toContain('update "users" set')
+				expect(queries[1]?.params).toContain(true)
+				expect(queries[1]?.params).toContain("Spam")
+				expect(queries[1]?.params).toContain("user-banned-1")
+				expect(queries[2]?.sql).toContain('delete from "sessions"')
+				expect(queries[2]?.params).toEqual(["user-banned-1"])
+				expect(queries[3]?.sql).toBe("COMMIT")
 
 				yield* persistUserUnbanInDb(db, {
 					userId: "user-banned-1",
 					updatedAt
 				})
-				expect(queries).toHaveLength(3)
-				expect(queries[2]?.sql).toContain('update "users" set')
-				expect(queries[2]?.params).toContain(false)
+				expect(queries).toHaveLength(5)
+				expect(queries[4]?.sql).toContain('update "users" set')
+				expect(queries[4]?.params).toContain(false)
 
 				yield* persistTeacherVerificationRequestInDb(db, {
 					userId: "teacher-1",
 					credentialNote: "BSc Physics",
 					updatedAt
 				})
-				expect(queries).toHaveLength(4)
-				expect(queries[3]?.sql).toContain("teacher_verification_status")
-				expect(queries[3]?.params).toContain("pending")
-				expect(queries[3]?.params).toContain("BSc Physics")
+				expect(queries).toHaveLength(6)
+				expect(queries[5]?.sql).toContain("teacher_verification_status")
+				expect(queries[5]?.params).toContain("pending")
+				expect(queries[5]?.params).toContain("BSc Physics")
 
 				yield* persistTeacherVerificationReviewInDb(db, {
 					userId: "teacher-1",
@@ -147,10 +149,10 @@ describe("user moderation PostgreSQL persistence helpers", () => {
 					reviewedByAdminId: "admin-1",
 					reviewedAt: updatedAt
 				})
-				expect(queries).toHaveLength(5)
-				expect(queries[4]?.sql).toContain("verified_by_admin_id")
-				expect(queries[4]?.params).toContain("verified")
-				expect(queries[4]?.params).toContain("admin-1")
+				expect(queries).toHaveLength(7)
+				expect(queries[6]?.sql).toContain("verified_by_admin_id")
+				expect(queries[6]?.params).toContain("verified")
+				expect(queries[6]?.params).toContain("admin-1")
 			})
 	)
 })

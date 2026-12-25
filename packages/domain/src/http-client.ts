@@ -1,3 +1,4 @@
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import * as Layer from "effect/Layer"
@@ -69,6 +70,22 @@ export const makeFetchHttpClientLayer = (
 	customFetch: typeof globalThis.fetch
 ): Layer.Layer<HttpClient.HttpClient> =>
 	makeBrowserHttpTransportLayer(customFetch)
+
+export const executeHttpTextWithTotalTimeout = (
+	client: HttpClient.HttpClient,
+	request: HttpClientRequest.HttpClientRequest,
+	timeout: Duration.Input
+) =>
+	client.execute(request).pipe(
+		Effect.flatMap((response) =>
+			Effect.map(response.text, (body) => ({
+				status: response.status,
+				headers: response.headers,
+				body
+			}))
+		),
+		Effect.timeout(timeout)
+	)
 
 export const makeFetchHttpClient = (
 	customFetch?: typeof globalThis.fetch | undefined

@@ -1,6 +1,8 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
+import { Machine } from "@typeonce/effect-machine"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	addDaysIsoDate,
 	ALL_STEM_SUBJECTS,
 	ALL_STUDENT_GRADE_TRACKS,
 	BackwardNodeId,
@@ -16,15 +18,19 @@ import {
 	deriveConceptSearchCriteriaFromProfile,
 	deriveMethodRecognitionAndTrapCheck,
 	deriveMistakeTransferCheck,
+	diffIsoDatesInDays,
 	evaluateAdminRouteGuard,
 	ExamId,
 	filterAndRankConceptPacks,
 	formatAcademicIdentityBadge,
 	hasSavedLearningPreferences,
+	IsoDateString,
 	isGuestAcademicProfile,
 	isSelectableStemSubject,
 	listDueSpacedReviewCards,
 	markMistakeRepaired,
+	MindMapViewerEvents,
+	MindMapViewerMachine,
 	type MockExam,
 	MultipleChoiceAnswer,
 	normalizeAvatarFrameId,
@@ -1651,5 +1657,122 @@ describe("Learning Loop Domain Model", () => {
 		expect(examBadge?.progressPercent).toBeLessThan(100)
 		expect(examBadge?.currentValue).toBeLessThan(7)
 		expect(examBadge?.progressLabel).toBe("6.9/7.0 pts")
+	})
+
+	it("deduplicates matching flashcard records during review outcome updates", () => {
+		const userId = UserId.makeUnsafe("student-dedup-1")
+		const sharedCardId = "custom-card-1"
+		const baseState = createEmptyLearningLoopState(userId)
+		const stateWithDupes: typeof baseState = {
+			...baseState,
+			spacedReviews: [
+				{
+					cardId: sharedCardId,
+					conceptId: SAMPLE_PACK.conceptId,
+					conceptTitle: SAMPLE_PACK.title,
+					subject: SAMPLE_PACK.subject,
+					intervalDays: 3,
+					easeFactor: 2.4,
+					repetitions: 2,
+					lapses: 0,
+					dueAtEpochMs: 1_700_000_000_000,
+					lastReviewedAtEpochMs: 1_699_950_000_000
+				},
+				{
+					cardId: sharedCardId,
+					conceptId: SAMPLE_PACK.conceptId,
+					conceptTitle: SAMPLE_PACK.title,
+					subject: SAMPLE_PACK.subject,
+					intervalDays: 1,
+					easeFactor: 2.3,
+					repetitions: 1,
+					lapses: 0,
+					dueAtEpochMs: 1_700_000_000_000,
+					lastReviewedAtEpochMs: 1_699_900_000_000
+				}
+			]
+		}
+		const updated = recordFlashcardReviewOutcome(stateWithDupes, {
+			cardId: sharedCardId,
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			knewIt: true,
+			reviewedAtEpochMs: 1_700_100_000_000
+		})
+		expect(updated.spacedReviews).toHaveLength(1)
+		expect(updated.spacedReviews?.[0]?.conceptId).toBe(SAMPLE_PACK.conceptId)
+		expect(updated.spacedReviews?.[0]?.repetitions).toBe(3)
+	})
+
+	it("keeps mock exam averageScore bounded at 10.0 across retakes, keeps MindMap root expanded on UndoTree, and diffs 2-digit ISO years accurately", async () => {
+		const make40QExam = (id: string): MockExam => ({
+			examId: ExamId.makeUnsafe(id),
+			title: id,
+			stage: "high_school",
+			gradeOrTrack: "12",
+			subject: "math",
+			durationSeconds: 3600,
+			version: 1,
+			hasOfficialAnswerKey: true,
+			questions: Array.from({ length: 40 }, (_, i) => ({
+				_tag: "MultipleChoiceQuestion",
+				questionId: QuestionId.makeUnsafe(`${id}-q-${i}`),
+				promptMarkdown: `Q${i}`,
+				options: ["A", "B", "C", "D"],
+				correctOptionIndex: 0,
+				explanationMarkdown: "ok"
+			}))
+		})
+		const e1 = make40QExam("e-retake-1")
+		const e2 = make40QExam("e-retake-2")
+		const allCorrect = (id: string) =>
+			Array.from({ length: 40 }, (_, i) => ({
+				_tag: "MultipleChoiceAnswer" as const,
+				questionId: QuestionId.makeUnsafe(`${id}-q-${i}`),
+				selectedOptionIndex: 0 as const
+			}))
+		const thirtyNineCorrect = (id: string) =>
+			Array.from({ length: 40 }, (_, i) => ({
+				_tag: "MultipleChoiceAnswer" as const,
+				questionId: QuestionId.makeUnsafe(`${id}-q-${i}`),
+				selectedOptionIndex: (i === 0 ? 1 : 0) as 0 | 1
+			}))
+		let loop = createEmptyLearningLoopState(UserId.makeUnsafe("u-retake"))
+		loop = recordMockExamAttemptOutcome(loop, e1, allCorrect("e-retake-1"), [])
+		loop = recordMockExamAttemptOutcome(loop, e2, thirtyNineCorrect("e-retake-2"), [])
+		loop = recordMockExamAttemptOutcome(loop, e2, allCorrect("e-retake-2"), [])
+		expect(loop.summary.averageScore).toBe(10)
+
+		const expandedAfterUndo = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function* () {
+					const ref = yield* Machine.start(MindMapViewerMachine, {
+						id: "map-a",
+						label: "A",
+						category: "root",
+						children: [{ id: "map-a.0", label: "A0", category: "eli5", children: [] }]
+					})
+					yield* ref.send(
+						MindMapViewerEvents.ReplaceRootNode({
+							rootNode: {
+								id: "map-b",
+								label: "B",
+								category: "root",
+								children: [{ id: "map-b.0", label: "B0", category: "eli5", children: [] }]
+							}
+						})
+					)
+					yield* ref.send(MindMapViewerEvents.UndoTree())
+					const snap = yield* ref.snapshot
+					return snap.status === "active" ? snap.state.value.expandedIds : []
+				})
+			)
+		)
+		expect(expandedAfterUndo).toContain("map-a")
+
+		const year99End = IsoDateString.makeUnsafe("0099-12-31")
+		const year100Start = addDaysIsoDate(year99End, 1)
+		expect(diffIsoDatesInDays(year99End, year100Start)).toBe(1)
 	})
 })

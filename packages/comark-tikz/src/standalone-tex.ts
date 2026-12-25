@@ -40,19 +40,29 @@ const pushPromotedOrRaw = (
 	out.push(`\`\`\`${lang}`, ...buf, "```")
 }
 
+const MAX_STANDALONE_TEX_INPUT_CHARS = 512_000
+
 const collectTexEnvironmentBlock = (
 	lines: ReadonlyArray<string>,
 	startIdx: number,
-	endToken: string
+	endToken: string,
+	absentEndTokens: Set<string>
 ): { readonly buf: ReadonlyArray<string>; readonly nextIdx: number } | null => {
+	if (absentEndTokens.has(endToken)) {
+		return null
+	}
 	const buf: Array<string> = []
 	for (let j = startIdx; j < lines.length; j += 1) {
 		const line = lines[j]!
+		if (/^ {0,3}(?:`{3,}|~{3,})/.test(line)) {
+			return null
+		}
 		buf.push(line)
 		if (stripUnescapedTexComment(line).includes(endToken)) {
 			return { buf, nextIdx: j + 1 }
 		}
 	}
+	absentEndTokens.add(endToken)
 	return null
 }
 
@@ -65,6 +75,7 @@ const collectBalancedChemfigBlock = (
 	const requiredGroups = /^\\chemname\b/.test(targetTrimmed) ? 2 : 1
 	const buf: Array<string> = lines.slice(startIdx, targetIdx)
 	let braceDepth = 0
+	let bracketDepth = 0
 	let completedGroups = 0
 	const maxIdx = Math.min(lines.length, targetIdx + 24)
 
@@ -80,11 +91,15 @@ const collectBalancedChemfigBlock = (
 				continue
 			}
 			if (!escaped) {
-				if (ch === "{") {
+				if (braceDepth === 0 && ch === "[") {
+					bracketDepth += 1
+				} else if (braceDepth === 0 && ch === "]" && bracketDepth > 0) {
+					bracketDepth -= 1
+				} else if (ch === "{") {
 					braceDepth += 1
 				} else if (ch === "}" && braceDepth > 0) {
 					braceDepth -= 1
-					if (braceDepth === 0) {
+					if (braceDepth === 0 && bracketDepth === 0) {
 						completedGroups += 1
 						if (completedGroups >= requiredGroups) {
 							const trailing = scanLine.slice(k + 1).trim()
@@ -143,18 +158,20 @@ export function promoteStandaloneTexBlocks(
 	}
 ): string {
 	if (
-		!markdown.includes("\\begin{circuitikz}") &&
-		!markdown.includes("\\begin{tikzpicture}") &&
-		!markdown.includes("\\tdplotsetmaincoords") &&
-		!markdown.includes("\\chemfig") &&
-		!markdown.includes("\\chemname") &&
-		!markdown.includes("\\schemestart")
+		markdown.length > MAX_STANDALONE_TEX_INPUT_CHARS ||
+		(!markdown.includes("\\begin{circuitikz}") &&
+			!markdown.includes("\\begin{tikzpicture}") &&
+			!markdown.includes("\\tdplotsetmaincoords") &&
+			!markdown.includes("\\chemfig") &&
+			!markdown.includes("\\chemname") &&
+			!markdown.includes("\\schemestart"))
 	) {
 		return markdown
 	}
 
 	const lines = markdown.split(/\r?\n/)
 	const out: Array<string> = []
+	const absentEndTokens = new Set<string>()
 	let activeFence: { readonly char: "`" | "~"; readonly len: number } | null = null
 	let i = 0
 
@@ -162,23 +179,29 @@ export function promoteStandaloneTexBlocks(
 		const line = lines[i]!
 		const trimmed = line.trim()
 
-		const fenceMatch = /^(`{3,}|~{3,})(.*)$/.exec(trimmed)
+		const fenceMatch = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
 		if (fenceMatch !== null) {
 			const markerRun = fenceMatch[1]!
 			const char = markerRun[0] as "`" | "~"
 			const rest = (fenceMatch[2] ?? "").trim()
 			if (activeFence === null) {
-				activeFence = { char, len: markerRun.length }
+				// CommonMark §4.5: backtick code fence info strings cannot contain backticks.
+				if (char === "~" || !rest.includes("`")) {
+					activeFence = { char, len: markerRun.length }
+					out.push(line)
+					i += 1
+					continue
+				}
 			} else if (
 				activeFence.char === char &&
 				markerRun.length >= activeFence.len &&
 				rest.length === 0
 			) {
 				activeFence = null
+				out.push(line)
+				i += 1
+				continue
 			}
-			out.push(line)
-			i += 1
-			continue
 		}
 
 		if (activeFence !== null) {
@@ -210,7 +233,12 @@ export function promoteStandaloneTexBlocks(
 			if (look < lines.length) {
 				const nextTrim = lines[look]!.trim()
 				if (/^\\begin\{circuitikz\}/.test(nextTrim) && fences.circuitikz !== undefined) {
-					const collected = collectTexEnvironmentBlock(lines, i, "\\end{circuitikz}")
+					const collected = collectTexEnvironmentBlock(
+						lines,
+						i,
+						"\\end{circuitikz}",
+						absentEndTokens
+					)
 					if (collected !== null) {
 						pushPromotedOrRaw(fences.circuitikz, collected.buf, out)
 						i = collected.nextIdx
@@ -218,7 +246,12 @@ export function promoteStandaloneTexBlocks(
 					}
 				}
 				if (/^\\begin\{tikzpicture\}/.test(nextTrim)) {
-					const collected = collectTexEnvironmentBlock(lines, i, "\\end{tikzpicture}")
+					const collected = collectTexEnvironmentBlock(
+						lines,
+						i,
+						"\\end{tikzpicture}",
+						absentEndTokens
+					)
 					if (collected !== null) {
 						const body = collected.buf.join("\n")
 						const targetFence = isTikz3DPlotCode(body) ? fences.tikz3dplot : fences.tikz
@@ -230,6 +263,11 @@ export function promoteStandaloneTexBlocks(
 					}
 				}
 			}
+			for (let k = i; k < look; k += 1) {
+				out.push(lines[k]!)
+			}
+			i = look
+			continue
 		}
 
 		// Optional chemfig preamble (\definesubmol / \setchemfig) directly preceding \chemfig / \chemname / \schemestart
@@ -254,7 +292,12 @@ export function promoteStandaloneTexBlocks(
 			if (look < lines.length) {
 				const nextKind = isTexEnvStart(lines[look]!.trim())
 				if (nextKind === "schemestart") {
-					const collected = collectTexEnvironmentBlock(lines, i, "\\schemestop")
+					const collected = collectTexEnvironmentBlock(
+						lines,
+						i,
+						"\\schemestop",
+						absentEndTokens
+					)
 					if (collected !== null) {
 						pushPromotedOrRaw(fences.chemfig, collected.buf, out)
 						i = collected.nextIdx
@@ -269,18 +312,33 @@ export function promoteStandaloneTexBlocks(
 					}
 				}
 			}
+			for (let k = i; k < look; k += 1) {
+				out.push(lines[k]!)
+			}
+			i = look
+			continue
 		}
 
 		const kind = isTexEnvStart(trimmed)
 		if (kind === "circuitikz" && fences.circuitikz !== undefined) {
-			const collected = collectTexEnvironmentBlock(lines, i, "\\end{circuitikz}")
+			const collected = collectTexEnvironmentBlock(
+				lines,
+				i,
+				"\\end{circuitikz}",
+				absentEndTokens
+			)
 			if (collected !== null) {
 				pushPromotedOrRaw(fences.circuitikz, collected.buf, out)
 				i = collected.nextIdx
 				continue
 			}
 		} else if (kind === "tikzpicture") {
-			const collected = collectTexEnvironmentBlock(lines, i, "\\end{tikzpicture}")
+			const collected = collectTexEnvironmentBlock(
+				lines,
+				i,
+				"\\end{tikzpicture}",
+				absentEndTokens
+			)
 			if (collected !== null) {
 				const body = collected.buf.join("\n")
 				const targetFence = isTikz3DPlotCode(body) ? fences.tikz3dplot : fences.tikz
@@ -291,7 +349,12 @@ export function promoteStandaloneTexBlocks(
 				}
 			}
 		} else if (kind === "schemestart" && fences.chemfig !== undefined) {
-			const collected = collectTexEnvironmentBlock(lines, i, "\\schemestop")
+			const collected = collectTexEnvironmentBlock(
+				lines,
+				i,
+				"\\schemestop",
+				absentEndTokens
+			)
 			if (collected !== null) {
 				pushPromotedOrRaw(fences.chemfig, collected.buf, out)
 				i = collected.nextIdx
@@ -305,7 +368,12 @@ export function promoteStandaloneTexBlocks(
 				continue
 			}
 		} else if (/^\\begin\{tabular\}/.test(trimmed) && fences.chemfig !== undefined) {
-			const collected = collectTexEnvironmentBlock(lines, i, "\\end{tabular}")
+			const collected = collectTexEnvironmentBlock(
+				lines,
+				i,
+				"\\end{tabular}",
+				absentEndTokens
+			)
 			if (collected !== null && isChemfigCode(collected.buf.join("\n"))) {
 				pushPromotedOrRaw(fences.chemfig, collected.buf, out)
 				i = collected.nextIdx

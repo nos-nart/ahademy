@@ -518,7 +518,11 @@ function CircuitNodeGlyph({
 	}
 	if (node.kind === "npn" || node.kind === "pnp") {
 		const isPnp = node.kind === "pnp"
-		const s = node.scale ?? 56
+		const rawScale = node.scale ?? 56
+		const s =
+			Number.isFinite(rawScale) && rawScale > 0
+				? Math.min(240, Math.max(8, rawScale))
+				: 56
 		const bx = round1(-0.35 * s)
 		const baseLeadX = round1(-0.84 * s)
 		const termY = round1(0.77 * s)
@@ -532,8 +536,8 @@ function CircuitNodeGlyph({
 		const vx = x1 - x0
 		const vy = y1 - y0
 		const vLen = Math.hypot(vx, vy)
-		const ux = vx / vLen
-		const uy = vy / vLen
+		const ux = vLen > 1e-6 ? vx / vLen : 1
+		const uy = vLen > 1e-6 ? vy / vLen : 0
 		const nx = -uy
 		const ny = ux
 		const halfW = Math.max(3.2, round1(0.068 * s))

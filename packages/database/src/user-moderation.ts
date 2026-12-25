@@ -12,22 +12,22 @@ export const persistUserBanInDb = (
 		readonly updatedAt: Date
 	}
 ): Effect.Effect<void> =>
-	Effect.gen(function*() {
-		yield* db
-			.update(users)
-			.set({
-				banned: true,
-				banReason: input.banReason,
-				banExpires: input.banExpires,
-				updatedAt: input.updatedAt
+	db
+		.transaction((tx) =>
+			Effect.gen(function*() {
+				yield* tx
+					.update(users)
+					.set({
+						banned: true,
+						banReason: input.banReason,
+						banExpires: input.banExpires,
+						updatedAt: input.updatedAt
+					})
+					.where(eq(users.id, input.userId))
+				yield* tx.delete(sessions).where(eq(sessions.userId, input.userId))
 			})
-			.where(eq(users.id, input.userId))
-			.pipe(Effect.orDie)
-		yield* db
-			.delete(sessions)
-			.where(eq(sessions.userId, input.userId))
-			.pipe(Effect.orDie)
-	})
+		)
+		.pipe(Effect.orDie)
 
 export const persistUserUnbanInDb = (
 	db: AhademyDrizzleDatabase,

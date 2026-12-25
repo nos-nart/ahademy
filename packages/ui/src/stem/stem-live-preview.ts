@@ -1681,7 +1681,7 @@ export const jumpNextMathTabstop: StateCommand = ({ state, dispatch }) => {
 		)
 		return true
 	}
-	const clampedExit = Math.min(session.exitPos, state.doc.length)
+	const clampedExit = Math.max(0, Math.min(session.exitPos, state.doc.length))
 	dispatch(
 		state.update({
 			selection: EditorSelection.cursor(clampedExit),
@@ -2889,8 +2889,14 @@ export function insertStemMathCommand(
 			to: contentOffset + slot.to
 		}))
 		const delta = fullInsert.length - (effectiveTo - effectiveFrom)
-		const exitPos =
+		const newDocLength = doc.length + delta
+		const lastSlotTo = slots[slots.length - 1]?.to ?? contentOffset + parsed.text.length
+		const rawExitPos =
 			analysis.spanTo !== undefined ? analysis.spanTo + delta : effectiveFrom + fullInsert.length
+		const exitPos = Math.max(
+			0,
+			Math.min(Math.max(rawExitPos, lastSlotTo), newDocLength)
+		)
 		const firstSlot = slots[0]
 		const cursorWithoutSlots = contentOffset + parsed.text.length
 		const nextSelection =

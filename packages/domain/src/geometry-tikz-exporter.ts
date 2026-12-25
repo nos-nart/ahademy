@@ -57,6 +57,7 @@ const sortPointsTopologically = (
 const formatTikzCoordLine = (
 	pt: MathGeometryPoint,
 	solved: ReadonlyMap<string, { readonly x: number; readonly y: number }>,
+	emittedIds: ReadonlySet<string>,
 	minX: number,
 	maxY: number,
 	scale: number
@@ -74,17 +75,21 @@ const formatTikzCoordLine = (
 	})()
 
 	if (pt.constraint !== undefined) {
-		const calcExpr = MathGeometryPointConstraint.match(pt.constraint, {
-			midpoint: ({ aId, bId }) => `($(${aId})!0.5!(${bId})$)`,
-			ratio: ({ aId, bId, t }) => `($(${aId})!${round2(t)}!(${bId})$)`,
-			perpendicular_foot: ({ pointId, lineAId, lineBId }) =>
-				`($(${lineAId})!(${pointId})!(${lineBId})$)`,
-			parallel_offset: ({ baseId, vecFromId, vecToId }) =>
-				`($(${baseId})+(${vecToId})-(${vecFromId})$)`,
-			on_circle: () => null,
-			intersection_ll: () => null,
-			circumcenter: () => null
-		})
+		const depIds = collectPointDependencyIds(pt)
+		const allDepsEmitted = depIds.every((depId) => emittedIds.has(depId))
+		const calcExpr = allDepsEmitted
+			? MathGeometryPointConstraint.match(pt.constraint, {
+					midpoint: ({ aId, bId }) => `($(${aId})!0.5!(${bId})$)`,
+					ratio: ({ aId, bId, t }) => `($(${aId})!${round2(t)}!(${bId})$)`,
+					perpendicular_foot: ({ pointId, lineAId, lineBId }) =>
+						`($(${lineAId})!(${pointId})!(${lineBId})$)`,
+					parallel_offset: ({ baseId, vecFromId, vecToId }) =>
+						`($(${baseId})+(${vecToId})-(${vecFromId})$)`,
+					on_circle: () => null,
+					intersection_ll: () => null,
+					circumcenter: () => null
+				})
+			: null
 		if (calcExpr !== null) {
 			return `  \\coordinate${labelOpt} (${pt.id}) at ${calcExpr};`
 		}
@@ -127,9 +132,13 @@ export function formatGeometrySpecToTikz(spec: GeometryBlockSpec): string {
 			const scale = 50
 
 			const lines: Array<string> = ["\\begin{tikzpicture}[thick]"]
+			const emittedIds = new Set<string>()
 			for (const pt of sortPointsTopologically(geom.points)) {
-				const line = formatTikzCoordLine(pt, solved, minX, maxY, scale)
-				if (line !== null) lines.push(line)
+				const line = formatTikzCoordLine(pt, solved, emittedIds, minX, maxY, scale)
+				if (line !== null) {
+					lines.push(line)
+					emittedIds.add(pt.id)
+				}
 			}
 
 			for (const poly of geom.polygons ?? []) {
@@ -158,6 +167,9 @@ export function formatGeometrySpecToTikz(spec: GeometryBlockSpec): string {
 					}
 				}
 				const rCm = round2(rPx / scale)
+				if (!Number.isFinite(rPx) || rPx < 1 || rCm <= 0) {
+					continue
+				}
 				if (
 					circle.startAngleDeg !== undefined &&
 					circle.endAngleDeg !== undefined &&

@@ -56,6 +56,8 @@ export function UiSwipeDeckCard({
 	} | null>(null)
 	const cardRef = React.useRef<HTMLDivElement | null>(null)
 	const suppressNextClickRef = React.useRef(false)
+	const dragOffsetXRef = React.useRef(0)
+	const isHorizontalDragRef = React.useRef(false)
 	const [dragOffsetX, setDragOffsetX] = React.useState(0)
 
 	const handlersRef = React.useRef({
@@ -154,6 +156,8 @@ export function UiSwipeDeckCard({
 					return
 				}
 				suppressNextClickRef.current = false
+				dragOffsetXRef.current = 0
+				isHorizontalDragRef.current = false
 				dragStartRef.current = {
 					pointerId: event.pointerId,
 					x: event.clientX,
@@ -175,16 +179,28 @@ export function UiSwipeDeckCard({
 				}
 				const dx = event.clientX - start.x
 				const dy = event.clientY - start.y
-				if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-					suppressNextClickRef.current = true
-					const absDx = Math.abs(dx)
-					const damped =
-						absDx > swipeThresholdPx
-							? Math.sign(dx) *
-								(swipeThresholdPx + (absDx - swipeThresholdPx) * 0.28)
-							: dx
-					setDragOffsetX(Math.max(-160, Math.min(160, damped)))
+				if (!isHorizontalDragRef.current) {
+					if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+						isHorizontalDragRef.current = true
+						suppressNextClickRef.current = true
+					} else {
+						return
+					}
 				}
+				const absDx = Math.abs(dx)
+				if (absDx <= 12) {
+					dragOffsetXRef.current = 0
+					setDragOffsetX(0)
+					return
+				}
+				const damped =
+					absDx > swipeThresholdPx
+						? Math.sign(dx) *
+							(swipeThresholdPx + (absDx - swipeThresholdPx) * 0.28)
+						: dx
+				const clamped = Math.max(-160, Math.min(160, damped))
+				dragOffsetXRef.current = clamped
+				setDragOffsetX(clamped)
 			}}
 			onPointerUp={(event) => {
 				const start = dragStartRef.current
@@ -203,8 +219,10 @@ export function UiSwipeDeckCard({
 						// Ignore already released pointer capture
 					}
 				}
-				const offset = dragOffsetX
+				const offset = dragOffsetXRef.current
 				dragStartRef.current = null
+				dragOffsetXRef.current = 0
+				isHorizontalDragRef.current = false
 				setDragOffsetX(0)
 				const elapsedMs = Math.max(1, event.timeStamp - start.timeStamp)
 				const velocity = Math.abs(offset) / elapsedMs
@@ -217,6 +235,11 @@ export function UiSwipeDeckCard({
 					suppressNextClickRef.current = true
 					onSwipeLeft?.()
 				}
+				if (suppressNextClickRef.current) {
+					setTimeout(() => {
+						suppressNextClickRef.current = false
+					}, 0)
+				}
 			}}
 			onPointerCancel={(event) => {
 				if (
@@ -224,6 +247,22 @@ export function UiSwipeDeckCard({
 					dragStartRef.current.pointerId === event.pointerId
 				) {
 					dragStartRef.current = null
+					dragOffsetXRef.current = 0
+					isHorizontalDragRef.current = false
+					suppressNextClickRef.current = false
+					setDragOffsetX(0)
+				}
+			}}
+			onLostPointerCapture={(event) => {
+				if (
+					dragStartRef.current !== null &&
+					(event.pointerId === undefined ||
+						dragStartRef.current.pointerId === event.pointerId)
+				) {
+					dragStartRef.current = null
+					dragOffsetXRef.current = 0
+					isHorizontalDragRef.current = false
+					suppressNextClickRef.current = false
 					setDragOffsetX(0)
 				}
 			}}

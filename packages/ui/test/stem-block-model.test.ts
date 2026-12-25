@@ -17,6 +17,7 @@ import {
 	parseMarkdownBlocks,
 	turnMarkdownBlockInto
 } from "../src/stem/stem-block-model"
+import { highlightCodeTokens } from "../src/stem/code-highlight"
 import {
 	filterStemMathCommands,
 	getStemMathCommandById,
@@ -24,6 +25,12 @@ import {
 	STEM_MATH_COMMANDS
 } from "../src/stem/stem-math-catalog"
 import { StemRenderCache } from "../src/stem/stem-lru-cache"
+import {
+	analyzeMathSpanAt,
+	parseAlignedOrCasesAtCursor,
+	parseMatrixAtCursor,
+	setMatrixBracketStyle
+} from "../src/stem/stem-math-context"
 
 describe("stem-block-model: pure semantic Markdown block parser", () => {
 	it("returns a single empty paragraph block for empty or whitespace-only documents", () => {
@@ -717,5 +724,51 @@ describe("stem-math-catalog: structural Notion slash-block commands", () => {
 		recordRecentFormulaId("   ")
 		expect(getRecentFormulaIds()).toEqual(["f1"])
 		resetRecentFormulaIds()
+	})
+
+	it("preserves nested matrix pairing, aligned tag bounds, and tilde or four-backtick fence boundaries", () => {
+		const nestedDoc =
+			"$\\begin{pmatrix} 1 & \\begin{pmatrix} 2 & 3 \\end{pmatrix} \\\\ 4 & 5 \\end{pmatrix}$"
+		const innerCtx = parseMatrixAtCursor(nestedDoc, nestedDoc.indexOf("2"))
+		expect(innerCtx).not.toBeNull()
+		const changed = innerCtx ? setMatrixBracketStyle(innerCtx, "bmatrix") : null
+		expect(changed).not.toBeNull()
+		const mutated = changed
+			? nestedDoc.slice(0, changed.from) + changed.insert + nestedDoc.slice(changed.to)
+			: ""
+		expect(mutated).toBe(
+			"$\\begin{pmatrix} 1 & \\begin{bmatrix} 2 & 3 \\end{bmatrix} \\\\ 4 & 5 \\end{pmatrix}$"
+		)
+
+		const outerCtx = parseMatrixAtCursor(nestedDoc, nestedDoc.indexOf("4"))
+		expect(outerCtx).not.toBeNull()
+		expect(outerCtx?.from).toBe(1)
+
+		const alignedDoc = "$$\\begin{aligned}x &= 1\\end{aligned}$$"
+		expect(parseAlignedOrCasesAtCursor(alignedDoc, 5)).toBeNull()
+		expect(parseAlignedOrCasesAtCursor(alignedDoc, alignedDoc.indexOf("x"))).not.toBeNull()
+		expect(parseAlignedOrCasesAtCursor(alignedDoc, alignedDoc.length - 3)).toBeNull()
+
+		expect(analyzeMathSpanAt("~~~\ncode\n~~~", 12).kind).toBe("prose")
+		expect(analyzeMathSpanAt("````\n```", 8).kind).toBe("code")
+	})
+
+	it("keeps nested ::link-preview inside parent containers, handles inline-delimited $$ blocks, and highlights Vietnamese pseudocode keywords", () => {
+		const nestedMd =
+			':::trap-alert{title="Watch"}\n::link-preview{url="https://example.com"}\n:::\n\nNext paragraph'
+		expect(parseMarkdownBlocks(nestedMd)).toHaveLength(2)
+
+		expect(isCursorInsideMultilineStemBlock("$$ a + b\n+ c", "$$ a + b\n+ c".length)).toBe(true)
+		expect(
+			isCursorInsideMultilineStemBlock(
+				"$$\na + b $$\nHello world",
+				"$$\na + b $$\nHello world".length
+			)
+		).toBe(false)
+
+		const kws = highlightCodeTokens("pseudocode", "Nếu x > 0 Thì Đọc y Trả về x")
+			.filter((t) => t.kind === "kw")
+			.map((t) => t.text)
+		expect(kws).toEqual(["Nếu", "Thì", "Đọc", "Trả", "về"])
 	})
 })

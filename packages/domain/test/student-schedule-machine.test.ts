@@ -4868,4 +4868,105 @@ describe("StudentScheduleMachine", () => {
 			).pipe(Effect.provide(harness.layer))
 		)
 	})
+
+	it("clears stale pendingRecurringScope on cloud sync reconciliation and rejects duplicate explicit overrideId", async () => {
+		const userId = UserId.makeUnsafe("user-scope-sync")
+		const entryId = ScheduleEntryId.makeUnsafe("rec-sync-target")
+		const existingOverrideId = ScheduleOverrideId.makeUnsafe("ovr-fixed-1")
+		const harness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[userId]: {
+					entries: [],
+					overrides: []
+				}
+			}
+		})
+
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function* () {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					// Create a recurring entry and one explicit override, then verify duplicate overrideId is rejected
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId,
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Hóa học 12",
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [1, 3],
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.DeleteOccurrence({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-23"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date",
+							overrideId: existingOverrideId
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.overrides.length === 1
+					)
+
+					// Attempt to create a second override with the same explicit overrideId
+					yield* ref.send(
+						StudentScheduleEvents.DeleteOccurrence({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-25"
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.value.pendingRecurringScope !== null
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date",
+							overrideId: existingOverrideId
+						})
+					)
+					const afterDupOverride = yield* waitForReady(ref)
+					expect(afterDupOverride.state.value.overrides).toHaveLength(1)
+					expect(afterDupOverride.state.value.pendingRecurringScope).not.toBeNull()
+
+					// Attach signed-in user whose cloud snapshot replaces/reconciles schedule -> stale prompt must be cleared
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId })
+					)
+					const afterSync = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					expect(afterSync.state.value.pendingRecurringScope).toBeNull()
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+	})
 })

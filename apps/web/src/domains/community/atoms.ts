@@ -19,6 +19,7 @@ import {
 import { useAtomValue } from "@effect/atom-react"
 import { Effect, Exit, Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
+import { createConfirmedEntityTracker } from "../../shared/optimistic-state"
 import { callAhademyRpc } from "../../shared/rpc-client"
 import {
 	registerUserSessionResetHook,
@@ -165,6 +166,91 @@ export function useCommunityStateResult(): AsyncResult.AsyncResult<CommunityView
 let nextOptimisticCommunitySeq = 0
 let communityMutationEpoch = 0
 
+const tempThreadIdToServerId = new Map<string, ThreadId>()
+const tempReplyIdToServerId = new Map<string, ReplyId>()
+const tempAnalogyIdToServerId = new Map<string, CommunityAnalogyId>()
+const pendingThreadCreationByTempId = new Map<string, Promise<ThreadId | null>>()
+const pendingReplyCreationByTempId = new Map<string, Promise<ReplyId | null>>()
+const pendingAnalogyCreationByTempId = new Map<
+	string,
+	Promise<CommunityAnalogyId | null>
+>()
+const committedAskedTopicKeys = new Set<string>()
+const committedRepliedThreadKeys = new Set<string>()
+
+interface ConfirmedLessonFeedbackSnapshot {
+	readonly hadHelpfulVote: boolean
+	readonly hasHelpfulCountKey: boolean
+	readonly helpfulCountValue: number | undefined
+	readonly feedbackEntry:
+		| NonNullable<CommunityViewData["lessonFeedbackByConceptId"]>[string]
+		| undefined
+}
+
+const lessonFeedbackTracker =
+	createConfirmedEntityTracker<ConfirmedLessonFeedbackSnapshot>()
+
+function readLessonFeedbackSnapshot(
+	data: CommunityViewData,
+	conceptId: string
+): ConfirmedLessonFeedbackSnapshot {
+	const helpfulVoteKey = `concept_lesson:${conceptId}`
+	const counts = data.lessonHelpfulCountsById ?? {}
+	return {
+		hadHelpfulVote: (data.votedHelpfulKeys ?? []).includes(helpfulVoteKey),
+		hasHelpfulCountKey: conceptId in counts,
+		helpfulCountValue: counts[conceptId],
+		feedbackEntry: data.lessonFeedbackByConceptId?.[conceptId]
+	}
+}
+
+function restoreLessonFeedbackSnapshot(
+	latest: CommunityViewData,
+	conceptId: string,
+	snapshot: ConfirmedLessonFeedbackSnapshot
+): CommunityViewData {
+	const helpfulVoteKey = `concept_lesson:${conceptId}`
+	const latestVotes = latest.votedHelpfulKeys ?? []
+	const restoredVotes = snapshot.hadHelpfulVote
+		? latestVotes.includes(helpfulVoteKey)
+			? latestVotes
+			: [...latestVotes, helpfulVoteKey]
+		: latestVotes.filter((k) => k !== helpfulVoteKey)
+	const restoredCounts = { ...(latest.lessonHelpfulCountsById ?? {}) }
+	if (
+		snapshot.hasHelpfulCountKey &&
+		snapshot.helpfulCountValue !== undefined
+	) {
+		restoredCounts[conceptId] = snapshot.helpfulCountValue
+	} else {
+		delete restoredCounts[conceptId]
+	}
+	const restoredFeedback = { ...(latest.lessonFeedbackByConceptId ?? {}) }
+	if (snapshot.feedbackEntry !== undefined) {
+		restoredFeedback[conceptId] = snapshot.feedbackEntry
+	} else {
+		delete restoredFeedback[conceptId]
+	}
+	return {
+		...latest,
+		votedHelpfulKeys: restoredVotes,
+		lessonHelpfulCountsById: restoredCounts,
+		lessonFeedbackByConceptId: restoredFeedback
+	}
+}
+
+function rewriteVotedKey(
+	votes: ReadonlyArray<string> | undefined,
+	oldKey: string,
+	newKey: string
+): ReadonlyArray<string> | undefined {
+	if (votes === undefined || oldKey === newKey || !votes.includes(oldKey)) {
+		return votes
+	}
+	const rewritten = votes.map((k) => (k === oldKey ? newKey : k))
+	return Array.from(new Set(rewritten))
+}
+
 type CommunityRpcOutcome<R> =
 	| { readonly status: "server_success"; readonly value: R }
 	| { readonly status: "local_only" }
@@ -247,6 +333,12 @@ export async function createCommunityThreadInAtoms(
 	)
 
 	const epoch = communityMutationEpoch
+	let resolvePendingThread!: (resolvedId: ThreadId | null) => void
+	const pendingCreationPromise = new Promise<ThreadId | null>((resolve) => {
+		resolvePendingThread = resolve
+	})
+	pendingThreadCreationByTempId.set(tempThreadId, pendingCreationPromise)
+
 	const outcome = await executeCommunityRpc<ThreadWithReplies["thread"]>(
 		"CreateThread",
 		{
@@ -260,10 +352,25 @@ export async function createCommunityThreadInAtoms(
 	)
 
 	if (outcome.status === "server_success") {
-		if (
-			epoch === communityMutationEpoch &&
-			outcome.value.threadId !== tempThreadId
-		) {
+		pendingThreadCreationByTempId.delete(tempThreadId)
+		if (epoch !== communityMutationEpoch) {
+			resolvePendingThread(null)
+			return false
+		}
+		committedAskedTopicKeys.add(`${authorId}:${topicKey}`)
+		// Re-ensure topicKey is present in xpCounters in case an earlier concurrent create failed and stripped it.
+		updateStudentLearningLoopAtom(registry, (loopState) => {
+			const activeId = loopState.profile?.userId ?? loopState.summary.userId
+			if (String(activeId) !== String(authorId)) {
+				return loopState
+			}
+			return recordCommunityXpActivity(loopState, {
+				kind: "question_posted",
+				conceptIdOrTopicKey: topicKey
+			})
+		})
+		if (outcome.value.threadId !== tempThreadId) {
+			tempThreadIdToServerId.set(tempThreadId, outcome.value.threadId)
 			const latest = AsyncResult.getOrElse(
 				registry.get(communityStateAtom),
 				() => EMPTY_COMMUNITY_VIEW_DATA
@@ -283,12 +390,23 @@ export async function createCommunityThreadInAtoms(
 				)
 			})
 		}
+		resolvePendingThread(outcome.value.threadId)
 		return true
 	}
 
 	if (outcome.status === "local_only") {
+		pendingThreadCreationByTempId.delete(tempThreadId)
+		if (epoch !== communityMutationEpoch) {
+			resolvePendingThread(null)
+			return false
+		}
+		committedAskedTopicKeys.add(`${authorId}:${topicKey}`)
+		resolvePendingThread(tempThreadId)
 		return true
 	}
+
+	pendingThreadCreationByTempId.delete(tempThreadId)
+	resolvePendingThread(null)
 
 	if (epoch === communityMutationEpoch) {
 		const latest = AsyncResult.getOrElse(
@@ -301,7 +419,7 @@ export async function createCommunityThreadInAtoms(
 				(item) => item.thread.threadId !== tempThreadId
 			)
 		})
-		if (!hadTopicKeyBefore) {
+		if (!hadTopicKeyBefore && !committedAskedTopicKeys.has(`${authorId}:${topicKey}`)) {
 			updateStudentLearningLoopAtom(registry, (loopState) => {
 				const activeId = loopState.profile?.userId ?? loopState.summary.userId
 				if (String(activeId) !== String(authorId) || loopState.xpCounters === undefined) {
@@ -388,8 +506,74 @@ export async function replyToCommunityThreadInAtoms(
 	)
 
 	const epoch = communityMutationEpoch
+	let resolvePendingReply!: (resolvedId: ReplyId | null) => void
+	const pendingReplyPromise = new Promise<ReplyId | null>((resolve) => {
+		resolvePendingReply = resolve
+	})
+	pendingReplyCreationByTempId.set(replyId, pendingReplyPromise)
+
+	let effectiveThreadId =
+		tempThreadIdToServerId.get(input.threadId) ?? input.threadId
+	const pendingParentCreation = pendingThreadCreationByTempId.get(input.threadId)
+	if (pendingParentCreation !== undefined) {
+		const resolvedParentId = await pendingParentCreation
+		if (epoch !== communityMutationEpoch || resolvedParentId === null) {
+			pendingReplyCreationByTempId.delete(replyId)
+			resolvePendingReply(null)
+			if (epoch === communityMutationEpoch) {
+				const latest = AsyncResult.getOrElse(
+					registry.get(communityStateAtom),
+					() => EMPTY_COMMUNITY_VIEW_DATA
+				)
+				persistCommunityState(registry, {
+					...latest,
+					threads: latest.threads.map((item) =>
+						item.thread.threadId === input.threadId
+							? {
+									thread: {
+										...item.thread,
+										replyCount: Math.max(0, item.thread.replyCount - 1)
+									},
+									replies: item.replies.filter((reply) => reply.replyId !== replyId)
+								}
+							: item
+					)
+				})
+				updateStudentLearningLoopAtom(registry, (loopState) => {
+					const activeId = loopState.profile?.userId ?? loopState.summary.userId
+					if (String(activeId) !== String(authorId) || loopState.xpCounters === undefined) {
+						return loopState
+					}
+					const keepRepliedThread =
+						hadRepliedThreadBefore ||
+						committedRepliedThreadKeys.has(`${authorId}:${input.threadId}`)
+					return {
+						...loopState,
+						xpCounters: {
+							...loopState.xpCounters,
+							repliedThreadIds: keepRepliedThread
+								? loopState.xpCounters.repliedThreadIds
+								: loopState.xpCounters.repliedThreadIds.filter(
+										(id) => id !== input.threadId
+									),
+							backwardHintReplyCount: isBackwardHint
+								? Math.max(0, loopState.xpCounters.backwardHintReplyCount - 1)
+								: loopState.xpCounters.backwardHintReplyCount
+						}
+					}
+				})
+			}
+			return false
+		}
+		effectiveThreadId = resolvedParentId
+	}
+	if (epoch !== communityMutationEpoch) {
+		pendingReplyCreationByTempId.delete(replyId)
+		resolvePendingReply(null)
+		return false
+	}
 	const outcome = await executeCommunityRpc<ThreadReply>("ReplyToThread", {
-		threadId: input.threadId,
+		threadId: effectiveThreadId,
 		authorId,
 		analogyMarkdown: input.analogyMarkdown,
 		backwardHintMarkdown: input.backwardHintMarkdown,
@@ -397,13 +581,58 @@ export async function replyToCommunityThreadInAtoms(
 	})
 
 	if (outcome.status === "server_success") {
-		if (epoch === communityMutationEpoch && outcome.value.replyId !== replyId) {
+		pendingReplyCreationByTempId.delete(replyId)
+		if (epoch !== communityMutationEpoch) {
+			resolvePendingReply(null)
+			return false
+		}
+		committedRepliedThreadKeys.add(`${authorId}:${input.threadId}`)
+		committedRepliedThreadKeys.add(`${authorId}:${effectiveThreadId}`)
+		// Canonicalize tempThreadId -> effectiveThreadId and restore repliedThreadIds if an earlier concurrent reply failed and stripped it.
+		updateStudentLearningLoopAtom(registry, (loopState) => {
+			const activeId = loopState.profile?.userId ?? loopState.summary.userId
+			if (String(activeId) !== String(authorId)) {
+				return loopState
+			}
+			const existingIds = loopState.xpCounters?.repliedThreadIds ?? []
+			const rewritten = existingIds.map((id) =>
+				id === input.threadId ? effectiveThreadId : id
+			)
+			if (!rewritten.includes(effectiveThreadId)) {
+				rewritten.push(effectiveThreadId)
+			}
+			const deduped = Array.from(new Set(rewritten))
+			if (loopState.xpCounters === undefined) {
+				return recordCommunityXpActivity(loopState, {
+					kind: "reply_posted",
+					threadId: effectiveThreadId,
+					isBackwardChainHint: false
+				})
+			}
+			return {
+				...loopState,
+				xpCounters: {
+					...loopState.xpCounters,
+					repliedThreadIds: deduped
+				}
+			}
+		})
+		if (outcome.value.replyId !== replyId) {
+			tempReplyIdToServerId.set(replyId, outcome.value.replyId)
 			const latest = AsyncResult.getOrElse(
 				registry.get(communityStateAtom),
 				() => EMPTY_COMMUNITY_VIEW_DATA
 			)
+			const nextVotedKeys = rewriteVotedKey(
+				latest.votedHelpfulKeys,
+				`thread_reply:${replyId}`,
+				`thread_reply:${outcome.value.replyId}`
+			)
 			persistCommunityState(registry, {
 				...latest,
+				...(nextVotedKeys !== undefined
+					? { votedHelpfulKeys: nextVotedKeys }
+					: {}),
 				threads: latest.threads.map((item) => ({
 					...item,
 					replies: item.replies.map((reply) =>
@@ -414,22 +643,39 @@ export async function replyToCommunityThreadInAtoms(
 				}))
 			})
 		}
+		resolvePendingReply(outcome.value.replyId)
 		return true
 	}
 
 	if (outcome.status === "local_only") {
+		pendingReplyCreationByTempId.delete(replyId)
+		if (epoch !== communityMutationEpoch) {
+			resolvePendingReply(null)
+			return false
+		}
+		committedRepliedThreadKeys.add(`${authorId}:${input.threadId}`)
+		committedRepliedThreadKeys.add(`${authorId}:${effectiveThreadId}`)
+		resolvePendingReply(replyId)
 		return true
 	}
+
+	pendingReplyCreationByTempId.delete(replyId)
+	resolvePendingReply(null)
 
 	if (epoch === communityMutationEpoch) {
 		const latest = AsyncResult.getOrElse(
 			registry.get(communityStateAtom),
 			() => EMPTY_COMMUNITY_VIEW_DATA
 		)
+		const resolvedThreadId =
+			tempThreadIdToServerId.get(input.threadId) ?? input.threadId
 		persistCommunityState(registry, {
 			...latest,
 			threads: latest.threads.map((item) => {
-				if (item.thread.threadId !== input.threadId) {
+				if (
+					item.thread.threadId !== input.threadId &&
+					item.thread.threadId !== resolvedThreadId
+				) {
 					return item
 				}
 				const hadOptimisticReply = item.replies.some(
@@ -456,11 +702,14 @@ export async function replyToCommunityThreadInAtoms(
 				...loopState,
 				xpCounters: {
 					...loopState.xpCounters,
-					repliedThreadIds: hadRepliedThreadBefore
-						? loopState.xpCounters.repliedThreadIds
-						: loopState.xpCounters.repliedThreadIds.filter(
-								(id) => id !== input.threadId
-							),
+					repliedThreadIds:
+						hadRepliedThreadBefore ||
+						committedRepliedThreadKeys.has(`${authorId}:${input.threadId}`) ||
+						committedRepliedThreadKeys.has(`${authorId}:${effectiveThreadId}`)
+							? loopState.xpCounters.repliedThreadIds
+							: loopState.xpCounters.repliedThreadIds.filter(
+									(id) => id !== input.threadId
+								),
 					backwardHintReplyCount: isBackwardHint
 						? Math.max(0, loopState.xpCounters.backwardHintReplyCount - 1)
 						: loopState.xpCounters.backwardHintReplyCount
@@ -512,6 +761,13 @@ export function submitCommunityAnalogyInAtoms(
 		createdAtEpochMs
 	}
 	const epoch = communityMutationEpoch
+	let resolvePendingAnalogy!: (resolvedId: CommunityAnalogyId | null) => void
+	const pendingAnalogyPromise = new Promise<CommunityAnalogyId | null>(
+		(resolve) => {
+			resolvePendingAnalogy = resolve
+		}
+	)
+	pendingAnalogyCreationByTempId.set(record.analogyId, pendingAnalogyPromise)
 	void executeCommunityRpc<CommunityAnalogyRecord>("SubmitCommunityAnalogy", {
 		conceptId: input.conceptId,
 		authorId,
@@ -519,7 +775,9 @@ export function submitCommunityAnalogyInAtoms(
 		bodyMarkdown: cleanBody,
 		createdAtEpochMs
 	}).then((outcome) => {
+		pendingAnalogyCreationByTempId.delete(record.analogyId)
 		if (epoch !== communityMutationEpoch) {
+			resolvePendingAnalogy(null)
 			return
 		}
 		const latest = AsyncResult.getOrElse(
@@ -527,20 +785,34 @@ export function submitCommunityAnalogyInAtoms(
 			() => EMPTY_COMMUNITY_VIEW_DATA
 		)
 		if (outcome.status === "server_success") {
-			if (outcome.value.analogyId === record.analogyId) {
-				return
-			}
-			persistCommunityState(registry, {
-				...latest,
-				communityAnalogies: latest.communityAnalogies.map((analogy) =>
-					analogy.analogyId === record.analogyId
-						? { ...analogy, analogyId: outcome.value.analogyId }
-						: analogy
+			if (outcome.value.analogyId !== record.analogyId) {
+				tempAnalogyIdToServerId.set(record.analogyId, outcome.value.analogyId)
+				const nextVotedKeys = rewriteVotedKey(
+					latest.votedHelpfulKeys,
+					`community_analogy:${record.analogyId}`,
+					`community_analogy:${outcome.value.analogyId}`
 				)
-			})
+				persistCommunityState(registry, {
+					...latest,
+					...(nextVotedKeys !== undefined
+						? { votedHelpfulKeys: nextVotedKeys }
+						: {}),
+					communityAnalogies: latest.communityAnalogies.map((analogy) =>
+						analogy.analogyId === record.analogyId
+							? { ...analogy, analogyId: outcome.value.analogyId }
+							: analogy
+					)
+				})
+			}
+			resolvePendingAnalogy(outcome.value.analogyId)
+			return
+		}
+		if (outcome.status === "local_only") {
+			resolvePendingAnalogy(record.analogyId)
 			return
 		}
 		if (outcome.status === "rejected") {
+			resolvePendingAnalogy(null)
 			persistCommunityState(registry, {
 				...latest,
 				communityAnalogies: latest.communityAnalogies.filter(
@@ -586,11 +858,12 @@ export async function castCommunityHelpfulVoteInAtoms(
 		| "helpful_vote_received"
 		| "analogy_upvote_received"
 		| null = null
-	let prevConceptLessonCount: number | undefined
-	let prevConceptFeedbackEntry:
-		| NonNullable<CommunityViewData["lessonFeedbackByConceptId"]>[string]
+	let conceptLessonTicket:
+		| ReturnType<typeof lessonFeedbackTracker.begin>
 		| undefined
-	let hadPrevConceptFeedbackEntry = false
+	let optimisticLessonConfirmedSnapshot:
+		| ConfirmedLessonFeedbackSnapshot
+		| undefined
 
 	if (targetType === "thread_reply") {
 		let targetReplyAuthorId: UserId | undefined
@@ -622,11 +895,14 @@ export async function castCommunityHelpfulVoteInAtoms(
 			)
 		}
 	} else if (targetType === "concept_lesson") {
+		conceptLessonTicket = lessonFeedbackTracker.begin(registry, targetId, () =>
+			readLessonFeedbackSnapshot(current, targetId)
+		)
 		const prevCounts = current.lessonHelpfulCountsById ?? {}
-		prevConceptLessonCount = prevCounts[targetId]
+		const prevConceptLessonCount = prevCounts[targetId]
 		const nextHelpfulCount = (prevConceptLessonCount ?? 0) + 1
-		prevConceptFeedbackEntry = current.lessonFeedbackByConceptId?.[targetId]
-		hadPrevConceptFeedbackEntry = prevConceptFeedbackEntry !== undefined
+		const prevConceptFeedbackEntry =
+			current.lessonFeedbackByConceptId?.[targetId]
 		const nextLessonFeedbackByConceptId =
 			prevConceptFeedbackEntry !== undefined
 				? {
@@ -655,6 +931,10 @@ export async function castCommunityHelpfulVoteInAtoms(
 				? { lessonFeedbackByConceptId: nextLessonFeedbackByConceptId }
 				: {})
 		}
+		optimisticLessonConfirmedSnapshot = readLessonFeedbackSnapshot(
+			nextState,
+			targetId
+		)
 		persistCommunityState(registry, nextState)
 	} else {
 		let targetAnalogyAuthorId: UserId | undefined
@@ -684,16 +964,69 @@ export async function castCommunityHelpfulVoteInAtoms(
 		}
 	}
 
+	let rpcTargetId =
+		targetType === "thread_reply"
+			? (tempReplyIdToServerId.get(targetId) ?? targetId)
+			: targetType === "community_analogy"
+				? (tempAnalogyIdToServerId.get(targetId) ?? targetId)
+				: targetId
+	if (targetType === "thread_reply") {
+		const pendingReply = pendingReplyCreationByTempId.get(targetId)
+		if (pendingReply !== undefined) {
+			const resolvedReplyId = await pendingReply
+			if (epoch !== communityMutationEpoch || resolvedReplyId === null) {
+				return false
+			}
+			rpcTargetId = resolvedReplyId
+		}
+	} else if (targetType === "community_analogy") {
+		const pendingAnalogy = pendingAnalogyCreationByTempId.get(targetId)
+		if (pendingAnalogy !== undefined) {
+			const resolvedAnalogyId = await pendingAnalogy
+			if (epoch !== communityMutationEpoch || resolvedAnalogyId === null) {
+				return false
+			}
+			rpcTargetId = resolvedAnalogyId
+		}
+	}
+	if (epoch !== communityMutationEpoch) {
+		return false
+	}
 	const outcome = await executeCommunityRpc<HelpfulVoteResult>(
 		"CastHelpfulVote",
 		{
 			voterId,
 			targetType,
-			targetId
+			targetId: rpcTargetId
 		}
 	)
 
 	if (outcome.status !== "rejected") {
+		if (
+			conceptLessonTicket !== undefined &&
+			optimisticLessonConfirmedSnapshot !== undefined
+		) {
+			const shouldApply = lessonFeedbackTracker.commit(
+				registry,
+				targetId,
+				conceptLessonTicket,
+				optimisticLessonConfirmedSnapshot
+			)
+			if (shouldApply && epoch === communityMutationEpoch) {
+				const latest = AsyncResult.getOrElse(
+					registry.get(communityStateAtom),
+					() => EMPTY_COMMUNITY_VIEW_DATA
+				)
+				persistCommunityState(
+					registry,
+					restoreLessonFeedbackSnapshot(
+						latest,
+						targetId,
+						optimisticLessonConfirmedSnapshot
+					)
+				)
+			}
+		}
 		return true
 	}
 
@@ -702,8 +1035,15 @@ export async function castCommunityHelpfulVoteInAtoms(
 			registry.get(communityStateAtom),
 			() => EMPTY_COMMUNITY_VIEW_DATA
 		)
+		const resolvedTargetId =
+			targetType === "thread_reply"
+				? (tempReplyIdToServerId.get(targetId) ?? targetId)
+				: targetType === "community_analogy"
+					? (tempAnalogyIdToServerId.get(targetId) ?? targetId)
+					: targetId
+		const resolvedVoteKey = `${targetType}:${resolvedTargetId}`
 		const revertedVotes = (latest.votedHelpfulKeys ?? []).filter(
-			(k) => k !== voteKey
+			(k) => k !== voteKey && k !== resolvedVoteKey
 		)
 		if (targetType === "thread_reply") {
 			persistCommunityState(registry, {
@@ -712,37 +1052,38 @@ export async function castCommunityHelpfulVoteInAtoms(
 				threads: latest.threads.map((item) => ({
 					...item,
 					replies: item.replies.map((reply) =>
-						reply.replyId === targetId
+						reply.replyId === targetId || reply.replyId === resolvedTargetId
 							? { ...reply, helpfulCount: Math.max(0, reply.helpfulCount - 1) }
 							: reply
 					)
 				}))
 			})
-		} else if (targetType === "concept_lesson") {
-			const restCounts = { ...(latest.lessonHelpfulCountsById ?? {}) }
-			if (prevConceptLessonCount !== undefined) {
-				restCounts[targetId] = prevConceptLessonCount
-			} else {
-				delete restCounts[targetId]
+		} else if (
+			targetType === "concept_lesson" &&
+			conceptLessonTicket !== undefined
+		) {
+			const rejectResult = lessonFeedbackTracker.reject(
+				registry,
+				targetId,
+				conceptLessonTicket
+			)
+			if (rejectResult.shouldRestore) {
+				persistCommunityState(
+					registry,
+					restoreLessonFeedbackSnapshot(
+						latest,
+						targetId,
+						rejectResult.confirmed
+					)
+				)
 			}
-			const restFeedback = { ...(latest.lessonFeedbackByConceptId ?? {}) }
-			if (hadPrevConceptFeedbackEntry && prevConceptFeedbackEntry !== undefined) {
-				restFeedback[targetId] = prevConceptFeedbackEntry
-			} else {
-				delete restFeedback[targetId]
-			}
-			persistCommunityState(registry, {
-				...latest,
-				votedHelpfulKeys: revertedVotes,
-				lessonHelpfulCountsById: restCounts,
-				lessonFeedbackByConceptId: restFeedback
-			})
 		} else {
 			persistCommunityState(registry, {
 				...latest,
 				votedHelpfulKeys: revertedVotes,
 				communityAnalogies: latest.communityAnalogies.map((analogy) =>
-					analogy.analogyId === targetId
+					analogy.analogyId === targetId ||
+					analogy.analogyId === resolvedTargetId
 						? {
 								...analogy,
 								helpfulCount: Math.max(0, analogy.helpfulCount - 1)
@@ -802,19 +1143,35 @@ export const EMPTY_LESSON_FOOTER_UI_STATE = {
 	submitted: false
 }
 
-const trackedLessonFooterKeys = new Set<string>()
+const trackedLessonFooterAtoms = new Map<
+	string,
+	WeakRef<Atom.Writable<typeof EMPTY_LESSON_FOOTER_UI_STATE>>
+>()
 
 export const lessonFooterUiAtomFamily = Atom.family((resetKey: string) => {
-	trackedLessonFooterKeys.add(resetKey)
-	return Atom.make(EMPTY_LESSON_FOOTER_UI_STATE)
+	const atom = Atom.make(EMPTY_LESSON_FOOTER_UI_STATE)
+	trackedLessonFooterAtoms.set(resetKey, new WeakRef(atom))
+	return atom
 })
 
 registerUserSessionResetHook((registry) => {
 	communityMutationEpoch += 1
-	for (const key of trackedLessonFooterKeys) {
-		registry.set(lessonFooterUiAtomFamily(key), EMPTY_LESSON_FOOTER_UI_STATE)
+	tempThreadIdToServerId.clear()
+	tempReplyIdToServerId.clear()
+	tempAnalogyIdToServerId.clear()
+	pendingThreadCreationByTempId.clear()
+	pendingReplyCreationByTempId.clear()
+	pendingAnalogyCreationByTempId.clear()
+	committedAskedTopicKeys.clear()
+	committedRepliedThreadKeys.clear()
+	for (const [key, ref] of trackedLessonFooterAtoms.entries()) {
+		const atom = ref.deref()
+		if (atom === undefined) {
+			trackedLessonFooterAtoms.delete(key)
+		} else {
+			registry.set(atom, EMPTY_LESSON_FOOTER_UI_STATE)
+		}
 	}
-	trackedLessonFooterKeys.clear()
 })
 
 export function persistCommunityState(
@@ -844,10 +1201,12 @@ export async function submitLessonFeedbackInAtoms(
 	if (input.isHelpful && hadHelpfulVote) {
 		return true
 	}
+	const ticket = lessonFeedbackTracker.begin(registry, input.conceptId, () =>
+		readLessonFeedbackSnapshot(current, input.conceptId)
+	)
 	const prevSavedFeedback = current.lessonFeedbackByConceptId?.[input.conceptId]
 	const prevHelpfulCounts = current.lessonHelpfulCountsById ?? {}
 	const prevHelpfulForConcept = prevHelpfulCounts[input.conceptId] ?? 0
-	const hadPrevHelpfulKey = input.conceptId in prevHelpfulCounts
 	const prevFeedback = prevSavedFeedback ?? {
 		helpfulCount: prevHelpfulForConcept,
 		unhelpfulCount: 0,
@@ -902,9 +1261,12 @@ export async function submitLessonFeedbackInAtoms(
 			}
 		}
 	}
+	const optimisticSnapshot = readLessonFeedbackSnapshot(
+		nextState,
+		input.conceptId
+	)
 	persistCommunityState(registry, nextState)
 
-	const epoch = communityMutationEpoch
 	const outcome = await executeCommunityRpc("SubmitLessonFeedback", {
 		conceptId: input.conceptId,
 		isHelpful: input.isHelpful,
@@ -915,39 +1277,48 @@ export async function submitLessonFeedbackInAtoms(
 	})
 
 	if (outcome.status === "rejected") {
-		if (epoch === communityMutationEpoch) {
+		const rejectResult = lessonFeedbackTracker.reject(
+			registry,
+			input.conceptId,
+			ticket
+		)
+		if (rejectResult.shouldRestore) {
 			const latest = AsyncResult.getOrElse(
 				registry.get(communityStateAtom),
 				() => EMPTY_COMMUNITY_VIEW_DATA
 			)
-			const latestVotes = latest.votedHelpfulKeys ?? []
-			const restoredVotes = hadHelpfulVote
-				? latestVotes.includes(helpfulVoteKey)
-					? latestVotes
-					: [...latestVotes, helpfulVoteKey]
-				: latestVotes.filter((k) => k !== helpfulVoteKey)
-			const restoredCounts = { ...(latest.lessonHelpfulCountsById ?? {}) }
-			if (hadPrevHelpfulKey) {
-				restoredCounts[input.conceptId] = prevHelpfulForConcept
-			} else {
-				delete restoredCounts[input.conceptId]
-			}
-			const restoredFeedback = { ...(latest.lessonFeedbackByConceptId ?? {}) }
-			if (prevSavedFeedback !== undefined) {
-				restoredFeedback[input.conceptId] = prevSavedFeedback
-			} else {
-				delete restoredFeedback[input.conceptId]
-			}
-			persistCommunityState(registry, {
-				...latest,
-				votedHelpfulKeys: restoredVotes,
-				lessonHelpfulCountsById: restoredCounts,
-				lessonFeedbackByConceptId: restoredFeedback
-			})
+			persistCommunityState(
+				registry,
+				restoreLessonFeedbackSnapshot(
+					latest,
+					input.conceptId,
+					rejectResult.confirmed
+				)
+			)
 		}
 		return false
 	}
 
+	const shouldApply = lessonFeedbackTracker.commit(
+		registry,
+		input.conceptId,
+		ticket,
+		optimisticSnapshot
+	)
+	if (shouldApply) {
+		const latest = AsyncResult.getOrElse(
+			registry.get(communityStateAtom),
+			() => EMPTY_COMMUNITY_VIEW_DATA
+		)
+		persistCommunityState(
+			registry,
+			restoreLessonFeedbackSnapshot(
+				latest,
+				input.conceptId,
+				optimisticSnapshot
+			)
+		)
+	}
 	return true
 }
 

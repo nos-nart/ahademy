@@ -744,6 +744,17 @@ const clearWhiteboardGestureState = (ctrl: WhiteboardController): void => {
 	ctrl.activePointerIdRef.current = null
 	ctrl.moveTargetRef.current = null
 	ctrl.dragOriginRef.current = null
+	if (ctrl.panGestureRef.current !== null) {
+		const orig = ctrl.panGestureRef.current
+		ctrl.panGestureRef.current = null
+		syncViewportTransform(
+			ctrl.viewportGroupRef.current,
+			ctrl.mathOverlayLayerRef.current,
+			orig.startViewX,
+			orig.startViewY,
+			ctrl.readLiveVm().activeView.zoom || 1
+		)
+	}
 	if (ctrl.eraseGestureRef.current !== null) {
 		clearEraseVisuals(
 			ctrl.viewportGroupRef.current,
@@ -980,6 +991,7 @@ const handleWhiteboardEscapeKey = (
 	const liveVm = ctrl.readLiveVm()
 	if (ctrl.eraseGestureRef.current !== null) {
 		event.preventDefault()
+		ctrl.activePointerIdRef.current = null
 		clearEraseVisuals(
 			ctrl.viewportGroupRef.current,
 			ctrl.mathOverlayLayerRef.current,
@@ -991,6 +1003,7 @@ const handleWhiteboardEscapeKey = (
 	}
 	if (ctrl.panGestureRef.current !== null) {
 		event.preventDefault()
+		ctrl.activePointerIdRef.current = null
 		const orig = ctrl.panGestureRef.current
 		ctrl.panGestureRef.current = null
 		syncViewportTransform(
@@ -1004,6 +1017,7 @@ const handleWhiteboardEscapeKey = (
 	}
 	if (liveVm.draftElement !== null) {
 		event.preventDefault()
+		ctrl.activePointerIdRef.current = null
 		ctrl.dragOriginRef.current = null
 		ctrl.moveTargetRef.current = null
 		ctrl.send(StemWhiteboardEvents.UpdateDraft({ draft: null }))

@@ -44,7 +44,7 @@ const mountedCleanupsByRegistry = new WeakMap<
 	AtomRegistry.AtomRegistry,
 	Map<object, () => void>
 >()
-const trackedCleanups: Array<() => void> = []
+const trackedRegistryRefs = new Set<WeakRef<AtomRegistry.AtomRegistry>>()
 
 function ensureMachineMounted<A>(
 	registry: AtomRegistry.AtomRegistry,
@@ -54,17 +54,18 @@ function ensureMachineMounted<A>(
 	if (byMachine === undefined) {
 		byMachine = new Map()
 		mountedCleanupsByRegistry.set(registry, byMachine)
+		for (const ref of trackedRegistryRefs) {
+			if (ref.deref() === undefined) {
+				trackedRegistryRefs.delete(ref)
+			}
+		}
+		trackedRegistryRefs.add(new WeakRef(registry))
 	}
 	if (byMachine.has(machine)) {
 		return
 	}
 	const unmount = registry.mount(machine.result)
-	const registryMap = byMachine
-	registryMap.set(machine, unmount)
-	trackedCleanups.push(() => {
-		registryMap.delete(machine)
-		unmount()
-	})
+	byMachine.set(machine, unmount)
 }
 
 export function getConceptWhiteboardMachineAtom(
@@ -105,9 +106,21 @@ export const studioSessionGenerationAtom = Atom.make(0)
 export function resetConceptStudioMachineCache(
 	registry?: AtomRegistry.AtomRegistry
 ): void {
-	while (trackedCleanups.length > 0) {
-		const cleanup = trackedCleanups.pop()
-		cleanup?.()
+	for (const ref of Array.from(trackedRegistryRefs)) {
+		const liveRegistry = ref.deref()
+		if (liveRegistry === undefined) {
+			trackedRegistryRefs.delete(ref)
+			continue
+		}
+		const cleanups = mountedCleanupsByRegistry.get(liveRegistry)
+		if (cleanups !== undefined) {
+			for (const unmount of cleanups.values()) {
+				unmount()
+			}
+			cleanups.clear()
+			mountedCleanupsByRegistry.delete(liveRegistry)
+		}
+		trackedRegistryRefs.delete(ref)
 	}
 	whiteboardMachineAtomsByConceptId.clear()
 	mindMapMachineAtomsByConceptId.clear()

@@ -84,12 +84,20 @@ export const makeDrizzleAndR2CurriculumAdminLayers = (
 			const db = yield* DatabaseClient
 			const indexRepo = yield* CurriculumIndexRepository
 			const r2Reader = yield* R2PackStorage
-			return makeSharedCurriculumAndAdminStoreLayers({
-				...seed,
-				db,
-				indexRepo,
-				r2Reader
-			})
+			const seededUsers = seed.users ?? [DEFAULT_SERVER_ADMIN_ACTOR]
+			return Layer.merge(
+				makeInMemoryAdminStoreLayer({
+					...seed,
+					users: seededUsers,
+					db,
+					indexRepo,
+					r2Reader
+				}),
+				makeBackedCurriculumStoreLayer({
+					indexRepo,
+					r2Reader
+				})
+			)
 		})
 	).pipe(
 		Layer.provide(

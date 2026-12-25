@@ -77,13 +77,16 @@ export function isCursorInsideMultilineStemBlock(text: string, cursorOffset: num
 		}
 
 		if (isCursorLine) {
-			if (inDisplayMathBlock) {
-				return true
-			}
 			const localCursor = Math.max(0, clampedCursor - currentOffset)
 			const prefixBeforeCursor = lineText.slice(0, localCursor)
-			const displayMatches = prefixBeforeCursor.match(/\$\$/g)
-			return displayMatches !== null && displayMatches.length % 2 === 1
+			const prefixMatches = prefixBeforeCursor.match(/\$\$/g)
+			const prefixParity = prefixMatches !== null ? prefixMatches.length % 2 : 0
+			return ((inDisplayMathBlock ? 1 : 0) + prefixParity) % 2 === 1
+		}
+
+		const lineMatches = lineText.match(/\$\$/g)
+		if (lineMatches !== null && lineMatches.length % 2 === 1) {
+			inDisplayMathBlock = !inDisplayMathBlock
 		}
 
 		currentOffset += lineText.length + 1

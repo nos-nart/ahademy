@@ -109,9 +109,13 @@ export function recordFlashcardReviewOutcome(
 ): StudentLearningLoopState {
 	const reviewedAtEpochMs = input.reviewedAtEpochMs ?? Date.now()
 	const existingList = state.spacedReviews ?? []
-	const prev = existingList.find((r) =>
-		matchesReviewCard(r, input.conceptId, input.cardId)
-	)
+	const prev =
+		existingList.find(
+			(r) => r.cardId === input.cardId && r.conceptId === input.conceptId
+		) ??
+		existingList.find((r) =>
+			matchesReviewCard(r, input.conceptId, input.cardId)
+		)
 	const updated = scheduleSpacedReviewCard(prev, {
 		cardId: input.cardId,
 		conceptId: input.conceptId,
@@ -122,9 +126,12 @@ export function recordFlashcardReviewOutcome(
 	})
 	const nextReviews =
 		prev !== undefined
-			? existingList.map((r) =>
-					matchesReviewCard(r, input.conceptId, input.cardId) ? updated : r
-				)
+			? [
+					...existingList.filter(
+						(r) => !matchesReviewCard(r, input.conceptId, input.cardId)
+					),
+					updated
+				]
 			: [...existingList, updated]
 	return {
 		...state,

@@ -6,9 +6,12 @@ import { Duration, Effect, Option, Schema } from "effect"
 
 export const DaemonBootstrapPayloadSchema = Schema.Struct({
 	port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 })),
-	secretHex: Schema.String.check(Schema.isMinLength(32)),
+	secretHex: Schema.String.check(
+		Schema.isPattern(/^(?:[0-9a-fA-F]{2}){16,}$/)
+	),
 	stateDir: Schema.String.check(Schema.isMinLength(1)),
-	allowedOrigins: Schema.Array(Schema.String)
+	allowedOrigins: Schema.Array(Schema.String),
+	launcherPid: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0)))
 })
 export type DaemonBootstrapPayload = typeof DaemonBootstrapPayloadSchema.Type
 
@@ -46,27 +49,43 @@ const isFdDuplicationFallbackError = (error: Error): boolean => {
 	)
 }
 
+interface OpenedBootstrapStream {
+	readonly stream: NodeStream.Readable
+	readonly duplicatedOriginalFd: boolean
+}
+
+const closeFdQuietly = (fd: number): Effect.Effect<void> =>
+	Effect.result(
+		Effect.try(() => {
+			NodeFS.closeSync(fd)
+		})
+	).pipe(Effect.map(() => undefined))
+
 const openDirectBootstrapStream = (
 	fd: number
-): Effect.Effect<NodeStream.Readable, BootstrapFdError> =>
+): Effect.Effect<OpenedBootstrapStream, BootstrapFdError> =>
 	Effect.try({
-		try: () =>
-			NodeFS.createReadStream("", {
+		try: () => ({
+			stream: NodeFS.createReadStream("", {
 				fd,
 				encoding: "utf8",
 				autoClose: true
 			}),
+			duplicatedOriginalFd: false
+		}),
 		catch: (cause) =>
 			cause instanceof Error ? cause : new Error(String(cause))
 	}).pipe(
 		Effect.catch(() =>
 			Effect.try({
-				try: () =>
-					new NodeNet.Socket({
+				try: () => ({
+					stream: new NodeNet.Socket({
 						fd,
 						readable: true,
 						writable: false
 					}).setEncoding("utf8"),
+					duplicatedOriginalFd: false
+				}),
 				catch: (socketCause) =>
 					new BootstrapFdError({
 						fd,
@@ -79,22 +98,31 @@ const openDirectBootstrapStream = (
 
 const openBootstrapStream = (
 	fd: number
-): Effect.Effect<NodeStream.Readable, BootstrapFdError> => {
+): Effect.Effect<OpenedBootstrapStream, BootstrapFdError> => {
 	const fdPath = resolveFdPath(fd, process.platform)
 	if (fdPath === undefined) {
 		return openDirectBootstrapStream(fd)
 	}
-	return Effect.try({
-		try: () => {
-			const streamFd = NodeFS.openSync(fdPath, "r")
-			return NodeFS.createReadStream("", {
-				fd: streamFd,
-				encoding: "utf8",
-				autoClose: true
-			})
-		},
-		catch: (cause) =>
-			cause instanceof Error ? cause : new Error(String(cause))
+	return Effect.gen(function* () {
+		const streamFd = yield* Effect.try({
+			try: () => NodeFS.openSync(fdPath, "r"),
+			catch: (cause) =>
+				cause instanceof Error ? cause : new Error(String(cause))
+		})
+		const stream = yield* Effect.try({
+			try: () =>
+				NodeFS.createReadStream("", {
+					fd: streamFd,
+					encoding: "utf8",
+					autoClose: true
+				}),
+			catch: (cause) =>
+				cause instanceof Error ? cause : new Error(String(cause))
+		}).pipe(Effect.tapError(() => closeFdQuietly(streamFd)))
+		return {
+			stream,
+			duplicatedOriginalFd: true
+		}
 	}).pipe(
 		Effect.catch((error) =>
 			isFdDuplicationFallbackError(error)
@@ -132,7 +160,8 @@ export const readBootstrapPayloadFromFd = Effect.fn(
 		})
 	}
 
-	const stream = yield* openBootstrapStream(fd)
+	const opened = yield* openBootstrapStream(fd)
+	const stream = opened.stream
 	const maybeLine = yield* Effect.callback<Option.Option<string>, BootstrapFdError>(
 		(resume) => {
 			const reader = NodeReadline.createInterface({
@@ -186,7 +215,10 @@ export const readBootstrapPayloadFromFd = Effect.fn(
 		}
 	).pipe(
 		Effect.timeoutOption(Duration.millis(timeoutMs)),
-		Effect.map(Option.flatten)
+		Effect.map(Option.flatten),
+		Effect.ensuring(
+			opened.duplicatedOriginalFd ? closeFdQuietly(fd) : Effect.void
+		)
 	)
 
 	if (Option.isNone(maybeLine)) {

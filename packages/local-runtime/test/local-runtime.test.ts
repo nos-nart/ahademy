@@ -13,6 +13,7 @@ import {
 } from "../src/bootstrap-token"
 import { findAvailableLoopbackPort } from "../src/net"
 import { acquireDaemonOwnership } from "../src/ownership"
+import { runCaptureCommand } from "../src/process-group"
 import { hydrateLoginShellEnv, mergeUniquePathEntries } from "../src/shell-env"
 
 describe("local-runtime", () => {
@@ -96,5 +97,34 @@ describe("local-runtime", () => {
 
 		const envMap = await Effect.runPromise(hydrateLoginShellEnv())
 		expect((envMap.get("PATH") ?? "").length).toBeGreaterThan(0)
+	})
+
+	it("returns typed errors for out-of-range ports and empty capture commands without dying", async () => {
+		const portResult = await Effect.runPromise(
+			Effect.result(findAvailableLoopbackPort(65536, 2))
+		)
+		expect(portResult._tag).toBe("Failure")
+		if (portResult._tag === "Failure") {
+			expect(portResult.failure._tag).toBe("LoopbackPortError")
+		}
+
+		const captureEmpty = await Effect.runPromise(
+			runCaptureCommand({ command: "", args: ["-lc", "env"], timeoutMs: 200 })
+		)
+		expect(captureEmpty).toBeNull()
+	})
+
+	it("rejects non-hex bootstrap secrets instead of degrading HMAC-SHA256 to an empty key", () => {
+		expect(() => deriveDaemonBootstrapToken("", 1000)).toThrow(RangeError)
+		expect(() =>
+			deriveDaemonBootstrapToken("not-a-hex-secret-at-least-32-chars!", 1000)
+		).toThrow(RangeError)
+		expect(
+			verifyDaemonBootstrapToken(
+				"not-a-hex-secret-at-least-32-chars!",
+				"v1.0.deadbeef",
+				1000
+			)
+		).toBe(false)
 	})
 })

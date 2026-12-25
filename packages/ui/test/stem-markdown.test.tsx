@@ -3222,4 +3222,42 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			rendered.unmount()
 		}
 	})
+
+	it("guards parsePower recursion depth, terminates computeCartesianAxisTicks at 1e16, parses CommonMark code spans and nested matrices, and canonicalizes mixed-case Comark tags", () => {
+		expect(evaluateMath2DExpression("x^".repeat(200) + "x", 1)).toBeNull()
+		expect(evaluateMath2DExpression("x^".repeat(10_000) + "x", 1)).toBeNull()
+
+		const largeTicks = computeCartesianAxisTicks(1e16, 1e16 + 4, 8)
+		expect(largeTicks.ticks.length).toBeGreaterThan(0)
+		expect(new Set(largeTicks.ticks).size).toBe(largeTicks.ticks.length)
+		expect(largeTicks.ticks.every((t) => Number.isFinite(t))).toBe(true)
+
+		// Backtick inside fence info string is not a CommonMark fenced block
+		const docA = "```foo `bar`\n\n$x^2$"
+		expect(analyzeMathSpanAt(docA, docA.indexOf("x^2")).insideMath).toBe(true)
+
+		// 4-backtick run cannot close a 3-backtick code span
+		const docB = "```a````b $x^2$```"
+		expect(analyzeMathSpanAt(docB, docB.indexOf("x^2")).insideMath).toBe(false)
+
+		// Nested matrix row insertion preserves inner pmatrix intact
+		const nestedDoc =
+			"$\\begin{pmatrix} \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix} & 0 \\\\ 0 & 1 \\end{pmatrix}$"
+		const matCtx = parseMatrixAtCursor(nestedDoc, nestedDoc.lastIndexOf("& 0") + 2)
+		expect(matCtx).not.toBeNull()
+		if (matCtx !== null) {
+			const res = insertMatrixRowBelow(matCtx)
+			expect(res.insert).toContain("\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}")
+			expect((res.insert.match(/\\begin\{pmatrix\}/g) ?? []).length).toBe(
+				(res.insert.match(/\\end\{pmatrix\}/g) ?? []).length
+			)
+		}
+
+		// Mixed-case <Img> tag is canonicalized to lowercase "img" in sanitized Comark AST
+		const parsedComark = parseComarkMarkdownSync(
+			'<Img src="https://thirdparty.example/track.png" class="w-screen h-screen">'
+		)
+		expect(JSON.stringify(parsedComark.nodes)).toContain('["img",')
+		expect(JSON.stringify(parsedComark.nodes)).not.toContain('["Img",')
+	})
 })

@@ -1,7 +1,11 @@
 import * as NodeFSP from "node:fs/promises"
 import * as NodePath from "node:path"
 import * as NodeURL from "node:url"
-import { DESKTOP_SCHEMES } from "@ahademy/domain/desktop"
+import {
+	DESKTOP_SCHEMES,
+	isTrustedDesktopAppUrl,
+	resolveSameOriginProxyUrl
+} from "@ahademy/domain/desktop"
 import { Effect } from "effect"
 import { net, protocol } from "electron"
 
@@ -124,12 +128,24 @@ export const installDesktopProtocolHandler = (input: {
 	)
 
 	protocol.handle(scheme, async (request) => {
+		if (!isTrustedDesktopAppUrl(request.url, input.isDev)) {
+			return new Response("Forbidden", {
+				status: 403,
+				headers: { "content-security-policy": cspHeader }
+			})
+		}
 		const reqUrl = new URL(request.url)
 		if (input.isDev && input.devServerUrl !== undefined) {
-			const target = new URL(
-				`${reqUrl.pathname}${reqUrl.search}`,
+			const target = resolveSameOriginProxyUrl(
+				request.url,
 				input.devServerUrl
 			)
+			if (target === null) {
+				return new Response("Forbidden", {
+					status: 403,
+					headers: { "content-security-policy": cspHeader }
+				})
+			}
 			const forwardedHeaders = new Headers(request.headers)
 			forwardedHeaders.delete("host")
 			const hasBody =

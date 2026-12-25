@@ -109,7 +109,10 @@ const applicationReactionsAtom = Atom.make<
 	Atom.withLabel("ahademy:application-reactions")
 )
 
+let viewModePreferenceGeneration = 0
+
 registerUserSessionResetHook((registry) => {
+	viewModePreferenceGeneration += 1
 	cachedApplicationsViewMode = undefined
 	registry.set(applicationReactionsAtom, {})
 })
@@ -149,6 +152,7 @@ export function getCachedApplicationsViewModePreference(): ApplicationsViewMode 
 export async function loadApplicationsViewModePreference(
 	customStore?: UseStore | undefined
 ): Promise<ApplicationsViewMode> {
+	const generationAtStart = viewModePreferenceGeneration
 	const targetStore = customStore ?? getPreferencesIdbStore()
 	if (targetStore !== undefined) {
 		try {
@@ -156,6 +160,9 @@ export async function loadApplicationsViewModePreference(
 				APPLICATIONS_VIEW_MODE_PREF_KEY,
 				targetStore
 			)
+			if (generationAtStart !== viewModePreferenceGeneration) {
+				return getCachedApplicationsViewModePreference()
+			}
 			const decoded = decodeApplicationsViewMode(stored)
 			if (decoded._tag === "Some") {
 				cachedApplicationsViewMode = decoded.value
@@ -180,6 +187,7 @@ export async function saveApplicationsViewModePreference(
 	mode: ApplicationsViewMode,
 	customStore?: UseStore | undefined
 ): Promise<void> {
+	viewModePreferenceGeneration += 1
 	cachedApplicationsViewMode = mode
 	try {
 		storageServiceImplementation.setItem(

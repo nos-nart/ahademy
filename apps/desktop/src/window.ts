@@ -1,4 +1,5 @@
 import * as NodeFS from "node:fs"
+import { isTrustedDesktopAppUrl } from "@ahademy/domain/desktop"
 import { atomicWriteFileSync } from "@ahademy/local-runtime/fs"
 import { BrowserWindow, nativeTheme, screen, shell } from "electron"
 import { Effect, Schema } from "effect"
@@ -21,11 +22,15 @@ const DEFAULT_BOUNDS: WindowBounds = {
 }
 
 const readSavedBounds = (boundsFile: string): WindowBounds => {
-	if (!NodeFS.existsSync(boundsFile)) {
+	const readResult = Effect.runSync(
+		Effect.result(Effect.try(() => NodeFS.readFileSync(boundsFile, "utf8")))
+	)
+	if (readResult._tag === "Failure") {
 		return DEFAULT_BOUNDS
 	}
-	const raw = NodeFS.readFileSync(boundsFile, "utf8")
-	const parsed = Schema.decodeUnknownOption(WindowBoundsJsonSchema)(raw)
+	const parsed = Schema.decodeUnknownOption(WindowBoundsJsonSchema)(
+		readResult.success
+	)
 	if (parsed._tag === "None") {
 		return DEFAULT_BOUNDS
 	}
@@ -101,7 +106,6 @@ export const createMainWindow = (input: {
 	readonly getTimestampMs: () => number
 }): BrowserWindow => {
 	const initialBounds = readSavedBounds(input.boundsFile)
-	const expectedOrigin = new URL(getDesktopEntryUrl(input.isDev)).origin
 	const win = new BrowserWindow({
 		...initialBounds,
 		minWidth: 960,
@@ -146,7 +150,12 @@ export const createMainWindow = (input: {
 			return
 		}
 		devRetryCount += 1
+		if (devRetryTimer !== null) {
+			clearTimeout(devRetryTimer)
+			devRetryTimer = null
+		}
 		devRetryTimer = setTimeout(() => {
+			devRetryTimer = null
 			if (!win.isDestroyed()) {
 				void win.loadURL(getDesktopEntryUrl(true))
 			}
@@ -174,8 +183,7 @@ export const createMainWindow = (input: {
 	})
 
 	win.webContents.on("will-navigate", (event, targetUrl) => {
-		const parsed = URL.parse(targetUrl)
-		if (parsed !== null && parsed.origin === expectedOrigin) {
+		if (isTrustedDesktopAppUrl(targetUrl, input.isDev)) {
 			return
 		}
 		event.preventDefault()

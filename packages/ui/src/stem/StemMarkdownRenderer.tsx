@@ -152,8 +152,6 @@ const FENCE_SPLIT_REGEX = new RegExp(
 	"g"
 )
 
-const PROSE_IMAGE_OR_DISPLAY_REGEX = /(!\[([^\]]*)\]\(([^)\s]+)\)|\$\$[\s\S]+?\$\$)/g
-
 const LATIN_VAR_REGEX = /^[A-Za-z]+$/
 const MATH2D_X_TICK_STYLE = {
 	textAnchor: "middle",
@@ -1372,6 +1370,36 @@ function splitProseLinkPreviewChunks(text: string): ReadonlyArray<ProseLinkPrevi
 	return chunks
 }
 
+function findOpaqueCodeSpanRanges(text: string): ReadonlyArray<{ readonly from: number; readonly to: number }> {
+	const ranges: Array<{ readonly from: number; readonly to: number }> = []
+	let i = 0
+	while (i < text.length) {
+		if (text[i] === "`" && !isEscapedAt(text, i)) {
+			let ticks = 1
+			while (i + ticks < text.length && text[i + ticks] === "`") {
+				ticks += 1
+			}
+			const closer = "`".repeat(ticks)
+			let closeIdx = text.indexOf(closer, i + ticks)
+			while (
+				closeIdx !== -1 &&
+				(text[closeIdx - 1] === "`" || text[closeIdx + ticks] === "`")
+			) {
+				closeIdx = text.indexOf(closer, closeIdx + 1)
+			}
+			if (closeIdx !== -1) {
+				ranges.push({ from: i, to: closeIdx + ticks })
+				i = closeIdx + ticks
+				continue
+			}
+			i += ticks
+			continue
+		}
+		i += 1
+	}
+	return ranges
+}
+
 function renderProseChunkWithMathAndImages(
 	text: string,
 	prefix: string,
@@ -1380,58 +1408,113 @@ function renderProseChunkWithMathAndImages(
 ): Array<ReactNode> {
 	const copy = STEM_RENDERER_COPY[locale]
 	const elements: Array<ReactNode> = []
-	let lastIndex = 0
-
-	for (const match of text.matchAll(PROSE_IMAGE_OR_DISPLAY_REGEX)) {
-		const matchIndex = match.index ?? 0
-		const token = match[0] ?? ""
-		if (token.startsWith("$$") && isEscapedAt(text, matchIndex)) {
-			continue
-		}
-		if (matchIndex > lastIndex) {
-			elements.push(
-				...renderProseSegmentWithInlineMath(text.slice(lastIndex, matchIndex), prefix, counter)
-			)
-		}
-		const imgAlt = match[2]
-		const imgSrc = match[3]
-
-		if (token.startsWith("![") && imgSrc !== undefined) {
-			const safeSrc = sanitizeStemMarkdownUrl(imgSrc, "image")
-			if (safeSrc !== null) {
-				elements.push(
-					<figure
-						key={`${prefix}-img-${counter.value++}`}
-						className="my-3 flex flex-col items-center"
-					>
-						<img
-							src={safeSrc}
-							alt={imgAlt ?? copy.imageAltFallback}
-							loading="lazy"
-							referrerPolicy="no-referrer"
-							className="max-h-72 max-w-full rounded border border-border bg-card p-2 object-contain"
-						/>
-					</figure>
-				)
+	const codeRanges = findOpaqueCodeSpanRanges(text)
+	const findCodeRangeContaining = (pos: number): { readonly from: number; readonly to: number } | undefined => {
+		for (const range of codeRanges) {
+			if (pos < range.from) {
+				return undefined
 			}
-		} else if (token.startsWith("$$") && token.endsWith("$$")) {
-			const formula = token.slice(2, -2).trim()
-			const idx = counter.value++
-			elements.push(
-				<div
-					key={`${prefix}-disp-${idx}`}
-					className="my-2 max-w-full overflow-x-auto pr-1 font-sans text-[1.05em] font-semibold not-italic tabular-nums text-foreground"
-					data-math-display={formula}
-				>
-					{renderFormattedLatexNodes(formula, `${prefix}-d-${idx}`)}
-				</div>
-			)
+			if (pos < range.to) {
+				return range
+			}
 		}
-		lastIndex = matchIndex + token.length
+		return undefined
 	}
 
-	if (lastIndex < text.length) {
-		elements.push(...renderProseSegmentWithInlineMath(text.slice(lastIndex), prefix, counter))
+	let cursor = 0
+	let scanPos = 0
+	while (scanPos < text.length) {
+		const activeCode = findCodeRangeContaining(scanPos)
+		if (activeCode !== undefined) {
+			scanPos = activeCode.to
+			continue
+		}
+		if (
+			text[scanPos] === "$" &&
+			text[scanPos + 1] === "$" &&
+			!isEscapedAt(text, scanPos)
+		) {
+			let closePos = scanPos + 2
+			let foundClose = -1
+			while (closePos < text.length - 1) {
+				const closeCode = findCodeRangeContaining(closePos)
+				if (closeCode !== undefined) {
+					closePos = closeCode.to
+					continue
+				}
+				if (
+					text[closePos] === "$" &&
+					text[closePos + 1] === "$" &&
+					!isEscapedAt(text, closePos)
+				) {
+					foundClose = closePos
+					break
+				}
+				closePos += 1
+			}
+			if (foundClose !== -1 && foundClose > scanPos + 2) {
+				if (scanPos > cursor) {
+					elements.push(
+						...renderProseSegmentWithInlineMath(text.slice(cursor, scanPos), prefix, counter)
+					)
+				}
+				const formula = text.slice(scanPos + 2, foundClose).trim()
+				const idx = counter.value++
+				elements.push(
+					<div
+						key={`${prefix}-disp-${idx}`}
+						className="my-2 max-w-full overflow-x-auto pr-1 font-sans text-[1.05em] font-semibold not-italic tabular-nums text-foreground"
+						data-math-display={formula}
+					>
+						{renderFormattedLatexNodes(formula, `${prefix}-d-${idx}`)}
+					</div>
+				)
+				cursor = foundClose + 2
+				scanPos = cursor
+				continue
+			}
+			scanPos += 2
+			continue
+		}
+		if (text[scanPos] === "!" && text[scanPos + 1] === "[" && !isEscapedAt(text, scanPos)) {
+			const imgMatch = /^!\[([^\]]*)\]\(([^)\s]+)\)/.exec(text.slice(scanPos))
+			if (imgMatch !== null) {
+				if (scanPos > cursor) {
+					elements.push(
+						...renderProseSegmentWithInlineMath(text.slice(cursor, scanPos), prefix, counter)
+					)
+				}
+				const imgAlt = imgMatch[1]
+				const imgSrc = imgMatch[2]
+				if (imgSrc !== undefined) {
+					const safeSrc = sanitizeStemMarkdownUrl(imgSrc, "image")
+					if (safeSrc !== null) {
+						elements.push(
+							<figure
+								key={`${prefix}-img-${counter.value++}`}
+								className="my-3 flex flex-col items-center"
+							>
+								<img
+									src={safeSrc}
+									alt={imgAlt ?? copy.imageAltFallback}
+									loading="lazy"
+									referrerPolicy="no-referrer"
+									className="max-h-72 max-w-full rounded border border-border bg-card p-2 object-contain"
+								/>
+							</figure>
+						)
+					}
+				}
+				cursor = scanPos + imgMatch[0].length
+				scanPos = cursor
+				continue
+			}
+		}
+		scanPos += 1
+	}
+
+	if (cursor < text.length) {
+		elements.push(...renderProseSegmentWithInlineMath(text.slice(cursor), prefix, counter))
 	}
 
 	return elements
@@ -1598,6 +1681,8 @@ const tokenizeMathExpression = (rawExpression: string): ReadonlyArray<MathToken>
 	return withImplicitMul
 }
 
+const MAX_MATH_EXPR_DEPTH = 64
+
 const evaluateMathTokensWithVars = (
 	expression: string,
 	vars: {
@@ -1610,10 +1695,16 @@ const evaluateMathTokensWithVars = (
 		return null
 	}
 	let pos = 0
+	let depth = 0
 
 	const parseAddSub = (): number | null => {
+		if (depth >= MAX_MATH_EXPR_DEPTH) {
+			return null
+		}
+		depth += 1
 		let left = parseMulDiv()
 		if (left === null) {
+			depth -= 1
 			return null
 		}
 		while (pos < tokens.length) {
@@ -1622,6 +1713,7 @@ const evaluateMathTokensWithVars = (
 				pos += 1
 				const right = parseMulDiv()
 				if (right === null) {
+					depth -= 1
 					return null
 				}
 				left = tok.op === "+" ? left + right : left - right
@@ -1629,6 +1721,7 @@ const evaluateMathTokensWithVars = (
 				break
 			}
 		}
+		depth -= 1
 		return left
 	}
 
@@ -1654,10 +1747,15 @@ const evaluateMathTokensWithVars = (
 	}
 
 	const parseUnary = (): number | null => {
+		if (depth >= MAX_MATH_EXPR_DEPTH) {
+			return null
+		}
 		const tok = tokens[pos]
 		if (tok?.kind === "op" && (tok.op === "+" || tok.op === "-")) {
 			pos += 1
+			depth += 1
 			const operand = parseUnary()
+			depth -= 1
 			if (operand === null) {
 				return null
 			}
@@ -1667,6 +1765,9 @@ const evaluateMathTokensWithVars = (
 	}
 
 	const parsePower = (): number | null => {
+		if (depth >= MAX_MATH_EXPR_DEPTH) {
+			return null
+		}
 		const base = parsePrimary()
 		if (base === null) {
 			return null
@@ -1674,7 +1775,9 @@ const evaluateMathTokensWithVars = (
 		const tok = tokens[pos]
 		if (tok?.kind === "op" && tok.op === "^") {
 			pos += 1
+			depth += 1
 			const exponent = parseUnary()
+			depth -= 1
 			if (exponent === null) {
 				return null
 			}
@@ -1692,6 +1795,9 @@ const evaluateMathTokensWithVars = (
 	}
 
 	const parsePrimary = (): number | null => {
+		if (depth >= MAX_MATH_EXPR_DEPTH) {
+			return null
+		}
 		const tok = tokens[pos]
 		if (tok === undefined) {
 			return null
@@ -1713,14 +1819,17 @@ const evaluateMathTokensWithVars = (
 			if (inner === null) {
 				return null
 			}
-			if (tokens[pos]?.kind === "rparen") {
-				pos += 1
+			if (tokens[pos]?.kind !== "rparen") {
+				return null
 			}
+			pos += 1
 			return inner
 		}
 		if (tok.kind === "fn") {
 			pos += 1
+			depth += 1
 			const arg = parsePrimary()
+			depth -= 1
 			if (arg === null) {
 				return null
 			}
@@ -1849,8 +1958,35 @@ export function computeCartesianAxisTicks(
 	const normalized = roughStep / magnitude
 	const multiplier = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10
 	const step = Number((multiplier * magnitude).toPrecision(12))
+	if (!Number.isFinite(step) || step <= 0) {
+		return { step: 1, ticks: [min, max] }
+	}
 	const firstIndex = Math.ceil(min / step - 1e-9)
 	const lastIndex = Math.floor(max / step + 1e-9)
+	const indexSpan = lastIndex - firstIndex
+	const maxTickLimit = Math.max(targetMaxTicks * 4, 64)
+	if (
+		!Number.isFinite(firstIndex) ||
+		!Number.isFinite(lastIndex) ||
+		Math.abs(firstIndex) >= Number.MAX_SAFE_INTEGER - 1 ||
+		Math.abs(lastIndex) >= Number.MAX_SAFE_INTEGER - 1 ||
+		!Number.isFinite(indexSpan) ||
+		indexSpan > maxTickLimit
+	) {
+		const safeCount = Math.max(2, Math.min(targetMaxTicks, 16))
+		const fallbackStep = span / safeCount
+		const fallbackTicks: Array<number> = []
+		for (let k = 0; k <= safeCount; k += 1) {
+			const val = min + fallbackStep * k
+			if (Number.isFinite(val) && fallbackTicks[fallbackTicks.length - 1] !== val) {
+				fallbackTicks.push(val)
+			}
+		}
+		return {
+			step: Number.isFinite(fallbackStep) && fallbackStep > 0 ? fallbackStep : 1,
+			ticks: fallbackTicks.length > 0 ? fallbackTicks : [0]
+		}
+	}
 	const ticks: Array<number> = []
 	for (let idx = firstIndex; idx <= lastIndex; idx += 1) {
 		const raw = idx * step

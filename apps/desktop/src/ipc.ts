@@ -1,7 +1,7 @@
 import {
 	DESKTOP_IPC_CHANNELS,
 	type DesktopUpdateStatus,
-	isDesktopCustomSchemeProtocol
+	isTrustedDesktopAppUrl
 } from "@ahademy/domain/desktop"
 import {
 	type BrowserWindow,
@@ -26,14 +26,8 @@ export const ExternalUrlSchema = Schema.String.check(
 	Schema.makeFilter((value) => isAllowedExternalNavigationUrl(value))
 )
 
-export const isTrustedDesktopFrameUrl = (rawUrl: string): boolean => {
-	const parsed = URL.parse(rawUrl)
-	return (
-		parsed !== null &&
-		isDesktopCustomSchemeProtocol(parsed.protocol) &&
-		parsed.host === "app"
-	)
-}
+export const isTrustedDesktopFrameUrl = (rawUrl: string): boolean =>
+	isTrustedDesktopAppUrl(rawUrl)
 
 export interface DesktopUpdaterBridgeController {
 	readonly getStatus: () => Effect.Effect<DesktopUpdateStatus>

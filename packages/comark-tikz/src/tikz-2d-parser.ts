@@ -477,6 +477,45 @@ const parseDrawCoordinate = (body: string, startPos: number, state: DrawPathStat
 					}
 				}
 			}
+			for (let cIdx = 0; cIdx < ctx.circles2D.length; cIdx += 1) {
+				const circ = ctx.circles2D[cIdx]!
+				if (circ.centerId === prevPt.id || circ.throughPointId === prevPt.id) {
+					ctx.circles2D[cIdx] = {
+						...circ,
+						centerId: circ.centerId === prevPt.id ? namedId : circ.centerId,
+						...(circ.throughPointId !== undefined
+							? {
+									throughPointId:
+										circ.throughPointId === prevPt.id ? namedId : circ.throughPointId
+								}
+							: {})
+					}
+				}
+			}
+			for (let pIdx = 0; pIdx < ctx.polygons2D.length; pIdx += 1) {
+				const poly = ctx.polygons2D[pIdx]!
+				if (poly.vertexIds.includes(prevPt.id)) {
+					ctx.polygons2D[pIdx] = {
+						...poly,
+						vertexIds: poly.vertexIds.map((pid) => (pid === prevPt.id ? namedId : pid))
+					}
+				}
+			}
+			for (let aIdx = 0; aIdx < ctx.angles2D.length; aIdx += 1) {
+				const ang = ctx.angles2D[aIdx]!
+				if (
+					ang.vertexId === prevPt.id ||
+					ang.fromId === prevPt.id ||
+					ang.toId === prevPt.id
+				) {
+					ctx.angles2D[aIdx] = {
+						...ang,
+						vertexId: ang.vertexId === prevPt.id ? namedId : ang.vertexId,
+						fromId: ang.fromId === prevPt.id ? namedId : ang.fromId,
+						toId: ang.toId === prevPt.id ? namedId : ang.toId
+					}
+				}
+			}
 			if (state.lastSegmentEndpoints !== null) {
 				state.lastSegmentEndpoints = {
 					from: state.lastSegmentEndpoints.from === prevPt.id ? namedId : state.lastSegmentEndpoints.from,
@@ -590,7 +629,14 @@ const parseDrawArc = (
 		endDeg = startDeg + deltaDeg
 	}
 
-	const arcBase: { readonly x: number; readonly y: number } | null = state.lastRawPos
+	const lastPoint =
+		state.lastPointId !== null
+			? state.ctx.points2D.find((p) => p.id === state.lastPointId)
+			: undefined
+	const arcBase: { readonly x: number; readonly y: number } | null =
+		lastPoint !== undefined
+			? { x: lastPoint.x, y: lastPoint.y }
+			: state.lastRawPos
 	if (arcBase !== null && startDeg !== null && endDeg !== null && rVal !== null && rVal > 0) {
 		const startRad = (startDeg * Math.PI) / 180
 		const endRad = (endDeg * Math.PI) / 180
@@ -1053,7 +1099,7 @@ const parseTkzStatement = (
 	if (tkzSegMatch !== null) {
 		ctx.sawTikzCoords = true
 		const style: "solid" | "dashed" = isDashedStyleOption(tkzSegMatch[1] ?? "") ? "dashed" : "solid"
-		for (const pair of tkzSegMatch[2]!.trim().split(/\s+/)) {
+		for (const pair of tkzSegMatch[2]!.trim().replace(/\s*,\s*/g, ",").split(/\s+/)) {
 			const pts = splitTopLevelCsv(pair)
 			if (pts.length >= 2) {
 				ctx.addSegment2DIfNew({ id: ctx.nextSegId(pts[0]!, pts[1]!), from: pts[0]!, to: pts[1]!, style })
@@ -1391,6 +1437,7 @@ export const expandForeachStatements = (
 	const allVarNames = countVar !== undefined ? [...varNames, countVar] : varNames
 	const varPattern = new RegExp(`\\\\(${allVarNames.join("|")})(?![A-Za-z0-9])`, "g")
 	const statements: Array<string> = []
+	let totalSubstitutedChars = 0
 
 	for (let itemIdx = 0; itemIdx < expandedItems.length; itemIdx += 1) {
 		const rawItem = expandedItems[itemIdx]!
@@ -1404,10 +1451,33 @@ export const expandForeachStatements = (
 			replacements.set(countVar, String(itemIdx + 1))
 		}
 
+		// Estimate substituted length before materializing exponential nested expansions.
+		let estimatedLen = bodyRaw.length
+		for (const match of bodyRaw.matchAll(varPattern)) {
+			const name = match[1]
+			const replacement = name !== undefined ? replacements.get(name) : undefined
+			if (replacement !== undefined) {
+				estimatedLen += replacement.length - match[0].length
+			}
+			if (totalSubstitutedChars + estimatedLen > MAX_TIKZ_INPUT_CHARS) {
+				return {
+					ok: false,
+					error: `\\foreach expansion size limit exceeded (line ${lineNum})`
+				}
+			}
+		}
+
 		const substituted = bodyRaw.replace(
 			varPattern,
 			(full, name: string) => replacements.get(name) ?? full
 		)
+		totalSubstitutedChars += substituted.length
+		if (totalSubstitutedChars > MAX_TIKZ_INPUT_CHARS) {
+			return {
+				ok: false,
+				error: `\\foreach expansion size limit exceeded (line ${lineNum})`
+			}
+		}
 		for (const stmt of splitGeometryInputStatements(substituted.split(/\r?\n/))) {
 			statements.push(stmt.cleaned)
 			if (statements.length > maxStatements) {
@@ -1545,11 +1615,18 @@ export function finalizeParsedGeometry2DSpec(input: {
 		const ptById = new Map(spec2D.points.map((p) => [p.id, p]))
 		for (const c of spec2D.circles ?? []) {
 			const center = ptById.get(c.centerId)
-			if (center !== undefined && c.radius !== undefined) {
+			let resolvedRadius = c.radius
+			if (resolvedRadius === undefined && c.throughPointId !== undefined && center !== undefined) {
+				const throughPt = ptById.get(c.throughPointId)
+				if (throughPt !== undefined) {
+					resolvedRadius = Math.hypot(throughPt.x - center.x, throughPt.y - center.y)
+				}
+			}
+			if (center !== undefined && resolvedRadius !== undefined && resolvedRadius > 0) {
 				const cBounds = expandCircleOrArcBounds(
 					center.x,
 					center.y,
-					c.radius,
+					resolvedRadius,
 					c.startAngleDeg,
 					c.endAngleDeg,
 					false
@@ -1563,6 +1640,32 @@ export function finalizeParsedGeometry2DSpec(input: {
 
 		const spanX = maxX - minX
 		const spanY = maxY - minY
+		const rawCx = minX + spanX / 2
+		const rawCy = minY + spanY / 2
+		const canvasCx = 200
+		const canvasCy = 140
+		if (
+			!Number.isFinite(spanX) ||
+			!Number.isFinite(spanY) ||
+			!Number.isFinite(rawCx) ||
+			!Number.isFinite(rawCy)
+		) {
+			return {
+				...spec2D,
+				points: spec2D.points.map((pt) => ({
+					...pt,
+					x: canvasCx,
+					y: canvasCy
+				})),
+				...(spec2D.circles !== undefined
+					? {
+							circles: spec2D.circles.map((c) =>
+								c.radius !== undefined ? { ...c, radius: 40 } : c
+							)
+						}
+					: {})
+			}
+		}
 		const targetW = 320
 		const targetH = 210
 		const scale =
@@ -1573,10 +1676,6 @@ export function finalizeParsedGeometry2DSpec(input: {
 					: spanY > 1e-6
 						? targetH / spanY
 						: 1
-		const rawCx = (minX + maxX) / 2
-		const rawCy = (minY + maxY) / 2
-		const canvasCx = 200
-		const canvasCy = 140
 
 		spec2D = {
 			...spec2D,

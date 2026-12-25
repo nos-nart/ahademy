@@ -63,6 +63,29 @@ export const removeLocalStorageKeysByPrefix = (
     }
 };
 
+const STORAGE_OWNER_USER_ID_KEY = "ahademy:storage-owner-user-id:v1";
+
+export const getStoredStorageOwnerUserId = (): string | null => {
+    const raw = storageServiceImplementation.getItem(STORAGE_OWNER_USER_ID_KEY);
+    if (raw === null) {
+        return null;
+    }
+    const trimmed = raw.trim();
+    return trimmed.length > 0 && trimmed !== "guest" ? trimmed : null;
+};
+
+export const setStoredStorageOwnerUserId = (userId: string): void => {
+    const trimmed = userId.trim();
+    if (trimmed.length === 0 || trimmed === "guest") {
+        return;
+    }
+    storageServiceImplementation.setItem(STORAGE_OWNER_USER_ID_KEY, trimmed);
+};
+
+export const clearStoredStorageOwnerUserId = (): void => {
+    storageServiceImplementation.removeItem(STORAGE_OWNER_USER_ID_KEY);
+};
+
 export const USER_SCOPED_LOCAL_STORAGE_KEYS: ReadonlyArray<string> = [
     STUDENT_SCHEDULE_STORAGE_KEY,
     "ahademy:studio-flashcards:v1",

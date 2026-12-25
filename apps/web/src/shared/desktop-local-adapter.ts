@@ -100,9 +100,12 @@ export class DesktopLocalTextAdapter<
 		let finished = false
 		const handlePayloads = (
 			payloads: ReadonlyArray<string>
-		): Array<StreamChunk> => {
+		): { readonly emitted: Array<StreamChunk>; readonly error: Error | null } => {
 			const emitted: Array<StreamChunk> = []
 			for (const raw of payloads) {
+				if (finished) {
+					break
+				}
 				const parsed = Schema.decodeUnknownOption(ChatChunkJsonSchema)(raw)
 				if (parsed._tag === "None") {
 					continue
@@ -125,7 +128,7 @@ export class DesktopLocalTextAdapter<
 						timestamp: Date.now()
 					})
 				} else if (chunk._tag === "Error") {
-					throw new Error(chunk.message)
+					return { emitted, error: new Error(chunk.message) }
 				} else if (chunk._tag === "Done") {
 					if (startedMessage) {
 						emitted.push({
@@ -148,13 +151,38 @@ export class DesktopLocalTextAdapter<
 								? chunk.finishReason
 								: "stop"
 					})
+					break
 				}
 			}
-			return emitted
+			return { emitted, error: null }
+		}
+
+		const abortSignal = options.request?.signal ?? undefined
+		if (abortSignal?.aborted) {
+			finished = true
+			yield {
+				type: EventType.RUN_ERROR,
+				timestamp: Date.now(),
+				message: "Request aborted",
+				code: "ABORTED",
+				error: { message: "Request aborted", code: "ABORTED" }
+			}
+			return
 		}
 
 		try {
 			const bootstrap = await this.bridge.getDaemonBootstrap()
+			if (abortSignal?.aborted) {
+				finished = true
+				yield {
+					type: EventType.RUN_ERROR,
+					timestamp: Date.now(),
+					message: "Request aborted",
+					code: "ABORTED",
+					error: { message: "Request aborted", code: "ABORTED" }
+				}
+				return
+			}
 			const messages: Array<DaemonChatMessage> = []
 			if (options.systemPrompts !== undefined) {
 				for (const sys of options.systemPrompts) {
@@ -193,11 +221,8 @@ export class DesktopLocalTextAdapter<
 				}
 			)
 
-			const abortSignal = options.request?.signal
 			const runSignalOption =
-				abortSignal !== undefined && abortSignal !== null
-					? { signal: abortSignal }
-					: undefined
+				abortSignal !== undefined ? { signal: abortSignal } : undefined
 			const response = await Effect.runPromise(
 				this.httpClient.execute(req),
 				runSignalOption
@@ -210,7 +235,8 @@ export class DesktopLocalTextAdapter<
 							onFailure: () => "",
 							onSuccess: (text) => text
 						})
-					)
+					),
+					runSignalOption
 				)
 				throw new Error(
 					`Local daemon returned HTTP ${response.status}: ${errBody.slice(0, 200)}`
@@ -219,20 +245,100 @@ export class DesktopLocalTextAdapter<
 
 			const sseParser = createSseDataLineParser()
 			const decoder = new TextDecoder()
+			const streamIterator = Stream.toAsyncIterable(response.stream)[
+				Symbol.asyncIterator
+			]()
+			let resolveAbortWait: (() => void) | undefined
+			const abortPromise =
+				abortSignal !== undefined
+					? new Promise<{ readonly aborted: true }>((resolve) => {
+							if (abortSignal.aborted) {
+								resolve({ aborted: true })
+								return
+							}
+							resolveAbortWait = () => {
+								void streamIterator.return?.().catch(() => undefined)
+								resolve({ aborted: true })
+							}
+							abortSignal.addEventListener("abort", resolveAbortWait, {
+								once: true
+							})
+						})
+					: undefined
 
-			for await (const bytes of Stream.toAsyncIterable(response.stream)) {
-				if (abortSignal?.aborted) {
-					break
+			try {
+				while (!finished) {
+					if (abortSignal?.aborted) {
+						break
+					}
+					const nextStepPromise = streamIterator
+						.next()
+						.then((item) => ({ aborted: false as const, item }))
+					if (abortPromise !== undefined) {
+						nextStepPromise.catch(() => undefined)
+					}
+					const stepResult =
+						abortPromise !== undefined
+							? await Promise.race([nextStepPromise, abortPromise])
+							: await nextStepPromise
+					if (stepResult.aborted || abortSignal?.aborted) {
+						break
+					}
+					if (stepResult.item.done) {
+						break
+					}
+					const decodedText = decoder.decode(stepResult.item.value, {
+						stream: true
+					})
+					const batch = handlePayloads(sseParser.push(decodedText))
+					for (const out of batch.emitted) {
+						yield out
+					}
+					if (batch.error !== null) {
+						throw batch.error
+					}
 				}
-				const decodedText = decoder.decode(bytes, { stream: true })
-				for (const out of handlePayloads(sseParser.push(decodedText))) {
-					yield out
+			} finally {
+				if (abortSignal !== undefined && resolveAbortWait !== undefined) {
+					abortSignal.removeEventListener("abort", resolveAbortWait)
 				}
+				void streamIterator.return?.().catch(() => undefined)
 			}
 
-			const trailingPayloads = sseParser.push(decoder.decode())
-			for (const out of handlePayloads([...trailingPayloads, ...sseParser.flush()])) {
-				yield out
+			if (abortSignal?.aborted) {
+				if (!finished) {
+					if (startedMessage) {
+						yield {
+							type: EventType.TEXT_MESSAGE_END,
+							messageId,
+							timestamp: Date.now()
+						}
+						startedMessage = false
+					}
+					finished = true
+					yield {
+						type: EventType.RUN_ERROR,
+						timestamp: Date.now(),
+						message: "Request aborted",
+						code: "ABORTED",
+						error: { message: "Request aborted", code: "ABORTED" }
+					}
+				}
+				return
+			}
+
+			if (!finished) {
+				const trailingPayloads = sseParser.push(decoder.decode())
+				const trailingBatch = handlePayloads([
+					...trailingPayloads,
+					...sseParser.flush()
+				])
+				for (const out of trailingBatch.emitted) {
+					yield out
+				}
+				if (trailingBatch.error !== null) {
+					throw trailingBatch.error
+				}
 			}
 
 			if (!finished) {
@@ -242,7 +348,9 @@ export class DesktopLocalTextAdapter<
 						messageId,
 						timestamp: Date.now()
 					}
+					startedMessage = false
 				}
+				finished = true
 				yield {
 					type: EventType.RUN_FINISHED,
 					runId,
@@ -252,13 +360,31 @@ export class DesktopLocalTextAdapter<
 				}
 			}
 		} catch (cause) {
-			const message = cause instanceof Error ? cause.message : String(cause)
+			if (finished) {
+				return
+			}
+			if (startedMessage) {
+				yield {
+					type: EventType.TEXT_MESSAGE_END,
+					messageId,
+					timestamp: Date.now()
+				}
+				startedMessage = false
+			}
+			finished = true
+			const isAborted = abortSignal?.aborted === true
+			const message = isAborted
+				? "Request aborted"
+				: cause instanceof Error
+					? cause.message
+					: String(cause)
+			const code = isAborted ? "ABORTED" : "LOCAL_DAEMON_ERROR"
 			yield {
 				type: EventType.RUN_ERROR,
 				timestamp: Date.now(),
 				message,
-				code: "LOCAL_DAEMON_ERROR",
-				error: { message, code: "LOCAL_DAEMON_ERROR" }
+				code,
+				error: { message, code }
 			}
 		}
 	}
@@ -273,6 +399,9 @@ export class DesktopLocalTextAdapter<
 			} else if (chunk.type === EventType.RUN_ERROR) {
 				throw new Error(chunk.message)
 			}
+		}
+		if (options.chatOptions.request?.signal?.aborted) {
+			throw new Error("Request aborted")
 		}
 		const cleaned = stripMarkdownFence(accumulated)
 		const parsed: unknown = JSON.parse(cleaned)

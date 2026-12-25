@@ -132,7 +132,7 @@ export function mergeConceptCatalogWithSeeds(
 		if ((seed.locale ?? "vi") === "en" && (custom.locale ?? "vi") !== "en") {
 			return seed
 		}
-		if (preferNewerVersion && seed.version > custom.version) {
+		if (preferNewerVersion && seed.version >= custom.version) {
 			return seed
 		}
 		return custom
@@ -250,15 +250,25 @@ export async function hydrateConceptCatalogFromRpc(
 				() => HIGH_SCHOOL_SEED_PACKS
 			)
 			const baseSeeds = hasFilter ? existingCatalog : HIGH_SCHOOL_SEED_PACKS
-			const mergedWithSeeds = mergeConceptCatalogWithSeeds(
-				decoded.value,
-				baseSeeds
-			)
-			const merged = mergeConceptCatalogWithSeeds(
-				loadStoredCustomConceptPacks(),
-				mergedWithSeeds,
-				true
-			)
+			const merged = mergeConceptCatalogWithSeeds(decoded.value, baseSeeds)
+			if (!hasFilter) {
+				const remoteIds = new Set(decoded.value.map((pack) => pack.conceptId))
+				const seedVersionById = new Map(
+					HIGH_SCHOOL_SEED_PACKS.map((seed) => [seed.conceptId, seed.version])
+				)
+				const nextStoredCustom = decoded.value.filter((pack) => {
+					const seedVersion = seedVersionById.get(pack.conceptId)
+					return seedVersion === undefined || pack.version > seedVersion
+				})
+				const prunedExisting = loadStoredCustomConceptPacks().filter((pack) =>
+					remoteIds.has(pack.conceptId)
+				)
+				saveCustomConceptPacksToStorage(
+					nextStoredCustom.length > 0 || prunedExisting.length === 0
+						? nextStoredCustom
+						: prunedExisting
+				)
+			}
 			registry.set(conceptCatalogAtom, AsyncResult.success(merged))
 			return merged
 		}

@@ -18,6 +18,7 @@ import {
 	type ConceptPack,
 	type ExamId,
 	ExamQuestion,
+	InvalidStemBlockError,
 	type MockExam,
 	type TeacherVerificationRequestRecord,
 	type ThreadId,
@@ -63,12 +64,35 @@ export function toConceptIndexRowPayload(
 			? { curriculumStream: pack.curriculumStream }
 			: {}),
 		...(pack.track !== undefined ? { track: pack.track } : {}),
-		...(pack.publishedAtMs !== undefined
-			? { publishedAt: new Date(pack.publishedAtMs) }
+		...(pack.publishedAtMs !== undefined && Number.isFinite(pack.publishedAtMs)
+			? {
+					publishedAt: new Date(
+						Math.max(
+							-MAX_VALID_DATE_EPOCH_MS,
+							Math.min(MAX_VALID_DATE_EPOCH_MS, Math.trunc(pack.publishedAtMs))
+						)
+					)
+				}
 			: {}),
 		r2Key,
 		version: pack.version
 	}
+}
+
+const MAX_VALID_DATE_EPOCH_MS = 8_640_000_000_000_000
+
+const clampValidDateEpochMs = (rawMs: number, fallbackMs: number): number => {
+	if (!Number.isFinite(rawMs)) {
+		return fallbackMs
+	}
+	const truncated = Math.trunc(rawMs)
+	if (truncated > MAX_VALID_DATE_EPOCH_MS) {
+		return MAX_VALID_DATE_EPOCH_MS
+	}
+	if (truncated < -MAX_VALID_DATE_EPOCH_MS) {
+		return -MAX_VALID_DATE_EPOCH_MS
+	}
+	return truncated
 }
 
 export const makeInMemoryAdminStoreLayer = (
@@ -99,19 +123,57 @@ export const makeInMemoryAdminStoreLayer = (
 			(seed.posts ?? []).map((post) => [post.threadId, post])
 		)
 		const moderationSemaphore = Semaphore.makeUnsafe(1)
+		const curriculumSemaphore = Semaphore.makeUnsafe(1)
 		const teacherRequestsByUserId = new Map<
 			UserId,
 			TeacherVerificationRequestRecord
 		>()
 
+		const normalizeValidEpochMs = (
+			rawMs: number,
+			fallbackMs: number
+		): number =>
+			Number.isFinite(rawMs) && Math.abs(rawMs) <= MAX_VALID_DATE_EPOCH_MS
+				? Math.trunc(rawMs)
+				: fallbackMs
+
 		const persistConceptPack = (pack: ConceptPack) =>
 			Effect.gen(function*() {
+				const cachedPreviousPack = packsById.get(pack.conceptId)
 				if (seed.r2Reader !== undefined) {
-					const r2Key = yield* seed.r2Reader.writeConceptPack(pack)
+					const r2Reader = seed.r2Reader
+					let previousR2Pack: ConceptPack | undefined =
+						cachedPreviousPack !== undefined &&
+						cachedPreviousPack.version === pack.version
+							? cachedPreviousPack
+							: undefined
+					if (previousR2Pack === undefined && seed.indexRepo !== undefined) {
+						const liveOpt = yield* r2Reader
+							.readConceptPack(pack.conceptId, pack.version)
+							.pipe(Effect.option)
+						if (Option.isSome(liveOpt)) {
+							previousR2Pack = liveOpt.value
+						}
+					}
+					const r2Key = yield* r2Reader.writeConceptPack(pack)
 					if (seed.indexRepo !== undefined) {
-						yield* seed.indexRepo.upsertConceptIndexRow(
-							toConceptIndexRowPayload(pack, r2Key)
-						)
+						yield* seed.indexRepo
+							.upsertConceptIndexRow(toConceptIndexRowPayload(pack, r2Key))
+							.pipe(
+								Effect.onError(() =>
+									Effect.gen(function*() {
+										if (previousR2Pack !== undefined) {
+											yield* r2Reader
+												.writeConceptPack(previousR2Pack)
+												.pipe(Effect.option)
+										} else {
+											yield* r2Reader
+												.deleteConceptPack(pack.conceptId, pack.version)
+												.pipe(Effect.option)
+										}
+									})
+								)
+							)
 					}
 				} else if (seed.indexRepo !== undefined) {
 					yield* seed.indexRepo.upsertConceptIndexRow(
@@ -142,51 +204,79 @@ export const makeInMemoryAdminStoreLayer = (
 			) {
 				yield* verifyAdmin(actorUserId)
 				yield* validateConceptPackDeep(pack)
-				yield* persistConceptPack(pack)
-				return toConceptSummary(pack)
+				return yield* curriculumSemaphore.withPermits(1)(
+					Effect.gen(function* () {
+						yield* persistConceptPack(pack)
+						return toConceptSummary(pack)
+					})
+				)
 			}),
 			deleteConceptPack: Effect.fn("AdminStore.deleteConceptPack")(function*(
 				actorUserId,
 				conceptId
 			) {
 				yield* verifyAdmin(actorUserId)
-				const seedPack = HIGH_SCHOOL_SEED_PACKS.find(
-					(item) => item.conceptId === conceptId
-				)
-				if (seedPack !== undefined) {
-					yield* persistConceptPack(seedPack)
-					return {
-						conceptId,
-						deleted: true
-					}
-				}
+				return yield* curriculumSemaphore.withPermits(1)(
+					Effect.gen(function* () {
+						const seedPack = HIGH_SCHOOL_SEED_PACKS.find(
+							(item) => item.conceptId === conceptId
+						)
+						if (seedPack !== undefined && seed.db === undefined) {
+							yield* persistConceptPack(seedPack)
+							return {
+								conceptId,
+								deleted: true
+							}
+						}
 
-				const existingPackInMap = packsById.get(conceptId)
-				const existingRow =
-					seed.indexRepo !== undefined
-						? yield* seed.indexRepo.getConceptIndexRow(conceptId)
-						: undefined
-				const versionToDelete =
-					existingRow?.version ?? existingPackInMap?.version
-				const existedInIndex =
-					seed.indexRepo !== undefined
-						? yield* seed.indexRepo.deleteConceptIndexRow(conceptId)
-						: false
-				const existedInMap = packsById.delete(conceptId)
-				if (seed.r2Reader !== undefined && versionToDelete !== undefined) {
-					yield* seed.r2Reader.deleteConceptPack(conceptId, versionToDelete)
-				}
-				return {
-					conceptId,
-					deleted: existedInMap || existedInIndex
-				}
+						const existingPackInMap = packsById.get(conceptId)
+						const existingRow =
+							seed.indexRepo !== undefined
+								? yield* seed.indexRepo.getConceptIndexRow(conceptId)
+								: undefined
+						const versionToDelete =
+							existingRow?.version ?? existingPackInMap?.version
+						const existedInIndex =
+							seed.indexRepo !== undefined
+								? yield* seed.indexRepo.deleteConceptIndexRow(conceptId)
+								: false
+						const existedInMap = packsById.delete(conceptId)
+						if (seed.r2Reader !== undefined && versionToDelete !== undefined) {
+							const rowAfterDelete =
+								seed.indexRepo !== undefined
+									? yield* seed.indexRepo.getConceptIndexRow(conceptId)
+									: undefined
+							if (
+								rowAfterDelete === undefined ||
+								rowAfterDelete.version !== versionToDelete
+							) {
+								yield* seed.r2Reader.deleteConceptPack(
+									conceptId,
+									versionToDelete
+								)
+							}
+						}
+						return {
+							conceptId,
+							deleted: existedInMap || existedInIndex
+						}
+					})
+				)
 			}),
 			upsertMockExam: Effect.fn("AdminStore.upsertMockExam")(function*(
 				actorUserId,
 				exam
 			) {
 				yield* verifyAdmin(actorUserId)
+				const seenQuestionIds = new Set<string>()
 				for (const question of exam.questions) {
+					if (seenQuestionIds.has(question.questionId)) {
+						return yield* new InvalidStemBlockError({
+							language: "mock-exam",
+							reason: `Duplicate questionId "${question.questionId}" in mock exam "${exam.examId}".`
+						})
+					}
+					seenQuestionIds.add(question.questionId)
 					yield* validateMarkdownStemBlocks(question.promptMarkdown)
 					yield* validateMarkdownStemBlocks(question.explanationMarkdown)
 					yield* ExamQuestion.match(question, {
@@ -233,38 +323,77 @@ export const makeInMemoryAdminStoreLayer = (
 						: {}),
 					promptPreview: question.promptMarkdown.slice(0, 180)
 				}))
-				const r2Key =
-					seed.r2Reader !== undefined
-						? yield* seed.r2Reader.writeExamPack(exam)
-						: r2KeyForExamPack(exam.examId, exam.version)
-				if (seed.indexRepo !== undefined) {
-					yield* seed.indexRepo.upsertExamIndexRow({
-						examId: exam.examId,
-						stage: exam.stage,
-						gradeOrTrack: exam.gradeOrTrack,
-						subject: exam.subject,
-						examCategory: "mock_exam",
-						title: exam.title,
-						durationSeconds: exam.durationSeconds,
-						r2Key,
-						version: exam.version
+				return yield* curriculumSemaphore.withPermits(1)(
+					Effect.gen(function* () {
+						const cachedPreviousExam = examsById.get(exam.examId)
+						let previousR2Exam =
+							cachedPreviousExam !== undefined &&
+							cachedPreviousExam.version === exam.version
+								? cachedPreviousExam
+								: undefined
+						if (
+							previousR2Exam === undefined &&
+							seed.r2Reader !== undefined &&
+							seed.indexRepo !== undefined
+						) {
+							const liveOpt = yield* seed.r2Reader
+								.readExamPack(exam.examId, exam.version)
+								.pipe(Effect.option)
+							if (Option.isSome(liveOpt)) {
+								previousR2Exam = liveOpt.value
+							}
+						}
+						const r2Key =
+							seed.r2Reader !== undefined
+								? yield* seed.r2Reader.writeExamPack(exam)
+								: r2KeyForExamPack(exam.examId, exam.version)
+						let updatedAtMs = yield* Clock.currentTimeMillis
+						if (seed.indexRepo !== undefined) {
+							const r2Reader = seed.r2Reader
+							const savedRow = yield* seed.indexRepo
+								.upsertExamWithQuestions(
+									{
+										examId: exam.examId,
+										stage: exam.stage,
+										gradeOrTrack: exam.gradeOrTrack,
+										subject: exam.subject,
+										examCategory: "mock_exam",
+										title: exam.title,
+										durationSeconds: exam.durationSeconds,
+										r2Key,
+										version: exam.version
+									},
+									questionIndexRows
+								)
+								.pipe(
+									Effect.onError(() =>
+										r2Reader !== undefined
+											? previousR2Exam !== undefined
+												? r2Reader
+														.writeExamPack(previousR2Exam)
+														.pipe(Effect.option)
+												: r2Reader
+														.deleteExamPack(exam.examId, exam.version)
+														.pipe(Effect.option)
+											: Effect.void
+									)
+								)
+							updatedAtMs = savedRow.updatedAt.getTime()
+						}
+						examsById.set(exam.examId, exam)
+						seed.sharedExamUpdatedAtById?.set(exam.examId, updatedAtMs)
+						return {
+							examId: exam.examId,
+							title: exam.title,
+							stage: exam.stage,
+							gradeOrTrack: exam.gradeOrTrack,
+							subject: exam.subject,
+							durationSeconds: exam.durationSeconds,
+							questionCount: exam.questions.length,
+							version: exam.version
+						}
 					})
-					yield* seed.indexRepo.syncExamQuestionsForExam(
-						exam.examId,
-						questionIndexRows
-					)
-				}
-				examsById.set(exam.examId, exam)
-				return {
-					examId: exam.examId,
-					title: exam.title,
-					stage: exam.stage,
-					gradeOrTrack: exam.gradeOrTrack,
-					subject: exam.subject,
-					durationSeconds: exam.durationSeconds,
-					questionCount: exam.questions.length,
-					version: exam.version
-				}
+				)
 			}),
 			updateCommunityPost: Effect.fn("AdminStore.updateCommunityPost")(
 				function*(input) {
@@ -313,7 +442,12 @@ export const makeInMemoryAdminStoreLayer = (
 							Number.isFinite(banExpiresInSeconds) &&
 							banExpiresInSeconds > 0
 						) {
-							banExpires = new Date(nowMs + banExpiresInSeconds * 1000)
+							banExpires = new Date(
+								clampValidDateEpochMs(
+									nowMs + banExpiresInSeconds * 1000,
+									MAX_VALID_DATE_EPOCH_MS
+								)
+							)
 						}
 						if (seed.db !== undefined) {
 							yield* persistUserBanInDb(seed.db, {
@@ -427,67 +561,86 @@ export const makeInMemoryAdminStoreLayer = (
 			requestTeacherVerification: Effect.fn(
 				"AdminStore.requestTeacherVerification"
 			)(function*(input) {
-				const existingUser = usersById.get(input.userId)
-				if (existingUser !== undefined && isActorCurrentlyBanned(existingUser)) {
-					return yield* new UserBannedError({
-						userId: input.userId,
-						banReason: existingUser.banReason ?? "Tài khoản đã bị khóa"
+				return yield* moderationSemaphore.withPermits(1)(
+					Effect.gen(function* () {
+						const existingUser = usersById.get(input.userId)
+						if (existingUser !== undefined && isActorCurrentlyBanned(existingUser)) {
+							return yield* new UserBannedError({
+								userId: input.userId,
+								banReason: existingUser.banReason ?? "Tài khoản đã bị khóa"
+							})
+						}
+						const nowMs = yield* Clock.currentTimeMillis
+						const submittedAtEpochMs = normalizeValidEpochMs(
+							input.submittedAtEpochMs,
+							nowMs
+						)
+						const verifiedEmail = existingUser?.email ?? input.email
+						const record: TeacherVerificationRequestRecord = {
+							userId: input.userId,
+							displayName: input.displayName,
+							email: verifiedEmail,
+							schoolName: input.schoolName,
+							focusSubjects: [...input.focusSubjects],
+							credentialNote: input.credentialNote,
+							status: "pending",
+							submittedAtEpochMs
+						}
+						if (seed.db !== undefined) {
+							yield* persistTeacherVerificationRequestInDb(seed.db, {
+								userId: input.userId,
+								credentialNote: input.credentialNote,
+								updatedAt: new Date(submittedAtEpochMs)
+							})
+						}
+						teacherRequestsByUserId.set(input.userId, record)
+						return record
 					})
-				}
-				const record: TeacherVerificationRequestRecord = {
-					userId: input.userId,
-					displayName: input.displayName,
-					email: input.email,
-					schoolName: input.schoolName,
-					focusSubjects: [...input.focusSubjects],
-					credentialNote: input.credentialNote,
-					status: "pending",
-					submittedAtEpochMs: input.submittedAtEpochMs
-				}
-				teacherRequestsByUserId.set(input.userId, record)
-				if (seed.db !== undefined) {
-					yield* persistTeacherVerificationRequestInDb(seed.db, {
-						userId: input.userId,
-						credentialNote: input.credentialNote,
-						updatedAt: new Date(input.submittedAtEpochMs)
-					})
-				}
-				return record
+				)
 			}),
 			reviewTeacherVerification: Effect.fn(
 				"AdminStore.reviewTeacherVerification"
 			)(function*(input) {
 				yield* verifyAdmin(input.actorUserId)
-				const existing = teacherRequestsByUserId.get(input.targetUserId)
-				const baseRecord = {
-					userId: input.targetUserId,
-					displayName: existing?.displayName ?? input.targetUserId,
-					email:
-						existing?.email ?? `${input.targetUserId}@teacher.ahademy.vn`,
-					schoolName: existing?.schoolName ?? "Trường THPT",
-					focusSubjects: existing?.focusSubjects ?? ["math"],
-					credentialNote:
-						existing?.credentialNote ?? "Xác thực bởi Quản trị viên",
-					status: input.decision,
-					submittedAtEpochMs:
-						existing?.submittedAtEpochMs ?? input.reviewedAtEpochMs,
-					reviewedByAdminId: input.actorUserId,
-					reviewedAtEpochMs: input.reviewedAtEpochMs
-				}
-				const updated: TeacherVerificationRequestRecord =
-					input.reviewNote !== undefined
-						? { ...baseRecord, reviewNote: input.reviewNote }
-						: baseRecord
-				teacherRequestsByUserId.set(input.targetUserId, updated)
-				if (seed.db !== undefined) {
-					yield* persistTeacherVerificationReviewInDb(seed.db, {
-						userId: input.targetUserId,
-						decision: input.decision,
-						reviewedByAdminId: input.actorUserId,
-						reviewedAt: new Date(input.reviewedAtEpochMs)
+				return yield* moderationSemaphore.withPermits(1)(
+					Effect.gen(function* () {
+						const nowMs = yield* Clock.currentTimeMillis
+						const reviewedAtEpochMs = normalizeValidEpochMs(
+							input.reviewedAtEpochMs,
+							nowMs
+						)
+						const existing = teacherRequestsByUserId.get(input.targetUserId)
+						const baseRecord = {
+							userId: input.targetUserId,
+							displayName: existing?.displayName ?? input.targetUserId,
+							email:
+								existing?.email ?? `${input.targetUserId}@teacher.ahademy.vn`,
+							schoolName: existing?.schoolName ?? "Trường THPT",
+							focusSubjects: existing?.focusSubjects ?? ["math"],
+							credentialNote:
+								existing?.credentialNote ?? "Xác thực bởi Quản trị viên",
+							status: input.decision,
+							submittedAtEpochMs:
+								existing?.submittedAtEpochMs ?? reviewedAtEpochMs,
+							reviewedByAdminId: input.actorUserId,
+							reviewedAtEpochMs
+						}
+						const updated: TeacherVerificationRequestRecord =
+							input.reviewNote !== undefined
+								? { ...baseRecord, reviewNote: input.reviewNote }
+								: baseRecord
+						if (seed.db !== undefined) {
+							yield* persistTeacherVerificationReviewInDb(seed.db, {
+								userId: input.targetUserId,
+								decision: input.decision,
+								reviewedByAdminId: input.actorUserId,
+								reviewedAt: new Date(reviewedAtEpochMs)
+							})
+						}
+						teacherRequestsByUserId.set(input.targetUserId, updated)
+						return updated
 					})
-				}
-				return updated
+				)
 			}),
 			listTeacherVerificationRequests: Effect.fn(
 				"AdminStore.listTeacherVerificationRequests"

@@ -13,7 +13,7 @@ import {
 	type LessonFeedbackReason,
 	type LessonFeedbackSummary,
 	type QuestionId,
-	ReplyId,
+	type ReplyNotFoundError,
 	type ThreadCategory,
 	type ThreadId,
 	type ThreadNotFoundError,
@@ -23,19 +23,11 @@ import {
 	type UserBannedError,
 	type UserId
 } from "@ahademy/domain"
-import { Context, Effect, Schema } from "effect"
+import { Context, Effect } from "effect"
 import {
 	requireVerifiedRpcUserActor,
 	RpcSessionAuth
 } from "../admin/current-auth-actor"
-
-export class ReplyNotFoundError extends Schema.TaggedError<ReplyNotFoundError>()(
-	"ReplyNotFoundError",
-	{
-		replyId: ReplyId,
-		message: Schema.String
-	}
-) {}
 
 export interface CommunitySeedState {
 	readonly users?: ReadonlyArray<AuthUserActor> | undefined
@@ -155,14 +147,10 @@ export const CommunityRpcHandlersLive = CommunityRpcs.toLayer(
 			CastHelpfulVote: (payload, { headers }) =>
 				Effect.gen(function*() {
 					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
-					return yield* store
-						.castHelpfulVote({
-							...payload,
-							voterId: actor.id
-						})
-						.pipe(
-							Effect.catchTag("ReplyNotFoundError", (err) => Effect.die(err))
-						)
+					return yield* store.castHelpfulVote({
+						...payload,
+						voterId: actor.id
+					})
 				}),
 			GetTopExplainersLeaderboard: ({ limit }) =>
 				store.getTopExplainersLeaderboard(limit),

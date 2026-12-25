@@ -48,12 +48,22 @@ export const makeRpcSessionAuthLayer = (
 		})
 	)
 
+const RFC7230_HEADER_NAME_REGEX = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
+
+export const isValidHttpHeaderName = (name: string): boolean =>
+	RFC7230_HEADER_NAME_REGEX.test(name)
+
+const isValidHttpHeaderValue = (value: string): boolean =>
+	!/[\r\n\0]/.test(value)
+
 export const toWebHeadersFromRpcHeaders = (
 	rpcHeaders: Readonly<Record<string, string>>
 ): Headers => {
 	const webHeaders = new Headers()
 	for (const [key, value] of Object.entries(rpcHeaders)) {
-		webHeaders.set(key, value)
+		if (isValidHttpHeaderName(key) && isValidHttpHeaderValue(value)) {
+			webHeaders.set(key, value)
+		}
 	}
 	return webHeaders
 }

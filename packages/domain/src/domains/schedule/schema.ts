@@ -102,7 +102,17 @@ export function addDaysIsoDate(
 	}
 	const dt = new Date(0)
 	dt.setUTCFullYear(parts.year, parts.month - 1, parts.day + Math.trunc(days))
-	const year = String(dt.getUTCFullYear()).padStart(4, "0")
+	const utcYear = dt.getUTCFullYear()
+	if (!Number.isFinite(utcYear)) {
+		return days >= 0 ? "9999-12-31" : "0001-01-01"
+	}
+	if (utcYear < 1) {
+		return "0001-01-01"
+	}
+	if (utcYear > 9999) {
+		return "9999-12-31"
+	}
+	const year = String(utcYear).padStart(4, "0")
 	const month = String(dt.getUTCMonth() + 1).padStart(2, "0")
 	const day = String(dt.getUTCDate()).padStart(2, "0")
 	return `${year}-${month}-${day}`
@@ -148,6 +158,9 @@ export function shiftIsoDateByMonths(
 	const targetYear = Math.floor(totalMonths / 12)
 	if (targetYear < 1) {
 		return formatIsoDateParts(1, 1, Math.min(parts.day, daysInMonth(1, 1)))
+	}
+	if (targetYear > 9999) {
+		return formatIsoDateParts(9999, 12, Math.min(parts.day, daysInMonth(9999, 12)))
 	}
 	const targetMonth = totalMonths - targetYear * 12 + 1
 	const clampedDay = Math.min(parts.day, daysInMonth(targetYear, targetMonth))
@@ -200,6 +213,12 @@ export function compareIsoDateStrings(
 
 const MS_PER_UTC_DAY = 86_400_000
 
+const toExactUtcDateEpochMs = (year: number, month: number, day: number): number => {
+	const dt = new Date(0)
+	dt.setUTCFullYear(year, month - 1, day)
+	return dt.getTime()
+}
+
 export function diffIsoDatesInDays(
 	fromDate: IsoDateString,
 	toDate: IsoDateString
@@ -209,12 +228,16 @@ export function diffIsoDatesInDays(
 	if (fromParts === null || toParts === null) {
 		return 0
 	}
-	const fromUtcMs = Date.UTC(
+	const fromUtcMs = toExactUtcDateEpochMs(
 		fromParts.year,
-		fromParts.month - 1,
+		fromParts.month,
 		fromParts.day
 	)
-	const toUtcMs = Date.UTC(toParts.year, toParts.month - 1, toParts.day)
+	const toUtcMs = toExactUtcDateEpochMs(
+		toParts.year,
+		toParts.month,
+		toParts.day
+	)
 	return Math.round((toUtcMs - fromUtcMs) / MS_PER_UTC_DAY)
 }
 

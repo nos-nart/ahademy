@@ -367,4 +367,37 @@ describe("Comark ::link-preview codec and Schema", () => {
 			hasClosingFence: false
 		})
 	})
+
+	it("preserves indices across Turkish U+0130, unquoted apostrophes, unclosed title tags, and nested ::link-preview directives", () => {
+		const dottedI = parseOpenGraphHtml(
+			'<html><head><!-- İstanbul --><title>Real Title</title><meta property="og:title" content="OG Title"></head></html>',
+			"https://example.com/page"
+		)
+		expect(dottedI.title).toBe("OG Title")
+
+		const unquotedApos = parseOpenGraphHtml(
+			'<head><meta name=author content=O\'Reilly><meta property="og:title" content="After Apostrophe"></head>',
+			"https://example.com/page"
+		)
+		expect(unquotedApos.title).toBe("After Apostrophe")
+
+		const t0 = Date.now()
+		parseOpenGraphHtml(
+			"<title>".repeat(9000) + "</titlex".repeat(8500),
+			"https://example.com/page"
+		)
+		expect(Date.now() - t0).toBeLessThan(500)
+
+		const nested = [
+			':::trap-alert{title="Watch"}',
+			'::link-preview{url="https://example.com"}',
+			":::"
+		]
+		expect(matchLinkPreviewBlockAtLine(nested, 1)).toEqual({
+			openLineIndex: 1,
+			closeLineIndex: 1,
+			colonCount: 2,
+			hasClosingFence: false
+		})
+	})
 })

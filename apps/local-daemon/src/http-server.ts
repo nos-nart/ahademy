@@ -57,8 +57,8 @@ const readBodyString = (
 			if (totalBytes > maxBytes) {
 				settled = true
 				cleanup()
+				req.pause()
 				resume(Effect.fail(new Error("Request body too large")))
-				req.destroy()
 				return
 			}
 			chunks.push(chunk)
@@ -243,12 +243,14 @@ export const startDaemonHttpServer = (
 							Effect.result(readBodyString(req))
 						)
 						if (bodyOutcome._tag === "Failure") {
+							res.setHeader("connection", "close")
 							writeJsonResponse(
 								res,
 								400,
 								encodeJsonError(bodyOutcome.failure.message),
 								corsOrigin
 							)
+							req.resume()
 							return
 						}
 						const decoded = await Effect.runPromise(
@@ -281,6 +283,7 @@ export const startDaemonHttpServer = (
 								: {})
 						})
 
+						let streamCompleted = false
 						let streamFiber: Fiber.Fiber<void, never> | null = null
 						streamFiber = Effect.runFork(
 							config.registry.streamChat(decoded.success).pipe(
@@ -307,6 +310,7 @@ export const startDaemonHttpServer = (
 								),
 								Effect.ensuring(
 									Effect.sync(() => {
+										streamCompleted = true
 										if (streamFiber !== null) {
 											activeStreamFibers.delete(streamFiber)
 										}
@@ -318,7 +322,9 @@ export const startDaemonHttpServer = (
 							)
 						)
 						const currentFiber = streamFiber
-						activeStreamFibers.add(currentFiber)
+						if (!streamCompleted) {
+							activeStreamFibers.add(currentFiber)
+						}
 
 						const interruptIfIncomplete = () => {
 							if (!res.writableEnded) {
@@ -372,17 +378,18 @@ export const startDaemonHttpServer = (
 		),
 		({ server, activeStreamFibers }) =>
 			Effect.gen(function* () {
+				const closeDone = new Promise<void>((resolve) => {
+					server.close(() => {
+						resolve()
+					})
+				})
 				const fibers = Array.from(activeStreamFibers)
 				activeStreamFibers.clear()
 				yield* Effect.forEach(fibers, (f) => Fiber.interrupt(f), {
 					concurrency: "unbounded",
 					discard: true
 				})
-				yield* Effect.callback<void>((resume) => {
-					server.close(() => {
-						resume(Effect.void)
-					})
-					server.closeAllConnections()
-				})
+				server.closeAllConnections()
+				yield* Effect.promise(() => closeDone)
 			})
 	).pipe(Effect.map(({ port }) => ({ port })))

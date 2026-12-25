@@ -101,6 +101,12 @@ export interface CurriculumIndexRepositoryService {
 			readonly updatedAt?: Date | undefined
 		}
 	) => Effect.Effect<ExamIndexRow>
+	readonly upsertExamWithQuestions: (
+		row: Omit<ExamIndexRow, "updatedAt"> & {
+			readonly updatedAt?: Date | undefined
+		},
+		questions: ReadonlyArray<Omit<ExamQuestionIndexRow, "createdAt">>
+	) => Effect.Effect<ExamIndexRow>
 	readonly deleteExamIndexRow: (
 		examId: ExamId
 	) => Effect.Effect<boolean>
@@ -466,6 +472,67 @@ export const makeDrizzleCurriculumIndexRepository = (
 				updatedAt
 			}
 		}),
+		upsertExamWithQuestions: Effect.fn(
+			"CurriculumIndexRepository.upsertExamWithQuestions"
+		)(function*(row, questions) {
+			const updatedAt = row.updatedAt ?? new Date()
+			yield* db
+				.transaction((tx) =>
+					Effect.gen(function*() {
+						yield* tx
+							.insert(examsIndex)
+							.values({
+								examId: row.examId,
+								stage: row.stage,
+								gradeOrTrack: row.gradeOrTrack,
+								subject: row.subject,
+								examCategory: row.examCategory,
+								title: row.title,
+								durationSeconds: row.durationSeconds,
+								r2Key: row.r2Key,
+								version: row.version,
+								updatedAt
+							})
+							.onConflictDoUpdate({
+								target: examsIndex.examId,
+								set: {
+									stage: row.stage,
+									gradeOrTrack: row.gradeOrTrack,
+									subject: row.subject,
+									examCategory: row.examCategory,
+									title: row.title,
+									durationSeconds: row.durationSeconds,
+									r2Key: row.r2Key,
+									version: row.version,
+									updatedAt
+								}
+							})
+						yield* tx
+							.delete(examQuestionsIndex)
+							.where(eq(examQuestionsIndex.examId, row.examId))
+						if (questions.length === 0) {
+							return
+						}
+						yield* tx.insert(examQuestionsIndex).values(
+							questions.map((q) => ({
+								questionId: q.questionId,
+								examId: q.examId,
+								conceptId: q.conceptId ?? null,
+								partKind: q.partKind,
+								examSource: q.examSource ?? "",
+								examYear: q.examYear ?? null,
+								difficultyTier: q.difficultyTier ?? null,
+								promptPreview: q.promptPreview
+							}))
+						)
+					})
+				)
+				.pipe(Effect.orDie)
+			return {
+				...row,
+				updatedAt
+			}
+		}),
 		deleteExamIndexRow: Effect.fn(
 			"CurriculumIndexRepository.deleteExamIndexRow"
 		)(function*(examId) {
@@ -620,6 +687,30 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 					updatedAt: row.updatedAt ?? new Date()
 				}
 				examsById.set(row.examId, record)
+				return record
+			})
+		}),
+		upsertExamWithQuestions: Effect.fn(
+			"CurriculumIndexRepository.upsertExamWithQuestions"
+		)(function*(row, questions) {
+			return yield* Effect.sync(() => {
+				const updatedAt = row.updatedAt ?? new Date()
+				const record: ExamIndexRow = {
+					...row,
+					updatedAt
+				}
+				examsById.set(row.examId, record)
+				for (const [qid, existing] of examQuestionsById.entries()) {
+					if (existing.examId === row.examId) {
+						examQuestionsById.delete(qid)
+					}
+				}
+				for (const q of questions) {
+					examQuestionsById.set(`${q.examId}::${q.questionId}`, {
+						...q,
+						createdAt: updatedAt
+					})
+				}
 				return record
 			})
 		}),

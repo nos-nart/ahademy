@@ -90,6 +90,20 @@ export function installVitePreloadErrorHandler(): void {
 		return
 	}
 	vitePreloadErrorHandlerInstalled = true
+	if (
+		typeof document !== "undefined" &&
+		document.readyState === "complete"
+	) {
+		clearDynamicImportReloadGuard("vite:preloadError")
+	} else {
+		window.addEventListener(
+			"load",
+			() => {
+				clearDynamicImportReloadGuard("vite:preloadError")
+			},
+			{ once: true }
+		)
+	}
 	window.addEventListener("vite:preloadError", (event) => {
 		if (consumeDynamicImportReloadGuard("vite:preloadError")) {
 			event.preventDefault()

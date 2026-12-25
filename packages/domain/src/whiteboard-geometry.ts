@@ -605,7 +605,7 @@ export function resolveWhiteboardArrowGeometry(
 
 	const rawBend =
 		arrow.bend !== undefined && Number.isFinite(arrow.bend)
-			? arrow.bend
+			? Math.max(-100_000, Math.min(100_000, arrow.bend))
 			: explicitKind === "arc"
 				? Math.min(48, Math.max(16, (Number.isFinite(rawLen) ? rawLen : 0) * 0.18))
 				: 0

@@ -1147,11 +1147,28 @@ export function projectMathGeometry2DToSvg(
 		maxY = Math.max(maxY, spec.coordinateGrid.maxY + 16)
 	}
 	for (const seg of segments) {
+		minX = Math.min(minX, seg.x1 - 12, seg.x2 - 12)
+		minY = Math.min(minY, seg.y1 - 12, seg.y2 - 12)
+		maxX = Math.max(maxX, seg.x1 + 12, seg.x2 + 12)
+		maxY = Math.max(maxY, seg.y1 + 12, seg.y2 + 12)
 		if (seg.label !== undefined) {
 			minX = Math.min(minX, seg.labelX - 14)
 			minY = Math.min(minY, seg.labelY - 14)
 			maxX = Math.max(maxX, seg.labelX + 14)
 			maxY = Math.max(maxY, seg.labelY + 14)
+		}
+	}
+	for (const poly of polygons) {
+		for (const pair of poly.pointsStr.split(/\s+/)) {
+			const [pxRaw, pyRaw] = pair.split(",")
+			const px = Number(pxRaw)
+			const py = Number(pyRaw)
+			if (Number.isFinite(px) && Number.isFinite(py)) {
+				minX = Math.min(minX, px - 12)
+				minY = Math.min(minY, py - 12)
+				maxX = Math.max(maxX, px + 12)
+				maxY = Math.max(maxY, py + 12)
+			}
 		}
 	}
 	for (const ang of angles) {

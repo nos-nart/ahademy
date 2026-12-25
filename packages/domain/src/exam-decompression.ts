@@ -21,14 +21,20 @@ export function uint8ArrayToBase64(bytes: Uint8Array): string {
 	return btoa(binary)
 }
 
+const DECOMPRESSION_LIMIT_PREFIX = "Decompressed stream exceeded limit of "
+
+export const isDecompressionLimitError = (error: ExamParseError): boolean =>
+	error.reason === "DECOMPRESSION_FAILED" &&
+	error.message.includes(DECOMPRESSION_LIMIT_PREFIX)
+
 const readStreamWithByteLimit = async (
 	readable: ReadableStream<Uint8Array>,
 	maxBytes: number
 ): Promise<Uint8Array> => {
-	if (maxBytes < 0) {
+	if (!Number.isFinite(maxBytes) || maxBytes < 0) {
 		await readable.cancel().catch(() => undefined)
 		throw new Error(
-			`Decompressed stream exceeded limit of ${String(maxBytes)} bytes.`
+			`${DECOMPRESSION_LIMIT_PREFIX}${String(maxBytes)} bytes.`
 		)
 	}
 	const reader = readable.getReader()
@@ -138,8 +144,15 @@ export const inflateCompressedBytes = Effect.fn(
 	)
 	for (const nextFormat of fallbackFormats) {
 		attempt = attempt.pipe(
-			Effect.catch(() =>
-				inflateWithSingleFormat(compressed, nextFormat, archiveFormat, maxBytes)
+			Effect.catch((err) =>
+				isDecompressionLimitError(err)
+					? Effect.fail(err)
+					: inflateWithSingleFormat(
+							compressed,
+							nextFormat,
+							archiveFormat,
+							maxBytes
+						)
 			)
 		)
 	}

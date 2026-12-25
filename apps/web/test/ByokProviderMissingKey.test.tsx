@@ -218,5 +218,31 @@ describe("BYOK provider-specific missing API key errors and setup guides", () =>
 				expect(prompt?.quickGuide?.slot).toBe(entry.expectedGuideSlot)
 			}
 		}
+
+		// Cleared API key takes precedence over a stale failed connection probe
+		const clearedKeyPrompt = resolveActiveProviderSetupPrompt({
+			provider: "gemini",
+			selectedModel: "gemini-2.5-flash",
+			hasKey: false,
+			probe: {
+				provider: "gemini",
+				status: "error",
+				authStatus: "unknown",
+				endpoint: "https://generativelanguage.googleapis.com",
+				discoveredModels: [],
+				selectedModelAvailable: null,
+				latencyMs: 50,
+				failure: {
+					class: "provider_error",
+					statusCode: 500,
+					retryable: true,
+					message: "Stale error"
+				}
+			},
+			byokMessages: MESSAGES.en.byok,
+			workspaceCopy: MESSAGES.en.tutorWorkspace
+		})
+		expect(clearedKeyPrompt?.kind).toBe("missing_api_key")
+		expect(clearedKeyPrompt?.canTestInline).toBe(false)
 	})
 })

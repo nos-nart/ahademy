@@ -23,6 +23,7 @@ export class PromoteAdminError extends Schema.TaggedError<PromoteAdminError>()(
 			"MISSING_EMAIL",
 			"INVALID_ARGUMENT",
 			"USER_NOT_FOUND",
+			"AMBIGUOUS_EMAIL",
 			"DATABASE_ERROR"
 		]),
 		message: Schema.String
@@ -85,7 +86,7 @@ export const parsePromoteAdminArgs = (
 }
 
 export const PROMOTE_USER_ROLE_SQL =
-	"UPDATE users SET role = $1, updated_at = NOW() WHERE LOWER(email) = LOWER($2) OR (normalized_email IS NOT NULL AND LOWER(normalized_email) = LOWER($2)) RETURNING id, email, name, role"
+	"WITH matched AS (SELECT id FROM users WHERE LOWER(email) = LOWER($2) OR (normalized_email IS NOT NULL AND LOWER(normalized_email) = LOWER($2))) UPDATE users SET role = $1, updated_at = NOW() WHERE id IN (SELECT id FROM matched) AND (SELECT COUNT(*) FROM matched) = 1 RETURNING id, email, name, role"
 
 export interface SqlRoleUpdateExecutor {
 	readonly query: (
@@ -138,6 +139,13 @@ export const setUserRoleByEmail = Effect.fn(
 						message: `Failed to update user role in PostgreSQL: ${String(cause)}`
 					})
 			})
+
+			if (queryResult.rows.length > 1) {
+				return yield* new PromoteAdminError({
+					reason: "AMBIGUOUS_EMAIL",
+					message: `Multiple accounts matched email "${email}" (${queryResult.rows.length} rows). Resolve duplicate email/normalized_email records before changing roles.`
+				})
+			}
 
 			const firstRow = queryResult.rows[0]
 			if (firstRow === undefined) {

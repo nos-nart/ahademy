@@ -18,14 +18,18 @@ export const desktopUpdateStatusAtom = Atom.make<DesktopUpdateStatus>({
 
 export const desktopUpdateDismissedKeyAtom = Atom.make<string | null>(null)
 
+let latestDesktopSnapshotsSeq = 0
+
 export const desktopUpdateSyncAtom = Atom.make((get) => {
 	const bridge = getDesktopBridge()
 	if (bridge === undefined) {
 		return
 	}
 	let disposed = false
+	let receivedLiveEvent = false
 	const unsub = bridge.updates.onStatusChange((status) => {
 		if (!disposed) {
+			receivedLiveEvent = true
 			get.set(desktopUpdateDismissedKeyAtom, null)
 			get.set(desktopUpdateStatusAtom, status)
 		}
@@ -34,11 +38,14 @@ export const desktopUpdateSyncAtom = Atom.make((get) => {
 		disposed = true
 		unsub()
 	})
-	void bridge.updates.getStatus().then((status) => {
-		if (!disposed && status._tag !== "Idle") {
-			get.set(desktopUpdateStatusAtom, status)
-		}
-	})
+	void bridge.updates
+		.getStatus()
+		.then((status) => {
+			if (!disposed && !receivedLiveEvent && status._tag !== "Idle") {
+				get.set(desktopUpdateStatusAtom, status)
+			}
+		})
+		.catch(() => undefined)
 })
 
 export const desktopSnapshotsSyncAtom = Atom.make((get) => {
@@ -46,6 +53,7 @@ export const desktopSnapshotsSyncAtom = Atom.make((get) => {
 		return
 	}
 	let disposed = false
+	const requestSeq = ++latestDesktopSnapshotsSeq
 	get.addFinalizer(() => {
 		disposed = true
 	})
@@ -54,11 +62,13 @@ export const desktopSnapshotsSyncAtom = Atom.make((get) => {
 			const runtime = yield* ProviderRuntimeService
 			return yield* runtime.listSnapshots()
 		})
-	).then((snapshots) => {
-		if (!disposed) {
-			get.set(desktopSnapshotsAtom, snapshots)
-		}
-	})
+	)
+		.then((snapshots) => {
+			if (!disposed && requestSeq === latestDesktopSnapshotsSeq) {
+				get.set(desktopSnapshotsAtom, snapshots)
+			}
+		})
+		.catch(() => undefined)
 })
 
 export async function refreshDesktopSnapshotsInRegistry(
@@ -67,12 +77,16 @@ export async function refreshDesktopSnapshotsInRegistry(
 	if (getDesktopBridge() === undefined) {
 		return []
 	}
+	const requestSeq = ++latestDesktopSnapshotsSeq
 	const snapshots = await runAppEffect(
 		Effect.gen(function* () {
 			const runtime = yield* ProviderRuntimeService
 			return yield* runtime.refreshAllSnapshots()
 		})
 	)
-	registry.set(desktopSnapshotsAtom, snapshots)
-	return snapshots
+	if (requestSeq === latestDesktopSnapshotsSeq) {
+		registry.set(desktopSnapshotsAtom, snapshots)
+		return snapshots
+	}
+	return registry.get(desktopSnapshotsAtom)
 }

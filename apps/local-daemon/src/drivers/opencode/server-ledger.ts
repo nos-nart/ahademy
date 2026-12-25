@@ -61,13 +61,27 @@ export const removeOpenCodeLedgerEntry = (
 		)
 	})
 
-const matchesExpectedProcessIdentity = (
+type LedgerProcessIdentity = "match" | "mismatch" | "unknown"
+
+const isOpenCodeServeCommandForPort = (
+	commandLine: string,
+	port: number
+): boolean => {
+	const lower = commandLine.toLowerCase()
+	if (!lower.includes("opencode") || !/\bserve\b/.test(lower)) {
+		return false
+	}
+	const portPattern = new RegExp(`(?:--port(?:=|\\s+)|-p\\s+)${port}(?!\\d)`)
+	return portPattern.test(lower)
+}
+
+const inspectExpectedProcessIdentity = (
 	entry: OpenCodeLedgerEntry
-): Effect.Effect<boolean> =>
+): Effect.Effect<LedgerProcessIdentity> =>
 	Effect.gen(function* () {
 		const alive = yield* isPidAlive(entry.pid)
 		if (!alive) {
-			return false
+			return "mismatch"
 		}
 		if (process.platform === "win32") {
 			const winCmd = yield* runCaptureCommand({
@@ -80,14 +94,24 @@ const matchesExpectedProcessIdentity = (
 				],
 				timeoutMs: 2000
 			})
-			return winCmd !== null && winCmd.toLowerCase().includes("opencode")
+			if (winCmd === null) {
+				return "unknown"
+			}
+			return isOpenCodeServeCommandForPort(winCmd, entry.port)
+				? "match"
+				: "mismatch"
 		}
 		const commandLine = yield* runCaptureCommand({
 			command: "ps",
 			args: ["-p", String(entry.pid), "-o", "command="],
 			timeoutMs: 2000
 		})
-		return commandLine !== null && commandLine.toLowerCase().includes("opencode")
+		if (commandLine === null) {
+			return "unknown"
+		}
+		return isOpenCodeServeCommandForPort(commandLine, entry.port)
+			? "match"
+			: "mismatch"
 	})
 
 export const reapOrphanOpenCodeServers = Effect.fn(
@@ -118,21 +142,26 @@ export const reapOrphanOpenCodeServers = Effect.fn(
 		const decoded = yield* Effect.result(
 			Schema.decodeUnknownEffect(OpenCodeLedgerJsonSchema)(raw)
 		)
+		let shouldDeleteLedger = true
 		if (decoded._tag === "Success") {
-			const shouldKill = yield* matchesExpectedProcessIdentity(decoded.success)
-			if (shouldKill) {
+			const identity = yield* inspectExpectedProcessIdentity(decoded.success)
+			if (identity === "match") {
 				yield* terminateProcessGroup(decoded.success.pid, 1000)
 				reapedCount += 1
+			} else if (identity === "unknown") {
+				shouldDeleteLedger = false
 			}
 		}
-		yield* Effect.result(
-			Effect.try({
-				try: () => {
-					NodeFS.rmSync(fullPath, { force: true })
-				},
-				catch: () => undefined
-			})
-		)
+		if (shouldDeleteLedger) {
+			yield* Effect.result(
+				Effect.try({
+					try: () => {
+						NodeFS.rmSync(fullPath, { force: true })
+					},
+					catch: () => undefined
+				})
+			)
+		}
 	}
 	return reapedCount
 })

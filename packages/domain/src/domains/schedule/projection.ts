@@ -86,7 +86,10 @@ export function projectScheduleRange(
 
 	const windowDates: Array<IsoDateString> = []
 	for (let offset = 0; offset < clampedDays; offset += 1) {
-		windowDates.push(addDaysIsoDate(startDate, offset))
+		const nextDate = addDaysIsoDate(startDate, offset)
+		if (windowDates.length === 0 || windowDates[windowDates.length - 1] !== nextDate) {
+			windowDates.push(nextDate)
+		}
 	}
 	const endDate = windowDates[windowDates.length - 1]
 	if (endDate === undefined) {

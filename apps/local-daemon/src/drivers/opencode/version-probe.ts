@@ -1,3 +1,4 @@
+import { executeHttpTextWithTotalTimeout } from "@ahademy/domain/http-client"
 import { runCaptureCommand } from "@ahademy/local-runtime/process-group"
 import { Duration, Effect, Option, Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
@@ -112,17 +113,18 @@ export const probeOpenCodeServerEndpoint = Effect.fn(
 				: baseReq
 
 		const outcome = yield* Effect.result(
-			input.httpClient.execute(req).pipe(
-				Effect.timeout(Duration.seconds(5)),
-				Effect.flatMap((res) =>
-					Effect.map(res.text, (body) =>
-						classifyOpenCodeProbeHttpResponse({
-							path,
-							status: res.status,
-							contentType: res.headers["content-type"],
-							body
-						})
-					)
+			executeHttpTextWithTotalTimeout(
+				input.httpClient,
+				req,
+				Duration.seconds(5)
+			).pipe(
+				Effect.map((res) =>
+					classifyOpenCodeProbeHttpResponse({
+						path,
+						status: res.status,
+						contentType: res.headers["content-type"],
+						body: res.body
+					})
 				)
 			)
 		)

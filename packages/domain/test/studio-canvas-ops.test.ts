@@ -1197,4 +1197,35 @@ describe("Studio Canvas Ops compiler, focused serializer, linter, and upgraded m
 			expect(hugeCoord.strokeWidth).toBeGreaterThanOrEqual(0.5)
 		}
 	})
+
+	it("detaches bound arrows on place/align/distribute and clamps huge bend, angle, and gap values", () => {
+		const placed = compileWhiteboardOps(emptyWhiteboardScene(), [
+			{ op: "add", id: "a", kind: "rectangle", x: 0, y: 0, w: 100, h: 60 },
+			{ op: "add", id: "b", kind: "rectangle", x: 300, y: 0, w: 100, h: 60 },
+			{ op: "connect", id: "arr", fromId: "a", toId: "b" },
+			{ op: "place", id: "arr", x: 500, y: 500 },
+			{ op: "connect", id: "curved", fromId: "a", toId: "b", bend: 1e307 },
+			{ op: "add", id: "rot", kind: "rectangle", x: 0, y: 200, w: 80, h: 40, angle: 1e307 },
+			{ op: "distribute", ids: ["a", "b"], axis: "horizontal", gap: 1e307 }
+		])
+		const arr = placed.nextScene.elements.find((e) => e.id === "arr")
+		expect(arr?.type).toBe("arrow")
+		if (arr?.type === "arrow") {
+			expect(arr.startBinding).toBeNull()
+			expect(arr.endBinding).toBeNull()
+			expect(arr.x).toBe(500)
+			expect(arr.y).toBe(500)
+		}
+		const curved = placed.nextScene.elements.find((e) => e.id === "curved")
+		expect(curved?.type).toBe("arrow")
+		if (curved?.type === "arrow") {
+			expect(Number.isFinite(curved.bend)).toBe(true)
+			expect(Math.abs(curved.bend ?? 0)).toBeLessThanOrEqual(20_000)
+		}
+		const rot = placed.nextScene.elements.find((e) => e.id === "rot")
+		expect(Number.isFinite(rot?.angle)).toBe(true)
+		const b = placed.nextScene.elements.find((e) => e.id === "b")
+		expect(Number.isFinite(b?.x)).toBe(true)
+		expect(Math.abs(b?.x ?? 0)).toBeLessThanOrEqual(100_000)
+	})
 })

@@ -48,6 +48,7 @@ export interface OpenCodeServerOwner {
 }
 
 interface OwnerState {
+	closed: boolean
 	server: ManagedOpenCodeServer | null
 	serverScope: Scope.Closeable | null
 	borrowers: number
@@ -63,7 +64,7 @@ const appendBoundedRing = (current: string, chunk: string): string => {
 }
 
 const parseListeningUrl = (output: string): string | null => {
-	const match = output.match(/server listening on (https?:\/\/[^\s]+)/i)
+	const match = output.match(/server listening on (https?:\/\/[^\s]+)\s/i)
 	if (match === null || match[1] === undefined) {
 		return null
 	}
@@ -83,6 +84,7 @@ export const makeOpenCodeServerOwner = (input: {
 		const idleTtlMs = input.idleTtlMs ?? OPENCODE_SERVER_IDLE_TTL_MS
 		const binaryPath = input.binaryPath ?? "opencode"
 		const state: OwnerState = {
+			closed: false,
 			server: null,
 			serverScope: null,
 			borrowers: 0,
@@ -162,15 +164,6 @@ export const makeOpenCodeServerOwner = (input: {
 						})
 				})
 
-				const childPid = spawnResult.pid
-				if (childPid === undefined || childPid <= 0) {
-					return yield* new ProviderRuntimeError({
-						provider: "opencode",
-						reason: "spawn_failed",
-						message: "opencode serve started without a valid process ID."
-					})
-				}
-
 				let exited = false
 				let earlyExitCode: number | null = null
 				let earlySpawnError: Error | null = null
@@ -182,7 +175,17 @@ export const makeOpenCodeServerOwner = (input: {
 				const captureEarlyError = (err: Error) => {
 					earlySpawnError = err
 				}
+				// Attach before checking spawnResult.pid so ENOENT/EACCES never crashes the process.
 				spawnResult.once("error", captureEarlyError)
+
+				const childPid = spawnResult.pid
+				if (childPid === undefined || childPid <= 0) {
+					return yield* new ProviderRuntimeError({
+						provider: "opencode",
+						reason: "spawn_failed",
+						message: "opencode serve started without a valid process ID."
+					})
+				}
 
 				yield* writeOpenCodeLedgerEntry(input.stateDir, {
 					pid: childPid,
@@ -195,7 +198,9 @@ export const makeOpenCodeServerOwner = (input: {
 				yield* Scope.addFinalizer(
 					serverScope,
 					Effect.gen(function* () {
-						yield* terminateProcessGroup(childPid, 1000)
+						if (!exited) {
+							yield* terminateProcessGroup(childPid, 1000)
+						}
 						yield* removeOpenCodeLedgerEntry(input.stateDir, childPid)
 					})
 				)
@@ -295,6 +300,15 @@ export const makeOpenCodeServerOwner = (input: {
 						message: "opencode serve rejected generated Basic authorization."
 					})
 				}
+				if (exited || probeResult === null) {
+					return yield* new ProviderRuntimeError({
+						provider: "opencode",
+						reason: "server_unready",
+						message: exited
+							? `opencode serve exited during startup probe (${earlyExitCode ?? "signal"}).`
+							: "opencode serve failed startup health verification."
+					})
+				}
 
 				const managed: ManagedOpenCodeServer = {
 					url: detectedUrl,
@@ -305,10 +319,7 @@ export const makeOpenCodeServerOwner = (input: {
 				}
 
 				spawnResult.once("exit", () => {
-					if (state.server === managed) {
-						state.server = null
-						state.borrowers = 0
-					}
+					Effect.runFork(mutex.withPermit(closeServer(managed)))
 				})
 
 				return managed
@@ -316,6 +327,13 @@ export const makeOpenCodeServerOwner = (input: {
 
 		const acquire = mutex.withPermit(
 			Effect.gen(function* () {
+				if (state.closed) {
+					return yield* new ProviderRuntimeError({
+						provider: "opencode",
+						reason: "owner_shutdown",
+						message: "OpenCode server owner has already shut down."
+					})
+				}
 				yield* cancelIdleClose
 				if (state.server !== null && state.server.isRunning()) {
 					state.borrowers += 1
@@ -327,6 +345,14 @@ export const makeOpenCodeServerOwner = (input: {
 				if (Exit.isFailure(started)) {
 					yield* Scope.close(serverScope, Exit.void)
 					return yield* Effect.failCause(started.cause)
+				}
+				if (state.closed) {
+					yield* Scope.close(serverScope, Exit.void)
+					return yield* new ProviderRuntimeError({
+						provider: "opencode",
+						reason: "owner_shutdown",
+						message: "OpenCode server owner shut down during startup."
+					})
 				}
 				state.server = started.value
 				state.serverScope = serverScope
@@ -370,6 +396,7 @@ export const makeOpenCodeServerOwner = (input: {
 
 		const shutdown = mutex.withPermit(
 			Effect.gen(function* () {
+				state.closed = true
 				yield* cancelIdleClose
 				state.borrowers = 0
 				yield* closeServer()

@@ -160,7 +160,7 @@ function resolveLanguageFamily(language: string): string {
 }
 
 const COMMON_TOKEN_BODY =
-	'"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|\\b\\d+(?:\\.\\d+)?\\b|\\b[\\p{L}_][\\p{L}\\p{N}_]*\\b|[=<>!+\\-*/%&|^~]+|\\s+'
+	'"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|(?<![\\p{L}\\p{N}_])\\d+(?:\\.\\d+)?(?![\\p{L}\\p{N}_])|(?<![\\p{L}\\p{N}_])[\\p{L}_][\\p{L}\\p{N}_]*(?![\\p{L}\\p{N}_])|[=<>!+\\-*/%&|^~]+|\\s+'
 
 const TOKEN_PATTERN_BY_FAMILY: Readonly<Record<string, RegExp>> = {
 	python: new RegExp(`(#[^\\n]*|${COMMON_TOKEN_BODY})`, "gu"),

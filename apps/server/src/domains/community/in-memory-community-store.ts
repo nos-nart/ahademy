@@ -10,6 +10,7 @@ import {
 	type LessonFeedbackRecord,
 	type LessonFeedbackSummary,
 	ReplyId,
+	ReplyNotFoundError,
 	ThreadId,
 	ThreadNotFoundError,
 	type ThreadReply,
@@ -20,8 +21,7 @@ import {
 import { Clock, Effect, Layer } from "effect"
 import {
 	type CommunitySeedState,
-	CommunityStore,
-	ReplyNotFoundError
+	CommunityStore
 } from "./community-store"
 
 export const makeInMemoryCommunityStoreLayer = (
@@ -160,6 +160,7 @@ export const makeInMemoryCommunityStoreLayer = (
 			createThread: Effect.fn("CommunityStore.createThread")(function*(input) {
 				yield* ensureNotBanned(input.authorId)
 				yield* validateMarkdownStemBlocks(input.bodyMarkdown)
+				yield* ensureNotBanned(input.authorId)
 				const threadId = ThreadId.makeUnsafe(`thread-${nextSeq++}`)
 				const created: ForumThread = {
 					threadId,
@@ -194,6 +195,15 @@ export const makeInMemoryCommunityStoreLayer = (
 				}
 				yield* validateMarkdownStemBlocks(input.analogyMarkdown)
 				yield* validateMarkdownStemBlocks(input.backwardHintMarkdown)
+				yield* ensureNotBanned(input.authorId)
+				const latestThread = threadsById.get(input.threadId)
+				if (
+					!latestThread ||
+					latestThread.isHidden ||
+					isAuthorBanned(latestThread.authorId)
+				) {
+					return yield* new ThreadNotFoundError({ threadId: input.threadId })
+				}
 				const replyId = ReplyId.makeUnsafe(`reply-${nextSeq++}`)
 				const reply: ThreadReply = {
 					replyId,
@@ -206,8 +216,8 @@ export const makeInMemoryCommunityStoreLayer = (
 				}
 				repliesById.set(replyId, reply)
 				threadsById.set(input.threadId, {
-					...existingThread,
-					replyCount: existingThread.replyCount + 1
+					...latestThread,
+					replyCount: latestThread.replyCount + 1
 				})
 				return reply
 			}),
@@ -228,6 +238,7 @@ export const makeInMemoryCommunityStoreLayer = (
 			)(function*(input) {
 				yield* ensureNotBanned(input.authorId)
 				yield* validateMarkdownStemBlocks(input.bodyMarkdown)
+				yield* ensureNotBanned(input.authorId)
 				const analogyId = CommunityAnalogyId.makeUnsafe(`analogy-${nextSeq++}`)
 				const record: CommunityAnalogyRecord = {
 					analogyId,
@@ -427,6 +438,7 @@ export const makeInMemoryCommunityStoreLayer = (
 					if (trimmedComment !== undefined && trimmedComment.length > 0) {
 						yield* validateMarkdownStemBlocks(trimmedComment)
 					}
+					yield* ensureNotBanned(input.userId)
 					const nowMs = yield* Clock.currentTimeMillis
 					const record: LessonFeedbackRecord = {
 						feedbackId: LessonFeedbackId.makeUnsafe(`lf-${nextSeq++}`),

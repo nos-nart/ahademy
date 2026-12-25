@@ -36,6 +36,21 @@ import {
 	toggleCommunityThreadHiddenInAtoms,
 	unbanUserAccountInAtoms
 } from "../src/index"
+import {
+	EMPTY_LESSON_FOOTER_UI_STATE,
+	lessonFooterUiAtomFamily
+} from "../src/domains/community/atoms"
+import {
+	readConceptWhiteboardScene,
+	resetConceptStudioMachineCache
+} from "../src/domains/curriculum/study-studio/studio-machines"
+import {
+	examCatalogAtom,
+	hydrateExamCatalogFromRpc,
+	publishExamToAtoms,
+	removeExamFromAtoms
+} from "../src/domains/exam/atoms"
+import { wipeUserScopedSessionState } from "../src/domains/identity/atoms"
 import * as rpcClient from "../src/shared/rpc-client"
 
 interface CodeMirrorEditorViewHandle {
@@ -605,6 +620,242 @@ describe("Exam, Admin, and Community Wave 2 regressions", () => {
 			expect(rejectedProfile?.teacherVerificationStatus).toBe("rejected")
 			expect(rejectedProfile?.accountRole).toBe("student")
 			expect(rejectedProfile?.rejectionReason).toBe("Thiếu minh chứng")
+		} finally {
+			callSpy.mockRestore()
+			registry.dispose()
+			cleanup()
+		}
+	})
+
+	it("resets lessonFooterUiAtomFamily across repeated sign-outs, preserves confirmed baselines across overlapping feedback/ban mutations, and guards exam hydration against local mutations", async () => {
+		const registry = AtomRegistry.make()
+		const callSpy = vi.spyOn(rpcClient, "callAhademyRpc")
+		try {
+			// 1. lessonFooterUiAtomFamily resets on sign-out #1 AND sign-out #2
+			const footerAtom = lessonFooterUiAtomFamily("lesson-footer-repeat-reset")
+			registry.set(footerAtom, {
+				...EMPTY_LESSON_FOOTER_UI_STATE,
+				voteState: "unhelpful",
+				comment: "User A draft",
+				submitted: true
+			})
+			wipeUserScopedSessionState(registry)
+			expect(registry.get(footerAtom)).toEqual(EMPTY_LESSON_FOOTER_UI_STATE)
+
+			registry.set(footerAtom, {
+				...EMPTY_LESSON_FOOTER_UI_STATE,
+				voteState: "unhelpful",
+				comment: "User B draft",
+				submitted: false
+			})
+			wipeUserScopedSessionState(registry)
+			expect(registry.get(footerAtom)).toEqual(EMPTY_LESSON_FOOTER_UI_STATE)
+
+			// 2. Overlapping lesson feedback: stale rejection does not clobber newer vote, and second rejection restores confirmed baseline
+			const conceptId = ConceptId.makeUnsafe("chem-10-mol-mass")
+			let resolveFirstFeedback: ((val: unknown) => void) | undefined
+			let resolveSecondFeedback: ((val: unknown) => void) | undefined
+			let feedbackCalls = 0
+			callSpy.mockImplementation(async (tag) => {
+				if (tag === "SubmitLessonFeedback") {
+					feedbackCalls += 1
+					return new Promise((resolve) => {
+						if (feedbackCalls === 1) {
+							resolveFirstFeedback = resolve
+						} else {
+							resolveSecondFeedback = resolve
+						}
+					})
+				}
+				return null
+			})
+			const p1 = submitLessonFeedbackInAtoms(registry, {
+				conceptId,
+				isHelpful: true
+			})
+			const p2 = submitLessonFeedbackInAtoms(registry, {
+				conceptId,
+				isHelpful: false
+			})
+			resolveFirstFeedback?.(null) // rejected
+			await p1
+			const midState = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			)
+			expect(midState.lessonFeedbackByConceptId?.[conceptId]?.userVote).toBe(
+				"unhelpful"
+			)
+			resolveSecondFeedback?.(null) // also rejected -> must restore original confirmed baseline (undefined), not p1's helpful!
+			await p2
+			const finalFeedbackState = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			)
+			expect(finalFeedbackState.lessonFeedbackByConceptId?.[conceptId]).toBeUndefined()
+
+			// 3. Overlapping ban + unban: stale ban rejection does not clobber successful unban
+			signInUserInAtoms(registry, {
+				email: "admin@ahademy.vn",
+				displayName: "Admin",
+				accountRole: "admin"
+			})
+			let resolveBan: ((val: unknown) => void) | undefined
+			let resolveUnban: ((val: unknown) => void) | undefined
+			callSpy.mockImplementation(async (tag) => {
+				if (tag === "BanUserAccount") {
+					return new Promise((resolve) => {
+						resolveBan = resolve
+					})
+				}
+				if (tag === "UnbanUserAccount") {
+					return new Promise((resolve) => {
+						resolveUnban = resolve
+					})
+				}
+				return null
+			})
+			const banPromise = banUserAccountInAtoms(registry, {
+				userId: "u-overlap-mod",
+				banReason: "Spam",
+				hideUserContributions: false
+			})
+			const unbanPromise = unbanUserAccountInAtoms(registry, "u-overlap-mod")
+			resolveUnban?.({ userId: "u-overlap-mod", banned: false, banReason: "", hiddenPostCount: 0 })
+			await unbanPromise
+			resolveBan?.(null) // stale ban fails after unban already succeeded
+			await banPromise
+			const modState = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			)
+			expect(
+				modState.moderationUsers.find((u) => u.userId === "u-overlap-mod")
+					?.isBanned
+			).toBe(false)
+
+			// 4. Stale hydrateExamCatalogFromRpc cannot resurrect a locally deleted exam
+			const sampleExam = makeSampleExam("exam-no-resurrect", "Đề kiểm tra cũ")
+			publishExamToAtoms(registry, sampleExam)
+			let resolveHydrate: ((val: unknown) => void) | undefined
+			callSpy.mockImplementation(async (tag) => {
+				if (tag === "ListMockExamPacks") {
+					return new Promise((resolve) => {
+						resolveHydrate = resolve
+					})
+				}
+				return null
+			})
+			const hydratePromise = hydrateExamCatalogFromRpc(registry)
+			removeExamFromAtoms(registry, sampleExam.examId)
+			resolveHydrate?.([sampleExam])
+			await hydratePromise
+			const catalogAfterHydrate = AsyncResult.getOrElse(
+				registry.get(examCatalogAtom),
+				() => []
+			)
+			expect(
+				catalogAfterHydrate.some(
+					(entry) => entry.exam.examId === sampleExam.examId
+				)
+			).toBe(false)
+
+			// 5. Stale toggleCommunityThreadHiddenInAtoms settlement must not overwrite newer hide/unhide commit
+			const targetThreadId = ThreadId.makeUnsafe("th-overlap-toggle")
+			const currentCommunityForToggle = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			)
+			registry.set(
+				communityStateAtom,
+				AsyncResult.success({
+					...currentCommunityForToggle,
+					threads: [
+						{
+							thread: {
+								threadId: targetThreadId,
+								authorId: UserId.makeUnsafe("u-author-toggle"),
+								category: "concept_question",
+								title: "Overlap toggle thread",
+								bodyMarkdown: "Body",
+								replyCount: 0,
+								isHidden: false,
+								createdAtEpochMs: 1_700_000_000_000
+							},
+							replies: []
+						}
+					]
+				})
+			)
+			let resolveHide: ((val: unknown) => void) | undefined
+			let resolveUnhide: ((val: unknown) => void) | undefined
+			let toggleCall = 0
+			callSpy.mockImplementation(async (tag) => {
+				if (tag === "UpdateCommunityPost") {
+					toggleCall += 1
+					return new Promise((resolve) => {
+						if (toggleCall === 1) {
+							resolveHide = resolve
+						} else {
+							resolveUnhide = resolve
+						}
+					})
+				}
+				return null
+			})
+			const hideP = toggleCommunityThreadHiddenInAtoms(
+				registry,
+				targetThreadId,
+				true
+			)
+			const unhideP = toggleCommunityThreadHiddenInAtoms(
+				registry,
+				targetThreadId,
+				false
+			)
+			resolveUnhide?.({ threadId: targetThreadId, isHidden: false })
+			await unhideP
+			resolveHide?.({ threadId: targetThreadId, isHidden: true })
+			await hideP
+			const afterToggleState = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			)
+			expect(
+				afterToggleState.threads.find((t) => t.thread.threadId === targetThreadId)
+					?.thread.isHidden
+			).toBe(false)
+
+			// 6. resetConceptStudioMachineCache must unmount live machine atoms on Session 2+ as well as Session 1
+			const baseStudioReg = AtomRegistry.make()
+			let liveStudioMounts = 0
+			const origMount: typeof baseStudioReg.mount = baseStudioReg.mount.bind(baseStudioReg)
+			const instrumentedReg: typeof baseStudioReg = Object.create(baseStudioReg)
+			const wrappedMount: typeof baseStudioReg.mount = (atom) => {
+				liveStudioMounts += 1
+				const unmount = origMount(atom)
+				let released = false
+				return () => {
+					if (!released) {
+						released = true
+						liveStudioMounts -= 1
+						unmount()
+					}
+				}
+			}
+			Object.defineProperty(instrumentedReg, "mount", {
+				value: wrappedMount,
+				configurable: true
+			})
+			readConceptWhiteboardScene(instrumentedReg, ConceptId.makeUnsafe("c-studio-s1"))
+			expect(liveStudioMounts).toBeGreaterThan(0)
+			resetConceptStudioMachineCache(instrumentedReg)
+			expect(liveStudioMounts).toBe(0)
+			readConceptWhiteboardScene(instrumentedReg, ConceptId.makeUnsafe("c-studio-s2"))
+			expect(liveStudioMounts).toBeGreaterThan(0)
+			resetConceptStudioMachineCache(instrumentedReg)
+			expect(liveStudioMounts).toBe(0)
+			baseStudioReg.dispose()
 		} finally {
 			callSpy.mockRestore()
 			registry.dispose()

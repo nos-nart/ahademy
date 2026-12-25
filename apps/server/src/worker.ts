@@ -44,7 +44,12 @@ import { Effect, Exit, Layer, Option, Result, Schema, Scope } from "effect"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { AdminRpcHandlersLive } from "./domains/admin/admin-store"
-import { makeRpcSessionAuthLayer, RpcSessionAuth } from "./domains/admin/current-auth-actor"
+import {
+	isValidHttpHeaderName,
+	makeRpcSessionAuthLayer,
+	RpcSessionAuth,
+	toWebHeadersFromRpcHeaders
+} from "./domains/admin/current-auth-actor"
 import {
 	makeDrizzleAndR2CurriculumAdminLayers,
 	makeSharedCurriculumAndAdminStoreLayers
@@ -206,9 +211,11 @@ export const makeDefaultRpcHandlersLayer = (
 	Layer.unwrap(
 		Effect.sync(() => {
 			const sharedExamsMap = new Map<ExamId, MockExam>()
+			const sharedExamUpdatedAtById = new Map<ExamId, number>()
 			const sharedUsersMap = persistence?.sharedUsersMap ?? new Map<UserId, AuthUserActor>()
 			const sharedThreadsMap = new Map<ThreadId, ForumThread>()
 			const sharedAnalogiesMap = new Map<CommunityAnalogyId, CommunityAnalogyRecord>()
+			const useInMemoryBanOverlay = persistence?.databaseClient === undefined
 			const databaseClientLayer =
 				persistence?.databaseClient !== undefined
 					? Layer.succeed(DatabaseClient, persistence.databaseClient)
@@ -217,6 +224,7 @@ export const makeDefaultRpcHandlersLayer = (
 				databaseClientLayer !== undefined && persistence?.r2Bucket !== undefined
 					? makeDrizzleAndR2CurriculumAdminLayers(persistence.r2Bucket, {
 							sharedExamsMap,
+							sharedExamUpdatedAtById,
 							sharedUsersMap,
 							sharedThreadsMap,
 							sharedAnalogiesMap
@@ -224,6 +232,7 @@ export const makeDefaultRpcHandlersLayer = (
 					: makeSharedCurriculumAndAdminStoreLayers({
 							db: persistence?.databaseClient,
 							sharedExamsMap,
+							sharedExamUpdatedAtById,
 							sharedUsersMap,
 							sharedThreadsMap,
 							sharedAnalogiesMap
@@ -237,7 +246,9 @@ export const makeDefaultRpcHandlersLayer = (
 							upstream.resolveSessionActor(headers).pipe(
 								Effect.map(
 									Option.map((actor) =>
-										mergeActorWithBanOverlay(actor, sharedUsersMap.get(actor.id))
+										useInMemoryBanOverlay
+											? mergeActorWithBanOverlay(actor, sharedUsersMap.get(actor.id))
+											: actor
 									)
 								)
 							)
@@ -253,10 +264,12 @@ export const makeDefaultRpcHandlersLayer = (
 				databaseClientLayer !== undefined && persistence?.r2Bucket !== undefined
 					? makeDrizzleAndR2ExamAndProgressLayer(persistence.r2Bucket, {
 							sharedExamsMap,
+							sharedExamUpdatedAtById,
 							sharedUsersMap
 						}).pipe(Layer.provide(databaseClientLayer))
 					: makeInMemoryExamAndProgressLayer({
 							sharedExamsMap,
+							sharedExamUpdatedAtById,
 							sharedUsersMap
 						})
 			const examAndProgressDepsLayer = Layer.merge(
@@ -348,6 +361,182 @@ const encodeAuthRouteErrorJson = Schema.encodeSync(
 	Schema.fromJsonString(AuthRouteErrorResponseSchema)
 )
 
+const RpcNdjsonHeaderPairSchema = Schema.Tuple([Schema.String, Schema.String])
+const decodeRpcNdjsonHeaderPairOption = Schema.decodeUnknownOption(
+	RpcNdjsonHeaderPairSchema
+)
+const decodeRpcNdjsonHeadersArrayOption = Schema.decodeUnknownOption(
+	Schema.Array(Schema.Unknown)
+)
+
+const RpcNdjsonGenericObjectSchema = Schema.Record(
+	Schema.String,
+	Schema.Unknown
+)
+const RpcNdjsonLineSchema = Schema.Union([
+	RpcNdjsonGenericObjectSchema,
+	Schema.Array(RpcNdjsonGenericObjectSchema)
+])
+
+const decodeRpcNdjsonLineOption = Schema.decodeUnknownOption(
+	Schema.fromJsonString(RpcNdjsonLineSchema)
+)
+const encodeRpcNdjsonLineSync = Schema.encodeSync(
+	Schema.fromJsonString(RpcNdjsonLineSchema)
+)
+
+const RPC_PROTECTED_TRANSPORT_HEADERS = new Set([
+	"cookie",
+	"authorization"
+])
+
+const isRpcRequestPathname = (pathname: string): boolean => {
+	const withoutMatrix = pathname.split(";")[0] ?? pathname
+	const collapsed = withoutMatrix.replace(/\/+/g, "/")
+	const normalized =
+		collapsed.length > 1 ? collapsed.replace(/\/+$/, "") : collapsed
+	return normalized.toLowerCase() === "/rpc"
+}
+
+const isAllowedRpcContentType = (rawContentType: string | null): boolean => {
+	if (rawContentType === null) {
+		return false
+	}
+	const mediaType = rawContentType.split(";")[0]?.trim().toLowerCase() ?? ""
+	return (
+		mediaType === "application/x-ndjson" ||
+		mediaType === "application/ndjson" ||
+		mediaType === "application/json"
+	)
+}
+
+const validateRpcCsrfBoundary = (
+	method: string,
+	pathname: string,
+	headers: Headers,
+	trustedOrigins: ReadonlySet<string>,
+	betterAuthOrigin: string
+): { readonly status: 403 | 415; readonly error: string } | undefined => {
+	if (
+		!isRpcRequestPathname(pathname) ||
+		method === "GET" ||
+		method === "HEAD" ||
+		method === "OPTIONS"
+	) {
+		return undefined
+	}
+	const rawOrigin = headers.get("origin")?.trim()
+	const hasOrigin = rawOrigin !== undefined && rawOrigin.length > 0
+	const isTrustedOrigin =
+		hasOrigin &&
+		(trustedOrigins.has(rawOrigin) || rawOrigin === betterAuthOrigin)
+	if (hasOrigin && !isTrustedOrigin) {
+		return { status: 403, error: "Untrusted RPC origin" }
+	}
+	const secFetchSite = headers.get("sec-fetch-site")?.trim().toLowerCase()
+	if (secFetchSite === "cross-site" && !isTrustedOrigin) {
+		return { status: 403, error: "Cross-site RPC request blocked" }
+	}
+	if (!isAllowedRpcContentType(headers.get("content-type"))) {
+		return { status: 415, error: "Unsupported RPC Content-Type" }
+	}
+	return undefined
+}
+
+interface SanitizedRpcEnvelopeResult {
+	readonly envelope: typeof RpcNdjsonGenericObjectSchema.Type
+	readonly changed: boolean
+}
+
+const sanitizeRpcEnvelopeObject = (
+	envelope: typeof RpcNdjsonGenericObjectSchema.Type
+): SanitizedRpcEnvelopeResult => {
+	if (!Object.hasOwn(envelope, "headers")) {
+		return { envelope, changed: false }
+	}
+	const rawHeadersOpt = decodeRpcNdjsonHeadersArrayOption(envelope.headers)
+	if (Option.isNone(rawHeadersOpt)) {
+		return {
+			envelope: { ...envelope, headers: [] },
+			changed: true
+		}
+	}
+	const rawHeaders = rawHeadersOpt.value
+	if (rawHeaders.length === 0) {
+		return { envelope, changed: false }
+	}
+	const filtered: Array<readonly [string, string]> = []
+	for (const entry of rawHeaders) {
+		const pairOpt = decodeRpcNdjsonHeaderPairOption(entry)
+		if (Option.isNone(pairOpt)) {
+			continue
+		}
+		const [name, val] = pairOpt.value
+		const lower = name.trim().toLowerCase()
+		if (
+			!RPC_PROTECTED_TRANSPORT_HEADERS.has(lower) &&
+			isValidHttpHeaderName(name) &&
+			!/[\r\n\0]/.test(val)
+		) {
+			filtered.push([name, val])
+		}
+	}
+	if (filtered.length === rawHeaders.length) {
+		return { envelope, changed: false }
+	}
+	return {
+		envelope: { ...envelope, headers: filtered },
+		changed: true
+	}
+}
+
+const isRpcEnvelopeArray = (
+	value:
+		| typeof RpcNdjsonGenericObjectSchema.Type
+		| ReadonlyArray<typeof RpcNdjsonGenericObjectSchema.Type>
+): value is ReadonlyArray<typeof RpcNdjsonGenericObjectSchema.Type> =>
+	Array.isArray(value)
+
+const sanitizeRpcNdjsonBody = (rawBody: string): string => {
+	if (rawBody.trim().length === 0) {
+		return rawBody
+	}
+	const lines = rawBody.split("\n")
+	let changed = false
+	const nextLines = lines.map((line) => {
+		if (line.trim().length === 0) {
+			return line
+		}
+		const decodedOpt = decodeRpcNdjsonLineOption(line)
+		if (Option.isNone(decodedOpt)) {
+			return line
+		}
+		const decoded = decodedOpt.value
+		if (isRpcEnvelopeArray(decoded)) {
+			let arrChanged = false
+			const sanitizedItems = decoded.map((item) => {
+				const res = sanitizeRpcEnvelopeObject(item)
+				if (res.changed) {
+					arrChanged = true
+				}
+				return res.envelope
+			})
+			if (!arrChanged) {
+				return line
+			}
+			changed = true
+			return encodeRpcNdjsonLineSync(sanitizedItems)
+		}
+		const res = sanitizeRpcEnvelopeObject(decoded)
+		if (!res.changed) {
+			return line
+		}
+		changed = true
+		return encodeRpcNdjsonLineSync(res.envelope)
+	})
+	return changed ? nextLines.join("\n") : rawBody
+}
+
 const jsonTextResponse = (jsonBody: string, status = 200): Response =>
 	new Response(jsonBody, {
 		status,
@@ -366,7 +555,7 @@ const cloneHeadersPreservingSetCookie = (source: Headers): Headers => {
 		nextHeaders.append("set-cookie", cookie)
 	}
 	source.forEach((value, key) => {
-		if (key.toLowerCase() !== "set-cookie") {
+		if (key.toLowerCase() !== "set-cookie" && isValidHttpHeaderName(key)) {
 			nextHeaders.set(key, value)
 		}
 	})
@@ -624,106 +813,144 @@ export const makeAhademyWorkerHandler = (
 	assertProductionAuthSecret(baseAuthConfig.NODE_ENV, baseAuthConfig.BETTER_AUTH_SECRET)
 	const workerScope = Effect.runSync(Scope.make())
 
-	const effectiveMailLayer =
-		options.mailLayer ??
-		makeMailServiceLayer(
-			options.mailConfig ?? {
-				NODE_ENV: baseAuthConfig.NODE_ENV,
-				EMAIL_FROM: baseAuthConfig.EMAIL_FROM
-			}
-		)
-	const mailServices = Effect.runSync(Layer.buildWithScope(effectiveMailLayer, workerScope))
-	const mailer = Effect.runSync(
+	const setup = Effect.runSync(
 		Effect.gen(function* () {
-			return yield* MailService
-		}).pipe(Effect.provide(mailServices))
-	)
+			const effectiveMailLayer =
+				options.mailLayer ??
+				makeMailServiceLayer(
+					options.mailConfig ?? {
+						NODE_ENV: baseAuthConfig.NODE_ENV,
+						EMAIL_FROM: baseAuthConfig.EMAIL_FROM
+					}
+				)
+			const mailServices = yield* Layer.buildWithScope(effectiveMailLayer, workerScope)
+			const mailer = yield* Effect.gen(function* () {
+				return yield* MailService
+			}).pipe(Effect.provide(mailServices))
 
-	let drizzleDb = baseAuthConfig.drizzleDb
-	if (drizzleDb === undefined && isNonEmptyString(options.databaseUrl)) {
-		const dbServices = Effect.runSync(
-			Layer.buildWithScope(
-				makeAuthPgDatabaseLayer(
-					options.databaseUrl,
-					options.databaseMaxConnections !== undefined
-						? { max: options.databaseMaxConnections }
-						: undefined
-				),
-				workerScope
+			let drizzleDb = baseAuthConfig.drizzleDb
+			if (drizzleDb === undefined && isNonEmptyString(options.databaseUrl)) {
+				const dbServices = yield* Layer.buildWithScope(
+					makeAuthPgDatabaseLayer(
+						options.databaseUrl,
+						options.databaseMaxConnections !== undefined
+							? { max: options.databaseMaxConnections }
+							: undefined
+					),
+					workerScope
+				)
+				drizzleDb = yield* Effect.gen(function* () {
+					return yield* AuthPgDatabase
+				}).pipe(Effect.provide(dbServices))
+			}
+
+			const sendMail =
+				baseAuthConfig.sendMail ??
+				(async (mailOptions) => {
+					await Effect.runPromise(mailer.sendMail(toMailMessage(mailOptions)))
+				})
+
+			const effectiveAuthConfig: AuthConfig = {
+				...baseAuthConfig,
+				drizzleDb,
+				sendMail
+			}
+			const auth = makeAuth(effectiveAuthConfig)
+			const socialProviders = resolveSocialProviders(effectiveAuthConfig)
+			const isDevelopment = effectiveAuthConfig.NODE_ENV === "development"
+			const betterAuthOrigin = new URL(effectiveAuthConfig.BETTER_AUTH_URL).origin
+			const webOrigin = new URL(resolveWebOrigin(effectiveAuthConfig)).origin
+			const trustedOrigins = new Set(
+				parseTrustedOrigins(effectiveAuthConfig.CORS_ORIGIN, effectiveAuthConfig.WEB_ORIGIN)
 			)
-		)
-		drizzleDb = Effect.runSync(
-			Effect.gen(function* () {
-				return yield* AuthPgDatabase
-			}).pipe(Effect.provide(dbServices))
-		)
-	}
 
-	const sendMail =
-		baseAuthConfig.sendMail ??
-		(async (mailOptions) => {
-			await Effect.runPromise(mailer.sendMail(toMailMessage(mailOptions)))
-		})
+			const rewriteAuthRedirectResponse = (response: Response): Response =>
+				rewriteAuthRedirectResponseForOrigins(response, betterAuthOrigin, webOrigin)
 
-	const effectiveAuthConfig: AuthConfig = {
-		...baseAuthConfig,
-		drizzleDb,
-		sendMail
-	}
-	const auth = makeAuth(effectiveAuthConfig)
-	const socialProviders = resolveSocialProviders(effectiveAuthConfig)
-	const isDevelopment = effectiveAuthConfig.NODE_ENV === "development"
-	const betterAuthOrigin = new URL(effectiveAuthConfig.BETTER_AUTH_URL).origin
-	const webOrigin = new URL(resolveWebOrigin(effectiveAuthConfig)).origin
-	const trustedOrigins = new Set(
-		parseTrustedOrigins(effectiveAuthConfig.CORS_ORIGIN, effectiveAuthConfig.WEB_ORIGIN)
+			const sharedUsersMap = options.sharedUsersMap ?? new Map<UserId, AuthUserActor>()
+			const useInMemoryBanOverlay = options.databaseClient === undefined
+
+			const resolveActor =
+				options.resolveSessionActor ??
+				((headers: Headers) =>
+					resolveAuthSessionFromHeaders(auth, headers, effectiveAuthConfig.BETTER_AUTH_URL).pipe(
+						Effect.map(Option.map((record) => record.user))
+					))
+
+			const resolveEffectiveActor = (
+				headers: Headers
+			): Effect.Effect<Option.Option<AuthUserActor>> =>
+				resolveActor(headers).pipe(
+					Effect.map(
+						Option.map((actor) =>
+							useInMemoryBanOverlay
+								? mergeActorWithBanOverlay(actor, sharedUsersMap.get(actor.id))
+								: actor
+						)
+					)
+				)
+
+			const effectiveAvatarBucket =
+				options.r2Bucket ??
+				(effectiveAuthConfig.NODE_ENV !== "production" ? makeInMemoryR2Bucket() : undefined)
+			const avatarStorage =
+				effectiveAvatarBucket !== undefined
+					? makeR2AvatarStorage(effectiveAvatarBucket)
+					: undefined
+			const defaultUpdateUserImage = makeBetterAuthUpdateUserImage(auth, betterAuthOrigin)
+			const customUpdateSessionUserImage = options.updateSessionUserImage
+			const avatarAuthBridge: AvatarAuthBridge = {
+				resolveSessionActor: resolveEffectiveActor,
+				updateUserImage:
+					customUpdateSessionUserImage !== undefined
+						? (actor, headers, nextImage) =>
+								customUpdateSessionUserImage(actor, headers, nextImage)
+						: defaultUpdateUserImage
+			}
+
+			const rpcWebHandler = HttpRouter.toWebHandler(
+				makeAhademyRpcRouterLayer(
+					makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveActor), {
+						databaseClient: options.databaseClient,
+						r2Bucket: options.r2Bucket,
+						linkPreviewFetchImpl: options.linkPreviewFetchImpl,
+						sharedUsersMap
+					})
+				),
+				{
+					disableLogger: true
+				}
+			)
+
+			return {
+				auth,
+				mailer,
+				socialProviders,
+				isDevelopment,
+				betterAuthOrigin,
+				trustedOrigins,
+				rewriteAuthRedirectResponse,
+				resolveEffectiveActor,
+				avatarStorage,
+				avatarAuthBridge,
+				rpcWebHandler
+			}
+		}).pipe(Effect.onError(() => Scope.close(workerScope, Exit.void)))
 	)
 
-	const rewriteAuthRedirectResponse = (response: Response): Response =>
-		rewriteAuthRedirectResponseForOrigins(response, betterAuthOrigin, webOrigin)
-
-	const sharedUsersMap = new Map<UserId, AuthUserActor>()
-
-	const resolveActor =
-		options.resolveSessionActor ??
-		((headers: Headers) =>
-			resolveAuthSessionFromHeaders(auth, headers, effectiveAuthConfig.BETTER_AUTH_URL).pipe(
-				Effect.map(Option.map((record) => record.user))
-			))
-
-	const resolveEffectiveActor = (headers: Headers): Effect.Effect<Option.Option<AuthUserActor>> =>
-		resolveActor(headers).pipe(
-			Effect.map(Option.map((actor) => mergeActorWithBanOverlay(actor, sharedUsersMap.get(actor.id))))
-		)
-
-	const effectiveAvatarBucket =
-		options.r2Bucket ??
-		(effectiveAuthConfig.NODE_ENV !== "production" ? makeInMemoryR2Bucket() : undefined)
-	const avatarStorage =
-		effectiveAvatarBucket !== undefined ? makeR2AvatarStorage(effectiveAvatarBucket) : undefined
-	const defaultUpdateUserImage = makeBetterAuthUpdateUserImage(auth, betterAuthOrigin)
-	const customUpdateSessionUserImage = options.updateSessionUserImage
-	const avatarAuthBridge: AvatarAuthBridge = {
-		resolveSessionActor: resolveEffectiveActor,
-		updateUserImage:
-			customUpdateSessionUserImage !== undefined
-				? (actor, headers, nextImage) => customUpdateSessionUserImage(actor, headers, nextImage)
-				: defaultUpdateUserImage
-	}
-
-	const rpcWebHandler = HttpRouter.toWebHandler(
-		makeAhademyRpcRouterLayer(
-			makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveActor), {
-				databaseClient: options.databaseClient,
-				r2Bucket: options.r2Bucket,
-				linkPreviewFetchImpl: options.linkPreviewFetchImpl,
-				sharedUsersMap
-			})
-		),
-		{
-			disableLogger: true
-		}
-	)
+	const {
+		auth,
+		mailer,
+		socialProviders,
+		isDevelopment,
+		betterAuthOrigin,
+		trustedOrigins,
+		rewriteAuthRedirectResponse,
+		resolveEffectiveActor,
+		avatarStorage,
+		avatarAuthBridge,
+		rpcWebHandler
+	} = setup
 
 	return {
 		fetch: async (request: Request): Promise<Response> => {
@@ -812,12 +1039,46 @@ export const makeAhademyWorkerHandler = (
 				return attachCorsHeaders(rewriteAuthRedirectResponse(authResponse), matchedOrigin)
 			}
 
-			const rpcResponse = await rpcWebHandler.handler(normalizedRequest)
+			const rpcBoundaryErr = validateRpcCsrfBoundary(
+				normalizedRequest.method,
+				url.pathname,
+				normalizedRequest.headers,
+				trustedOrigins,
+				betterAuthOrigin
+			)
+			if (rpcBoundaryErr !== undefined) {
+				return attachCorsHeaders(
+					jsonTextResponse(
+						encodeAuthRouteErrorJson({ error: rpcBoundaryErr.error }),
+						rpcBoundaryErr.status
+					),
+					matchedOrigin
+				)
+			}
+
+			let rpcRequest = normalizedRequest
+			if (
+				isRpcRequestPathname(url.pathname) &&
+				normalizedRequest.method === "POST"
+			) {
+				const rawBody = await normalizedRequest.text()
+				const sanitizedBody = sanitizeRpcNdjsonBody(rawBody)
+				rpcRequest = new Request(normalizedRequest.url, {
+					method: normalizedRequest.method,
+					headers: normalizedRequest.headers,
+					body: sanitizedBody
+				})
+			}
+
+			const rpcResponse = await rpcWebHandler.handler(rpcRequest)
 			return attachCorsHeaders(rpcResponse, matchedOrigin)
 		},
 		dispose: async () => {
-			await rpcWebHandler.dispose()
-			await Effect.runPromise(Scope.close(workerScope, Exit.void))
+			await Effect.runPromise(
+				Effect.promise(() => rpcWebHandler.dispose()).pipe(
+					Effect.ensuring(Scope.close(workerScope, Exit.void))
+				)
+			)
 		}
 	}
 }
@@ -880,15 +1141,7 @@ const applyCorsToServerResponse = (
 
 const toWebHeadersFromServerRequestHeaders = (
 	rawHeaders: HttpServerRequest.HttpServerRequest["headers"]
-): Headers => {
-	const headers = new Headers()
-	for (const [key, value] of Object.entries(rawHeaders)) {
-		if (value !== undefined) {
-			headers.set(key, value)
-		}
-	}
-	return headers
-}
+): Headers => toWebHeadersFromRpcHeaders(rawHeaders)
 
 const toWebRequestFromServerRequest = (
 	serverRequest: HttpServerRequest.HttpServerRequest,
@@ -933,7 +1186,8 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 		)
 	}
 
-	const sharedUsersMap = new Map<UserId, AuthUserActor>()
+	const sharedUsersMap = options.sharedUsersMap ?? new Map<UserId, AuthUserActor>()
+	const useInMemoryBanOverlay = options.databaseClient === undefined
 
 	const resolveSessionActor = (headers: Headers): Effect.Effect<Option.Option<AuthUserActor>> =>
 		Effect.gen(function* () {
@@ -958,10 +1212,8 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 		options.r2Bucket !== undefined ? makeR2AvatarStorage(options.r2Bucket) : undefined
 
 	return Effect.gen(function* () {
-		// Build the stateless RPC router once per isolate; each request still
-		// supplies its own per-request Scope so Drizzle.Postgres acquires and
-		// closes Hyperdrive pools per request.
-		const routerScope = yield* Scope.make()
+		// Attach the stateless RPC router to the caller's Scope so worker shutdown
+		// releases RpcServer fibers cleanly without detached leaks.
 		const rpcRouterHttpEffect = yield* HttpRouter.toHttpEffect(
 			makeAhademyRpcRouterLayer(
 				makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveSessionActor), {
@@ -971,7 +1223,7 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 					sharedUsersMap
 				})
 			)
-		).pipe(Effect.provideService(Scope.Scope, routerScope))
+		)
 
 		return Effect.gen(function* () {
 			const serverRequest = yield* HttpServerRequest.HttpServerRequest
@@ -1047,10 +1299,12 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 										resolveAuthSessionFromHeaders(auth, headers, authConfig.BETTER_AUTH_URL).pipe(
 											Effect.map(
 												Option.map((record) =>
-													mergeActorWithBanOverlay(
-														record.user,
-														sharedUsersMap.get(record.user.id)
-													)
+													useInMemoryBanOverlay
+														? mergeActorWithBanOverlay(
+																record.user,
+																sharedUsersMap.get(record.user.id)
+															)
+														: record.user
 												)
 											)
 										),
@@ -1081,10 +1335,12 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 								authConfig.BETTER_AUTH_URL
 							)
 							if (Option.isSome(sessionOpt)) {
-								const effectiveActor = mergeActorWithBanOverlay(
-									sessionOpt.value.user,
-									sharedUsersMap.get(sessionOpt.value.user.id)
-								)
+								const effectiveActor = useInMemoryBanOverlay
+									? mergeActorWithBanOverlay(
+											sessionOpt.value.user,
+											sharedUsersMap.get(sessionOpt.value.user.id)
+										)
+									: sessionOpt.value.user
 								if (isActorCurrentlyBanned(effectiveActor)) {
 									return jsonTextResponse(
 										encodeAuthRouteErrorJson({ error: "User account is banned" }),
@@ -1109,6 +1365,57 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 						matchedOrigin
 					)
 				)
+			}
+
+			const edgeRpcHeaders = toWebHeadersFromRpcHeaders(serverRequest.headers)
+			const edgeRpcBoundaryErr = validateRpcCsrfBoundary(
+				serverRequest.method,
+				parsedUrl.pathname,
+				edgeRpcHeaders,
+				trustedOrigins,
+				publicOrigin
+			)
+			if (edgeRpcBoundaryErr !== undefined) {
+				return HttpServerResponse.fromWeb(
+					attachCorsHeaders(
+						jsonTextResponse(
+							encodeAuthRouteErrorJson({ error: edgeRpcBoundaryErr.error }),
+							edgeRpcBoundaryErr.status
+						),
+						matchedOrigin
+					)
+				)
+			}
+
+			if (
+				isRpcRequestPathname(parsedUrl.pathname) &&
+				serverRequest.method === "POST"
+			) {
+				const rawTextOpt = yield* serverRequest.text.pipe(Effect.option)
+				if (Option.isSome(rawTextOpt)) {
+					const sanitizedBody = sanitizeRpcNdjsonBody(rawTextOpt.value)
+					if (sanitizedBody !== rawTextOpt.value) {
+						const sanitizedWebRequest = new Request(parsedUrl.toString(), {
+							method: serverRequest.method,
+							headers: edgeRpcHeaders,
+							body: sanitizedBody
+						})
+						const sanitizedServerReq = HttpServerRequest.fromWeb(sanitizedWebRequest)
+						const rpcResponse = yield* rpcRouterHttpEffect.pipe(
+							Effect.provideService(HttpServerRequest.HttpServerRequest, sanitizedServerReq),
+							Effect.catchIf(
+								(error) => error.reason._tag === "RouteNotFound",
+								() =>
+									Effect.succeed(
+										HttpServerResponse.fromWeb(
+											jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404)
+										)
+									)
+							)
+						)
+						return applyCorsToServerResponse(rpcResponse, matchedOrigin)
+					}
+				}
 			}
 
 			const rpcResponse = yield* rpcRouterHttpEffect.pipe(
@@ -1325,10 +1632,15 @@ const createDefaultWorkerState = async (
 		const handler: AhademyWorkerHandler = {
 			fetch: innerHandler.fetch,
 			dispose: async () => {
-				await innerHandler.dispose()
-				if (persistenceScope !== undefined) {
-					await Effect.runPromise(Scope.close(persistenceScope, Exit.void))
-				}
+				await Effect.runPromise(
+					Effect.promise(() => innerHandler.dispose()).pipe(
+						Effect.ensuring(
+							persistenceScope !== undefined
+								? Scope.close(persistenceScope, Exit.void)
+								: Effect.void
+						)
+					)
+				)
 			}
 		}
 		return {
@@ -1441,6 +1753,7 @@ export default {
 			resolved.mailConfig.SMTP_USER ?? "",
 			resolved.mailConfig.SMTP_PASS ?? "",
 			resolved.mailConfig.SMTP_SECURE !== undefined ? String(resolved.mailConfig.SMTP_SECURE) : "",
+			hyperdriveUrl !== undefined ? "hd" : "db",
 			hyperdriveUrl ?? resolved.databaseUrl ?? ""
 		].join("|")
 
@@ -1450,7 +1763,15 @@ export default {
 			hyperdriveUrl,
 			r2BucketBinding
 		)
-		const responsePromise = paraglideMiddleware(req, () => activeState.handler.fetch(req))
+		// Pass a body-less Request into paraglideMiddleware so it reads URL/headers/cookies
+		// without calling req.clone() and teeing streaming request bodies.
+		const localeRequest = new Request(req.url, {
+			method: req.method,
+			headers: req.headers
+		})
+		const responsePromise = paraglideMiddleware(localeRequest, () =>
+			activeState.handler.fetch(req)
+		)
 		activeState.inFlight.add(responsePromise)
 		return responsePromise.finally(() => {
 			activeState.inFlight.delete(responsePromise)

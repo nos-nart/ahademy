@@ -25,11 +25,54 @@ if (!gotSingleInstanceLock) {
 	app.quit()
 } else {
 	let mainWindow: BrowserWindow | null = null
+	let openMainWindowFn: (() => BrowserWindow) | null = null
 	let isQuitting = false
 	let stopFinished = false
+	const pendingDeepLinks: Array<string> = []
 
 	const extractDeepLink = (argv: ReadonlyArray<string>): string | null =>
 		argv.find((arg) => arg.startsWith(`${DESKTOP_SCHEMES.prod}://`)) ?? null
+
+	const flushPendingDeepLinks = () => {
+		if (
+			mainWindow === null ||
+			mainWindow.isDestroyed() ||
+			mainWindow.webContents.isLoadingMainFrame()
+		) {
+			return
+		}
+		while (pendingDeepLinks.length > 0) {
+			const nextUrl = pendingDeepLinks.shift()
+			if (nextUrl !== undefined) {
+				mainWindow.webContents.send(DESKTOP_IPC_CHANNELS.deepLink, nextUrl)
+			}
+		}
+	}
+
+	const deliverOrQueueDeepLink = (url: string) => {
+		if (
+			mainWindow !== null &&
+			!mainWindow.isDestroyed() &&
+			!mainWindow.webContents.isLoadingMainFrame()
+		) {
+			mainWindow.webContents.send(DESKTOP_IPC_CHANNELS.deepLink, url)
+			return
+		}
+		pendingDeepLinks.push(url)
+		if (
+			app.isReady() &&
+			!isQuitting &&
+			(mainWindow === null || mainWindow.isDestroyed()) &&
+			openMainWindowFn !== null
+		) {
+			mainWindow = openMainWindowFn()
+		}
+	}
+
+	const initialDeepLink = extractDeepLink(process.argv)
+	if (initialDeepLink !== null) {
+		pendingDeepLinks.push(initialDeepLink)
+	}
 
 	app.setAsDefaultProtocolClient(DESKTOP_SCHEMES.prod)
 
@@ -39,18 +82,16 @@ if (!gotSingleInstanceLock) {
 				mainWindow.restore()
 			}
 			mainWindow.focus()
-			const deepLink = extractDeepLink(commandLine)
-			if (deepLink !== null) {
-				mainWindow.webContents.send(DESKTOP_IPC_CHANNELS.deepLink, deepLink)
-			}
+		}
+		const deepLink = extractDeepLink(commandLine)
+		if (deepLink !== null) {
+			deliverOrQueueDeepLink(deepLink)
 		}
 	})
 
 	app.on("open-url", (event, url) => {
 		event.preventDefault()
-		if (mainWindow !== null && !mainWindow.isDestroyed()) {
-			mainWindow.webContents.send(DESKTOP_IPC_CHANNELS.deepLink, url)
-		}
+		deliverOrQueueDeepLink(url)
 	})
 
 	void app.whenReady().then(() => {
@@ -70,10 +111,16 @@ if (!gotSingleInstanceLock) {
 			? NodePath.join(resourcesRoot, "web")
 			: NodePath.join(resourcesRoot, "web", "dist")
 
-		const devServerUrl = process.env.VITE_DEV_SERVER_URL
-		const extraAllowedOrigins =
+		const devServerUrl = isDev ? process.env.VITE_DEV_SERVER_URL : undefined
+		const parsedDevServerUrl =
 			devServerUrl !== undefined && devServerUrl.length > 0
-				? [new URL(devServerUrl).origin]
+				? URL.parse(devServerUrl)
+				: null
+		const extraAllowedOrigins =
+			parsedDevServerUrl !== null &&
+			(parsedDevServerUrl.protocol === "http:" ||
+				parsedDevServerUrl.protocol === "https:")
+				? [parsedDevServerUrl.origin]
 				: []
 
 		const daemonManager = makeDesktopDaemonManager({
@@ -146,6 +193,9 @@ if (!gotSingleInstanceLock) {
 				boundsFile,
 				getTimestampMs: () => Effect.runSync(Clock.currentTimeMillis)
 			})
+			win.webContents.on("did-finish-load", () => {
+				flushPendingDeepLinks()
+			})
 			win.on("closed", () => {
 				if (mainWindow === win) {
 					mainWindow = null
@@ -153,6 +203,7 @@ if (!gotSingleInstanceLock) {
 			})
 			return win
 		}
+		openMainWindowFn = openMainWindow
 
 		mainWindow = openMainWindow()
 

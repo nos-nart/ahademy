@@ -436,10 +436,20 @@ const parseTupleCoords = (raw: string): Array<number> | null => {
 	return parts.length > 0 ? parts : null
 }
 
+const MAX_GEOMETRY_DSL_INPUT_CHARS = 65_536
+
 export function parseGeometryDsl(
 	input: string,
 	defaultMode: "math-geometry" | "math-3d" = "math-geometry"
 ): GeometryDslParseResult {
+	if (input.length > MAX_GEOMETRY_DSL_INPUT_CHARS) {
+		const message = "Geometry DSL source exceeds maximum length"
+		return {
+			ok: false,
+			errors: [{ line: 1, message }],
+			error: message
+		}
+	}
 	const rawLines = input.split(/\r?\n/)
 	let mode: "math-geometry" | "math-3d" = defaultMode
 	let modeExplicit = false
@@ -719,6 +729,11 @@ export function parseGeometryDsl(
 			let attrTokens: ReadonlyArray<string> = []
 
 			const { attrs, flags, positional } = parseKeyValAttrs(rest)
+			const hasExplicitRadiusOrThroughAttr =
+				attrs.has("r") ||
+				attrs.has("radius") ||
+				attrs.has("through") ||
+				attrs.has("throughpointid")
 			if (attrs.has("center")) {
 				centerId = attrs.get("center")!
 				id = positional[0] ?? `c_${circles2D.length + 1}`
@@ -728,6 +743,16 @@ export function parseGeometryDsl(
 				centerId = positional[1]!
 				attrTokens = rest.slice(2)
 			} else if (positional.length === 2) {
+				if (hasExplicitRadiusOrThroughAttr) {
+					id = positional[0]!
+					centerId = positional[1]!
+					attrTokens = rest.slice(2)
+				} else {
+					centerId = positional[0]!
+					id = `c_${circles2D.length + 1}`
+					attrTokens = rest.slice(1)
+				}
+			} else if (positional.length === 1 && hasExplicitRadiusOrThroughAttr) {
 				centerId = positional[0]!
 				id = `c_${circles2D.length + 1}`
 				attrTokens = rest.slice(1)

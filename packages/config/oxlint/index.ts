@@ -3,6 +3,7 @@ import noApiBackendImports from "#oxlint-rules/no-api-backend-imports"
 import noBannedTypeAssertions from "#oxlint-rules/no-banned-type-assertions"
 import noCascadingLayerProvide from "#oxlint-rules/no-cascading-layer-provide"
 import noCssModules from "#oxlint-rules/no-css-modules"
+import noCustomSchemeUrlOrigin from "#oxlint-rules/no-custom-scheme-url-origin"
 import noDirectBrowserStorage from "#oxlint-rules/no-direct-browser-storage"
 import noDirectFetch from "#oxlint-rules/no-direct-fetch"
 import noDirectUiSdkImports from "#oxlint-rules/no-direct-ui-sdk-imports"
@@ -18,16 +19,19 @@ import noRouteLevelAppShell from "#oxlint-rules/no-route-level-app-shell"
 import noServiceOption from "#oxlint-rules/no-service-option"
 import noShadowedStandardArrayStatic from "#oxlint-rules/no-shadowed-standard-array-static"
 import noSilentErrorSwallow from "#oxlint-rules/no-silent-error-swallow"
+import noSilentStreamTimeout from "#oxlint-rules/no-silent-stream-timeout"
 import noSqlTypeParameter from "#oxlint-rules/no-sql-type-parameter"
 import noStaticEditorImports from "#oxlint-rules/no-static-editor-imports"
 import noStaticEffectServiceForwarders from "#oxlint-rules/no-static-effect-service-forwarders"
 import noTryCatch from "#oxlint-rules/no-try-catch"
+import noUnguardedHeadersSet from "#oxlint-rules/no-unguarded-headers-set"
 import pipeMaxArguments from "#oxlint-rules/pipe-max-arguments"
 import preferOptionFromNullable from "#oxlint-rules/prefer-option-from-nullable"
 import requireApprovedUiPrimitives from "#oxlint-rules/require-approved-ui-primitives"
 import requireBoundAtomMachine from "#oxlint-rules/require-bound-atom-machine"
 import requireMergeUiSdkPartProps from "#oxlint-rules/require-merge-ui-sdk-part-props"
 import requireTaggedUnionMatch from "#oxlint-rules/require-tagged-union-match"
+import requireTimeoutAfterHttpBody from "#oxlint-rules/require-timeout-after-http-body"
 import requireTsxInUiFolders from "#oxlint-rules/require-tsx-in-ui-folders"
 import type { OxlintRule } from "./types"
 
@@ -65,6 +69,10 @@ export type AhademyOxlintRuleName =
 	| "require-bound-atom-machine"
 	| "require-merge-ui-sdk-part-props"
 	| "no-route-level-app-shell"
+	| "require-timeout-after-http-body"
+	| "no-silent-stream-timeout"
+	| "no-custom-scheme-url-origin"
+	| "no-unguarded-headers-set"
 
 export type AhademyOxlintRuleProfile =
 	| "effect"
@@ -353,6 +361,42 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
 		severity: "error",
 		description:
 			"Keep the app shell mounted once in RootRouteComponent and forbid keyed remounts on persistent shell slots."
+	},
+	{
+		name: "require-timeout-after-http-body",
+		profile: "effect",
+		tier: 1,
+		scope: "repo-wide",
+		severity: "error",
+		description:
+			"Require Effect.timeout to wrap HTTP response body reads instead of only wrapping HttpClient.execute."
+	},
+	{
+		name: "no-silent-stream-timeout",
+		profile: "effect",
+		tier: 1,
+		scope: "repo-wide",
+		severity: "error",
+		description:
+			"Disallow Stream.timeout in favor of Stream.timeoutOrElse with an explicit failure stream."
+	},
+	{
+		name: "no-custom-scheme-url-origin",
+		profile: "architecture",
+		tier: 1,
+		scope: "repo-wide",
+		severity: "error",
+		description:
+			"Disallow reading .origin on custom-scheme desktop URLs where WHATWG URL.origin returns opaque 'null'."
+	},
+	{
+		name: "no-unguarded-headers-set",
+		profile: "architecture",
+		tier: 1,
+		scope: "repo-wide",
+		severity: "error",
+		description:
+			"Require RFC 7230 header-name validation via isValidHttpHeaderName before calling Headers.set() with a dynamic header key."
 	}
 ] as const
 
@@ -391,7 +435,11 @@ export const ahademyOxlintPlugin = {
 		"require-tagged-union-match": requireTaggedUnionMatch,
 		"require-bound-atom-machine": requireBoundAtomMachine,
 		"require-merge-ui-sdk-part-props": requireMergeUiSdkPartProps,
-		"no-route-level-app-shell": noRouteLevelAppShell
+		"no-route-level-app-shell": noRouteLevelAppShell,
+		"require-timeout-after-http-body": requireTimeoutAfterHttpBody,
+		"no-silent-stream-timeout": noSilentStreamTimeout,
+		"no-custom-scheme-url-origin": noCustomSchemeUrlOrigin,
+		"no-unguarded-headers-set": noUnguardedHeadersSet
 	} satisfies Record<AhademyOxlintRuleName, OxlintRule>
 }
 
@@ -578,7 +626,11 @@ export const AHADEMY_OXLINT_RULES = {
 	"automation/require-tagged-union-match": "error",
 	"automation/require-bound-atom-machine": "error",
 	"automation/require-merge-ui-sdk-part-props": "error",
-	"automation/no-route-level-app-shell": "error"
+	"automation/no-route-level-app-shell": "error",
+	"automation/require-timeout-after-http-body": "error",
+	"automation/no-silent-stream-timeout": "error",
+	"automation/no-custom-scheme-url-origin": "error",
+	"automation/no-unguarded-headers-set": "error"
 } as const
 
 export const AHADEMY_OXLINT_OVERRIDES = [

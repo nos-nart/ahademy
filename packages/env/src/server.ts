@@ -224,26 +224,23 @@ export const readOptionalVarlockKey = (
 export const readRawServerEnvFromVarlockProxy = (
 	varlockRecord: Record<string, unknown>
 ): Record<string, unknown> => ({
-	APP_ENV: varlockRecord.APP_ENV,
-	NODE_ENV: varlockRecord.NODE_ENV,
-	PORT: varlockRecord.PORT,
-	HOST: varlockRecord.HOST,
-	DATABASE_URL: varlockRecord.DATABASE_URL,
-	BETTER_AUTH_SECRET: varlockRecord.BETTER_AUTH_SECRET,
-	BETTER_AUTH_URL: varlockRecord.BETTER_AUTH_URL,
-	CORS_ORIGIN: varlockRecord.CORS_ORIGIN,
-	R2_BUCKET_NAME: varlockRecord.R2_BUCKET_NAME,
-	R2_PUBLIC_URL: varlockRecord.R2_PUBLIC_URL,
+	APP_ENV: readOptionalVarlockKey(varlockRecord, "APP_ENV"),
+	NODE_ENV: readOptionalVarlockKey(varlockRecord, "NODE_ENV"),
+	PORT: readOptionalVarlockKey(varlockRecord, "PORT"),
+	HOST: readOptionalVarlockKey(varlockRecord, "HOST"),
+	DATABASE_URL: readOptionalVarlockKey(varlockRecord, "DATABASE_URL"),
+	BETTER_AUTH_SECRET: readOptionalVarlockKey(varlockRecord, "BETTER_AUTH_SECRET"),
+	BETTER_AUTH_URL: readOptionalVarlockKey(varlockRecord, "BETTER_AUTH_URL"),
+	CORS_ORIGIN: readOptionalVarlockKey(varlockRecord, "CORS_ORIGIN"),
+	R2_BUCKET_NAME: readOptionalVarlockKey(varlockRecord, "R2_BUCKET_NAME"),
+	R2_PUBLIC_URL: readOptionalVarlockKey(varlockRecord, "R2_PUBLIC_URL"),
 	WEB_ORIGIN: readOptionalVarlockKey(varlockRecord, "WEB_ORIGIN"),
 	GOOGLE_CLIENT_ID: readOptionalVarlockKey(varlockRecord, "GOOGLE_CLIENT_ID"),
 	GOOGLE_CLIENT_SECRET: readOptionalVarlockKey(
 		varlockRecord,
 		"GOOGLE_CLIENT_SECRET"
 	),
-	FACEBOOK_CLIENT_ID: readOptionalVarlockKey(
-		varlockRecord,
-		"FACEBOOK_CLIENT_ID"
-	),
+	FACEBOOK_CLIENT_ID: readOptionalVarlockKey(varlockRecord, "FACEBOOK_CLIENT_ID"),
 	FACEBOOK_CLIENT_SECRET: readOptionalVarlockKey(
 		varlockRecord,
 		"FACEBOOK_CLIENT_SECRET"

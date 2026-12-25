@@ -4,8 +4,9 @@ import {
 	isActorCurrentlyBanned,
 	normalizeOrigin
 } from "@ahademy/auth"
-import { Effect, Option, Result, Schema, Stream } from "effect"
+import { Effect, Option, Result, Schema, Semaphore, Stream } from "effect"
 import type { HttpServerRequest } from "effect/http"
+import { isValidHttpHeaderName } from "../admin/current-auth-actor"
 import {
 	AVATAR_IMMUTABLE_CACHE_CONTROL,
 	AVATAR_MAX_BYTES,
@@ -157,7 +158,9 @@ const buildJsonResponse = (
 	headers.set("cache-control", "no-store")
 	if (extraHeaders !== undefined) {
 		for (const [key, value] of Object.entries(extraHeaders)) {
-			headers.set(key, value)
+			if (isValidHttpHeaderName(key)) {
+				headers.set(key, value)
+			}
 		}
 	}
 	if (setCookieSource !== undefined) {
@@ -304,12 +307,30 @@ export const readServerRequestBodyBytesWithLimit = (
 	})
 }
 
-const normalizeWeakEtagToken = (rawToken: string): string => {
+const parseOpaqueEtagTag = (rawToken: string): string | null => {
 	const trimmed = rawToken.trim()
-	if (trimmed.startsWith("W/") || trimmed.startsWith("w/")) {
-		return trimmed.slice(2).trim()
+	const body = trimmed.startsWith('W/"') ? trimmed.slice(2) : trimmed
+	if (body.length < 2 || !body.startsWith('"') || !body.endsWith('"')) {
+		return null
 	}
-	return trimmed
+	return body
+}
+
+const splitIfNoneMatchList = (header: string): ReadonlyArray<string> => {
+	const tokens: Array<string> = []
+	let start = 0
+	let inQuotes = false
+	for (let i = 0; i < header.length; i += 1) {
+		const ch = header[i]
+		if (ch === '"') {
+			inQuotes = !inQuotes
+		} else if (ch === "," && !inQuotes) {
+			tokens.push(header.slice(start, i))
+			start = i + 1
+		}
+	}
+	tokens.push(header.slice(start))
+	return tokens
 }
 
 const matchesIfNoneMatch = (
@@ -319,13 +340,18 @@ const matchesIfNoneMatch = (
 	if (ifNoneMatchHeader === null || ifNoneMatchHeader.trim().length === 0) {
 		return false
 	}
-	const normalizedCurrent = normalizeWeakEtagToken(currentEtag)
-	for (const candidate of ifNoneMatchHeader.split(",")) {
+	const normalizedCurrent = parseOpaqueEtagTag(currentEtag)
+	for (const candidate of splitIfNoneMatchList(ifNoneMatchHeader)) {
 		const trimmed = candidate.trim()
 		if (trimmed === "*") {
 			return true
 		}
-		if (normalizeWeakEtagToken(trimmed) === normalizedCurrent) {
+		const parsedCandidate = parseOpaqueEtagTag(trimmed)
+		if (
+			normalizedCurrent !== null &&
+			parsedCandidate !== null &&
+			parsedCandidate === normalizedCurrent
+		) {
 			return true
 		}
 	}
@@ -579,6 +605,7 @@ const handleAvatarReadRoute = (
 		headers.set("Content-Security-Policy", AVATAR_CSP_HEADER)
 		headers.set("Cross-Origin-Resource-Policy", "cross-origin")
 		headers.set("Content-Disposition", "inline")
+		headers.set("Vary", mergeVaryOriginHeader(headers.get("vary")))
 		applyCorsHeaders(headers, context.matchedOrigin)
 
 		if (matchesIfNoneMatch(context.headers.get("if-none-match"), stored.etag)) {
@@ -597,6 +624,38 @@ const handleAvatarReadRoute = (
 				status: 200,
 				headers
 			}
+		)
+	})
+
+const userAvatarMutationLocks = new Map<
+	string,
+	{ readonly semaphore: Semaphore.Semaphore; activeCount: number }
+>()
+
+const withUserAvatarMutationLock = <A, E, R>(
+	userId: string,
+	effect: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, R> =>
+	Effect.suspend(() => {
+		let entry = userAvatarMutationLocks.get(userId)
+		if (entry === undefined) {
+			entry = { semaphore: Semaphore.makeUnsafe(1), activeCount: 0 }
+			userAvatarMutationLocks.set(userId, entry)
+		}
+		entry.activeCount += 1
+		const lockEntry = entry
+		return lockEntry.semaphore.withPermits(1)(effect).pipe(
+			Effect.ensuring(
+				Effect.sync(() => {
+					lockEntry.activeCount -= 1
+					if (
+						lockEntry.activeCount <= 0 &&
+						userAvatarMutationLocks.get(userId) === lockEntry
+					) {
+						userAvatarMutationLocks.delete(userId)
+					}
+				})
+			)
 		)
 	})
 
@@ -620,18 +679,18 @@ const handleAvatarUploadRoute = (
 
 		return yield* context.withAuthBridge((bridge) =>
 			Effect.gen(function* () {
-				const actorOpt = yield* bridge.resolveSessionActor(context.headers)
-				if (Option.isNone(actorOpt)) {
+				const initialActorOpt = yield* bridge.resolveSessionActor(context.headers)
+				if (Option.isNone(initialActorOpt)) {
 					return buildErrorResponse(
 						"Authentication required",
 						401,
 						context.matchedOrigin
 					)
 				}
-				const actor = actorOpt.value
-				if (isActorCurrentlyBanned(actor)) {
+				const initialActor = initialActorOpt.value
+				if (isActorCurrentlyBanned(initialActor)) {
 					return buildErrorResponse(
-						actor.banReason ?? "Account is banned",
+						initialActor.banReason ?? "Account is banned",
 						403,
 						context.matchedOrigin
 					)
@@ -656,87 +715,128 @@ const handleAvatarUploadRoute = (
 					)
 				}
 
-				const uploadResult = yield* avatarStorage
-					.uploadAvatar(actor.id, rawBytes)
-					.pipe(Effect.result)
-				if (Result.isFailure(uploadResult)) {
-					const uploadError = uploadResult.failure
-					if (uploadError._tag === "AvatarValidationError") {
-						return buildErrorResponse(
-							uploadError.message,
-							statusForAvatarValidationError(uploadError),
-							context.matchedOrigin
-						)
-					}
-					yield* Effect.logWarning(
-						`Avatar upload storage error for user ${actor.id}: ${uploadError.message}`
-					)
-					return buildErrorResponse(
-						"Avatar storage is unavailable",
-						503,
-						context.matchedOrigin
-					)
-				}
-				const uploaded = uploadResult.success
-
-				const updateResponse = yield* bridge.updateUserImage(
-					actor,
-					context.headers,
-					uploaded.publicPath,
-					validatedOrigin
-				)
-				if (!updateResponse.ok) {
-					yield* avatarStorage
-						.deleteAvatar(actor.id, uploaded.fileName)
-						.pipe(
-							Effect.catch((rollbackError) =>
-								Effect.logWarning(
-									`Failed to roll back avatar ${uploaded.r2Key} after update-user failure: ${String(rollbackError)}`
-								)
+				return yield* withUserAvatarMutationLock(
+					initialActor.id,
+					Effect.gen(function* () {
+						const actorOpt = yield* bridge.resolveSessionActor(context.headers)
+						if (Option.isNone(actorOpt)) {
+							return buildErrorResponse(
+								"Authentication required",
+								401,
+								context.matchedOrigin
 							)
-						)
-					const errorMessage = yield* readBetterAuthErrorMessage(updateResponse)
-					const status =
-						updateResponse.status >= 400 ? updateResponse.status : 502
-					return buildErrorResponse(
-						errorMessage,
-						status,
-						context.matchedOrigin,
-						undefined,
-						updateResponse.headers
-					)
-				}
-
-				const previousAvatarOpt = parseAvatarPublicPath(actor.image)
-				if (
-					Option.isSome(previousAvatarOpt) &&
-					previousAvatarOpt.value.userId === actor.id &&
-					previousAvatarOpt.value.fileName !== uploaded.fileName
-				) {
-					yield* avatarStorage
-						.deleteAvatar(
-							previousAvatarOpt.value.userId,
-							previousAvatarOpt.value.fileName
-						)
-						.pipe(
-							Effect.catch((cleanupError) =>
-								Effect.logWarning(
-									`Best-effort delete of previous avatar ${previousAvatarOpt.value.r2Key} failed: ${String(cleanupError)}`
-								)
+						}
+						const actor = actorOpt.value
+						if (isActorCurrentlyBanned(actor)) {
+							return buildErrorResponse(
+								actor.banReason ?? "Account is banned",
+								403,
+								context.matchedOrigin
 							)
-						)
-				}
+						}
 
-				return buildJsonResponse(
-					encodeAvatarUploadJson({
-						avatarUrl: uploaded.publicPath,
-						contentType: uploaded.contentType,
-						byteLength: uploaded.byteLength
-					}),
-					200,
-					context.matchedOrigin,
-					undefined,
-					updateResponse.headers
+						const uploadResult = yield* avatarStorage
+							.uploadAvatar(actor.id, rawBytes)
+							.pipe(Effect.result)
+						if (Result.isFailure(uploadResult)) {
+							const uploadError = uploadResult.failure
+							if (uploadError._tag === "AvatarValidationError") {
+								return buildErrorResponse(
+									uploadError.message,
+									statusForAvatarValidationError(uploadError),
+									context.matchedOrigin
+								)
+							}
+							yield* Effect.logWarning(
+								`Avatar upload storage error for user ${actor.id}: ${uploadError.message}`
+							)
+							return buildErrorResponse(
+								"Avatar storage is unavailable",
+								503,
+								context.matchedOrigin
+							)
+						}
+						const uploaded = uploadResult.success
+
+						const updateResponse = yield* bridge.updateUserImage(
+							actor,
+							context.headers,
+							uploaded.publicPath,
+							validatedOrigin
+						)
+						if (!updateResponse.ok) {
+							let committedDespiteError = false
+							let safeToRollbackR2 = updateResponse.status < 500
+							if (updateResponse.status >= 500) {
+								const verifiedActorOpt = yield* bridge.resolveSessionActor(
+									context.headers
+								)
+								if (Option.isSome(verifiedActorOpt)) {
+									if (verifiedActorOpt.value.image === uploaded.publicPath) {
+										committedDespiteError = true
+									} else {
+										safeToRollbackR2 = true
+									}
+								}
+							}
+							if (!committedDespiteError) {
+								if (safeToRollbackR2) {
+									yield* avatarStorage
+										.deleteAvatar(actor.id, uploaded.fileName)
+										.pipe(
+											Effect.catch((rollbackError) =>
+												Effect.logWarning(
+													`Failed to roll back avatar ${uploaded.r2Key} after update-user failure: ${String(rollbackError)}`
+												)
+											)
+										)
+								}
+								const errorMessage =
+									yield* readBetterAuthErrorMessage(updateResponse)
+								const status =
+									updateResponse.status >= 400 ? updateResponse.status : 502
+								return buildErrorResponse(
+									errorMessage,
+									status,
+									context.matchedOrigin,
+									undefined,
+									updateResponse.headers
+								)
+							}
+						}
+
+						const previousAvatarOpt = parseAvatarPublicPath(actor.image)
+						if (
+							Option.isSome(previousAvatarOpt) &&
+							previousAvatarOpt.value.userId === actor.id &&
+							previousAvatarOpt.value.fileName !== uploaded.fileName
+						) {
+							yield* avatarStorage
+								.deleteAvatar(
+									previousAvatarOpt.value.userId,
+									previousAvatarOpt.value.fileName
+								)
+								.pipe(
+									Effect.catch((cleanupError) =>
+										Effect.logWarning(
+											`Best-effort delete of previous avatar ${previousAvatarOpt.value.r2Key} failed: ${String(cleanupError)}`
+										)
+									)
+								)
+						}
+
+						return buildJsonResponse(
+							encodeAvatarUploadJson({
+								avatarUrl: uploaded.publicPath,
+								contentType: uploaded.contentType,
+								byteLength: uploaded.byteLength
+							}),
+							200,
+							context.matchedOrigin,
+							undefined,
+							updateResponse.headers
+						)
+					})
 				)
 			})
 		)
@@ -762,75 +862,98 @@ const handleAvatarDeleteRoute = (
 
 		return yield* context.withAuthBridge((bridge) =>
 			Effect.gen(function* () {
-				const actorOpt = yield* bridge.resolveSessionActor(context.headers)
-				if (Option.isNone(actorOpt)) {
+				const initialActorOpt = yield* bridge.resolveSessionActor(context.headers)
+				if (Option.isNone(initialActorOpt)) {
 					return buildErrorResponse(
 						"Authentication required",
 						401,
 						context.matchedOrigin
 					)
 				}
-				const actor = actorOpt.value
-				if (isActorCurrentlyBanned(actor)) {
+				const initialActor = initialActorOpt.value
+				if (isActorCurrentlyBanned(initialActor)) {
 					return buildErrorResponse(
-						actor.banReason ?? "Account is banned",
+						initialActor.banReason ?? "Account is banned",
 						403,
 						context.matchedOrigin
 					)
 				}
 
-				const updateResponse = yield* bridge.updateUserImage(
-					actor,
-					context.headers,
-					null,
-					validatedOrigin
-				)
-				if (!updateResponse.ok) {
-					const errorMessage = yield* readBetterAuthErrorMessage(updateResponse)
-					const status =
-						updateResponse.status >= 400 ? updateResponse.status : 502
-					return buildErrorResponse(
-						errorMessage,
-						status,
-						context.matchedOrigin,
-						undefined,
-						updateResponse.headers
-					)
-				}
+				return yield* withUserAvatarMutationLock(
+					initialActor.id,
+					Effect.gen(function* () {
+						const actorOpt = yield* bridge.resolveSessionActor(context.headers)
+						if (Option.isNone(actorOpt)) {
+							return buildErrorResponse(
+								"Authentication required",
+								401,
+								context.matchedOrigin
+							)
+						}
+						const actor = actorOpt.value
+						if (isActorCurrentlyBanned(actor)) {
+							return buildErrorResponse(
+								actor.banReason ?? "Account is banned",
+								403,
+								context.matchedOrigin
+							)
+						}
 
-				const previousAvatarOpt = parseAvatarPublicPath(actor.image)
-				if (
-					Option.isSome(previousAvatarOpt) &&
-					previousAvatarOpt.value.userId === actor.id
-				) {
-					if (context.avatarStorage !== undefined) {
-						yield* context.avatarStorage
-							.deleteAvatar(
-								previousAvatarOpt.value.userId,
-								previousAvatarOpt.value.fileName
-							)
-							.pipe(
-								Effect.catch((cleanupError) =>
-									Effect.logWarning(
-										`Best-effort delete of removed avatar ${previousAvatarOpt.value.r2Key} failed: ${String(cleanupError)}`
-									)
-								)
-							)
-					} else {
-						yield* Effect.logWarning(
-							`Skipped deleting removed avatar ${previousAvatarOpt.value.r2Key}: avatar storage is unavailable.`
+						const updateResponse = yield* bridge.updateUserImage(
+							actor,
+							context.headers,
+							null,
+							validatedOrigin
 						)
-					}
-				}
+						if (!updateResponse.ok) {
+							const errorMessage =
+								yield* readBetterAuthErrorMessage(updateResponse)
+							const status =
+								updateResponse.status >= 400 ? updateResponse.status : 502
+							return buildErrorResponse(
+								errorMessage,
+								status,
+								context.matchedOrigin,
+								undefined,
+								updateResponse.headers
+							)
+						}
 
-				return buildJsonResponse(
-					encodeAvatarDeleteJson({
-						avatarUrl: null
-					}),
-					200,
-					context.matchedOrigin,
-					undefined,
-					updateResponse.headers
+						const previousAvatarOpt = parseAvatarPublicPath(actor.image)
+						if (
+							Option.isSome(previousAvatarOpt) &&
+							previousAvatarOpt.value.userId === actor.id
+						) {
+							if (context.avatarStorage !== undefined) {
+								yield* context.avatarStorage
+									.deleteAvatar(
+										previousAvatarOpt.value.userId,
+										previousAvatarOpt.value.fileName
+									)
+									.pipe(
+										Effect.catch((cleanupError) =>
+											Effect.logWarning(
+												`Best-effort delete of removed avatar ${previousAvatarOpt.value.r2Key} failed: ${String(cleanupError)}`
+											)
+										)
+									)
+							} else {
+								yield* Effect.logWarning(
+									`Skipped deleting removed avatar ${previousAvatarOpt.value.r2Key}: avatar storage is unavailable.`
+								)
+							}
+						}
+
+						return buildJsonResponse(
+							encodeAvatarDeleteJson({
+								avatarUrl: null
+							}),
+							200,
+							context.matchedOrigin,
+							undefined,
+							updateResponse.headers
+						)
+					})
 				)
 			})
 		)

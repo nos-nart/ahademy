@@ -130,13 +130,104 @@ const dedupeOverrides = (
 		const existing = byComposite.get(key)
 		if (
 			existing === undefined ||
-			override.updatedAtEpochMs >= existing.updatedAtEpochMs
+			override.updatedAtEpochMs > existing.updatedAtEpochMs ||
+			(override.updatedAtEpochMs === existing.updatedAtEpochMs &&
+				override.overrideId >= existing.overrideId)
 		) {
 			byComposite.set(key, override)
 		}
 	}
 	return Array.from(byComposite.values())
 }
+
+// Order-independent LWW merge: resolve each overrideId against its immutable server watermark
+// first, then resolve composite (entryId, occurrenceDate) slot winners globally.
+interface MergedScheduleOverridesResult {
+	readonly mergedOverrides: ReadonlyArray<ScheduleOverride>
+	readonly eliminatingWinnerByExistingId: ReadonlyMap<
+		ScheduleOverrideId,
+		{ readonly source: "server" | "incoming"; readonly slotKey: string }
+	>
+}
+
+const computeMergedScheduleOverridesDetailed = (
+	existingOwned: ReadonlyArray<ScheduleOverride>,
+	incomingEligible: ReadonlyArray<ScheduleOverride>
+): MergedScheduleOverridesResult => {
+	const winnersById = new Map<
+		ScheduleOverrideId,
+		{ readonly override: ScheduleOverride; readonly source: "server" | "incoming" }
+	>()
+	for (const override of existingOwned) {
+		winnersById.set(override.overrideId, { override, source: "server" })
+	}
+	for (const override of dedupeOverrides(incomingEligible)) {
+		const existing = winnersById.get(override.overrideId)
+		if (
+			existing === undefined ||
+			override.updatedAtEpochMs >= existing.override.updatedAtEpochMs
+		) {
+			winnersById.set(override.overrideId, { override, source: "incoming" })
+		}
+	}
+	const winnersBySlot = new Map<
+		string,
+		{ readonly override: ScheduleOverride; readonly source: "server" | "incoming" }
+	>()
+	for (const candidate of winnersById.values()) {
+		const key = overrideCompositeKey(
+			candidate.override.entryId,
+			candidate.override.occurrenceDate
+		)
+		const existing = winnersBySlot.get(key)
+		if (
+			existing === undefined ||
+			candidate.override.updatedAtEpochMs > existing.override.updatedAtEpochMs ||
+			(candidate.override.updatedAtEpochMs === existing.override.updatedAtEpochMs &&
+				((candidate.source === "incoming" && existing.source === "server") ||
+					(candidate.source === existing.source &&
+						candidate.override.overrideId > existing.override.overrideId)))
+		) {
+			winnersBySlot.set(key, candidate)
+		}
+	}
+	const mergedOverrides = Array.from(winnersBySlot.values()).map(
+		(entry) => entry.override
+	)
+	const mergedIds = new Set(mergedOverrides.map((o) => o.overrideId))
+	const eliminatingWinnerByExistingId = new Map<
+		ScheduleOverrideId,
+		{ readonly source: "server" | "incoming"; readonly slotKey: string }
+	>()
+	for (const existing of existingOwned) {
+		if (mergedIds.has(existing.overrideId)) {
+			continue
+		}
+		const candidateForId = winnersById.get(existing.overrideId)
+		const targetSlotKey =
+			candidateForId !== undefined
+				? overrideCompositeKey(
+						candidateForId.override.entryId,
+						candidateForId.override.occurrenceDate
+					)
+				: overrideCompositeKey(existing.entryId, existing.occurrenceDate)
+		const slotWinner = winnersBySlot.get(targetSlotKey)
+		if (slotWinner !== undefined) {
+			eliminatingWinnerByExistingId.set(existing.overrideId, {
+				source: slotWinner.source,
+				slotKey: targetSlotKey
+			})
+		}
+	}
+	return { mergedOverrides, eliminatingWinnerByExistingId }
+}
+
+const computeMergedScheduleOverrides = (
+	existingOwned: ReadonlyArray<ScheduleOverride>,
+	incomingEligible: ReadonlyArray<ScheduleOverride>
+): ReadonlyArray<ScheduleOverride> =>
+	computeMergedScheduleOverridesDetailed(existingOwned, incomingEligible)
+		.mergedOverrides
 
 const rowToScheduleEntry = (
 	row: ScheduleEntryDbRow
@@ -860,29 +951,11 @@ export const makeDrizzleScheduleRepository = (
 								ScheduleOverrideId,
 								ScheduleOverride
 							>()
-							const existingOverridesByKey = new Map<
-								string,
-								ScheduleOverride
-							>()
 							for (const override of existingOverrides) {
 								existingOverridesById.set(override.overrideId, override)
-								existingOverridesByKey.set(
-									overrideCompositeKey(
-										override.entryId,
-										override.occurrenceDate
-									),
-									override
-								)
 							}
 
-							const dedupedOverrides = [...dedupeOverrides(payload.overrides)].sort(
-								(a, b) =>
-									a.overrideId < b.overrideId
-										? -1
-										: a.overrideId > b.overrideId
-											? 1
-											: 0
-							)
+							const dedupedOverrides = dedupeOverrides(payload.overrides)
 							const candidateOverrideIds = dedupedOverrides.map(
 								(override) => override.overrideId
 							)
@@ -909,39 +982,91 @@ export const makeDrizzleScheduleRepository = (
 								}
 							}
 
-							for (const override of dedupedOverrides) {
-								const parentEntry = ownedEntriesById.get(override.entryId)
-								if (
-									parentEntry === undefined ||
-									parentEntry._tag !== "RecurringWeeklyEntry"
-								) {
-									continue
+							const eligibleIncomingOverrides = dedupedOverrides.filter(
+								(override) => {
+									const parentEntry = ownedEntriesById.get(override.entryId)
+									return (
+										parentEntry !== undefined &&
+										parentEntry._tag === "RecurringWeeklyEntry" &&
+										!foreignOverrideIds.has(override.overrideId)
+									)
 								}
-								if (foreignOverrideIds.has(override.overrideId)) {
-									continue
-								}
-								const existingById = existingOverridesById.get(
-									override.overrideId
+							)
+
+							const { mergedOverrides, eliminatingWinnerByExistingId } =
+								computeMergedScheduleOverridesDetailed(
+									existingOverrides,
+									eligibleIncomingOverrides
 								)
+							const mergedOverridesById = new Map<
+								ScheduleOverrideId,
+								ScheduleOverride
+							>(
+								mergedOverrides.map((override) => [override.overrideId, override])
+							)
+
+							const supersededSlotIds = new Set<ScheduleOverrideId>()
+							for (const existing of existingOverrides) {
+								const next = mergedOverridesById.get(existing.overrideId)
 								if (
-									existingById !== undefined &&
-									existingById.updatedAtEpochMs > override.updatedAtEpochMs
+									next !== undefined &&
+									(next.entryId !== existing.entryId ||
+										next.occurrenceDate !== existing.occurrenceDate)
 								) {
-									continue
+									supersededSlotIds.add(existing.overrideId)
 								}
-								const key = overrideCompositeKey(
-									override.entryId,
-									override.occurrenceDate
-								)
-								const existingByKey = existingOverridesByKey.get(key)
-								if (
-									existingByKey !== undefined &&
-									existingByKey.updatedAtEpochMs > override.updatedAtEpochMs
-								) {
+							}
+
+							const slotKeyOf = (override: {
+								readonly entryId: ScheduleEntryId
+								readonly occurrenceDate: IsoDateString
+							}): string => `${override.entryId}::${override.occurrenceDate}`
+
+							const liveSlotOccupant = new Map<string, ScheduleOverrideId>()
+							const liveSlotOfId = new Map<ScheduleOverrideId, string>()
+							for (const existing of existingOverrides) {
+								const existingSlotKey = slotKeyOf(existing)
+								liveSlotOccupant.set(existingSlotKey, existing.overrideId)
+								liveSlotOfId.set(existing.overrideId, existingSlotKey)
+							}
+
+							const committedIncomingSlots = new Set<string>()
+							for (const override of mergedOverrides) {
+								const existing = existingOverridesById.get(override.overrideId)
+								if (existing === override) {
 									continue
 								}
 								yield* tx.execute(sql`savepoint sp_sync_override`)
-								const saved = yield* upsertOverrideInTx(tx, userId, override, {
+								const slotKey = slotKeyOf(override)
+								const slotOccupantId = liveSlotOccupant.get(slotKey)
+								// Only clear an occupant that was observed in existingOverrides and still sits on this slot;
+								// never blindly delete an unobserved concurrent row before upsertOverrideInTx checks LWW.
+								const clearedOccupantId =
+									slotOccupantId !== undefined &&
+									slotOccupantId !== override.overrideId
+										? slotOccupantId
+										: undefined
+								if (clearedOccupantId !== undefined) {
+									yield* tx
+										.delete(scheduleOverrides)
+										.where(
+											and(
+												eq(scheduleOverrides.userId, userId),
+												eq(scheduleOverrides.overrideId, clearedOccupantId)
+											)
+										)
+								}
+								if (supersededSlotIds.has(override.overrideId)) {
+									yield* tx
+										.delete(scheduleOverrides)
+										.where(
+											and(
+												eq(scheduleOverrides.userId, userId),
+												eq(scheduleOverrides.overrideId, override.overrideId)
+											)
+										)
+								}
+								const upserted = yield* upsertOverrideInTx(tx, userId, override, {
 									enforceLww: true,
 									onForeignOverrideId: "skip"
 								}).pipe(
@@ -956,29 +1081,66 @@ export const makeDrizzleScheduleRepository = (
 												SCHEDULE_OVERRIDE_PK_CONSTRAINT
 											)
 										) {
-											return tx
-												.execute(sql`rollback to savepoint sp_sync_override`)
-												.pipe(Effect.map(() => undefined))
+											return Effect.succeed(undefined)
 										}
 										return Effect.die(err)
 									})
 								)
+								if (upserted === undefined) {
+									yield* tx.execute(sql`rollback to savepoint sp_sync_override`)
+								} else {
+									committedIncomingSlots.add(slotKey)
+									if (clearedOccupantId !== undefined) {
+										liveSlotOccupant.delete(slotKey)
+										liveSlotOfId.delete(clearedOccupantId)
+									}
+									const previousOwnSlot = liveSlotOfId.get(override.overrideId)
+									if (
+										previousOwnSlot !== undefined &&
+										previousOwnSlot !== slotKey &&
+										liveSlotOccupant.get(previousOwnSlot) === override.overrideId
+									) {
+										liveSlotOccupant.delete(previousOwnSlot)
+									}
+									liveSlotOccupant.set(slotKey, override.overrideId)
+									liveSlotOfId.set(override.overrideId, slotKey)
+								}
 								yield* tx.execute(sql`release savepoint sp_sync_override`)
-								if (saved !== undefined) {
-									if (existingById !== undefined) {
-										existingOverridesByKey.delete(
-											overrideCompositeKey(
-												existingById.entryId,
-												existingById.occurrenceDate
+							}
+
+							const orphanedOverrideIdsToDelete: Array<ScheduleOverrideId> = []
+							for (const existing of existingOverrides) {
+								const parentEntry = ownedEntriesById.get(existing.entryId)
+								if (
+									parentEntry === undefined ||
+									parentEntry._tag !== "RecurringWeeklyEntry"
+								) {
+									orphanedOverrideIdsToDelete.push(existing.overrideId)
+									continue
+								}
+								const eliminatingWinner = eliminatingWinnerByExistingId.get(
+									existing.overrideId
+								)
+								if (
+									eliminatingWinner !== undefined &&
+									(eliminatingWinner.source === "server" ||
+										committedIncomingSlots.has(eliminatingWinner.slotKey))
+								) {
+									orphanedOverrideIdsToDelete.push(existing.overrideId)
+								}
+							}
+							if (orphanedOverrideIdsToDelete.length > 0) {
+								yield* tx
+									.delete(scheduleOverrides)
+									.where(
+										and(
+											eq(scheduleOverrides.userId, userId),
+											inArray(
+												scheduleOverrides.overrideId,
+												orphanedOverrideIdsToDelete
 											)
 										)
-									}
-									if (existingByKey !== undefined) {
-										existingOverridesById.delete(existingByKey.overrideId)
-									}
-									existingOverridesById.set(saved.overrideId, saved)
-									existingOverridesByKey.set(key, saved)
-								}
+									)
 							}
 
 							return yield* readStudentScheduleInDb(tx, userId)
@@ -1284,82 +1446,39 @@ export const makeInMemoryScheduleRepository = (seed?: {
 					ownedEntriesById.set(entry.entryId, entry)
 				}
 
-				const existingOverridesById = new Map<
-					ScheduleOverrideId,
-					ScheduleOverride
-				>()
-				const existingOverridesByKey = new Map<string, ScheduleOverride>()
+				const existingOwnedOverrides: Array<ScheduleOverride> = []
 				for (const record of overridesById.values()) {
 					if (record.userId === userId) {
-						existingOverridesById.set(
-							record.override.overrideId,
-							record.override
-						)
-						existingOverridesByKey.set(
-							overrideCompositeKey(
-								record.override.entryId,
-								record.override.occurrenceDate
-							),
-							record.override
-						)
+						existingOwnedOverrides.push(record.override)
 					}
 				}
 
-				const sortedOverrides = [...dedupeOverrides(payload.overrides)].sort(
-					(a, b) =>
-						a.overrideId < b.overrideId
-							? -1
-							: a.overrideId > b.overrideId
-								? 1
-								: 0
-				)
-				for (const override of sortedOverrides) {
+				const eligibleIncomingOverrides = dedupeOverrides(
+					payload.overrides
+				).filter((override) => {
 					const parentEntry = ownedEntriesById.get(override.entryId)
 					if (
 						parentEntry === undefined ||
 						parentEntry._tag !== "RecurringWeeklyEntry"
 					) {
-						continue
+						return false
 					}
 					const maybeForeign = overridesById.get(override.overrideId)
-					if (maybeForeign !== undefined && maybeForeign.userId !== userId) {
-						continue
-					}
-					const existingById = existingOverridesById.get(override.overrideId)
-					if (
-						existingById !== undefined &&
-						existingById.updatedAtEpochMs > override.updatedAtEpochMs
-					) {
-						continue
-					}
-					const key = overrideCompositeKey(
-						override.entryId,
-						override.occurrenceDate
-					)
-					const existingByKey = existingOverridesByKey.get(key)
-					if (
-						existingByKey !== undefined &&
-						existingByKey.updatedAtEpochMs > override.updatedAtEpochMs
-					) {
-						continue
-					}
-					yield* upsertOverrideInMemory(userId, override)
-					if (existingById !== undefined) {
-						existingOverridesByKey.delete(
-							overrideCompositeKey(
-								existingById.entryId,
-								existingById.occurrenceDate
-							)
-						)
-					}
-					if (existingByKey !== undefined) {
-						existingOverridesById.delete(existingByKey.overrideId)
-					}
-					existingOverridesById.set(override.overrideId, override)
-					existingOverridesByKey.set(key, override)
+					return maybeForeign === undefined || maybeForeign.userId === userId
+				})
+
+				const mergedOverrides = computeMergedScheduleOverrides(
+					existingOwnedOverrides,
+					eligibleIncomingOverrides
+				)
+				for (const existing of existingOwnedOverrides) {
+					overridesById.delete(existing.overrideId)
+				}
+				for (const override of mergedOverrides) {
+					overridesById.set(override.overrideId, { userId, override })
 				}
 
-				return snapshotForUser(userId)
+				return yield* Effect.sync(() => snapshotForUser(userId))
 			}
 		),
 		replaceStudentSchedule: Effect.fn(

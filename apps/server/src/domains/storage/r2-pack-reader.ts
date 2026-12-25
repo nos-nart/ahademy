@@ -217,7 +217,7 @@ const readAndDecodePack = <A, E, NotFoundError>(
 			Effect.tapError((cause) =>
 				Effect.logWarning(`R2 bucket.get failed for key ${key}: ${String(cause)}`)
 			),
-			Effect.mapError(onMissing)
+			Effect.orDie
 		)
 		if (obj === null) {
 			return yield* Effect.fail(onMissing())
@@ -229,7 +229,7 @@ const readAndDecodePack = <A, E, NotFoundError>(
 			Effect.tapError((cause) =>
 				Effect.logWarning(`R2 obj.text() failed for key ${key}: ${String(cause)}`)
 			),
-			Effect.mapError(onMissing)
+			Effect.orDie
 		)
 		return yield* decode(rawJson).pipe(
 			Effect.tapError((cause) =>

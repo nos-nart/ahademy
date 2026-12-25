@@ -545,15 +545,153 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		}
 	})
 
-	it("exports the 31-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+	it("exports the 35-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
 		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
-		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(31)
-		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(31)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(35)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(35)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
 			expect(ahademyOxlintPlugin.rules[entry.name].create).toBeInstanceOf(Function)
 		}
-		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(27)
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(31)
+
+		const silentStreamReports: Array<string> = []
+		const silentStreamVisitor = ahademyOxlintPlugin.rules[
+			"no-silent-stream-timeout"
+		].create({
+			filename: "/repo/apps/local-daemon/src/drivers/opencode/driver.ts",
+			options: [],
+			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
+			report: ({ message }) => {
+				silentStreamReports.push(message)
+			}
+		})
+		silentStreamVisitor.CallExpression?.({
+			type: "CallExpression",
+			callee: {
+				type: "MemberExpression",
+				computed: false,
+				object: { type: "Identifier", name: "Stream" },
+				property: { type: "Identifier", name: "timeout" }
+			},
+			arguments: []
+		})
+		expect(silentStreamReports).toHaveLength(1)
+		expect(silentStreamReports[0]).toContain("Stream.timeoutOrElse")
+
+		const httpTimeoutReports: Array<string> = []
+		const httpTimeoutVisitor = ahademyOxlintPlugin.rules[
+			"require-timeout-after-http-body"
+		].create({
+			filename: "/repo/apps/desktop/src/daemon-manager.ts",
+			options: [],
+			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
+			report: ({ message }) => {
+				httpTimeoutReports.push(message)
+			}
+		})
+		httpTimeoutVisitor.CallExpression?.({
+			type: "CallExpression",
+			callee: {
+				type: "MemberExpression",
+				computed: false,
+				object: { type: "Identifier", name: "httpRes" },
+				property: { type: "Identifier", name: "pipe" }
+			},
+			arguments: [
+				{
+					type: "CallExpression",
+					callee: {
+						type: "MemberExpression",
+						computed: false,
+						object: { type: "Identifier", name: "Effect" },
+						property: { type: "Identifier", name: "timeout" }
+					},
+					arguments: []
+				},
+				{
+					type: "CallExpression",
+					callee: {
+						type: "MemberExpression",
+						computed: false,
+						object: { type: "Identifier", name: "Effect" },
+						property: { type: "Identifier", name: "flatMap" }
+					},
+					arguments: [
+						{
+							type: "ArrowFunctionExpression",
+							params: [{ type: "Identifier", name: "res" }],
+							body: {
+								type: "MemberExpression",
+								computed: false,
+								object: { type: "Identifier", name: "res" },
+								property: { type: "Identifier", name: "text" }
+							}
+						}
+					]
+				}
+			]
+		})
+		expect(httpTimeoutReports).toHaveLength(1)
+
+		const customSchemeReports: Array<string> = []
+		const customSchemeVisitor = ahademyOxlintPlugin.rules[
+			"no-custom-scheme-url-origin"
+		].create({
+			filename: "/repo/apps/desktop/src/window.ts",
+			options: [],
+			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
+			report: ({ message }) => {
+				customSchemeReports.push(message)
+			}
+		})
+		customSchemeVisitor.MemberExpression?.({
+			type: "MemberExpression",
+			computed: false,
+			object: {
+				type: "NewExpression",
+				callee: { type: "Identifier", name: "URL" },
+				arguments: [{ type: "Literal", value: "ahademy://app/" }]
+			},
+			property: { type: "Identifier", name: "origin" }
+		})
+		expect(customSchemeReports).toHaveLength(1)
+
+		const headersSetReports: Array<string> = []
+		const headersSetVisitor = ahademyOxlintPlugin.rules[
+			"no-unguarded-headers-set"
+		].create({
+			filename: "/repo/apps/server/src/domains/admin/current-auth-actor.ts",
+			options: [],
+			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
+			report: ({ message }) => {
+				headersSetReports.push(message)
+			}
+		})
+		headersSetVisitor.VariableDeclarator?.({
+			type: "VariableDeclarator",
+			id: { type: "Identifier", name: "webHeaders" },
+			init: {
+				type: "NewExpression",
+				callee: { type: "Identifier", name: "Headers" },
+				arguments: []
+			}
+		})
+		headersSetVisitor.CallExpression?.({
+			type: "CallExpression",
+			callee: {
+				type: "MemberExpression",
+				computed: false,
+				object: { type: "Identifier", name: "webHeaders" },
+				property: { type: "Identifier", name: "set" }
+			},
+			arguments: [
+				{ type: "Identifier", name: "key" },
+				{ type: "Identifier", name: "value" }
+			]
+		})
+		expect(headersSetReports).toHaveLength(1)
+		expect(headersSetReports[0]).toContain("isValidHttpHeaderName")
 
 		const boundAtomReports: Array<string> = []
 		const boundAtomVisitor = ahademyOxlintPlugin.rules["require-bound-atom-machine"].create({

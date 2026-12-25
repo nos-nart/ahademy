@@ -1,9 +1,12 @@
 import {
 	ConceptId,
 	ExamId,
+	IsoDateString,
 	type OneOffEntry,
 	type RecurringWeeklyEntry,
+	type ScheduleEntry,
 	ScheduleEntryId,
+	ScheduleMinute,
 	type ScheduleOverride,
 	ScheduleOverrideId,
 	UserId
@@ -894,6 +897,169 @@ describe("ScheduleRepository", () => {
 				expect(
 					replaceMock.executed.some((q) => q.sql.includes("delete from"))
 				).toBe(false)
+
+				// 5. syncGuestSchedule Drizzle path uses live slot-conflict delete (preserving chain moves) and deletes server-eliminated zombie overrides
+				const runMockStatefulSync = (
+					seed: ReadonlyArray<{
+						readonly override_id: string
+						readonly occurrence_date: string
+						readonly updated_at: Date
+					}>,
+					incoming: ReadonlyArray<ScheduleOverride>
+				) =>
+					Effect.gen(function* () {
+						const entryStore = [parentRow]
+						let ovStore: Array<Record<string, unknown>> = seed.map((row) => ({
+							override_id: row.override_id,
+							user_id: userA,
+							entry_id: parentRow.entry_id,
+							occurrence_date: row.occurrence_date,
+							override_kind: "cancelled",
+							replacement_date: null,
+							replacement_start_minute: null,
+							replacement_end_minute: null,
+							patched_title: null,
+							patched_location_or_link: null,
+							patched_notes: null,
+							updated_at: row.updated_at
+						}))
+						const stateful = yield* makeMockDrizzle((sqlText, params) => {
+							const lower = sqlText.toLowerCase()
+							if (lower.startsWith('select') && lower.includes('from "schedule_entries"')) {
+								return entryStore
+							}
+							if (lower.startsWith('select') && lower.includes('from "schedule_overrides"')) {
+								if (lower.includes("in (")) {
+									const ids = new Set(params.map(String))
+									return ovStore.filter((r) => ids.has(String(r.override_id)))
+								}
+								if (lower.includes('override_id" =')) {
+									const id = String(params[0])
+									return ovStore.filter((r) => String(r.override_id) === id)
+								}
+								if (lower.includes('occurrence_date" =')) {
+									const [uid, eid, occDate] = params.map(String)
+									return ovStore.filter(
+										(r) =>
+											String(r.user_id) === uid &&
+											String(r.entry_id) === eid &&
+											String(r.occurrence_date) === occDate
+									)
+								}
+								return ovStore
+							}
+							if (lower.startsWith('delete from "schedule_overrides"')) {
+								if (lower.includes("in (")) {
+									const userParam = String(params[0])
+									const ids = new Set(params.slice(1).map(String))
+									ovStore = ovStore.filter(
+										(r) => !(String(r.user_id) === userParam && ids.has(String(r.override_id)))
+									)
+									return []
+								}
+								if (lower.includes('override_id" =')) {
+									const [first, second] = params.map(String)
+									const isUserFirst = lower.indexOf("user_id") < lower.indexOf("override_id")
+									const uid = isUserFirst ? first : second
+									const oid = isUserFirst ? second : first
+									ovStore = ovStore.filter(
+										(r) => !(String(r.user_id) === uid && String(r.override_id) === oid)
+									)
+									return []
+								}
+								return []
+							}
+							if (lower.startsWith('insert into "schedule_overrides"')) {
+								const colMatch = /\(([^)]+)\)\s+values\s+\(([^)]+)\)/i.exec(sqlText)
+								const nextRow: Record<string, unknown> = {
+									replacement_date: null,
+									replacement_start_minute: null,
+									replacement_end_minute: null,
+									patched_title: null,
+									patched_location_or_link: null,
+									patched_notes: null
+								}
+								if (colMatch !== null) {
+									const cols = colMatch[1]!.split(",").map((c) => c.trim().replace(/^"|"$/g, ""))
+									const vals = colMatch[2]!.split(",").map((v) => v.trim())
+									for (let i = 0; i < cols.length; i += 1) {
+										const col = cols[i]!
+										const rawVal = vals[i]!
+										if (rawVal.startsWith("$")) {
+											const idx = Number.parseInt(rawVal.slice(1), 10) - 1
+											const v = params[idx]
+											nextRow[col] =
+												col === "updated_at" && !(v instanceof Date)
+													? new Date(String(v))
+													: (v ?? null)
+										} else {
+											nextRow[col] = null
+										}
+									}
+								}
+								const oid = String(nextRow.override_id)
+								const idx = ovStore.findIndex((r) => String(r.override_id) === oid)
+								if (idx >= 0) {
+									ovStore[idx] = nextRow
+								} else {
+									ovStore.push(nextRow)
+								}
+								return [nextRow]
+							}
+							return []
+						})
+						return yield* stateful.repo.syncGuestSchedule(userA, {
+							entries: [],
+							overrides: incoming
+						})
+					})
+
+				// Chain move: ov-b (2026-05-01@100 -> 2026-05-02@150) & ov-z (2026-05-02@200 -> 2026-05-03@250)
+				const chainOut = yield* runMockStatefulSync(
+					[
+						{ override_id: "ov-b", occurrence_date: "2026-05-01", updated_at: new Date(100) },
+						{ override_id: "ov-z", occurrence_date: "2026-05-02", updated_at: new Date(200) }
+					],
+					[
+						{
+							_tag: "CancelledOccurrence",
+							overrideId: ScheduleOverrideId.makeUnsafe("ov-b"),
+							entryId: ScheduleEntryId.makeUnsafe(parentRow.entry_id),
+							occurrenceDate: IsoDateString.makeUnsafe("2026-05-02"),
+							updatedAtEpochMs: 150
+						},
+						{
+							_tag: "CancelledOccurrence",
+							overrideId: ScheduleOverrideId.makeUnsafe("ov-z"),
+							entryId: ScheduleEntryId.makeUnsafe(parentRow.entry_id),
+							occurrenceDate: IsoDateString.makeUnsafe("2026-05-03"),
+							updatedAtEpochMs: 250
+						}
+					]
+				)
+				expect(
+					chainOut.overrides.map((o) => `${o.overrideId}@${o.occurrenceDate}`).sort()
+				).toEqual(["ov-b@2026-05-02", "ov-z@2026-05-03"])
+
+				// Lost move zombie cleanup: ov-a moves from 2026-05-01@100 -> 2026-05-02@150 but loses to server ov-b@200
+				const zombieOut = yield* runMockStatefulSync(
+					[
+						{ override_id: "ov-a", occurrence_date: "2026-05-01", updated_at: new Date(100) },
+						{ override_id: "ov-b", occurrence_date: "2026-05-02", updated_at: new Date(200) }
+					],
+					[
+						{
+							_tag: "CancelledOccurrence",
+							overrideId: ScheduleOverrideId.makeUnsafe("ov-a"),
+							entryId: ScheduleEntryId.makeUnsafe(parentRow.entry_id),
+							occurrenceDate: IsoDateString.makeUnsafe("2026-05-02"),
+							updatedAtEpochMs: 150
+						}
+					]
+				)
+				expect(
+					zombieOut.overrides.map((o) => `${o.overrideId}@${o.occurrenceDate}`)
+				).toEqual(["ov-b@2026-05-02"])
 			})
 	)
 
@@ -1476,4 +1642,110 @@ describe("ScheduleRepository", () => {
 			20_000
 		)
 	}
+
+	it.effect(
+		"syncGuestSchedule merges overrides order-independently without resurrecting stale overrides or dropping valid slot moves",
+		() =>
+			Effect.gen(function* () {
+				const userId = UserId.makeUnsafe("user-lww-confluence")
+				const entryId = ScheduleEntryId.makeUnsafe("rec-lww-1")
+				const recEntry: ScheduleEntry = {
+					_tag: "RecurringWeeklyEntry",
+					entryId,
+					title: "Toán 12",
+					category: "school_class",
+					daysOfWeek: [1, 2, 3, 4, 5],
+					startMinute: ScheduleMinute.makeUnsafe(480),
+					endMinute: ScheduleMinute.makeUnsafe(540),
+					updatedAtEpochMs: 50
+				}
+
+				const runSwap = (firstId: string, secondId: string) =>
+					Effect.gen(function* () {
+						const repo = makeInMemoryScheduleRepository()
+						yield* repo.upsertScheduleEntry(userId, recEntry)
+						yield* repo.upsertScheduleOverride(userId, {
+							_tag: "CancelledOccurrence",
+							overrideId: ScheduleOverrideId.makeUnsafe(firstId),
+							entryId,
+							occurrenceDate: IsoDateString.makeUnsafe("2026-05-01"),
+							updatedAtEpochMs: 100
+						})
+						yield* repo.upsertScheduleOverride(userId, {
+							_tag: "CancelledOccurrence",
+							overrideId: ScheduleOverrideId.makeUnsafe(secondId),
+							entryId,
+							occurrenceDate: IsoDateString.makeUnsafe("2026-05-02"),
+							updatedAtEpochMs: 200
+						})
+						return yield* repo.syncGuestSchedule(userId, {
+							entries: [recEntry],
+							overrides: [
+								{
+									_tag: "CancelledOccurrence",
+									overrideId: ScheduleOverrideId.makeUnsafe(firstId),
+									entryId,
+									occurrenceDate: IsoDateString.makeUnsafe("2026-05-02"),
+									updatedAtEpochMs: 250
+								},
+								{
+									_tag: "CancelledOccurrence",
+									overrideId: ScheduleOverrideId.makeUnsafe(secondId),
+									entryId,
+									occurrenceDate: IsoDateString.makeUnsafe("2026-05-01"),
+									updatedAtEpochMs: 150
+								}
+							]
+						})
+					})
+
+				const orderAB = yield* runSwap("ov-a", "ov-b")
+				const orderZB = yield* runSwap("ov-z", "ov-b")
+				expect(orderAB.overrides).toHaveLength(1)
+				expect(orderZB.overrides).toHaveLength(1)
+				expect(orderAB.overrides[0]?.occurrenceDate).toBe("2026-05-02")
+				expect(orderZB.overrides[0]?.occurrenceDate).toBe("2026-05-02")
+
+				const moveRepo = makeInMemoryScheduleRepository()
+				yield* moveRepo.upsertScheduleEntry(userId, recEntry)
+				yield* moveRepo.upsertScheduleOverride(userId, {
+					_tag: "CancelledOccurrence",
+					overrideId: ScheduleOverrideId.makeUnsafe("ov-b"),
+					entryId,
+					occurrenceDate: IsoDateString.makeUnsafe("2026-05-01"),
+					updatedAtEpochMs: 100
+				})
+				yield* moveRepo.upsertScheduleOverride(userId, {
+					_tag: "CancelledOccurrence",
+					overrideId: ScheduleOverrideId.makeUnsafe("ov-z"),
+					entryId,
+					occurrenceDate: IsoDateString.makeUnsafe("2026-05-02"),
+					updatedAtEpochMs: 200
+				})
+				const afterMove = yield* moveRepo.syncGuestSchedule(userId, {
+					entries: [recEntry],
+					overrides: [
+						{
+							_tag: "CancelledOccurrence",
+							overrideId: ScheduleOverrideId.makeUnsafe("ov-b"),
+							entryId,
+							occurrenceDate: IsoDateString.makeUnsafe("2026-05-02"),
+							updatedAtEpochMs: 150
+						},
+						{
+							_tag: "CancelledOccurrence",
+							overrideId: ScheduleOverrideId.makeUnsafe("ov-z"),
+							entryId,
+							occurrenceDate: IsoDateString.makeUnsafe("2026-05-03"),
+							updatedAtEpochMs: 250
+						}
+					]
+				})
+				expect(afterMove.overrides).toHaveLength(2)
+				expect(afterMove.overrides.map((o) => o.occurrenceDate).sort()).toEqual([
+					"2026-05-02",
+					"2026-05-03"
+				])
+			})
+	)
 })

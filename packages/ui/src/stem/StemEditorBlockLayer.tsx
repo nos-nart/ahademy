@@ -1876,13 +1876,15 @@ export function StemLinkPreviewInsertPopover({
 				let replaceTo = Math.max(replaceFrom, Math.min(latestDoc.length, request.to))
 				if (latestDoc.slice(replaceFrom, replaceTo) !== request.originalText) {
 					const latestBlocks = getCachedMarkdownBlocks(view.state.doc)
-					const matched =
-						latestBlocks.find((candidate) => candidate.text === request.originalText) ??
-						latestBlocks[request.blockIndex]
-					if (matched !== undefined) {
-						replaceFrom = matched.from
-						replaceTo = matched.to
+					const matched = latestBlocks.find(
+						(candidate) => candidate.text === request.originalText
+					)
+					if (matched === undefined) {
+						onClose({ restoreFocus: true })
+						return
 					}
+					replaceFrom = matched.from
+					replaceTo = matched.to
 				}
 				view.dispatch({
 					changes: { from: replaceFrom, to: replaceTo, insert: comarkBlock },
@@ -1892,8 +1894,16 @@ export function StemLinkPreviewInsertPopover({
 					userEvent: "input"
 				})
 			} else {
-				const insertFrom = Math.max(0, Math.min(latestDoc.length, request.from))
-				const insertTo = Math.max(insertFrom, Math.min(latestDoc.length, request.to))
+				if (
+					request.from < 0 ||
+					request.to < request.from ||
+					request.to > latestDoc.length
+				) {
+					onClose({ restoreFocus: true })
+					return
+				}
+				const insertFrom = request.from
+				const insertTo = request.to
 				const line = view.state.doc.lineAt(insertFrom)
 				const beforeOnLine = latestDoc.slice(line.from, insertFrom)
 				const afterOnLine = latestDoc.slice(insertTo, line.to)

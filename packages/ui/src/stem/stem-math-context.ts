@@ -108,6 +108,7 @@ interface TextRange {
 	readonly from: number
 	readonly to: number
 	readonly isFence: boolean
+	readonly isUnclosed?: boolean | undefined
 }
 
 export interface PrecomputedDocScan {
@@ -129,23 +130,14 @@ function findCodeRanges(text: string): ReadonlyArray<TextRange> {
 
 		if (openFenceStart === null) {
 			const fenceOpen = line.match(/^[ \t]{0,3}(`{3,}|~{3,})(.*)$/)
-			if (fenceOpen !== null) {
-				const fence = fenceOpen[1] ?? "```"
-				const fenceChar = fence[0] === "~" ? "~" : "`"
-				const rest = fenceOpen[2] ?? ""
-				const sameLineClose = fenceChar === "`" ? rest.indexOf(fence) : -1
-				if (sameLineClose !== -1) {
-					const fenceStartInLine = line.indexOf(fence)
-					ranges.push({
-						from: offset + fenceStartInLine,
-						to: offset + fenceStartInLine + fence.length + sameLineClose + fence.length,
-						isFence: false
-					})
-				} else {
-					openFenceStart = offset
-					openFenceChar = fenceChar
-					openFenceLen = fence.length
-				}
+			const fence = fenceOpen?.[1] ?? ""
+			const fenceChar = fence[0] === "~" ? "~" : "`"
+			const rest = fenceOpen?.[2] ?? ""
+			// Per CommonMark §4.5, a backtick code fence info string cannot contain backticks.
+			if (fenceOpen !== null && (fenceChar === "~" || !rest.includes("`"))) {
+				openFenceStart = offset
+				openFenceChar = fenceChar
+				openFenceLen = fence.length
 			} else {
 				let i = 0
 				while (i < line.length) {
@@ -205,7 +197,8 @@ function findCodeRanges(text: string): ReadonlyArray<TextRange> {
 		ranges.push({
 			from: openFenceStart,
 			to: text.length,
-			isFence: true
+			isFence: true,
+			isUnclosed: true
 		})
 	}
 
@@ -337,8 +330,7 @@ function analyzeMathSpanAtWithScan(
 
 	for (const range of codeRanges) {
 		if (range.isFence) {
-			const isUnclosedAtEof =
-				range.to === doc.length && !doc.slice(range.from).trimEnd().endsWith("```")
+			const isUnclosedAtEof = range.isUnclosed === true
 			if (
 				(clamped > range.from && clamped < range.to) ||
 				(isUnclosedAtEof && clamped >= range.from)
@@ -1021,20 +1013,37 @@ export function parseAlignedOrCasesAtCursor(
 	if (!analysis.insideMath || !doc.includes("\\begin{")) {
 		return null
 	}
-	const envRegex = /\\begin\{(aligned|align\*?|cases|orcases)\}([\s\S]*?)\\end\{\1\}/g
+	const tokenRegex = /\\(begin|end)\{(aligned|align\*?|cases|orcases)\}/g
+	const stack: Array<{ readonly env: ActiveMultiLineMathEnv["env"]; readonly from: number; readonly bodyStart: number }> = []
 	let best: ActiveMultiLineMathEnv | null = null
-	for (const match of scan.masked.matchAll(envRegex)) {
-		const env = match[1]
+	for (const match of scan.masked.matchAll(tokenRegex)) {
+		const kind = match[1]
+		const env = match[2]
 		if (env === undefined || !isMultiLineMathEnv(env)) {
 			continue
 		}
-		const from = match.index ?? 0
-		const to = from + match[0].length
-		if (clamped < from || clamped > to) {
-			continue
-		}
-		if (best === null || to - from < best.to - best.from) {
-			best = { env, from, to }
+		const idx = match.index ?? 0
+		if (kind === "begin") {
+			stack.push({
+				env,
+				from: idx,
+				bodyStart: idx + match[0].length
+			})
+		} else {
+			for (let s = stack.length - 1; s >= 0; s -= 1) {
+				if (stack[s]?.env === env) {
+					const opener = stack[s]!
+					stack.splice(s)
+					const to = idx + match[0].length
+					const bodyEnd = idx
+					if (clamped >= opener.bodyStart && clamped <= bodyEnd) {
+						if (best === null || to - opener.from < best.to - best.from) {
+							best = { env, from: opener.from, to }
+						}
+					}
+					break
+				}
+			}
 		}
 	}
 	return best
@@ -1054,18 +1063,31 @@ function splitMatrixRowsAndCells(body: string): ReadonlyArray<ReadonlyArray<Pars
 	const rowBounds: Array<{ readonly from: number; readonly to: number }> = []
 	let rowStart = 0
 	let braceDepth = 0
+	let envDepth = 0
 	let i = 0
 	while (i < body.length) {
 		const ch = body[i]
-		if (ch === "{" && !isEscapedAt(body, i)) {
+		if (ch === "\\" && !isEscapedAt(body, i)) {
+			if (body.startsWith("\\begin{", i)) {
+				envDepth += 1
+				i += 7
+				continue
+			}
+			if (body.startsWith("\\end{", i)) {
+				envDepth = Math.max(0, envDepth - 1)
+				i += 5
+				continue
+			}
+			if (braceDepth === 0 && envDepth === 0 && body[i + 1] === "\\") {
+				rowBounds.push({ from: rowStart, to: i })
+				i += 2
+				rowStart = i
+				continue
+			}
+		} else if (ch === "{" && !isEscapedAt(body, i)) {
 			braceDepth += 1
 		} else if (ch === "}" && !isEscapedAt(body, i)) {
 			braceDepth = Math.max(0, braceDepth - 1)
-		} else if (braceDepth === 0 && ch === "\\" && body[i + 1] === "\\") {
-			rowBounds.push({ from: rowStart, to: i })
-			i += 2
-			rowStart = i
-			continue
 		}
 		i += 1
 	}
@@ -1075,13 +1097,25 @@ function splitMatrixRowsAndCells(body: string): ReadonlyArray<ReadonlyArray<Pars
 		const cells: Array<ParsedCellSlice> = []
 		let cellStart = row.from
 		let depth = 0
+		let cellEnvDepth = 0
 		for (let j = row.from; j < row.to; j += 1) {
 			const ch = body[j]
-			if (ch === "{" && !isEscapedAt(body, j)) {
+			if (ch === "\\" && !isEscapedAt(body, j)) {
+				if (body.startsWith("\\begin{", j)) {
+					cellEnvDepth += 1
+					j += 6
+					continue
+				}
+				if (body.startsWith("\\end{", j)) {
+					cellEnvDepth = Math.max(0, cellEnvDepth - 1)
+					j += 4
+					continue
+				}
+			} else if (ch === "{" && !isEscapedAt(body, j)) {
 				depth += 1
 			} else if (ch === "}" && !isEscapedAt(body, j)) {
 				depth = Math.max(0, depth - 1)
-			} else if (depth === 0 && ch === "&" && !isEscapedAt(body, j)) {
+			} else if (depth === 0 && cellEnvDepth === 0 && ch === "&" && !isEscapedAt(body, j)) {
 				cells.push({
 					text: body.slice(cellStart, j).trim(),
 					from: cellStart,
@@ -1110,7 +1144,12 @@ function parseMatrixAtCursorWithScan(
 	}
 
 	const { masked } = scan
-	const matrixRegex = /\\begin\{(pmatrix|bmatrix|Bmatrix|vmatrix)\}([\s\S]*?)\\end\{\1\}/g
+	const tokenRegex = /\\(begin|end)\{(pmatrix|bmatrix|Bmatrix|vmatrix)\}/g
+	const openStack: Array<{
+		readonly env: MatrixBracketEnv
+		readonly from: number
+		readonly bodyStart: number
+	}> = []
 	let bestMatch: {
 		readonly env: MatrixBracketEnv
 		readonly from: number
@@ -1119,20 +1158,41 @@ function parseMatrixAtCursorWithScan(
 		readonly body: string
 	} | null = null
 
-	for (const match of masked.matchAll(matrixRegex)) {
-		const envName = match[1]
+	for (const match of masked.matchAll(tokenRegex)) {
+		const kind = match[1]
+		const envName = match[2]
 		if (envName === undefined || !isMatrixBracketEnv(envName)) {
 			continue
 		}
-		const from = match.index ?? 0
-		const to = from + match[0].length
+		const idx = match.index ?? 0
+		const tokenLen = match[0].length
+		if (kind === "begin") {
+			openStack.push({
+				env: envName,
+				from: idx,
+				bodyStart: idx + tokenLen
+			})
+			continue
+		}
+		let matchIdx = -1
+		for (let i = openStack.length - 1; i >= 0; i -= 1) {
+			if (openStack[i]?.env === envName) {
+				matchIdx = i
+				break
+			}
+		}
+		if (matchIdx === -1) {
+			continue
+		}
+		const opener = openStack[matchIdx]!
+		openStack.splice(matchIdx)
+		const from = opener.from
+		const to = idx + tokenLen
 		if (clamped < from || clamped > to) {
 			continue
 		}
-		const openTag = `\\begin{${envName}}`
-		const closeTag = `\\end{${envName}}`
-		const bodyStart = from + openTag.length
-		const bodyEnd = to - closeTag.length
+		const bodyStart = opener.bodyStart
+		const bodyEnd = idx
 		const body = doc.slice(bodyStart, bodyEnd)
 		if (bestMatch === null || to - from < bestMatch.to - bestMatch.from) {
 			bestMatch = { env: envName, from, to, bodyStart, body }
