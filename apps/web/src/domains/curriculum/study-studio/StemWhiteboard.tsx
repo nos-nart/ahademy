@@ -29,6 +29,7 @@ import {
 } from "@ahademy/domain"
 import {
 	Button,
+	ErrorBoundary,
 	type GeometryBuilderCopy,
 	hasRenderableMath,
 	Input,
@@ -1777,21 +1778,26 @@ function StemWhiteboardSurface({
 				</>
 			)}
 			{geometryDialog !== null ? (
-				<Suspense fallback={null}>
-					<LazyWhiteboardGeometryBuilderDialog
-						open
-						onOpenChange={(open) => {
-							if (!open) {
-								onCloseGeometryBuilder()
-							}
-						}}
-						mode={geometryDialog.mode}
-						initialSpec={geometryDialog.initialSpec}
-						copy={geometryCopy}
-						onGenerateFromPrompt={generateGeometryFromPrompt}
-						onApply={onApplyGeometry}
-					/>
-				</Suspense>
+				<ErrorBoundary
+					fallback={null}
+					resetKey={`${geometryDialog.mode}:${geometryDialog.elementId ?? "new"}`}
+				>
+					<Suspense fallback={null}>
+						<LazyWhiteboardGeometryBuilderDialog
+							open
+							onOpenChange={(open) => {
+								if (!open) {
+									onCloseGeometryBuilder()
+								}
+							}}
+							mode={geometryDialog.mode}
+							initialSpec={geometryDialog.initialSpec}
+							copy={geometryCopy}
+							onGenerateFromPrompt={generateGeometryFromPrompt}
+							onApply={onApplyGeometry}
+						/>
+					</Suspense>
+				</ErrorBoundary>
 			) : null}
 		</div>
 	)

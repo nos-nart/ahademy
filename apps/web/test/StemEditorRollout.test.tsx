@@ -19,6 +19,7 @@ import { AdminLessonBuilder } from "../src/AdminLessonBuilder"
 import { AdminModerationView } from "../src/domains/admin/AdminModerationView"
 import { StemWhiteboard } from "../src/domains/curriculum/study-studio/StemWhiteboard"
 import { AhademyI18nProvider } from "../src/i18n"
+import { ChunkErrorBoundary } from "../src/shared/ChunkErrorBoundary"
 import { LazyStemMarkdownEditor } from "../src/shared/LazyStemMarkdownEditor"
 
 afterEach(() => {
@@ -273,5 +274,94 @@ describe("Unified STEM editor rollout across admin & student surfaces", () => {
 		const savedPack = onSaveConceptPack.mock.calls[0]?.[0]
 		expect(savedPack?.topicSlug).toBe("can-bang-hoa-hoc-11")
 		expect(savedPack?.version).toBe(seedPack.version + 1)
+	})
+
+	it("does not steal focus when an inline LazyStemMarkdownEditor with deferUntilVisible scrolls into view", async () => {
+		const observerCallbacks: Array<IntersectionObserverCallback> = []
+		class FakeIntersectionObserver implements IntersectionObserver {
+			readonly root: Element | Document | null = null
+			readonly rootMargin = ""
+			readonly thresholds: ReadonlyArray<number> = []
+			constructor(cb: IntersectionObserverCallback) {
+				observerCallbacks.push(cb)
+			}
+			observe(): void {}
+			unobserve(): void {}
+			disconnect(): void {}
+			takeRecords(): Array<IntersectionObserverEntry> {
+				return []
+			}
+		}
+
+		const originalObserver = globalThis.IntersectionObserver
+		vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver)
+		try {
+			const { container } = render(
+				<AhademyI18nProvider initialLocale="en">
+					<div>
+						<input data-testid="other-focus-holder" />
+						<LazyStemMarkdownEditor
+							docId="inline-scroll-no-steal"
+							dataSlot="inline-scroll-slot"
+							variant="inline"
+							deferUntilVisible
+							value="$x + 1$"
+							onChange={() => {}}
+						/>
+					</div>
+				</AhademyI18nProvider>
+			)
+
+			const otherInput = container.querySelector<HTMLInputElement>(
+				'[data-testid="other-focus-holder"]'
+			)!
+			otherInput.focus()
+			expect(document.activeElement).toBe(otherInput)
+			expect(observerCallbacks.length).toBeGreaterThan(0)
+
+			const entry = { isIntersecting: true } as IntersectionObserverEntry
+			observerCallbacks[0]?.([entry], new FakeIntersectionObserver(() => {}))
+
+			await new Promise<void>((resolve) => {
+				globalThis.setTimeout(resolve, 40)
+			})
+			expect(document.activeElement).toBe(otherInput)
+		} finally {
+			vi.stubGlobal("IntersectionObserver", originalObserver)
+		}
+	})
+
+	it("renders localized ChunkErrorBoundary fallback on child failure and resets on retry", () => {
+		const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined)
+		let fail = true
+
+		function FailingLazyRoute() {
+			if (fail) {
+				throw new Error("Failed to fetch dynamically imported module")
+			}
+			return <div data-slot="route-recovered">loaded</div>
+		}
+
+		try {
+			const { container } = render(
+				<AhademyI18nProvider initialLocale="en">
+					<ChunkErrorBoundary resetKey="exam">
+						<FailingLazyRoute />
+					</ChunkErrorBoundary>
+				</AhademyI18nProvider>
+			)
+
+			expect(container.querySelector('[data-slot="chunk-error-fallback"]')).not.toBeNull()
+			const retryBtn = container.querySelector<HTMLButtonElement>(
+				'[data-slot="chunk-error-retry-btn"]'
+			)
+			expect(retryBtn).not.toBeNull()
+
+			fail = false
+			fireEvent.click(retryBtn!)
+			expect(container.querySelector('[data-slot="route-recovered"]')).not.toBeNull()
+		} finally {
+			consoleErrorSpy.mockRestore()
+		}
 	})
 })

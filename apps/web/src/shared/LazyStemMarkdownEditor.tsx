@@ -1,5 +1,5 @@
 import { LinkPreviewMetadata } from "@ahademy/domain"
-import { Input, Textarea } from "@ahademy/ui"
+import { ErrorBoundary, Input, Textarea } from "@ahademy/ui"
 import type { StemMarkdownEditorProps } from "@ahademy/ui/editor"
 import { useAtom } from "@effect/atom-react"
 import { Option, Schema } from "effect"
@@ -126,16 +126,20 @@ export const LazyStemMarkdownEditor = memo(function LazyStemMarkdownEditor(
 	const shouldDeferVisibility =
 		deferUntilVisible === true && typeof IntersectionObserver !== "undefined"
 	const shouldDefer = shouldDeferFocus || shouldDeferVisibility
-	const activatedAtom = useMemo(() => Atom.make(false), [])
+	const activationModeAtom = useMemo(
+		() => Atom.make<"idle" | "visible" | "focus">("idle"),
+		[]
+	)
 	const observerRef = useRef<IntersectionObserver | null>(null)
 	const isHydratedClient = useIsHydratedClient()
-	const [activated, setActivated] = useAtom(activatedAtom)
+	const [activationMode, setActivationMode] = useAtom(activationModeAtom)
+	const activated = activationMode !== "idle"
 
 	const activate = useCallback(() => {
 		observerRef.current?.disconnect()
 		observerRef.current = null
-		setActivated(true)
-	}, [setActivated])
+		setActivationMode("focus")
+	}, [setActivationMode])
 
 	const wrapperRef = useCallback(
 		(node: HTMLDivElement | null) => {
@@ -156,7 +160,7 @@ export const LazyStemMarkdownEditor = memo(function LazyStemMarkdownEditor(
 						if (entry.isIntersecting) {
 							observer.disconnect()
 							observerRef.current = null
-							setActivated(true)
+							setActivationMode("visible")
 							return
 						}
 					}
@@ -166,29 +170,37 @@ export const LazyStemMarkdownEditor = memo(function LazyStemMarkdownEditor(
 			observer.observe(node)
 			observerRef.current = observer
 		},
-		[activated, deferUntilFocus, deferUntilVisible, setActivated]
+		[activated, deferUntilFocus, deferUntilVisible, setActivationMode]
 	)
 
 	const showLiveEditor = isHydratedClient && (!shouldDefer || activated)
+	const fallbackInput = (
+		<EditorFallbackInput {...editorProps} fallbackRows={fallbackRows} />
+	)
 
 	return (
 		<div ref={wrapperRef} data-slot={dataSlot} className="min-w-0">
 			{showLiveEditor ? (
-				<Suspense fallback={<EditorFallbackInput {...editorProps} fallbackRows={fallbackRows} />}>
-					<AsyncStemMarkdownEditor
-						{...editorProps}
-						blockCopy={editorProps.blockCopy ?? t.editorBlocks}
-						geometryCopy={editorProps.geometryCopy ?? t.geometryBuilder}
-						onGenerateGeometryFromPrompt={
-							editorProps.onGenerateGeometryFromPrompt ?? generateGeometryFromPrompt
-						}
-						onUnfurlLinkPreview={editorProps.onUnfurlLinkPreview ?? unfurlLinkPreviewViaRpc}
-						paletteClearSearchAriaLabel={
-							editorProps.paletteClearSearchAriaLabel ?? t.learnHero.searchClear
-						}
-						autoFocus={editorProps.autoFocus ?? (shouldDeferFocus && activated)}
-					/>
-				</Suspense>
+				<ErrorBoundary fallback={fallbackInput} resetKey={editorProps.docId}>
+					<Suspense fallback={fallbackInput}>
+						<AsyncStemMarkdownEditor
+							{...editorProps}
+							blockCopy={editorProps.blockCopy ?? t.editorBlocks}
+							geometryCopy={editorProps.geometryCopy ?? t.geometryBuilder}
+							onGenerateGeometryFromPrompt={
+								editorProps.onGenerateGeometryFromPrompt ?? generateGeometryFromPrompt
+							}
+							onUnfurlLinkPreview={editorProps.onUnfurlLinkPreview ?? unfurlLinkPreviewViaRpc}
+							paletteClearSearchAriaLabel={
+								editorProps.paletteClearSearchAriaLabel ?? t.learnHero.searchClear
+							}
+							autoFocus={
+								editorProps.autoFocus ??
+								(shouldDeferFocus && activationMode === "focus")
+							}
+						/>
+					</Suspense>
+				</ErrorBoundary>
 			) : (
 				<EditorFallbackInput
 					{...editorProps}

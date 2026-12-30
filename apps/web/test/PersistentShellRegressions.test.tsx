@@ -1079,4 +1079,57 @@ describe("Persistent root shell, isolated admin chrome, and Oxlint structural gu
 			countingRegistry.dispose()
 		}
 	})
+
+	it("keeps router adminRouteAtom synchronously aligned with router state across admin navigations without a torn frame", async () => {
+		const registry = AtomRegistry.make()
+		const router = createAhademyMemoryRouter("/admin/lessons", "vi", {
+			auth: { role: "admin" }
+		})
+		await router.load()
+
+		const observedFrames: Array<{
+			readonly pathname: string
+			readonly activeSection: string | null
+		}> = []
+
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<RouterProvider router={router} />
+			</AhademyAtomRegistryProvider>
+		)
+
+		const recordFrame = () => {
+			const activeBtn = view.container.querySelector<HTMLElement>(
+				'[data-slot="admin-sidebar"] [data-active="true"]'
+			)
+			observedFrames.push({
+				pathname: router.state.location.pathname,
+				activeSection: activeBtn?.getAttribute("data-slot") ?? null
+			})
+		}
+
+		try {
+			await waitFor(() => {
+				expect(
+					view.container.querySelector('[data-slot="admin-lessons-catalog-view"]')
+				).not.toBeNull()
+			})
+			recordFrame()
+
+			await router.navigate({ to: "/admin/exams", search: {} })
+			recordFrame()
+
+			await router.navigate({ to: "/admin/moderation" })
+			recordFrame()
+
+			expect(observedFrames).toEqual([
+				{ pathname: "/admin/lessons", activeSection: "admin-nav-lessons" },
+				{ pathname: "/admin/exams", activeSection: "admin-nav-exams" },
+				{ pathname: "/admin/moderation", activeSection: "admin-nav-moderation" }
+			])
+		} finally {
+			view.unmount()
+			registry.dispose()
+		}
+	})
 })

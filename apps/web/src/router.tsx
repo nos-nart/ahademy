@@ -37,7 +37,7 @@ import {
 } from "./i18n"
 import { LazyAhademyAppShell } from "./LazyAhademyAppShell"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime"
-import { AhademyAtomRegistryProvider, useAhademyAtomRegistry } from "./shared/atom-registry"
+import { AhademyAtomRegistryProvider } from "./shared/atom-registry"
 
 export { sanitizeInternalRedirectPath }
 
@@ -375,25 +375,54 @@ function selectAdminRouteTarget(state: AhademyRouter["state"]): AdminRouteTarget
 	return { section: "lessons", mode: "catalog" }
 }
 
-function RouterAdminRouteBridge({
-	adminRouteAtom
-}: {
-	readonly adminRouteAtom: Atom.Writable<AdminRouteTarget>
-}): null {
-	const registry = useAhademyAtomRegistry()
-	const nextTarget = useRouterState({
-		select: selectAdminRouteTarget,
-		structuralSharing: true
-	})
-
-	useLayoutEffect(() => {
-		const prev = registry.get(adminRouteAtom)
-		if (!areAdminRouteTargetsEqual(prev, nextTarget)) {
-			registry.set(adminRouteAtom, nextTarget)
+function subscribeRouterStore(
+	router: AhademyRouter,
+	onChange: () => void
+): () => void {
+	const rawStore: unknown = router.stores.__store
+	if (
+		typeof rawStore === "object" &&
+		rawStore !== null &&
+		"subscribe" in rawStore &&
+		typeof rawStore.subscribe === "function"
+	) {
+		const subscription: unknown = rawStore.subscribe(onChange)
+		return () => {
+			if (typeof subscription === "function") {
+				subscription()
+			} else if (
+				typeof subscription === "object" &&
+				subscription !== null &&
+				"unsubscribe" in subscription &&
+				typeof subscription.unsubscribe === "function"
+			) {
+				subscription.unsubscribe()
+			}
 		}
-	}, [adminRouteAtom, nextTarget, registry])
+	}
+	const unsubLoad = router.subscribe("onLoad", onChange)
+	const unsubResolved = router.subscribe("onResolved", onChange)
+	return () => {
+		unsubLoad()
+		unsubResolved()
+	}
+}
 
-	return null
+function createRouterAdminRouteAtom(
+	router: AhademyRouter
+): Atom.Atom<AdminRouteTarget> {
+	return Atom.make<AdminRouteTarget>((get) => {
+		let current = selectAdminRouteTarget(router.state)
+		const unsubscribe = subscribeRouterStore(router, () => {
+			const next = selectAdminRouteTarget(router.state)
+			if (!areAdminRouteTargetsEqual(current, next)) {
+				current = next
+				get.setSelf(next)
+			}
+		})
+		get.addFinalizer(unsubscribe)
+		return current
+	})
 }
 
 function RootRouteComponent(): ReactElement {
@@ -523,7 +552,7 @@ function RoutedAhademyShell(): ReactElement {
 	const verifiedOnboardingAuth = onboardingResolvedAuth !== undefined
 
 	const adminRouteAtom = useMemo(
-		() => Atom.make<AdminRouteTarget>(selectAdminRouteTarget(router.state)),
+		() => createRouterAdminRouteAtom(router),
 		[router]
 	)
 
@@ -640,9 +669,7 @@ function RoutedAhademyShell(): ReactElement {
 	)
 
 	return (
-		<>
-			<RouterAdminRouteBridge adminRouteAtom={adminRouteAtom} />
-			<LazyAhademyAppShell
+		<LazyAhademyAppShell
 				initialTab={activeTab}
 				examView={isExamContributeRoute ? "contribute" : "simulator"}
 				adminRouteAtom={adminRouteAtom}
@@ -666,7 +693,6 @@ function RoutedAhademyShell(): ReactElement {
 				onNavigateAdminLessonsCatalog={handleNavigateAdminLessonsCatalog}
 				onNavigateAdminExamsView={handleNavigateAdminExamsView}
 			/>
-		</>
 	)
 }
 

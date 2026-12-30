@@ -12,12 +12,14 @@ import {
 import { checkDirection, checkPattern, mount } from "@ui-sdk/core/testing"
 import * as React from "react"
 import { describe, expect, it, vi } from "vite-plus/test"
+import { ErrorBoundary } from "../src/components/error-boundary"
 import {
 	mergeUiSdkPartProps,
 	mergeUiSdkRefs,
 	useUiSdkPart,
 	useUiSdkPrimitive
 } from "../src/components/ui-sdk-primitive"
+import { useMediaQuery } from "../src/lib/use-media-query"
 import { toSvgSafeId } from "../src/lib/utils"
 
 interface DemoToggleOptions {
@@ -500,5 +502,257 @@ describe("ui-sdk-primitive React adapter in jsdom", () => {
 
 		expect(toSvgSafeId("bad prefix/:", "a#b")).toBe("badprefix-ab")
 		expect(toSvgSafeId("!!!", "id-1")).toBe("svg-id-1")
+	})
+
+	it("detaches void callback refs and clears object refs when merged with a React 19 cleanup ref", () => {
+		let boundNode: HTMLDivElement | null = null
+		let partUnbinds = 0
+		const partRef: React.RefCallback<HTMLDivElement> = (node) => {
+			if (node === null) {
+				partUnbinds += 1
+			}
+			boundNode = node
+		}
+		const objRef = React.createRef<HTMLDivElement>()
+		let userCleanups = 0
+		const cleanupRef: React.RefCallback<HTMLDivElement> = () => () => {
+			userCleanups += 1
+		}
+
+		function MergedRefHost() {
+			const merged = React.useMemo(
+				() => mergeUiSdkRefs(partRef, objRef, cleanupRef),
+				[]
+			)
+			return <div ref={merged} data-testid="merged-ref-host" />
+		}
+
+		const { unmount } = render(<MergedRefHost />)
+		expect(boundNode).not.toBeNull()
+		expect(objRef.current).toBe(boundNode)
+
+		unmount()
+		expect(userCleanups).toBe(1)
+		expect(partUnbinds).toBe(1)
+		expect(boundNode).toBeNull()
+		expect(objRef.current).toBeNull()
+	})
+
+	it("caches merged ref identity in mergeUiSdkPartProps across re-renders", () => {
+		let bindCount = 0
+		let unbindCount = 0
+		const partRef: React.RefCallback<HTMLButtonElement> = (node) => {
+			if (node !== null) {
+				bindCount += 1
+			} else {
+				unbindCount += 1
+			}
+		}
+		const userRef = React.createRef<HTMLButtonElement>()
+
+		const first = mergeUiSdkPartProps({ ref: partRef }, { ref: userRef })
+		const second = mergeUiSdkPartProps({ ref: partRef }, { ref: userRef })
+		expect(first.ref).toBe(second.ref)
+
+		function StableMergedButton({ label }: { readonly label: string }) {
+			const props = mergeUiSdkPartProps(
+				{ ref: partRef, type: "button" as const },
+				{ ref: userRef }
+			)
+			return <button {...props}>{label}</button>
+		}
+
+		const { rerender, unmount } = render(<StableMergedButton label="v1" />)
+		rerender(<StableMergedButton label="v2" />)
+		rerender(<StableMergedButton label="v3" />)
+		expect(bindCount).toBe(1)
+		expect(unbindCount).toBe(0)
+		unmount()
+		expect(unbindCount).toBe(1)
+	})
+
+	it("never calls setOptions or subscribe on a destroyed instance during primitive swap", () => {
+		const destroyedOps: Array<string> = []
+		interface TrackedOptions {
+			readonly count: number
+		}
+		const makeTrackedPrimitive = (label: string) => {
+			let counter = 0
+			const base = definePrimitive({
+				name: `tracked-${label}`,
+				options: { count: "number" },
+				state: (_options: TrackedOptions) => ({ id: `${label}#0` }),
+				api: () => ({}),
+				slots: (slot) => ({
+					root: slot({ attrs: () => ({}) })
+				})
+			})
+			const factory = (options: TrackedOptions & { id: string }) => {
+				counter += 1
+				const instId = `${label}#${counter}`
+				const inner = base(options)
+				let destroyed = false
+				const state = { id: instId }
+				return {
+					...inner,
+					get: () => state,
+					subscribe: (listener: Parameters<typeof inner.subscribe>[0]) => {
+						if (destroyed) {
+							destroyedOps.push(`subscribe(${instId})`)
+						}
+						return inner.subscribe(listener)
+					},
+					preview: () => undefined,
+					setOptions: (next: TrackedOptions & { id: string }) => {
+						if (destroyed) {
+							destroyedOps.push(`setOptions(${instId})`)
+						}
+						inner.setOptions(next)
+					},
+					destroy: () => {
+						destroyed = true
+						inner.destroy()
+					}
+				}
+			}
+			return Object.assign(factory, {
+				options: base.options,
+				slots: base.slots
+			})
+		}
+
+		const primA = makeTrackedPrimitive("A")
+		const primB = makeTrackedPrimitive("B")
+
+		function SwapHarness({
+			prim,
+			count
+		}: {
+			readonly prim: typeof primA
+			readonly count: number
+		}) {
+			const handle = useUiSdkPrimitive(prim, { count })
+			return <div data-testid="swap-id">{handle.state.id}</div>
+		}
+
+		const { rerender, unmount } = render(<SwapHarness prim={primA} count={1} />)
+		rerender(<SwapHarness prim={primB} count={2} />)
+		expect(screen.getByTestId("swap-id").textContent).toBe("B#1")
+		expect(destroyedOps).toEqual([])
+		unmount()
+	})
+
+	it("keeps matchMedia listener stable in useMediaQuery across unrelated re-renders", () => {
+		let addCalls = 0
+		let removeCalls = 0
+		const originalMatchMedia = window.matchMedia
+		Object.defineProperty(window, "matchMedia", {
+			configurable: true,
+			writable: true,
+			value: (query: string) => ({
+				matches: true,
+				media: query,
+				onchange: null,
+				addEventListener: () => {
+					addCalls += 1
+				},
+				removeEventListener: () => {
+					removeCalls += 1
+				},
+				addListener: () => {
+					addCalls += 1
+				},
+				removeListener: () => {
+					removeCalls += 1
+				},
+				dispatchEvent: () => false
+			})
+		})
+
+		try {
+			function MediaHost({ tick }: { readonly tick: number }) {
+				const matches = useMediaQuery("(min-width: 768px)")
+				return (
+					<div data-testid="media-host">
+						{tick}:{String(matches)}
+					</div>
+				)
+			}
+
+			const { rerender, unmount } = render(<MediaHost tick={1} />)
+			rerender(<MediaHost tick={2} />)
+			rerender(<MediaHost tick={3} />)
+			expect(addCalls).toBe(1)
+			expect(removeCalls).toBe(0)
+			unmount()
+			expect(removeCalls).toBe(1)
+		} finally {
+			Object.defineProperty(window, "matchMedia", {
+				configurable: true,
+				writable: true,
+				value: originalMatchMedia
+			})
+		}
+	})
+
+	it("catches render errors in ErrorBoundary and resets via retry or resetKey change", async () => {
+		const user = userEvent.setup()
+		const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined)
+		let shouldThrow = true
+
+		function FlakyChild() {
+			if (shouldThrow) {
+				throw new Error("chunk load failed")
+			}
+			return <div data-testid="recovered-child">ok</div>
+		}
+
+		try {
+			const { rerender } = render(
+				<ErrorBoundary
+					resetKey="route-a"
+					fallback={({ error, reset }) => (
+						<div>
+							<span data-testid="boundary-msg">{error.message}</span>
+							<button type="button" onClick={reset}>
+								Retry
+							</button>
+						</div>
+					)}
+				>
+					<FlakyChild />
+				</ErrorBoundary>
+			)
+
+			expect(screen.getByTestId("boundary-msg").textContent).toBe("chunk load failed")
+
+			shouldThrow = false
+			await user.click(screen.getByRole("button", { name: "Retry" }))
+			expect(screen.getByTestId("recovered-child").textContent).toBe("ok")
+
+			shouldThrow = true
+			rerender(
+				<ErrorBoundary
+					resetKey="route-a"
+					fallback={({ error }) => <span data-testid="boundary-msg">{error.message}</span>}
+				>
+					<FlakyChild />
+				</ErrorBoundary>
+			)
+			expect(screen.getByTestId("boundary-msg").textContent).toBe("chunk load failed")
+
+			shouldThrow = false
+			rerender(
+				<ErrorBoundary
+					resetKey="route-b"
+					fallback={({ error }) => <span data-testid="boundary-msg">{error.message}</span>}
+				>
+					<FlakyChild />
+				</ErrorBoundary>
+			)
+			expect(screen.getByTestId("recovered-child").textContent).toBe("ok")
+		} finally {
+			consoleErrorSpy.mockRestore()
+		}
 	})
 })

@@ -159,4 +159,31 @@ describe("lazy-with-retry", () => {
 		expect(isDynamicImportFetchError(new Error("Network timeout"))).toBe(false)
 		expect(isDynamicImportFetchError({ reason: "Failed to fetch" })).toBe(false)
 	})
+
+	it("rejects after reloadFallbackTimeoutMs when page reload is blocked or cancelled", async () => {
+		const clearReloadGuard = vi.fn()
+		const reload = vi.fn()
+		const consumeReloadGuard = vi.fn(() => true)
+		const importer = vi.fn(async () => {
+			throw new TypeError(
+				"Failed to fetch dynamically imported module: http://localhost:3001/src/ExamSimulator.tsx"
+			)
+		})
+
+		await expect(
+			loadWithDynamicImportRetry(importer, {
+				key: "ExamSimulator",
+				retryDelayMs: 0,
+				reloadFallbackTimeoutMs: 15,
+				reload,
+				consumeReloadGuard,
+				clearReloadGuard
+			})
+		).rejects.toThrow("Failed to fetch dynamically imported module")
+
+		expect(importer).toHaveBeenCalledTimes(2)
+		expect(consumeReloadGuard).toHaveBeenCalledWith("ExamSimulator")
+		expect(reload).toHaveBeenCalledTimes(1)
+		expect(clearReloadGuard).not.toHaveBeenCalled()
+	})
 })

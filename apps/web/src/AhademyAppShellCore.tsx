@@ -51,9 +51,7 @@ import {
 	Suspense,
 	useCallback,
 	useEffect,
-	useLayoutEffect,
 	useMemo,
-	useRef,
 	useState
 } from "react"
 import type { ByokHomeworkSolverDrawer as ByokHomeworkSolverDrawerComponent } from "./ByokHomeworkSolverDrawer"
@@ -105,6 +103,7 @@ import {
 	useI18n
 } from "./i18n"
 import { getTodayLocalIsoDate } from "./shared/calendar-locale"
+import { ChunkErrorBoundary } from "./shared/ChunkErrorBoundary"
 import { DesktopUpdateBanner } from "./shared/DesktopUpdateBanner"
 import {
 	registerUserSessionResetHook,
@@ -213,6 +212,24 @@ const ROUTE_SUSPENSE_FALLBACK = (
 		className="min-h-[240px] w-full animate-pulse rounded border border-border/50 bg-muted/20"
 	/>
 )
+
+function RouteSuspenseBoundary({
+	resetKey,
+	fallback = ROUTE_SUSPENSE_FALLBACK,
+	errorFallback,
+	children
+}: {
+	readonly resetKey?: string | undefined
+	readonly fallback?: React.ReactNode | undefined
+	readonly errorFallback?: React.ReactNode | undefined
+	readonly children: React.ReactNode
+}) {
+	return (
+		<ChunkErrorBoundary resetKey={resetKey} fallback={errorFallback}>
+			<Suspense fallback={fallback}>{children}</Suspense>
+		</ChunkErrorBoundary>
+	)
+}
 
 export {
 	type AdminGuardActor,
@@ -442,7 +459,13 @@ function AhademyByokDrawerOverlay({
 					className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
 				>
 					{isOpen ? (
-						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+						<RouteSuspenseBoundary
+							resetKey={
+								activeAiRequest
+									? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
+									: `${activeConcept.conceptId}:${defaultProviderSettingsOpen ? "settings" : "chat"}`
+							}
+						>
 							<ByokDrawer
 								key={
 									activeAiRequest
@@ -467,7 +490,7 @@ function AhademyByokDrawerOverlay({
 								onCloseDrawer={onClose}
 								{...buildByokCoachingProps(activeAiRequest, t.byok)}
 							/>
-						</Suspense>
+						</RouteSuspenseBoundary>
 					) : null}
 				</div>
 			</UiDrawer.Content>
@@ -775,12 +798,21 @@ function ShellAdminSectionContent({
 		AdminLessonsCatalogView,
 		AdminModerationView
 	} = views
+	const adminRouteResetKey =
+		adminRouteTarget.section === "lessons"
+			? adminRouteTarget.mode === "edit"
+				? `lessons:edit:${adminRouteTarget.conceptId}`
+				: `lessons:${adminRouteTarget.mode}`
+			: adminRouteTarget.section === "exams"
+				? `exams:${adminRouteTarget.view}`
+				: "moderation"
 
+	let sectionContent: React.ReactNode
 	switch (adminRouteTarget.section) {
 		case "lessons":
 			switch (adminRouteTarget.mode) {
 				case "catalog":
-					return (
+					sectionContent = (
 						<AdminLessonsCatalogView
 							packs={seedPacks}
 							isLoading={isAsyncResultLoading(conceptCatalogResult)}
@@ -790,8 +822,9 @@ function ShellAdminSectionContent({
 							onDeleteConceptPack={(id) => deleteConceptPackFromAtoms(registry, id)}
 						/>
 					)
+					break
 				case "create":
-					return (
+					sectionContent = (
 						<AdminLessonEditorView
 							mode="create"
 							defaultSubject={adminRouteTarget.defaultSubject}
@@ -803,8 +836,9 @@ function ShellAdminSectionContent({
 							onOpenStudentLesson={onOpenConceptLesson}
 						/>
 					)
+					break
 				case "edit":
-					return (
+					sectionContent = (
 						<AdminLessonEditorView
 							mode="edit"
 							conceptId={adminRouteTarget.conceptId}
@@ -815,7 +849,9 @@ function ShellAdminSectionContent({
 							onOpenStudentLesson={onOpenConceptLesson}
 						/>
 					)
+					break
 			}
+			break
 		case "exams": {
 			const isPreviewExamPublished =
 				adminPreviewExam !== null &&
@@ -824,7 +860,7 @@ function ShellAdminSectionContent({
 					catalogEntries.some(
 						(entry) => entry.exam.examId === adminPreviewExam.examId
 					))
-			return (
+			sectionContent = (
 				<AdminExamsWorkspaceView
 					activeView={adminRouteTarget.view}
 					onChangeView={onOpenAdminExamsView}
@@ -856,9 +892,10 @@ function ShellAdminSectionContent({
 					onDeleteExam={(examIdToDelete) => removeExamFromAtoms(registry, examIdToDelete)}
 				/>
 			)
+			break
 		}
 		case "moderation":
-			return (
+			sectionContent = (
 				<AdminModerationView
 					threads={communityState.threads}
 					users={communityState.moderationUsers}
@@ -872,7 +909,14 @@ function ShellAdminSectionContent({
 					onReviewTeacherVerification={(input) => reviewTeacherVerificationInAtoms(registry, input)}
 				/>
 			)
+			break
 	}
+
+	return (
+		<RouteSuspenseBoundary resetKey={adminRouteResetKey}>
+			{sectionContent}
+		</RouteSuspenseBoundary>
+	)
 }
 
 const ShellAdminLayoutView = memo(function ShellAdminLayoutView({
@@ -946,13 +990,13 @@ const ShellAdminLayoutView = memo(function ShellAdminLayoutView({
 	if (!guardDecision.allowed) {
 		return (
 			<div data-theme={theme} className={resolvedDark ? "dark" : undefined}>
-				<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+				<RouteSuspenseBoundary resetKey="admin-denied">
 					<AdminAccessDeniedView
 						decision={guardDecision}
 						locale={locale}
 						onBackToStudent={handleBackToStudent}
 					/>
-				</Suspense>
+				</RouteSuspenseBoundary>
 			</div>
 		)
 	}
@@ -983,28 +1027,26 @@ const ShellAdminLayoutView = memo(function ShellAdminLayoutView({
 						data-slot="admin-content"
 						className="min-w-0 w-full flex-1 px-4 py-6 sm:px-6 lg:px-8"
 					>
-						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-							<ShellAdminSectionContent
-								views={views}
-								registry={registry}
-								adminRouteAtom={adminRouteAtom}
-								seedPacks={seedPacks}
-								adminPreviewExam={adminPreviewExam}
-								publishedExam={publishedExam}
-								catalogEntries={catalogEntries}
-								communityState={communityState}
-								conceptCatalogResult={conceptCatalogResult}
-								draftAdminExamResult={draftAdminExamResult}
-								examCatalogResult={examCatalogResult}
-								communityStateResult={communityStateResult}
-								onOpenConceptLesson={onOpenConceptLesson}
-								onOpenAdminLessonNew={onOpenAdminLessonNew}
-								onOpenAdminLessonEdit={onOpenAdminLessonEdit}
-								onOpenAdminLessonsCatalog={onOpenAdminLessonsCatalog}
-								onOpenAdminExamsView={onOpenAdminExamsView}
-								onOpenExamSimulator={onOpenExamSimulator}
-							/>
-						</Suspense>
+						<ShellAdminSectionContent
+							views={views}
+							registry={registry}
+							adminRouteAtom={adminRouteAtom}
+							seedPacks={seedPacks}
+							adminPreviewExam={adminPreviewExam}
+							publishedExam={publishedExam}
+							catalogEntries={catalogEntries}
+							communityState={communityState}
+							conceptCatalogResult={conceptCatalogResult}
+							draftAdminExamResult={draftAdminExamResult}
+							examCatalogResult={examCatalogResult}
+							communityStateResult={communityStateResult}
+							onOpenConceptLesson={onOpenConceptLesson}
+							onOpenAdminLessonNew={onOpenAdminLessonNew}
+							onOpenAdminLessonEdit={onOpenAdminLessonEdit}
+							onOpenAdminLessonsCatalog={onOpenAdminLessonsCatalog}
+							onOpenAdminExamsView={onOpenAdminExamsView}
+							onOpenExamSimulator={onOpenExamSimulator}
+						/>
 					</div>
 				</SidebarInset>
 			</SidebarProvider>
@@ -1041,7 +1083,7 @@ function ShellFullscreenStage({
 				data-route-tab={routeTab}
 				className="flex h-full w-full flex-1 overflow-hidden"
 			>
-				<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>{children}</Suspense>
+				<RouteSuspenseBoundary resetKey={routeTab}>{children}</RouteSuspenseBoundary>
 			</div>
 			{overlay}
 		</div>
@@ -1077,7 +1119,7 @@ function ShellLoginFullscreenView({
 			data-theme={theme}
 			className={`flex min-h-screen w-full flex-col bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
 		>
-			<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+			<RouteSuspenseBoundary resetKey="login">
 				<AuthLoginScreen
 					locale={locale}
 					redirectTarget={loginRedirectTarget}
@@ -1105,7 +1147,7 @@ function ShellLoginFullscreenView({
 					}}
 					onCancelToGuest={() => onSelectTab("learn")}
 				/>
-			</Suspense>
+			</RouteSuspenseBoundary>
 		</div>
 	)
 }
@@ -1691,7 +1733,9 @@ function ShellLearnLessonView({
 				) : null}
 			</div>
 
-			<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+			<RouteSuspenseBoundary
+				resetKey={`${activeConcept.conceptId}:${locale}:v${activeConcept.version}`}
+			>
 				<ConceptReader
 					resetKey={`${activeConcept.conceptId}:${locale}:v${activeConcept.version}`}
 					pack={activeConcept}
@@ -1714,7 +1758,7 @@ function ShellLearnLessonView({
 						})
 					}
 				/>
-			</Suspense>
+			</RouteSuspenseBoundary>
 		</div>
 	)
 }
@@ -1750,7 +1794,7 @@ function ShellApplicationsTabView({
 	readonly onSelectTab: (tab: AhademyNavTab) => void
 }) {
 	return (
-		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+		<RouteSuspenseBoundary resetKey="applications">
 			<RealWorldApplicationsView
 				packs={studentVisiblePacks}
 				locale={locale}
@@ -1777,7 +1821,7 @@ function ShellApplicationsTabView({
 					}
 				}}
 			/>
-		</Suspense>
+		</RouteSuspenseBoundary>
 	)
 }
 
@@ -1820,7 +1864,7 @@ function ShellExamTabView({
 }) {
 	if (examView === "contribute") {
 		return (
-			<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+			<RouteSuspenseBoundary resetKey="exam-contribute">
 				<ExamContributeWorkspace
 					exam={activeSimulatorExam ?? publishedExam}
 					starterExams={publishedExamList}
@@ -1846,12 +1890,12 @@ function ShellExamTabView({
 						onSelectTab("login")
 					}}
 				/>
-			</Suspense>
+			</RouteSuspenseBoundary>
 		)
 	}
 
 	return (
-		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+		<RouteSuspenseBoundary resetKey="exam-simulator">
 			<ExamSimulator
 				exam={activeSimulatorExam}
 				starterExams={publishedExamList}
@@ -1883,7 +1927,7 @@ function ShellExamTabView({
 					onSetByokDrawerMode("chat")
 				}}
 			/>
-		</Suspense>
+		</RouteSuspenseBoundary>
 	)
 }
 
@@ -1911,7 +1955,7 @@ function ShellProgressTabView({
 	readonly onSelectTab: (tab: AhademyNavTab) => void
 }) {
 	return (
-		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+		<RouteSuspenseBoundary resetKey={String(studentProgress.summary.userId)}>
 			<StudentProgressDashboard
 				key={studentProgress.summary.userId}
 				summary={studentProgress.summary}
@@ -1945,7 +1989,7 @@ function ShellProgressTabView({
 				}}
 				onOpenExam={() => onSelectTab("exam")}
 			/>
-		</Suspense>
+		</RouteSuspenseBoundary>
 	)
 }
 
@@ -1979,7 +2023,7 @@ function ShellCommunityTabView({
 	readonly onSelectTab: (tab: AhademyNavTab) => void
 }) {
 	return (
-		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+		<RouteSuspenseBoundary resetKey="community">
 			<CommunityForum
 				threads={visibleCommunityThreads}
 				communityAnalogies={visibleCommunityAnalogies}
@@ -2005,7 +2049,7 @@ function ShellCommunityTabView({
 					endorseCommunityReplyAsTeacherInAtoms(registry, replyId)
 				}
 			/>
-		</Suspense>
+		</RouteSuspenseBoundary>
 	)
 }
 
@@ -2043,7 +2087,7 @@ function ShellSettingsTabView({
 	readonly onSetByokDrawerMode: (mode: "closed" | "chat" | "settings") => void
 }) {
 	return (
-		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+		<RouteSuspenseBoundary resetKey={String(activeProfile.userId)}>
 			<UserSettingsScreen
 				key={activeProfile.userId}
 				locale={locale}
@@ -2106,7 +2150,7 @@ function ShellSettingsTabView({
 					onSetByokDrawerMode("settings")
 				}}
 			/>
-		</Suspense>
+		</RouteSuspenseBoundary>
 	)
 }
 
@@ -2342,7 +2386,7 @@ function ShellOnboardingModal({
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
 }) {
 	return (
-		<Suspense fallback={null}>
+		<RouteSuspenseBoundary resetKey="onboarding" fallback={null} errorFallback={null}>
 			<OnboardingStepperDialog
 				open
 				locale={locale}
@@ -2396,7 +2440,7 @@ function ShellOnboardingModal({
 					}
 				}}
 			/>
-		</Suspense>
+		</RouteSuspenseBoundary>
 	)
 }
 
@@ -2459,18 +2503,8 @@ function useAhademyShellNavigation(input: {
 	const [resolvedDark, setResolvedDark] = useState<boolean>(resolvedInitialTheme === "dark")
 	const localAdminRouteAtom = useMemo(
 		() => Atom.make<AdminRouteTarget>(adminRouteTargetFromLegacySection(initialAdminSection)),
-		[]
+		[initialAdminSection]
 	)
-	const prevInitialAdminSectionRef = useRef<AdminWorkspaceSection>(initialAdminSection)
-	useLayoutEffect(() => {
-		if (
-			externalAdminRouteAtom === undefined &&
-			prevInitialAdminSectionRef.current !== initialAdminSection
-		) {
-			prevInitialAdminSectionRef.current = initialAdminSection
-			registry.set(localAdminRouteAtom, adminRouteTargetFromLegacySection(initialAdminSection))
-		}
-	}, [externalAdminRouteAtom, initialAdminSection, localAdminRouteAtom, registry])
 	const adminRouteAtom = externalAdminRouteAtom ?? localAdminRouteAtom
 	const [selectedConceptId, setSelectedConceptId] = useState<string | undefined>(
 		initialSelectedConceptId

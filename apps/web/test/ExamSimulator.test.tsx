@@ -3,6 +3,7 @@ import { ConceptId, ExamId, type MockExam, QuestionId, UserId } from "@ahademy/d
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
+import { StrictMode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vite-plus/test"
 import {
@@ -998,6 +999,59 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 			callSpy.mockRestore()
 			cleanup()
 			registry.dispose()
+		}
+	})
+
+	it("auto-starts initialState='InProgress' cleanly under React StrictMode without sticking in Lobby", async () => {
+		const registry = AtomRegistry.make()
+		const timedExam: MockExam = {
+			...multiQuestionExam,
+			examId: ExamId.makeUnsafe("exam-strict-mode-auto-start"),
+			durationSeconds: 180
+		}
+
+		try {
+			const view = render(
+				<StrictMode>
+					<AhademyAtomRegistryProvider registry={registry}>
+						<ExamSimulator
+							exam={timedExam}
+							initialState="InProgress"
+							initialActiveQuestionId={QuestionId.makeUnsafe("q-2")}
+						/>
+					</AhademyAtomRegistryProvider>
+				</StrictMode>
+			)
+
+			const answerBtn = await waitFor(() => {
+				const btn = Array.from(
+					view.container.querySelectorAll<HTMLButtonElement>("button")
+				).find((candidate) => candidate.textContent?.startsWith("A."))
+				expect(btn).toBeDefined()
+				return btn!
+			})
+			await act(async () => {
+				fireEvent.click(answerBtn)
+			})
+
+			const flagBtn = await waitFor(() => {
+				const btn = Array.from(
+					view.container.querySelectorAll<HTMLButtonElement>("button")
+				).find((candidate) => candidate.textContent?.includes("Đánh dấu xem lại"))
+				expect(btn).toBeDefined()
+				return btn!
+			})
+			await act(async () => {
+				fireEvent.click(flagBtn)
+			})
+			await waitFor(() => {
+				expect(view.container.textContent).toContain("Bỏ đánh dấu")
+			})
+
+			view.unmount()
+		} finally {
+			registry.dispose()
+			cleanup()
 		}
 	})
 })

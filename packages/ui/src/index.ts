@@ -87,6 +87,12 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "./comp
 export { Alert, alertVariants } from "./components/alert"
 export type { AlertProps } from "./components/alert"
 
+export {
+	ErrorBoundary,
+	type ErrorBoundaryFallbackProps,
+	type ErrorBoundaryProps
+} from "./components/error-boundary"
+
 export { Input } from "./components/input"
 export type { InputProps } from "./components/input"
 

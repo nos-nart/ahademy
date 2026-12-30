@@ -1,4 +1,4 @@
-import { Textarea } from "@ahademy/ui"
+import { ErrorBoundary, Textarea } from "@ahademy/ui"
 import type { JsonCodeEditorProps } from "@ahademy/ui/editor"
 import { Suspense } from "react"
 import { useI18n } from "../i18n"
@@ -53,14 +53,18 @@ export function LazyJsonCodeEditor(props: LazyJsonCodeEditorProps) {
 		...labels
 	}
 
+	const fallbackEditor = <JsonEditorFallback {...editorProps} />
+
 	return (
 		<div data-slot={dataSlot} className="min-w-0">
 			{isHydratedClient ? (
-				<Suspense fallback={<JsonEditorFallback {...editorProps} />}>
-					<AsyncJsonCodeEditor {...editorProps} labels={localizedLabels} />
-				</Suspense>
+				<ErrorBoundary fallback={fallbackEditor}>
+					<Suspense fallback={fallbackEditor}>
+						<AsyncJsonCodeEditor {...editorProps} labels={localizedLabels} />
+					</Suspense>
+				</ErrorBoundary>
 			) : (
-				<JsonEditorFallback {...editorProps} />
+				fallbackEditor
 			)}
 		</div>
 	)

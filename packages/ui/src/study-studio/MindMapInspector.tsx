@@ -17,6 +17,7 @@ import {
 } from "react"
 import { Button } from "../components/button"
 import { ButtonGroup } from "../components/button-group"
+import { ErrorBoundary } from "../components/error-boundary"
 import { Input } from "../components/input"
 import { type ConnectMessage, connectMessage } from "../components/node-flow-canvas"
 import { UiSegmentedControl } from "../components/ui-segmented-control"
@@ -529,19 +530,21 @@ function MindMapNodeEditorField({
 	}
 
 	return (
-		<Suspense fallback={fallbackEditor}>
-			<AsyncStemMarkdownEditor
-				docId={editorDocId}
-				value={editorValue}
-				locale={locale}
-				placeholder={copy.detailPlaceholder}
-				blockCopy={editorBlockCopy}
-				onUnfurlLinkPreview={onUnfurlLinkPreview}
-				onChange={handleDetailChange}
-				onBlur={onFlushEdits}
-				className={editorClassName}
-			/>
-		</Suspense>
+		<ErrorBoundary fallback={fallbackEditor} resetKey={editorDocId}>
+			<Suspense fallback={fallbackEditor}>
+				<AsyncStemMarkdownEditor
+					docId={editorDocId}
+					value={editorValue}
+					locale={locale}
+					placeholder={copy.detailPlaceholder}
+					blockCopy={editorBlockCopy}
+					onUnfurlLinkPreview={onUnfurlLinkPreview}
+					onChange={handleDetailChange}
+					onBlur={onFlushEdits}
+					className={editorClassName}
+				/>
+			</Suspense>
+		</ErrorBoundary>
 	)
 }
 

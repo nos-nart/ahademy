@@ -51,6 +51,7 @@ import {
 	DEFAULT_GEOMETRY_BUILDER_COPY,
 	type GeometryBuilderCopy
 } from "../lib/geometry-builder-copy"
+import { ErrorBoundary } from "../components/error-boundary"
 import { Kbd } from "../components/kbd"
 import { Popover, PopoverPopup, PopoverPortal, PopoverPositioner } from "../components/popover"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable"
@@ -3173,24 +3174,29 @@ export function StemMarkdownEditor({
 			/>
 
 			{!readOnly && geometryDialogState !== null ? (
-				<Suspense fallback={null}>
-					<LazyGeometryBuilderDialog
-						open
-						onOpenChange={(open) => {
-							if (!open) {
-								setGeometryDialogState(null)
-								editor.viewRef.current?.focus()
-							}
-						}}
-						mode={geometryDialogState.mode}
-						initialSpec={geometryDialogState.initialSpec}
-						copy={resolvedGeometryCopy}
-						container={portalContainer}
-						onGenerateFromPrompt={onGenerateGeometryFromPrompt}
-						onApply={handleApplyGeometrySpec}
-						onApplyRawFence={handleApplyRawStemFence}
-					/>
-				</Suspense>
+				<ErrorBoundary
+					fallback={null}
+					resetKey={`${geometryDialogState.mode}:${geometryDialogState.replaceFrom ?? "new"}`}
+				>
+					<Suspense fallback={null}>
+						<LazyGeometryBuilderDialog
+							open
+							onOpenChange={(open) => {
+								if (!open) {
+									setGeometryDialogState(null)
+									editor.viewRef.current?.focus()
+								}
+							}}
+							mode={geometryDialogState.mode}
+							initialSpec={geometryDialogState.initialSpec}
+							copy={resolvedGeometryCopy}
+							container={portalContainer}
+							onGenerateFromPrompt={onGenerateGeometryFromPrompt}
+							onApply={handleApplyGeometrySpec}
+							onApplyRawFence={handleApplyRawStemFence}
+						/>
+					</Suspense>
+				</ErrorBoundary>
 			) : null}
 		</div>
 	)

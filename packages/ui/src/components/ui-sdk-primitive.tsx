@@ -378,39 +378,47 @@ export function useUiSdkPrimitive<
 	}
 
 	const [instance, setInstance] = React.useState(() => primitive(fullOptions))
-	const destroyedRef = React.useRef(false)
+	const [destroyedInstances] = React.useState(() => new WeakSet<object>())
 	const initializedInstanceRef = React.useRef(instance)
 	const fullOptionsRef = React.useRef(fullOptions)
-
-	useIsomorphicLayoutEffect(() => {
-		fullOptionsRef.current = fullOptions
-	})
-
-	useIsomorphicLayoutEffect(() => {
-		if (destroyedRef.current || initializedInstanceRef.current !== instance) {
-			const fresh = primitive(fullOptionsRef.current)
-			initializedInstanceRef.current = fresh
-			destroyedRef.current = false
-			setInstance(fresh)
-			return () => {
-				destroyedRef.current = true
-				fresh.destroy()
-			}
-		}
-		return () => {
-			destroyedRef.current = true
-			instance.destroy()
-		}
-	}, [primitive])
-
 	const hasCommittedMountRef = React.useRef<
 		UiSdkPrimitiveInstance<Options, State, Api, Slots> | null
 	>(null)
 	const lastCommittedOptionsRef = React.useRef<Record<string, unknown>>(
 		fullOptions as Record<string, unknown>
 	)
+
 	useIsomorphicLayoutEffect(() => {
-		if (destroyedRef.current) {
+		fullOptionsRef.current = fullOptions
+	})
+
+	useIsomorphicLayoutEffect(() => {
+		if (
+			destroyedInstances.has(instance) ||
+			initializedInstanceRef.current !== instance
+		) {
+			const freshOptions = fullOptionsRef.current
+			const fresh = primitive(freshOptions)
+			initializedInstanceRef.current = fresh
+			hasCommittedMountRef.current = fresh
+			lastCommittedOptionsRef.current = freshOptions as Record<string, unknown>
+			setInstance(fresh)
+			return () => {
+				destroyedInstances.add(fresh)
+				fresh.destroy()
+			}
+		}
+		return () => {
+			destroyedInstances.add(instance)
+			instance.destroy()
+		}
+	}, [primitive])
+
+	useIsomorphicLayoutEffect(() => {
+		if (
+			destroyedInstances.has(instance) ||
+			initializedInstanceRef.current !== instance
+		) {
 			return
 		}
 		const nextRecord = fullOptions as Record<string, unknown>
@@ -427,13 +435,17 @@ export function useUiSdkPrimitive<
 	})
 
 	const subscribe = React.useCallback(
-		(onStoreChange: () => void) =>
-			instance.subscribe((liveOnly) => {
+		(onStoreChange: () => void) => {
+			if (destroyedInstances.has(instance)) {
+				return () => undefined
+			}
+			return instance.subscribe((liveOnly) => {
 				if (!liveOnly) {
 					onStoreChange()
 				}
-			}),
-		[instance]
+			})
+		},
+		[destroyedInstances, instance]
 	)
 	const getSnapshot = React.useCallback(() => instance.get(), [instance])
 	const storeState = React.useSyncExternalStore(
@@ -519,7 +531,22 @@ export function mergeUiSdkRefs<T>(
 	...refs: ReadonlyArray<React.Ref<T> | undefined>
 ): React.RefCallback<T> {
 	return (value: T | null) => {
+		if (value === null) {
+			for (const refItem of refs) {
+				if (!refItem) {
+					continue
+				}
+				if (typeof refItem === "function") {
+					refItem(null)
+				} else {
+					refItem.current = null
+				}
+			}
+			return undefined
+		}
+
 		const cleanups: Array<() => void> = []
+		let hasExplicitCleanup = false
 		for (const refItem of refs) {
 			if (!refItem) {
 				continue
@@ -527,13 +554,21 @@ export function mergeUiSdkRefs<T>(
 			if (typeof refItem === "function") {
 				const cleanup = refItem(value)
 				if (typeof cleanup === "function") {
+					hasExplicitCleanup = true
 					cleanups.push(cleanup)
+				} else {
+					cleanups.push(() => {
+						refItem(null)
+					})
 				}
 			} else {
 				refItem.current = value
+				cleanups.push(() => {
+					refItem.current = null
+				})
 			}
 		}
-		if (cleanups.length > 0) {
+		if (hasExplicitCleanup) {
 			return () => {
 				for (const cleanup of cleanups) {
 					cleanup()
@@ -558,6 +593,28 @@ export function useMergedUiSdkRef<T>(
 }
 
 const SYNTHETIC_EVENT_HANDLER_NAME = /^on[A-Z]/
+
+const mergedUiSdkRefPairCache = new WeakMap<
+	object,
+	WeakMap<object, React.RefCallback<unknown>>
+>()
+
+function getCachedMergedUiSdkRef(
+	partRef: NonNullable<React.Ref<unknown>>,
+	userRef: NonNullable<React.Ref<unknown>>
+): React.RefCallback<unknown> {
+	let inner = mergedUiSdkRefPairCache.get(partRef)
+	if (inner === undefined) {
+		inner = new WeakMap<object, React.RefCallback<unknown>>()
+		mergedUiSdkRefPairCache.set(partRef, inner)
+	}
+	let cached = inner.get(userRef)
+	if (cached === undefined) {
+		cached = mergeUiSdkRefs(partRef, userRef)
+		inner.set(userRef, cached)
+	}
+	return cached
+}
 
 export function mergeUiSdkPartProps<
 	P extends Record<string, unknown>,
@@ -594,8 +651,12 @@ export function mergeUiSdkPartProps<
 			const partRef = partProps.ref as React.Ref<unknown> | undefined
 			const userRef = userValue as React.Ref<unknown> | undefined
 			merged.ref =
-				partRef !== undefined && userRef !== undefined && partRef !== userRef
-					? mergeUiSdkRefs(partRef, userRef)
+				partRef !== undefined &&
+				partRef !== null &&
+				userRef !== undefined &&
+				userRef !== null &&
+				partRef !== userRef
+					? getCachedMergedUiSdkRef(partRef, userRef)
 					: (userRef ?? partRef)
 			continue
 		}

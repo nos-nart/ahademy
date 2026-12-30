@@ -21,10 +21,13 @@ export function isDynamicImportFetchError(error: unknown): boolean {
 export interface DynamicImportRetryOptions {
 	readonly key: string
 	readonly retryDelayMs?: number | undefined
+	readonly reloadFallbackTimeoutMs?: number | undefined
 	readonly reload?: (() => void) | undefined
 	readonly consumeReloadGuard?: ((key: string) => boolean) | undefined
 	readonly clearReloadGuard?: ((key: string) => void) | undefined
 }
+
+const DEFAULT_RELOAD_FALLBACK_TIMEOUT_MS = 4_000
 
 const defaultReloadPage = (): void => {
 	if (typeof window !== "undefined") {
@@ -37,6 +40,8 @@ export function loadWithDynamicImportRetry<T>(
 	options: DynamicImportRetryOptions
 ): Promise<T> {
 	const retryDelayMs = options.retryDelayMs ?? 150
+	const reloadFallbackTimeoutMs =
+		options.reloadFallbackTimeoutMs ?? DEFAULT_RELOAD_FALLBACK_TIMEOUT_MS
 	const reload = options.reload ?? defaultReloadPage
 	const consumeReloadGuard = options.consumeReloadGuard ?? consumeDynamicImportReloadGuard
 	const clearReloadGuard = options.clearReloadGuard ?? clearDynamicImportReloadGuard
@@ -65,8 +70,20 @@ export function loadWithDynamicImportRetry<T>(
 					},
 					(secondError: unknown) => {
 						if (isDynamicImportFetchError(secondError) && consumeReloadGuard(options.key)) {
-							reload()
-							return new Promise<T>(() => undefined)
+							return new Promise<T>((_resolve, reject) => {
+								reload()
+								const timer = globalThis.setTimeout(() => {
+									reject(secondError)
+								}, Math.max(0, reloadFallbackTimeoutMs))
+								if (
+									typeof timer === "object" &&
+									timer !== null &&
+									"unref" in timer &&
+									typeof timer.unref === "function"
+								) {
+									timer.unref()
+								}
+							})
 						}
 						return Promise.reject(secondError)
 					}

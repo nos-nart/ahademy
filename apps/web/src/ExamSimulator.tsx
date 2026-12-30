@@ -2132,7 +2132,11 @@ function ExamSimulatorInteractive({
 					})
 				)
 			}
-			return
+			return () => {
+				if (activePathRef.current === "Lobby") {
+					hasAutoStartedInitialInProgressRef.current = false
+				}
+			}
 		}
 		if (!isMachineInActiveRun) {
 			segmentStartMsRef.current = null
